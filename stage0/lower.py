@@ -121,10 +121,13 @@ class FnCtx:
             self.ir.append(ir_line)
 
     def emit_here(self):
+        """09 §6：每条语句前一行 nb_set_here(file_id, line, col)。
+
+        位置归 runtime 持有，生成代码只调函数、不碰 nb_here 的字段。
+        """
         line, col = self.lowerer.here
         file_id = self.lowerer.module.file_id
-        self.emit("nb_here.file = %d; nb_here.line = %d; nb_here.col = %d;"
-                  % (file_id, line, col),
+        self.emit("nb_set_here(%d, %d, %d);" % (file_id, line, col),
                   "here %d %d %d" % (file_id, line, col))
 
     # 计数器

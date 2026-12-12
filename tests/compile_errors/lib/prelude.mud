@@ -1,9 +1,9 @@
 ;; prelude.mud — 测试用的聚合模块。
-;; v3.13 的 std 没有 `std` 聚合层，标准写法是分别 import 各 std/core 模块；
+;; std 没有 `std` 聚合层（08 §1：一个模块一个文件），按模块 import；
 ;; 测试用例数量多，这里把常用名字聚合成一个模块，减少用例里的样板。
 ;;
-;; 注意：format 的签名是 format(tpl, [args 数组])——语言没有变参声明，
-;; 这是 02 §3.3 与 00 §3 的规范缺口（详见 README）。
+;; 注意：format 的签名是 format(tpl, [args 数组])（02 §3.3，v3.15）：
+;; 语言没有变参声明（00 §3），第二个实参是数组。
 let io     = import("std/core/io");
 let string = import("std/core/string");
 let array  = import("std/core/array");

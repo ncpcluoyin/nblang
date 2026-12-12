@@ -1,4 +1,4 @@
-;; guess.mud — 猜数字（交互式，v3.13 可以逐行读 stdin 了）。
+;; guess.mud — 猜数字（交互式，逐行读 stdin）。
 ;;
 ;; 运行：
 ;;   python build.py examples/guess.mud --run              ;; 种子 1

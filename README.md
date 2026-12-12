@@ -1,7 +1,9 @@
 # nblang — stage0 编译器
 
-nblang 是一门 **Lisp 骨架、C 命名、Rust 块语义**的小语言：`let/var/lmb` 三个
-绑定形式、一切皆表达式、块的值是最后一条不带分号的语句。
+nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`（只读）与 `var`
+（可写）两种；函数只有 `lmb` 一种写法；块、`if`、`while`、`for`、`match`、
+`record`、数组和调用都是表达式，块的值是最后一条不带分号的语句；`{}` 恒为
+块、`[]` 恒为数据、`()` 恒为调用与分组；缩进无意义，语句用 `;` 结束。
 
 本仓库是它的 **stage0 实现**——也就是自举链的第一级：
 
@@ -13,7 +15,7 @@ nblang 是一门 **Lisp 骨架、C 命名、Rust 块语义**的小语言：`let/
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`09`，S0 冻结在 **v3.13**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`09`，S0 冻结在 **v3.15**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定）；
 - C 运行时 `runtime/nbrt.{h,c}`；
 - 91 项回归测试、VS Code 语法高亮扩展、若干示例程序。
@@ -332,6 +334,7 @@ spec/                冻结规范 00–09 + changelog + guide
 build.py             nblc + runtime + cc 的一站式脚本
 guess.mud            仓库根目录的猜数字程序
 toy.mud              仓库根目录的玩具程序
+LICENSE              GPL-3.0
 ```
 
 `build/` 是产物目录（已 gitignore）：`nbrt.o`、可执行文件、测试中间物。
@@ -377,6 +380,8 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 - arena 按 1MB 块分配、16 字节对齐、只增不减；耗尽直接写
   `panic: out of memory\n` 后 `_Exit(2)`，不做 malloc；
 - panic 输出 `panic: <file>:<line>:<col>: <msg>`，直接写 fd 2 后 `_Exit(2)`；
+  当前语句位置由 runtime 的 `nb_here` 持有，生成代码只调 `nb_set_here(f, l, c)`
+  写它（09 §6），不碰 `NbHere` 的字段布局；
 - Windows 用 CRT 的 `_read/_write/_open/...`，POSIX 用 `<unistd.h>`；平台差异
   只在 runtime 里，语言与生成的 C 不分平台。
 
@@ -387,9 +392,10 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 - 每个模块的顶层语句 → `static NbVal init_<模块>(void)`，模块记录存在
   `NbVal nb_mod_<mangled>`（`/` 换 `__`）；
 - 函数体是**平坦的 goto 风格**：开口处一次性声明 `t*` / `a*`，之后是直线语句，
-  作用域用 `cur = save*` 显式进出，没有嵌套花括号；
-- 顶层声明顺序：`#include` → runtime 原型 → 文件表 → `nb_mod_*` 全局 →
-  FFI glue → `fn_*` 前置声明 → `fn_*`/`init_*` → `main`；
+  作用域用 `cur = save*` 显式进出，没有嵌套花括号；**每条语句前一行**
+  `nb_set_here(file_id, line, col);`；
+- 顶层声明顺序：`#include` → **原样嵌入的 runtime 声明块** → 文件表 →
+  `nb_mod_*` 全局 → FFI glue → `fn_*` 前置声明 → `fn_*`/`init_*` → `main`；
 - 文件表 `nb_file_names` / `nb_file_count` 由生成的 C 定义，runtime 只
   `extern`，panic 时用它把 `file_id` 换回模块名。
 
@@ -426,17 +432,23 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 | `std/core/io` | `read_fd write_fd open close isatty environment arguments exit panic` + `read_byte read_line read_all write say print` + `stdin/stdout/stderr` |
 | `std/core/fs` | `file_exists read_file write_file` |
 | `std/core/array` | `filled len at set_at slice` |
-| `std/core/string` | `format join find split character_code character parse_int parse_float to_string` |
+| `std/core/string` | `format join find split character_code character parse_int parse_float to_string slice` |
 | `std/core/type` | `type_of to_float to_int` |
-| `std/core/record` | `field set_field has_field keys`（02 分组表漏了这一组，见偏差） |
+| `std/core/record` | `field set_field has_field keys` |
 | `std/core/vec` | `new push pop get set len to_array` |
 | `std/core/map` | `new put get has remove keys len` |
 | `std/c/*` | `math` `ctype` `stdio` `stdlib` `zlib` |
 
 分层的目标（`spec/02-builtins.md §3`、`08-modules.md`）：runtime 只留
 “语言写不出来的部分”（syscall、类型分派、边界检查），能写的组合逻辑一律用
-nblang 写在 `std/core` 里。`format` 的实参是**数组**：`format("{} {}", [a, b])`，
-语言没有变参声明（00 §3），详见偏差表。
+nblang 写在 `std/core` 里。**`len` 只有 `std/core/array` 一个来源**（它同时
+接受 str / arr / rec），`string` 内部用 `array.len` 但不导出第二份。
+
+`format` 的实参是**数组**：`format("{} {}", [a, b])`。这是 v3.15 定下的接口
+（02 §3.3）——语言没有变参声明（00 §3），`args` 的每个元素先 `to_string`
+再一次性 `join`。`std/core/string`、`vec`、`map` 各自在内部私有绑定了
+`nb_panic`：02 §3.0 的“唯一”约束的是**导出**，私有再绑定允许存在，否则
+`io → string` 与 `string → io` 会成环。
 
 ---
 
@@ -527,44 +539,22 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 v3.13，但文档之间仍有打架/未写清的地方。实现取舍如下；改规范时
-应逐条处理。**任何一条都可能在 S1 fixpoint 上暴露**，所以这里写得比较细。
+规范冻结在 v3.15。v3.15 修掉了 stage0 反馈里指出的六处 09 模板错误（slot 的
+depth、def 必须在块入口、模板编号只是示意、while/for 的 null 先置、`nb_here`
+归 runtime + `nb_set_here`、runtime 声明块原样嵌入），把 `format` 定为数组
+形式，并补了 `std/core/record` 与 02 §3.0 的“唯一约束导出”。下面仍是实现与
+规范之间的真实差异；**任何一条都可能在 S1 fixpoint 上暴露**，所以写得比较细。
 
 ### 必须记录的语义缺口
 
-- **`format` 的变参形态写不出来**。`02 §3.3` 与 `guide §7` 写
-  `format(tpl, …rest)`，`02 §1` 说 `rest` 是变参通道，但 `00 §3` 的 `lmb`
-  形参只有 `(let|var) SYMBOL`，语言没有任何“变参形参/展开数组做实参”的语法。
-  因此 stage0 把 `format` 定义为 `format(tpl, args 数组)`，`args` 必须是
-  str 才可以 join；所有示例/测试/guide 风格的调用都改成了
-  `format("{} {}", [a, b])`。要修就得给语言加 `rest` 形参（语法级改动），
-  不是实现能单方面解决的。
-- **`unbound` 是编译错误**（v3.13 改语义）。旧的运行期 `unbound` panic 用例
-  已改成 `tests/compile_errors/err_unbound.mud`。
-- **实现私有的 `nb_slot_set` 多一个 depth 参数**：09 §5.3 的模板写
-  `nb_slot_set(cur, idx, v)`，但闭包要能写外层槽位，3 个参数不够。这里实现为
-  `nb_slot_set(NScope *cur, int64_t depth, int64_t idx, NbVal v)`；depth=0 就是
-  模板里的当前块。S1 必须采用同一扩展，否则 fixpoint 对不上。
-- **`nb_slot_def` 在块入口一次性发出**（而不是等 `let` 语句），否则同块前向
-  引用拿不到槽位名字、只能报错或输出错误的 name。`let` 语句本身只做
-  “求值 + `nb_slot_set`”。
-- **临时变量编号按 09 §4 的后序规则**：子节点先编号、父节点后编号。09 §5 的
-  模板把结果临时变量写在子节点之前（例如 `t2 = <a>; t3 = <b>;`），两者矛盾；
-  这里以后序规则为准，模板编号只当示意。
-- **`while` / `for` 的结果临时变量在循环前先置 `nb_null()`**：09 §5.8 把
-  `break` 标签放在 `t0 = nb_null()` 之后，导致 break 路径上结果临时变量
-  未初始化。这里先置 null，再让正常出口与 break 都得到 null。
-- **块值在恢复 `cur` 之前写出**：块尾可能是 `nb_slot_get(cur, …)`，先
-  `cur = save` 再赋值会读错作用域；实现里先写块结果，再恢复 cur。
+- **`unbound` 是编译错误**（v3.13 起）：名字在 lower 阶段查不到就报错退 1，
+  不是运行期 panic。旧用例已改成 `tests/compile_errors/err_unbound.mud`。
+- **块值在恢复 `cur` 之前写出**：09 §5.2 的模板先 `cur = save` 再取块值，
+  但块尾可能是 `nb_slot_get(cur, …)`，先恢复会读错作用域。实现先写块结果，
+  再恢复 cur。
 - **`c_bind_value` 不占槽位**：01 说“名字就是槽位”，但 07 §4 要求每次读取都
   重新读 C 符号，槽位模型表达不了“动态读取”。lower 把这种绑定解析成对
   `nb_v_<mod>_<name>()` 的调用，不分配槽；导出时也调一次 getter。
-- **runtime 是独立编译单元**，不是嵌在生成的 C 里。09 §8 写“先 #include，再
-  runtime 原型”，09 §6 又写 `static NbHere nb_here`（暗示单 TU）。这里取
-  前者：`runtime/nbrt.h` 的声明原样进生成的 C，`runtime/nbrt.c` 编成
-  `build/nbrt.o` 由 build.py 链接；`nb_here`/`nb_file_names` 由生成的 C 与
-  runtime 通过 `extern` 对接。`<输出>.libs` 里含 `-lnbrt`，build.py 会把它
-  换成 nbrt.o。
 - **panic 的文件名用合成模块名**：`file_id → <模块名>.mud`（入口文件用
   文件名 stem 并做 C 标识符消毒）。这样产物不含物理路径、跨目录编译也稳定；
   代价是 panic 消息里没有完整相对路径。
@@ -574,13 +564,6 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
   = C 返回标量并转换，`handle`/`handle!` = C 返回 `void*`。
 - **`==` 与比较的类型混合**：01 §6 允许数值提升，02 §3 比较表写“混合即错”。
   实现按 01（数值提升；`==` 对引用类型 panic `use is`）。
-- **`std/core/record` 是补出来的**：02 §3 数据表列了 `field/set_field/
-  has_field/keys`，但分组表没有对应的 std/core 模块；按 §3.0“每个原语由且仅
-  由一个模块导出”补了 `std/core/record`。
-- **`panic` 的私有重复绑定**：`std/core/string`、`vec`、`map` 需要 panic，
-  但不能 import `std/core/io`（io 反过来 import string/vec），否则循环依赖。
-  这三个模块各自**不导出**地绑了一个 `nb_panic`。更好的修法是把 panic 下沉到
-  一个更底层模块，或在 02 §3.0 明文豁免。
 - **路径原语已删除**（02 §3 路径一节）：模块名字符集受限后不需要 normalize；
   仓库里也没有 path 模块。
 - **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
@@ -592,8 +575,12 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 - **`int` 角色是 C `long`**：Windows LLP64 下 `long` 是 32 位，而语言 int 是
   64 位；FFI int 通道超过 2^31 会截断。这是 02 §1 的既定形状，glue 里保持。
 
-### 实现取舍（规范没写清的）
+### 实现取舍（规范没写清或只给了示例的）
 
+- **runtime 声明块的来源**：09 §8 要求“原样嵌入、声明只有一处真相”，括注说
+  stage0 里是 `runtime_h.py` 的一个字符串常量。实现把声明文本放在
+  `runtime/nbrt.h`（`cc` 编 `nbrt.c` 时用的也是它），`runtime_h.py` 只负责
+  定位并读取；嵌进生成 C 的仍是同一份文本，满足“原样嵌入”。
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
   （`04 §8`）。
 - **文件表**：`nb_file_names` 的定义由生成的 C 提供，runtime 只 `extern`；
@@ -618,9 +605,9 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`），但上面「已知偏差」里与 09 模板不一致的几处
-（`nb_slot_set` 的 depth、临时变量编号、块值写出的时机）必须由 stage1 采用
-同一套约定，否则 fixpoint 会以很难定位的方式失败。
+`static/deterministic`）。S1 必须采用与 v3.15 一致的降级形状（`nb_set_here`、
+带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号），否则
+fixpoint 会以很难定位的方式失败。
 
 ## 开发约定
 
@@ -638,4 +625,4 @@ S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 �
 
 ## 许可
 
-仓库暂未声明许可证；在明确之前，请勿默认可以再分发。
+GPL-3.0（见 [LICENSE](LICENSE)）。

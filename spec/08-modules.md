@@ -1,4 +1,4 @@
-# 模块系统（冻结 v3.13）
+# 模块系统（冻结 v3.15）
 
 ## 1. 模块 = 文件，模块名 = 字符串
 
@@ -134,7 +134,7 @@ let isatty   = c_bind_func("nb_isatty",   [int], int);
 let stdin = 0;  let stdout = 1;  let stderr = 2;
 
 let write = lmb (let fd, let s) { write_fd(fd, s) };
-let say   = lmb (let x) { write(stdout, string.format("{}\n", x)) };
+let say   = lmb (let x) { write(stdout, string.format("{}\n", [x])) };
 
 export read_fd, write_fd, isatty, stdin, stdout, stderr, write, say;
 ```

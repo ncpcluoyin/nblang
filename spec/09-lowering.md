@@ -1,4 +1,4 @@
-# 降级规范（AST → C）（冻结 v3.13）
+# 降级规范（AST → C）（冻结 v3.15）
 
 ## 0. 为什么这份文件必须存在
 
@@ -86,7 +86,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     NScope *save0 = cur;
     nb_arity(argc, 2);
     nb_slot_def(cur, 0, "a", 1);      /* 参数也要建槽 */
-    nb_slot_set(cur, 0, argv[0]);
+    nb_slot_set(cur, 0, 0, argv[0]);  /* 最后一个 0 是层数：就在本块 */
     ...
     return t2;
 }
@@ -96,6 +96,8 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
 - `<mangled>` = 模块名把 `/` 换成 `__`；模块名只含 `[A-Za-z0-9_/]`（`08` §1），所以变换是单射的。
 
 ## 4. 临时变量与标签
+
+**§5 各模板里的 `t0` / `t1` 只是示意，说明"这里有一步计算"。编号规则只有下面这一条，模板里的数字不要照抄。**
 
 | 对象 | 命名 | 分配规则 |
 |---|---|---|
@@ -138,21 +140,36 @@ cur = save1;
 
 ### 5.3 绑定与赋值
 
+**槽位在块入口一次性建出**，`let` / `var` 处只赋值：
+
 ```c
-/* let x = e; —— 槽位先建，再求值，再写入 */
-nb_slot_def(cur, <idx>, "x", 1);      /* frozen = 1；var 时传 0 */
+/* 块入口：按源码出现顺序，为本块每个 let/var 建槽，只建不赋值 */
+nb_slot_def(cur, 0, "x", 1);          /* frozen = 1；var 时传 0 */
+nb_slot_def(cur, 1, "y", 0);
+
+/* let x = e; —— 只赋值，不再 def */
 <e 的降级，结果在 tN>
-nb_slot_set(cur, <idx>, tN);
+nb_slot_set(cur, <depth>, 0, tN);
 ```
 
-赋值：
+为什么 def 必须在块入口：`01` §3.4 要求块内绑定名先全部可见，否则同块内引用后面才声明的名字就没有槽位可指，也就报不出 `uninitialized: x`。
+
+槽位操作的签名：
+
+| 符号 | 签名 | 说明 |
+|---|---|---|
+| `nb_slot_def` | `void (NScope *b, int64_t idx, const char *name, int64_t frozen)` | 只作用于刚建出来的块，**不需要 depth** |
+| `nb_slot_get` | `NbVal (NScope *from, int64_t depth, int64_t idx)` | `depth` 是跨越的块数，捕获链也走同一条 `parent` 链 |
+| `nb_slot_set` | `void (NScope *from, int64_t depth, int64_t idx, NbVal v)` | 同上；frozen 时 panic `immutable: x` |
+
+赋值语句：
 
 ```c
 <e 的降级>
-nb_slot_set(cur, <idx>, tN);          /* frozen 时 panic: immutable: x */
+nb_slot_set(cur, <depth>, <idx>, tN);
 ```
 
-`nb_slot_set` 面对未初始化槽位时**不做只读检查**（首次写入是合法的），这与"`let` 槽位先建立后赋值"配套。判据是：槽位 tag 为 `-1` 时视为"尚未初始化"，跳过 frozen 检查。
+`nb_slot_set` 面对未初始化槽位（tag `-1`）时**不做只读检查**——首次写入是合法的，这与"`let` 槽位先建立后赋值"配套。
 
 ### 5.4 一元与二元
 
@@ -195,18 +212,21 @@ L1:;
 ### 5.7 while
 
 ```c
+t0 = nb_null();          /* 结果先初始化：break 会跳过出口，不能靠出口赋值 */
 L0:;
 t1 = <cond>;
 if (!nb_truth(t1)) goto L1;
 <body>
 goto L0;
 L1:;
-t0 = nb_null();          /* while 的值恒为 null */
 ```
+
+`while` 的值恒为 `null`，但那一次赋值**必须发生在循环之前**，否则 `break` 跳出去时 `t0` 是未初始化的 C 局部变量。
 
 ### 5.8 for
 
 ```c
+t0 = nb_null();                    /* 同 while：先初始化，break 会跳过出口 */
 t1 = <iter 表达式>;
 t2 = nb_iter_len(t1);
 t3 = nb_int(0);
@@ -216,18 +236,19 @@ t4 = nb_iter_at(t1, t3);
 NScope *save5 = cur;
 cur = nb_scope_new(save5, 1);
 nb_slot_def(cur, 0, "v", 1);       /* var 时 frozen = 0 */
-nb_slot_set(cur, 0, t4);
+nb_slot_set(cur, 0, 0, t4);
 <body>
+L5:;                               /* continue 跳到这 */
 cur = save5;
 t3 = nb_add(t3, nb_int(1));
 goto L0;
 L1:;
-t0 = nb_null();
+L2:;                               /* break 跳到这 */
 ```
 
-`break` → `goto L2;`（`L2` 是紧跟循环后的标签，**在 `L1:;` 之后**，这样 `break` 不会执行到"返回 null"那句——所以 `L1:; t0 = nb_null(); L2:;` 的顺序必须是先 null 后 break 标签）。
+`break` → `goto L2;`，`continue` → `goto L5;`。两个标签都在**函数作用域内唯一**，与循环的 `L0` / `L1` 分开编号。
 
-`continue` → `goto L5;`，`L5` 是"推进迭代变量"那一步的标签。
+**注意两处顺序**：结果 `t0` 的初始化在循环之前；`L5`（推进迭代变量）在循环体之后、`goto L0` 之前——`continue` 必须仍然推进迭代变量，否则死循环。
 
 ### 5.9 match
 
@@ -301,15 +322,18 @@ nb_set_field(t0, "x", 1, t1);       /* 写，键不存在即 panic */
 
 ## 6. panic 位置插桩
 
-`01` §9 要求 panic 带 `文件:行:列`。做法：全局变量 + 每条语句一行赋值。
+`01` §9 要求 panic 带 `文件:行:列`。做法：位置变量由 runtime 持有，每条语句一行写它。
 
 ```c
-static NbHere nb_here;
+/* runtime 里定义，这里只声明 */
+extern NbHere nb_here;
 
 /* 每条语句之前 */
-nb_here.file = 2; nb_here.line = 17; nb_here.col = 5;
+nb_set_here(2, 17, 5);
 ```
 
+- **`nb_here` 定义在 runtime（`nbrt.o`）里**，不是 `static` 放在生成的 C 里——runtime 是独立编译的，生成代码只是使用者。
+- 用 `nb_set_here(f, l, c)` 而不是逐个字段赋值：一行一语句的规则要成立，而且这样不依赖 `NbHere` 的字段布局与 runtime 内部一致。
 - **每条语句一条**，不多不少。"语句"= 块里的每个 `statement`，包括模块顶层。
 - 表达式内部**不插桩**——所以 `a[f(x)]` 崩了，报的是那条语句的位置。
 - `nb_here.file` 是 `file_id`；`file_id` 按**扫描期深度优先发现的顺序**从 0 分配（`04` §1）。
@@ -344,10 +368,12 @@ int main(int argc, char **argv) {
 | 换行 | `\n`，不用 `\r\n` |
 | 行宽 | 不折行，多长都一行 |
 | 空行 | 顶层声明之间一个空行；函数体内不空行 |
-| 顶层声明顺序 | 先 `#include`，再 runtime 原型，再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
-| 局部声明 | 函数开口处**一次性**声明本次用到的所有 `t*`、`a*`、`L*` 无（标签不需要声明），顺序按编号 |
+| 顶层声明顺序 | 先 `#include`，再**原样嵌入**一份 runtime 声明块，再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
+| 局部声明 | 函数开口处**一次性**声明本次用到的所有 `t*`、`a*`（标签不需要声明），顺序按编号 |
 | 注释 | 产物里不写注释 |
 | 版本串 | **产物里不出现编译器版本** |
+
+那份 runtime 声明块由编译器**原样嵌入**（stage0 里是 `runtime_h.py` 的一个字符串常量），不手写任何原型。理由：原型的形参类型一旦和 runtime 实际定义漂移，链接期或运行期才会炸，而且两份实现各写一份必然漂移。**声明只有一处真相**。
 
 生成器必须自己产出上面这个形状，**不要依赖 `clang-format` 之类的后处理**——那会让"产物"依赖外部工具的版本。
 
@@ -398,5 +424,5 @@ S1 开工前逐条过。任何一条不满足，fixpoint 会以"很难看出原�
 | 数据 | `nb_rec_new` `nb_rec_key` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_at` `nb_set_at` `nb_field` `nb_set_field` |
 | 迭代 | `nb_iter_len` `nb_iter_at` |
 | 匹配 | `nb_match_int` `nb_match_float` `nb_match_str` `nb_match_null` |
-| 位置 | `nb_here` `nb_panic` |
+| 位置 | `nb_here` `nb_set_here` `nb_panic` |
 | 启动 | `nb_startup` |

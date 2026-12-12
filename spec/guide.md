@@ -209,13 +209,15 @@ let map = import("std/core/map");               ;; 动态键用库
 ## 6. match
 
 ```nblang
+let ty = import("std/core/type");
+
 let describe = lmb (let v) {
   match v {
-    0                     -> "零",
-    "done"                -> "结束",
-    null                  -> "空",
-    _ if type_of(v) == "str" -> "字符串",
-    _                     -> "其他"
+    0                          -> "零",
+    "done"                     -> "结束",
+    null                       -> "空",
+    _ if ty.type_of(v) == "str" -> "字符串",
+    _                          -> "其他"
   }
 };
 ```
@@ -223,7 +225,7 @@ let describe = lmb (let v) {
 - 模式只有四种：字面量（int / float / str）、`null`、`_`。**模式不引入名字**。
 - 守卫 `if 条件` 里用被匹配的那个变量（`v` 本来就在作用域里）。
 - 第一个命中的分支的值就是 `match` 的值；一个都不中给 `null`。
-- 所以**永远写一个 `_` 兜底**，哪怕内容是 `panic("unreachable")`——那也把"静默给 null"变成了带位置的崩溃。
+- 所以**永远写一个 `_` 兜底**，哪怕内容是 `io.panic("unreachable")`——那也把"静默给 null"变成了带位置的崩溃。
 - NaN 不等于自身，`nan` 作模式永远不命中；抓 NaN 写 `_ if v != v -> …`。
 
 ## 7. 字符串
@@ -231,7 +233,7 @@ let describe = lmb (let v) {
 ```nblang
 let str = import("std/core/string");
 
-str.format("{}: want {} got {}", what, want, got)
+str.format("{}: want {} got {}", [what, want, got])
 str.join(["a", "b", "c"], "-")                ;; "a-b-c"
 str.split("a,b,c", ",")                       ;; ["a","b","c"]
 str.find("hello", "ll", 0)                    ;; 2，找不到给 -1
@@ -381,8 +383,8 @@ string.join(vec.to_array(buf), "")
 let pos = record[ line: 1, col: 1 ];
 pos.line = pos.line + 1;
 
-;; 判断类型先比 type_of
-if type_of(x) == "str" { … }
+;; 判断类型先比 type_of（注意要带模块前缀，它也是 std/core 导出的普通函数）
+if ty.type_of(x) == "str" { … }
 ```
 
 ## 13. 别这么写

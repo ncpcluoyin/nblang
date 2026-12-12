@@ -4,7 +4,7 @@
 ;;   python build.py guess.mud --run
 ;;   python build.py guess.mud --run -- 12345     ;; 指定随机种子
 ;;
-;; 说明（v3.13）：
+;; 说明（规范 v3.15）：
 ;;   * 输入用 std/core/io 的 read_line(io.stdin)：逐行读，EOF 给 null；
 ;;   * 随机数来自 std/c/stdlib 的 rand/srand（C 库绑定，rand 返回 int）；
 ;;   * 空行视为退出；非法输入会重新提示，不会 panic；

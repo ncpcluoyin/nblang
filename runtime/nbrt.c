@@ -26,7 +26,9 @@
  *     const int64_t nb_file_count = N;
  *
  * 本文件定义 nb_here；panic 时用 nb_here.file 去查 nb_file_names 打印
- * `<file>:<line>:<col>`。
+ * `<file>:<line>:<col>`。生成的 C **不直接写 nb_here 的字段**，而是每条
+ * 语句前调一次 nb_set_here(f, l, c)（09 §6）：位置归 runtime 管，生成代码
+ * 只依赖一个函数调用，不依赖 NbHere 的布局。
  *
  * 实现约定（细节写在各节开头；这里只列跨节的全局约定）：
  *
@@ -100,8 +102,8 @@
 /* NbVal 必须是 16 字节（09 §1）。 */
 _Static_assert(sizeof(NbVal) == 16, "NbVal must be 16 bytes");
 
-/* 当前语句位置；由生成的 C 在每条语句前写。零初始化由静态区保证，
- * nb_startup 里再显式清零一次。 */
+/* 当前语句位置；由生成的 C 在每条语句前经 nb_set_here 写。零初始化由静态区
+ * 保证，nb_startup 里再显式清零一次。 */
 NbHere nb_here = {0, 0, 0};
 
 /* -------------------------------------------------------------- *
@@ -270,6 +272,14 @@ static void *nbx_alloc_mul(int64_t count, size_t elem) {
 /* -------------------------------------------------------------- *
  * 4. panic
  * -------------------------------------------------------------- */
+
+/* 09 §6：每条语句前一行 nb_set_here(f, l, c)。位置归 runtime 持有，生成代码
+ * 只调用这个函数，不直接碰 NbHere 的字段（布局改了也不用重编生成的 C）。 */
+void nb_set_here(int64_t file, int64_t line, int64_t col) {
+    nb_here.file = file;
+    nb_here.line = line;
+    nb_here.col = col;
+}
 
 /* panic 文本缓冲：前缀 + 消息 + '\n'，总共最多 1024 字节。 */
 static char nbx_panic_text[1024];

@@ -1,4 +1,4 @@
-;; demo.mud — 普通模块：把 nblang v3.13 的常见词法形状摆在一起，用来看高亮。
+;; demo.mud — 普通模块：把 nblang v3.15 的常见词法形状摆在一起，用来看高亮。
 ;; 注释是 `;;` 到行尾；单个 `;` 是语句结束符，不是注释。
 let io = import("std/core/io");
 let string = import("std/core/string");
@@ -41,7 +41,7 @@ let describe = lmb (let v) {
 let ok = 1 < 2 and not 0 or 3 in [1, 2, 3];
 let same = point is not null;
 
-;; v3.13 的 format 收数组：format(tpl, [args...])
+;; v3.15 的 format 收数组：format(tpl, [args...])
 let main = lmb () {
   say(format("{} {}", [answer, add(1, 2)]))
 };

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.13）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.15）。
 
 用法：
 
@@ -360,6 +360,11 @@ def check_determinism(results):
             results.fail_case("static/deterministic",
                               "generated C contains %r" % bad)
             return
+    # 09 §6：位置只经 nb_set_here 写，生成代码不直接碰 nb_here 的字段。
+    if "nb_here." in text or "nb_set_here(" not in text:
+        results.fail_case("static/deterministic",
+                          "generated C must use nb_set_here, not nb_here fields")
+        return
     # 09 §10 第 8 条：产物加 -Wall 编译无 warning。
     rc, out, err = run_command([CC] + CFLAGS + ["-Werror", "-c", first,
                                                 "-o",

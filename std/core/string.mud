@@ -3,28 +3,21 @@
 ;; 职责：字符串的查找 / 切分 / 整数解析 / 十进制输出 / 模板格式化。
 ;; 依赖：std/core/array（len/at/slice）、std/core/type（type_of）、
 ;;       runtime(nbrt) 的 nb_join / nb_character / nb_parse_float /
-;;       nb_to_string_float（v3.13 的 std/core 模块不写 c_link）。
+;;       nb_to_string_float（std/core 模块不写 c_link，02 §2）。
 ;; 对应规范：02 §3.3 那张表逐行对应；边界行为按 01/02 写死，不自行发明。
 ;;
-;; ── 关于 c_bind_func("nb_panic") 的说明（对 02 §3.0 的必要偏离）─────────────
-;; 02 §3.0 要求"每个原语由且仅由一个 std/core 模块导出"。但 io.panic 位于
-;; std/core/io，而 io 必须 import string（say/print 用 to_string），若 string
-;; 反过来 import io 就成环（08 §9 明确禁止循环依赖）。因此 string 在本地
-;; 绑定一个**不导出**的 panic 作为内部失败通道：符号仍是 nb_panic，只是
-;; 不走 io。这是循环依赖下唯一可行的最小偏离，等 io 与 string 拆分（或
-;; panic 归到一个更底层的模块）后应消掉。
+;; ── 私有再绑定（02 §3.0）────────────────────────────────────────────────
+;; 02 §3.0 的"唯一"约束的是**导出**：运行时原语可以由多个 std 模块在内部
+;; 私有再绑一次，只要只有一处 export 它。这里是必需的：panic 由 std/core/io
+;; 导出，而 io 必须 import string（say/print 用 to_string）；若 string 反过来
+;; import io 就成环（08 §9 禁止循环依赖）。因此 string 在本地绑定一个
+;; **不导出**的 panic，符号仍是 nb_panic。
 ;;
-;; ── 关于 format 接口的规范缺口（务必先读）────────────────────────────────
-;; 02 §3.3 与 guide §7 的调用形态是 format(tpl, ...rest)，即**变长实参**；
-;; 02 §1 说 rest 是"变长通道"，但 00 §3 的文法里 lmb 的参数只有
-;; `( 'let' | 'var' ) SYMBOL` 固定形参，语言没有 rest 形参语法，rest 角色
-;; 也只在 c_bind_func 里被 parser 接受。也就是说：**用 nblang 写不出
-;; format(tpl, …rest)**，这是冻结规范内部的冲突，不是实现问题。
-;;
-;; 本文件的处理：把 format 实现成两参形式 format(tpl, args)，args 是数组，
-;; 行为（`{}` / `{{` / `}}`、个数必须相等、花括号成对）与 02 §3.3 完全一致，
-;; 并在 export 里保留 format 这个名字。一旦规范补上变参语法，只需把这里
-;; 改成变参声明并把 io/用户调用点还原，算法不变。此接口视为**待定**。
+;; ── format 的接口（02 §3.3，v3.15）──────────────────────────────────────
+;; format(tpl, args) 的第二个实参是**数组**，不是变参：00 §3 的 lmb 形参只有
+;; `( 'let' | 'var' ) SYMBOL`，语言没有 rest 形参语法。v3.15 因此把 format
+;; 定为数组形式；`{}` / `{{` / `}}` 的展开规则不变，占位符个数必须等于
+;; args 的长度，每个实参先用 to_string 变成 str 再 join。
 
 let array = import("std/core/array");
 let type  = import("std/core/type");
@@ -38,12 +31,13 @@ let character = c_bind_func("nb_character", [int], value);
 let parse_float      = c_bind_func("nb_parse_float",      [str], value);
 let to_string_float  = c_bind_func("nb_to_string_float",  [float], value);
 
-;; 私有不导出的 panic：见文件头对 02 §3.0 的偏离说明。
+;; 私有不导出的 panic：见文件头"私有再绑定"。
 let panic = c_bind_func("nb_panic", [str], none);
 
 ;; ── 转发 / 极薄层（02 §3.3）──────────────────────────────────────────────
 
-;; 字节长度：转发 array.len（nb_len 同时接受 str/arr/rec）。
+;; 字节长度：内部转发 array.len（nb_len 同时接受 str/arr/rec），**不导出**。
+;; 02 §3.3：len 只有 std/core/array 一个来源，同一功能两个名字就是两种写法。
 let len = lmb (let s) {
   array.len(s)
 };
@@ -229,10 +223,10 @@ let to_string = lmb (let x) {
   panic("to_string: cannot convert value")
 };
 
-;; ── format：模板扫描（02 §3.3；接口待定，见文件头）──────────────────────
-;; format(tpl, args)：args 是数组。扫 {} / {{ / }}，把字面片段和
-;; to_string(args[i]) 攒进定长数组，最后一次 join。占位符数必须等于 args
-;; 长度，花括号不成对都 panic。
+;; ── format：模板扫描（02 §3.3）──────────────────────────────────────────
+;; format(tpl, args)：args 是数组（v3.15 的接口，见文件头）。扫 {} / {{ / }}，
+;; 把字面片段和 to_string(args[i]) 攒进定长数组，最后一次 join。占位符数
+;; 必须等于 args 长度，花括号不成对都 panic。
 ;;
 ;; 数组容量上界：每个字符最多贡献一个片段，再加每个占位符一个，所以
 ;; n + argc + 1 一定够。
@@ -281,4 +275,4 @@ let format = lmb (let tpl, let args) {
 };
 
 export format, join, find, split, character_code, character,
-       parse_int, parse_float, to_string, len, slice;
+       parse_int, parse_float, to_string, slice;

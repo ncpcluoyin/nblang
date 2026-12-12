@@ -136,10 +136,11 @@ for let x in big_list { heavy(x) }  ;; 长循环放函数里
 ;; test/vec_test.mud
 let vec = import("std/core/vec");
 let io  = import("std/core/io");
+let string = import("std/core/string");
 let say = io.say;
 
 let expect = lmb (let got, let want, let what) {
-  if got != want { panic(format("{}: want {} got {}", what, want, got)) }
+  if got != want { io.panic(string.format("{}: want {} got {}", [what, want, got])) }
 };
 
 let main = lmb () {

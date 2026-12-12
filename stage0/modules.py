@@ -530,7 +530,7 @@ def _validate_imports(info):
 def _validate_binding_module(info):
     """c_bind_* 只能作为顶层 let/var 的整个右侧（07 §1、08 §7）。
 
-    v3.13 允许一个模块同时有绑定与 nblang 实现（08 §7 的 string/io 就是
+    规范允许一个模块同时有绑定与 nblang 实现（08 §7 的 string/io 就是
     "薄绑定 + 组合层"），所以不再限制"绑定模块只能有 c_bind 声明"；
     但绑定本身仍然只能出现在顶层初始化的位置，不能藏进函数体。
     """

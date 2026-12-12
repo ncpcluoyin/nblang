@@ -1,7 +1,7 @@
 ;; std/core/array.mud — 定长数组 / 字符串原语（spec/02-builtins.md §3、§3.3）
 ;;
 ;; 职责：把 runtime(nbrt) 的数据原语搬成 nblang 名字。纯薄绑定，没有逻辑。
-;; 依赖：无（只依赖 runtime；v3.13 的 std/core 模块不写 c_link，runtime 由
+;; 依赖：无（只依赖 runtime；std/core 模块不写 c_link，02 §2；runtime 由
 ;;       构建脚本单独链接）。
 ;; 对应规范：02 §3 "runtime 契约"的 data 行 + 分组表 std/core/array 行。
 ;;

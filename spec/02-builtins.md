@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.13）
+# std 与 runtime 契约（冻结 v3.15）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -17,7 +17,7 @@ v1.0 之前，编译器持有一张内建动词表。那是最割裂的地方：
 ```nblang
 let len    = c_bind_func("nb_len",  [value], int);          ;; runtime 原语
 let crc32  = c_bind_func("crc32",  [int, str], value);      ;; 外部 C 库
-let say    = lmb (let x) { write(1, string.format("{}\n", x)) };  ;; 纯 nblang 实现
+let say    = lmb (let x) { write(1, string.format("{}\n", [x])) };  ;; 纯 nblang 实现
 ```
 
 （上面 `say` 里的 `write` 和 `string` 来自同一模块的其它绑定与 import；`std/core/io` 的完整形态见 `08-modules.md` §8。）
@@ -77,6 +77,7 @@ let say    = lmb (let x) { write(1, string.format("{}\n", x)) };  ;; 纯 nblang 
 | `std/core/io` | `read_fd` `write_fd` `open` `close` `isatty` `environment` `arguments` `exit` `panic`，加上 §3.1 规定的便利层 | 薄绑定 + nblang |
 | `std/core/fs` | `file_exists`（再导出原语），加上 §3.1 规定的便利层 | 薄绑定 + nblang |
 | `std/core/type` | `type_of` `to_float` `to_int` | 薄绑定 |
+| `std/core/record` | `field` `set_field` `has_field` `keys` | 薄绑定 |
 
 "薄绑定" = 一层 `c_bind_func`，没有逻辑；"nblang" = 用语言自己写。后者的多少决定了 runtime 多大，**能写的一律写成 nblang**。
 
@@ -91,6 +92,8 @@ read_fd(0, 4096)                    ;; ✗ 语言没有全局函数名
 ```
 
 语言里没有内置函数，也没有全局绑定的运行时符号——只有关键字和字面量是"自带"的。分组表（§3 顶部那张）就是"谁导出谁"的唯一答案，所以同一个功能不会有两种调用方式。
+
+**"唯一"约束的是导出。** 运行时原语可以被多个 `std` 模块在内部**私有**再绑一次，只要只有一处 `export` 它。这不是例外而是必需：`std/core/string` 要用 `panic`，`std/core/io` 要 import `string` 来 `format`，只允许一处导出的绑定就会成环。
 
 ### 3.1 `std/core` 必须提供的接口
 
@@ -138,15 +141,16 @@ read_fd(0, 4096)                    ;; ✗ 语言没有全局函数名
 
 | 导出名 | 用什么写 | 需要的原语 |
 |---|---|---|
-| `len` | 转发 | `nb_len`（在 `std/core/array`） |
-| `find(s, sub, from)` | 逐字节比较 | `len`、`at` |
+| `find(s, sub, from)` | 逐字节比较 | `array.len`、`at` |
 | `slice` | 转发 | `nb_slice` |
 | `character_code(s)` | `at(s, 0)` | `at` |
 | `character(n)` | 转发 | `nb_character` |
 | `split(s, sep)` | `find` + `slice` 循环 | 上面三个 |
-| `parse_int(s)` | 逐字节累积，处理符号与空白，溢出检查 | `len`、`at` |
+| `parse_int(s)` | 逐字节累积，处理符号与空白，溢出检查 | `array.len`、`at` |
 | `to_string(x)` | `type_of` 分派；int 走十进制循环（`character` + `join`），float 调 `to_string_float`，str/null 直通 | `type_of`、`character`、`join`、`nb_to_string_float` |
-| `format(tpl, …rest)` | 扫 `{}` / `{{` / `}}`，把片段和 `to_string` 的实参攒进数组，一次 `join` | `find`、`slice`、`to_string`、`join` |
+| `format(tpl, args)` | `args` 是数组。扫 `{}` / `{{` / `}}`，把片段和 `to_string` 的元素攒进数组，一次 `join` | `find`、`slice`、`to_string`、`join` |
+
+**`len` 只有 `std/core/array` 一个来源**（它同时接受 str、arr、rec）。`std/core/string` 内部用 `array.len`，但**不再导出一份**——同一种功能在两个模块里各有一个名字，就是"两种写法"。
 
 `join` 保持原语是**唯一的技术性例外**：它是字符串的唯一构建手段，必须一次分配、一次 `memcpy`。用 nblang 写它就得先有字符串拼接，那就成了"用拼接实现拼接"。
 
@@ -285,7 +289,7 @@ let string = import("std/core/string");
 
 let write_fd = c_bind_func("nb_write_fd", [int, str], none);
 
-let say   = lmb (let x) { write_fd(1, string.format("{}\n", x)) };
+let say   = lmb (let x) { write_fd(1, string.format("{}\n", [x])) };
 let print = lmb (let x) { write_fd(1, string.to_string(x)) };
 
 export say, print;

@@ -1,5 +1,5 @@
 ;; arrays.mud — 定长数组：字面量、下标、写入、filled、slice、迭代、in。
-;; 注意 v3.13 的 join 只收 str 元素（02 §3.3），所以这里用 format 逐个打印。
+;; 注意 join 只收 str 元素（02 §3.3），所以这里用 format 逐个打印。
 let std = import("prelude");
 let say = std.say;
 let format = std.format;

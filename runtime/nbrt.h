@@ -119,6 +119,7 @@ int64_t nb_match_null(NbVal v);
 
 void nb_panic_msg(const char *msg);
 void nb_panic_fmt(const char *fmt, ...);
+void nb_set_here(int64_t file, int64_t line, int64_t col);
 void nb_startup(int argc, char **argv);
 
 long nb_arg_int(NbVal v, const char *who);

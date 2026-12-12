@@ -5,15 +5,18 @@
 ;;     arguments / exit / panic，全部是 nb_* 原语；
 ;;   * 便利层（02 §3.1 规定必须有名字）：read_byte / read_line / read_all /
 ;;     write / say / print，以及句柄常量 stdin/stdout/stderr。
-;; 依赖：std/core/string（to_string），std/core/vec（read_line/read_all 攒缓冲），
-;;       runtime(nbrt)。v3.13 的 std/core 模块不写 c_link。
+;; 依赖：std/core/string（to_string / format），std/core/vec（read_line/read_all
+;;       攒缓冲），std/core/array（len），runtime(nbrt)。
+;;       std/core 模块不写 c_link（02 §2）。
 ;; 对应规范：02 §3 分组表的 std/core/io 行 + §3.1 的两张读/写表。
 ;;
-;; 注意依赖方向：io -> string、io -> vec；string / vec 都**不** import io
-;; （它们各自本地绑定私有 nb_panic），因此不存在 08 §9 禁止的循环依赖。
+;; 注意依赖方向：io -> string、io -> vec、io -> array；string / vec 都**不**
+;; import io（它们各自私有绑定 nb_panic，02 §3.0 允许），因此不存在 08 §9
+;; 禁止的循环依赖。
 
 let string = import("std/core/string");
 let vec    = import("std/core/vec");
+let array  = import("std/core/array");
 
 ;; ── 薄绑定（02 §3 系统表）────────────────────────────────────────────────
 let read_fd     = c_bind_func("nb_read_fd",     [int, int], value);
@@ -36,7 +39,7 @@ let stderr = 2;
 ;; 一个字节的码位；EOF 给 null。
 let read_byte = lmb (let fd) {
   let chunk = read_fd(fd, 1);
-  if string.len(chunk) == 0 { null } else { string.character_code(chunk) }
+  if array.len(chunk) == 0 { null } else { string.character_code(chunk) }
 };
 
 ;; 一行，不含行尾换行；EOF 且无残留给 null；末行没有换行也算一行。
@@ -54,7 +57,7 @@ let read_line = lmb (let fd) {
   var seen = 0;
   while ended == 0 and eof == 0 {
     let chunk = read_fd(fd, 1);
-    if string.len(chunk) == 0 {
+    if array.len(chunk) == 0 {
       eof = 1
     } else {
       let code = string.character_code(chunk);
@@ -80,7 +83,7 @@ let read_line = lmb (let fd) {
 let read_all = lmb (let fd) {
   let buf = vec.new();
   var chunk = read_fd(fd, 4096);
-  while string.len(chunk) > 0 {
+  while array.len(chunk) > 0 {
     vec.push(buf, chunk);
     chunk = read_fd(fd, 4096)
   };
