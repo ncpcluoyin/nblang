@@ -912,7 +912,7 @@ def _glue_c_args(node):
             continue
         if role == "int":
             var = "x%d" % position
-            lines.append("    long %s = nb_arg_int(av[%d], %s);"
+            lines.append("    int64_t %s = nb_arg_int(av[%d], %s);"
                          % (var, lang, cstr(node.symbol)))
             args.append(var)
         elif role == "float":
@@ -943,7 +943,7 @@ def _glue_c_args(node):
             cap = "cap%d" % position
             buf = "buf%d" % position
             length = "clen%d" % position
-            lines.append("    long %s = nb_arg_int(av[%d], %s);"
+            lines.append("    int64_t %s = nb_arg_int(av[%d], %s);"
                          % (cap, lang, cstr(node.symbol)))
             lines.append("    char *%s = nb_bytes_alloc(%s);" % (buf, cap))
             lines.append("    size_t %s = (size_t)%s;" % (length, cap))
@@ -979,7 +979,7 @@ def _return_conversion(indent, call, ret, symbol, out_bytes=None):
         else:
             lines.append("%sreturn nb_handle_or_null(rv);" % pad)
     elif ret == "status":
-        lines.append("%slong rv = (long)(%s);" % (pad, call))
+        lines.append("%sint64_t rv = (int64_t)(%s);" % (pad, call))
         lines.append("%sif (rv != 0) nb_panic_status(%s, rv);"
                      % (pad, binding))
         lines.append("%sreturn nb_null();" % pad)

@@ -1,4 +1,4 @@
-# 模块系统（冻结 v3.15）
+# 模块系统（冻结 v3.17）
 
 ## 1. 模块 = 文件，模块名 = 字符串
 
@@ -115,7 +115,7 @@ S7 的目标是全链脱离 libc，只有 `std/core` 能在那里活下来。注
 c_header "zlib.h";
 c_link "z";
 
-let crc32    = c_bind_func("crc32", [int, str], value);
+let crc32    = c_bind_func("crc32", [int, str], int);
 let compress = c_bind_func("compress2", [out_bytes, str, int], bytes);
 
 export crc32, compress;

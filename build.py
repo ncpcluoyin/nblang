@@ -147,6 +147,9 @@ def main(argv=None):
     except OSError:
         pass
     link_flags = [flag for flag in link_flags if flag != "-lnbrt"]
+    if os.name == "nt":
+        # 10-std-c §2：Windows 没有 -lm（数学符号在 CRT 里），构建脚本跳过它。
+        link_flags = [flag for flag in link_flags if flag != "-lm"]
 
     cc_cmd = ([opts.cc] + shlex.split(opts.cflags)
               + [c_path, NBRT_O] + link_flags + ["-o", output])

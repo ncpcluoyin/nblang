@@ -1,12 +1,12 @@
-;; std/c/ctype.mud — C 字符分类库绑定
+;; std/c/ctype.mud — C 字符分类库绑定（spec/10-std-c.md §2）
 ;;
 ;; 职责：把 ctype.h 的谓词/转换搬成 nblang 名字。
 ;; 依赖：外部 C 库 ctype.h（libc）。
-;; 对应规范：02 §2 "std/c = 外部 C 库绑定"；08 §8 绑定层不与头文件一一对应。
+;; 对应规范：10 §2 的 ctype 一节。
 ;;
 ;; 注意：C 标准只保证谓词返回 0 / 非 0，不保证恰好是 1；需要 0/1 时在
-;; 调用侧用 `(not (= x 0))` 归一，别把它直接当算术量。转换函数
-;; (toupper/tolower) 返回 int，参数必须在 EOF 或 unsigned char 范围内。
+;; 调用侧用 `p != 0` 归一，别把它直接当算术量。转换函数 (toupper/tolower)
+;; 的实参必须在 EOF 或 unsigned char 范围内。
 
 c_header "ctype.h";
 

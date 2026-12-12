@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.15）
+# std 与 runtime 契约（冻结 v3.17）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -16,7 +16,7 @@ v1.0 之前，编译器持有一张内建动词表。那是最割裂的地方：
 
 ```nblang
 let len    = c_bind_func("nb_len",  [value], int);          ;; runtime 原语
-let crc32  = c_bind_func("crc32",  [int, str], value);      ;; 外部 C 库
+let crc32  = c_bind_func("crc32",  [int, str], int);        ;; 外部 C 库
 let say    = lmb (let x) { write(1, string.format("{}\n", [x])) };  ;; 纯 nblang 实现
 ```
 
@@ -275,13 +275,15 @@ let one  = io.read_byte(io.stdin);       ;; 一个字节的码位
 
 ```nblang
 ;; std/core/io.mud
-c_link "nbrt";
+c_header "nbrt.h";                  ;; runtime 符号来自 nbrt，不是 C 库，不写 c_link
 
 let write_fd  = c_bind_func("nb_write_fd",  [int, str], none);
-let to_string = c_bind_func("nb_to_string", [value], str);
+let to_string = c_bind_func("nb_to_string_float", [float], str);
 
 export write_fd, to_string;
 ```
+
+**runtime 的符号不是 C 库。** 编译器无条件链接 `nbrt`（并把 `-lnbrt` 写进 `.libs`），所以 `std/core` 的绑定模块**不写 `c_link "nbrt"`** ——写了就等于宣称"用户可以自己决定要不要 runtime"。`c_link` 只用于第三方库。
 
 ```nblang
 ;; std/core/io.mud（节选，完整形态见 08-modules.md §8）

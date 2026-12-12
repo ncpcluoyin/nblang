@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.15）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.19）。
 
 用法：
 
@@ -150,6 +150,9 @@ def compile_to_executable(source, name):
     except OSError:
         pass
     link_flags = [flag for flag in link_flags if flag != "-lnbrt"]
+    if os.name == "nt":
+        # 10-std-c §2：Windows 没有 -lm（数学符号在 CRT 里），链接时跳过。
+        link_flags = [flag for flag in link_flags if flag != "-lm"]
     rc, out, err = run_command([CC] + CFLAGS + [c_path, NBRT_O]
                                + link_flags + ["-o", exe_path])
     if rc != 0:

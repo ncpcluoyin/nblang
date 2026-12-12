@@ -1,4 +1,4 @@
-# nblang 语义规范（冻结 v3.15）
+# nblang 语义规范（冻结 v3.17）
 
 ## 1. 执行模型
 
@@ -231,7 +231,42 @@ panic: <file>:<line>:<col>: <msg>
 | 内核 OOM kill | SIGKILL(137) | overcommit 下 `mmap` 常成功 |
 | 野指针 | — | 语言无法表达裸指针；`handle` 除外 |
 
-### 9.4 SIGPIPE
+### 9.5 panic 文本表
+
+**消息文本是契约**（`00` §9）：测试逐字节比对 stderr，两份实现必须产出同一句。`<op>` 是引发错误的运算符或函数名，`<type>` 是 `type_of` 的名字。
+
+| 场合 | 文本 |
+|---|---|
+| 实参个数 | `arity: want <N>, got <M>` |
+| 运算符要 int | `<op>: want int, got <type>` |
+| 运算符要数值 | `<op>: want int or float, got <type>` |
+| FFI 实参角色 | `<who>: want <role>, got <type>` |
+| 比较类型混合 | `cannot compare <type> and <type>` |
+| `in` 右操作数 | `in: want arr, got <type>` |
+| 下标 | `at: want int, got <type>` / `at: want str or arr, got <type>` |
+| 下标赋值 | `set_at: want arr, got <type>` |
+| 取字段 | `<who>: want rec, got <type>` |
+| 字段不存在 | `no such field: <键>` |
+| `len` | `len: want str, arr or rec, got <type>` |
+| `slice` | `slice: want int, got <type>` / `slice: want str or arr, got <type>` |
+| `for` 迭代 | `for: cannot iterate <type>` |
+| `join` | `join: want arr, got <type>` / `join: want str element, got <type>` |
+| 转换 | `to_float: want int or float, got <type>` / `to_int` 同理 |
+| 只读 | `immutable: <名字>` |
+| 未初始化 | `uninitialized: <名字>` |
+| 条件 | `condition must be int` |
+| 引用相等 | `use is` |
+| 值类型 `is` | `is needs reference values` |
+| 除零 | `div by zero` |
+| FFI 返回值 | `null str` / `null handle` / `c function <符号> failed: <码>` |
+| FFI 传参 | `embedded nul` |
+| 句柄失效 | `closed handle` |
+| 管道断开 | `broken pipe` |
+| arena 耗尽 | `out of memory` |
+
+**不在上表的是编译器内部不变量**（例如 `slot: index out of range`、`rec_key: negative key length`）。它们触发就说明生成的代码或 runtime 有 bug，不承诺给用户看。
+
+### 9.6 SIGPIPE
 
 启动时忽略 `SIGPIPE`。`write` 返回 `-EPIPE` 时 panic `broken pipe`。
 

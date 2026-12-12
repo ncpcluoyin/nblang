@@ -15,10 +15,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`09`，S0 冻结在 **v3.15**）；
-- 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.19**）；
+- 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
+  接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
-- 91 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 93 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成，S1（用 nblang 重写编译器并做 fixpoint）尚未开始**。
 下文如实记录实现与规范之间的全部偏差，见[已知偏差与规范缺口](#已知偏差与规范缺口)。
@@ -33,7 +34,7 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 - 编译期名字解析：找不到名字是**编译错误**，不是运行期 panic；
 - 闭包与递归（含相互递归）、`if/else`、`while`、`for`、`match`、`break/continue/return`；
 - FFI：`c_header` / `c_link` / `c_bind_func` / `c_bind_value`，覆盖 `math`、
-  `ctype`、`stdio`、`stdlib`、`zlib` 等；
+  `ctype`、`stdio`、`stdlib`、`time`、`zlib`；
 - 确定性的 C 产物：同一份源码两次编译逐字节相同，`-Wall -Wextra -Werror` 干净；
 - 调试输出（`-V`）：scan/parse/lower/emit 各阶段摘要写 stderr。
 
@@ -286,13 +287,16 @@ let seek_set  = c_bind_value("SEEK_SET", int);              ;; 每次读取都�
 export compress2, seek_set;
 ```
 
-参数角色：`int`（C `long`）、`float`（C `double`）、`str`（`const char*, size_t`
-展开成一个语言实参）、`value`（`NbVal`，不检查）、`handle`（`void*`）、
-`out_bytes`（`char*, size_t*`，语言侧一个容量实参）。返回角色：`value`、`int`、
-`float`、`str`、`handle`、`handle!`、`status`、`bytes`、`none`。
+参数角色是**标量转换**：`int`（C `int64_t`）、`float`（C `double`）、`str`
+（C `const char*, size_t`，展开成一个语言实参）、`value`（`NbVal`，不检查）、
+`handle`（`void*`）、`out_bytes`（`char*, size_t*`，语言侧一个容量实参）。
+返回角色描述 C 实际返回什么：`int`（`int64_t`）、`float`（`double`）、`str`
+（`const char*`，`NULL` → panic `null str`）、`handle` / `handle!`（`void*`）、
+`status`（`int64_t`，0 成功）、`bytes`、`none`。只有 `value` 走 `NbVal` 通道，
+只用于绑 nbrt 自己的函数。
 
 `c_bind_*` 必须直接作顶层 `let`/`var` 的初始化式（放进函数里是编译错误）。
-绑定层没有逻辑：转换、断言、panic 全在 runtime 的 glue 辅助里完成。
+绑定层没有逻辑：角色转换、panic 全在 runtime 的 glue 辅助里完成。
 
 ### 错误与 panic
 
@@ -326,11 +330,11 @@ runtime/             C 运行时源码（不是产物）
   nbrt.c             实现；编成 build/nbrt.o，与生成的 C 链接
 std/                 标准库（.mud）
   core/              薄绑定 + 纯 nblang：array record string io fs type vec map
-  c/                 外部 C 库绑定：math ctype stdio stdlib zlib
+  c/                 外部 C 库绑定：math ctype stdio stdlib time zlib
 examples/            示例：hello / fib / wc / math_demo / guess
 editors/vscode/      VS Code 语法高亮扩展（无 LSP）
 tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快照
-spec/                冻结规范 00–09 + changelog + guide
+spec/                冻结规范 00–10 + changelog + guide
 build.py             nblc + runtime + cc 的一站式脚本
 guess.mud            仓库根目录的猜数字程序
 toy.mud              仓库根目录的玩具程序
@@ -415,13 +419,18 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 
 ### FFI 路径
 
-每个 `c_bind_func` 在生成的 C 里展开成一族 glue：
+每个 `c_bind_func` 在生成的 C 里展开成两个函数（07 §8）：
 
-- `nb_wrap_<mod>_<name>` / `nb_c_<mod>_<name>`：真正的 C 调用点，按角色展开
-  实参（`str` 拆成指针+长度、`out_bytes` 拆成缓冲区+长度指针）；
-- `nb_v_<mod>_<name>`：`c_bind_value` 的零参 getter；
-- 参数角色校验、返回角色转换、`status`/`handle!` 的 panic 由 runtime 的
-  `nb_arg_*` / `nb_scalar_*` / `nb_str_take` 等辅助完成。
+- `nb_c_<mangled>_g<idx>`：做角色转换并调用 C 符号；`<idx>` 是模块内
+  `c_bind_func` 的出现顺序；
+- `nb_wrap_<mangled>_g<idx>`：套成 `(NScope*, NbVal*, int64_t)` 闭包 ABI，
+  三行适配器；
+- `c_bind_value` 生成 `nb_v_<mangled>_<binding>` 零参 getter；
+- 角色校验、返回转换、`status`/`handle!`/`null str`/`null handle` 的 panic
+  由 runtime 的 `nb_arg_*` / `nb_scalar_*` / `nb_str_take` / `nb_panic_*` 完成；
+- **关闭类符号表**（07 §5.1）：`close fclose pclose closedir free munmap
+  destroy release` 命中时，调用完把 handle 内部指针置空，再用即
+  `closed handle`。这是全项目唯一"按符号名决定语义"的地方，登记为已知债务。
 
 这些符号不出现在任何 `.mud` 里，是编译器与 runtime 的私有契约。
 
@@ -437,7 +446,7 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 | `std/core/record` | `field set_field has_field keys` |
 | `std/core/vec` | `new push pop get set len to_array` |
 | `std/core/map` | `new put get has remove keys len` |
-| `std/c/*` | `math` `ctype` `stdio` `stdlib` `zlib` |
+| `std/c/*` | `math` `ctype` `stdio` `stdlib` `time` `zlib`（接口由 `spec/10-std-c.md` 规定） |
 
 分层的目标（`spec/02-builtins.md §3`、`08-modules.md`）：runtime 只留
 “语言写不出来的部分”（syscall、类型分派、边界检查），能写的组合逻辑一律用
@@ -450,12 +459,19 @@ nblang 写在 `std/core` 里。**`len` 只有 `std/core/array` 一个来源**（
 `nb_panic`：02 §3.0 的“唯一”约束的是**导出**，私有再绑定允许存在，否则
 `io → string` 与 `string → io` 会成环。
 
+`std/c` 的六个模块（`math` `ctype` `stdio` `stdlib` `time` `zlib`）的导出名
+与角色由 [`spec/10-std-c.md`](spec/10-std-c.md) 规定，属于规范而不是实现自定；
+`std/core` 的绑定模块不写 `c_link "nbrt"`（runtime 无条件链接）。`std/c/time`
+只包了 `clock` / `difftime` / `clocks_per_sec`：`time()` / `localtime()` /
+`strftime()` 需要可写指针或 `struct tm*`，参数角色是封闭集合（07 §2、§9），
+要壁钟时间得先加 `out_int` 之类的角色，那是语法级改动。
+
 ---
 
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 91 项）
+python tests/run.py              # 全部回归（当前 93 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -469,7 +485,8 @@ python tests/run.py --update     # 用当前输出重写期望文件
 
 `tests/cases/lib/` 与 `tests/compile_errors/lib/` 下是测试专用的小模块：
 `prelude.mud` 把常用的 `io/string/array/type` 聚合成一个别名模块，
-`pair.mud`、`mem_null.mud`、`zstatus.mud` 是 FFI/边界用例的辅助模块。
+`pair.mud`、`mem_null.mud`、`zstatus.mud` 是 FFI/边界用例的辅助模块
+（`zstatus.mud` 用 `c_bind_func` 直接绑 `compress2` 来覆盖 `status` 角色）。
 
 另有三个静态检查：
 
@@ -482,9 +499,10 @@ python tests/run.py --update     # 用当前输出重写期望文件
 3. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
 
 覆盖范围：整数/浮点语义、字符串/数组/记录、闭包与递归、控制流与 match、
-`vec`/`map`、模块、FFI（math/ctype/zlib/malloc/rand）、stdin 的
+`vec`/`map`、模块、FFI（math/ctype/stdlib malloc/rand/time/zlib）、stdin 的
 `read_line/read_byte/read_all/EOF`、文件读写、各类 panic、编译期错误、CLI/IR
-快照。zlib 是可选依赖，缺的时候相关用例自动 SKIP。
+快照。zlib 是可选依赖，缺的时候相关用例自动 SKIP。`time` 用例只断言性质
+（常量 > 0、clock 不回退、difftime 的差），不断言具体时钟值。
 
 ### 加一个用例
 
@@ -534,16 +552,17 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 | `07` FFI 角色与 glue | `stage0/parser.py`（校验）、`stage0/lower.py`（glue） |
 | `08` 模块系统/扫描期 | `stage0/modules.py` |
 | `09` 降级形状/确定性 | `stage0/lower.py`、`stage0/emit_c.py`、`tests/run.py` 的静态检查 |
+| `10` `std/c` 接口 | `std/c/*` |
 
 ---
 
 ## 已知偏差与规范缺口
 
-规范冻结在 v3.15。v3.15 修掉了 stage0 反馈里指出的六处 09 模板错误（slot 的
-depth、def 必须在块入口、模板编号只是示意、while/for 的 null 先置、`nb_here`
-归 runtime + `nb_set_here`、runtime 声明块原样嵌入），把 `format` 定为数组
-形式，并补了 `std/core/record` 与 02 §3.0 的“唯一约束导出”。下面仍是实现与
-规范之间的真实差异；**任何一条都可能在 S1 fixpoint 上暴露**，所以写得比较细。
+规范冻结在 v3.19（`00`–`10`）。v3.15–v3.18 已把 stage0 的反馈逐条吸收：09 的
+六处模板错误、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是 `int64_t`）、
+glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.0 的“唯一约束
+导出”、`std/c` 的接口清单（`10`）。下面仍是实现与规范之间的真实差异；**任何
+一条都可能在 S1 fixpoint 上暴露**，所以写得比较细。
 
 ### 必须记录的语义缺口
 
@@ -554,14 +573,10 @@ depth、def 必须在块入口、模板编号只是示意、while/for 的 null �
   再恢复 cur。
 - **`c_bind_value` 不占槽位**：01 说“名字就是槽位”，但 07 §4 要求每次读取都
   重新读 C 符号，槽位模型表达不了“动态读取”。lower 把这种绑定解析成对
-  `nb_v_<mod>_<name>()` 的调用，不分配槽；导出时也调一次 getter。
+  `nb_v_<mangled>_<binding>()` 的调用，不分配槽；导出时也调一次 getter。
 - **panic 的文件名用合成模块名**：`file_id → <模块名>.mud`（入口文件用
   文件名 stem 并做 C 标识符消毒）。这样产物不含物理路径、跨目录编译也稳定；
   代价是 panic 消息里没有完整相对路径。
-- **FFI 返回角色**：07 §3 说 `int/float/str/handle` 是“返回 NbVal 并断言”，
-  但 §7 的 `sqrt → float` 例子与 02 的 runtime 契约要求 C 返回标量。实现取
-  可实现语义：`value` = C 返回 `NbVal`（runtime 原语用），`int`/`float`/`str`
-  = C 返回标量并转换，`handle`/`handle!` = C 返回 `void*`。
 - **`==` 与比较的类型混合**：01 §6 允许数值提升，02 §3 比较表写“混合即错”。
   实现按 01（数值提升；`==` 对引用类型 panic `use is`）。
 - **路径原语已删除**（02 §3 路径一节）：模块名字符集受限后不需要 normalize；
@@ -569,18 +584,18 @@ depth、def 必须在块入口、模板编号只是示意、while/for 的 null �
 - **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
   438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
   `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
-- **`str` 参数角色展开成两个 C 形参** `(const char*, size_t)`。只收单个
-  `const char*` 的 C 函数（puts/strlen/fopen）不能直接绑定，按 07 §9 写 shim
-  或在语言侧用原语。
-- **`int` 角色是 C `long`**：Windows LLP64 下 `long` 是 32 位，而语言 int 是
-  64 位；FFI int 通道超过 2^31 会截断。这是 02 §1 的既定形状，glue 里保持。
+- **`str` 参数角色展开成两个 C 形参** `(const char*, size_t)`。07 §9 已把“单
+  `const char*` 的函数”列为不支持（puts/strlen/fopen 不能直接绑），这里记的是
+  它的实际边界：绑不了就写 shim 或在语言侧用原语。
+- **规范自身的遗留：`02 §1` 的返回角色表还是旧写法**（`(int)` 返回 `NbVal`
+  并断言、`(status)` 返回 `long`），与 v3.17 重写的 07 §3 矛盾。实现以 07 §3
+  为准；这张表应随 07 一起改。
+- **`c_header "nbrt.h"` 是示例里的写法**：02 §4 / 07 §7 的 `std/core` 绑定示例
+  带这一行，但实现里 runtime 声明块总是由编译器原样嵌入生成的 C（09 §8），
+  所以 `std/core` 模块不写它；写了反而要求 `cc -I runtime`。
 
 ### 实现取舍（规范没写清或只给了示例的）
 
-- **runtime 声明块的来源**：09 §8 要求“原样嵌入、声明只有一处真相”，括注说
-  stage0 里是 `runtime_h.py` 的一个字符串常量。实现把声明文本放在
-  `runtime/nbrt.h`（`cc` 编 `nbrt.c` 时用的也是它），`runtime_h.py` 只负责
-  定位并读取；嵌进生成 C 的仍是同一份文本，满足“原样嵌入”。
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
   （`04 §8`）。
 - **文件表**：`nb_file_names` 的定义由生成的 C 提供，runtime 只 `extern`；
@@ -591,7 +606,13 @@ depth、def 必须在块入口、模板编号只是示意、while/for 的 null �
   `-Wunused-label`；`(void)cur;` / `(void)argv;` 用来消掉未用警告。
 - **`for` 的推进**：`tidx = nb_add(tidx, nb_int(1))`；`continue` 跳到推进前
   的标签，`break` 跳到循环后。
-- **`c_link` 的顺序**：`nbrt` 固定排第一，其余按模块扫描顺序去重追加。
+- **`c_link` 的顺序**：`nbrt` 固定排第一（v3.17 起 `std/core` 不写
+  `c_link "nbrt"`，编译器无条件链接），其余按模块扫描顺序去重追加。
+- **Windows 的 `-lm`**：`std/c/math` 仍写 `c_link "m"`；构建脚本
+  （`build.py` / `tests/run.py`）在 Windows 上丢弃 `-lm`，符号由 CRT 提供
+  （10 §2）。
+- **测试专用绑定**：`zstatus.mud` 等测试模块直接 `c_bind_func` 绑 libc
+  来覆盖角色分支，它们不是 `std/c` 的一部分。
 
 ---
 
@@ -605,9 +626,10 @@ depth、def 必须在块入口、模板编号只是示意、while/for 的 null �
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.15 一致的降级形状（`nb_set_here`、
-带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号），否则
-fixpoint 会以很难定位的方式失败。
+`static/deterministic`）。S1 必须采用与 v3.19 一致的降级形状（`nb_set_here`、
+带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
+的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`），
+否则 fixpoint 会以很难定位的方式失败。
 
 ## 开发约定
 

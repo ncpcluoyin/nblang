@@ -122,7 +122,7 @@ void nb_panic_fmt(const char *fmt, ...);
 void nb_set_here(int64_t file, int64_t line, int64_t col);
 void nb_startup(int argc, char **argv);
 
-long nb_arg_int(NbVal v, const char *who);
+int64_t nb_arg_int(NbVal v, const char *who);
 double nb_arg_float(NbVal v, const char *who);
 const char *nb_arg_str(NbVal v, const char *who, size_t *len);
 NbHandle *nb_arg_handle(NbVal v, const char *who);

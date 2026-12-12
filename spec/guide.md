@@ -315,7 +315,7 @@ vec.push(v, 1)
 c_header "zlib.h";
 c_link "z";
 
-let crc32    = c_bind_func("crc32", [int, str], value);
+let crc32    = c_bind_func("crc32", [int, str], int);   ;; 返回 uLong，角色是 int
 let compress = c_bind_func("compress2", [out_bytes, str, int], bytes);
 let o_rdonly = c_bind_value("O_RDONLY", int);
 export crc32, compress, o_rdonly;
@@ -336,7 +336,11 @@ z.compress(data, 4096, 6)                     ;; 第 2 个实参是"我要多大
 | `out_bytes` | 一个 int 作容量，配合返回角色 `bytes` |
 | `rest` | 剩余实参打包成数组（必须放最后） |
 
-返回角色 `status` 表示"0 成功、非 0 panic"。`c_bind_value` 是**每次读**，不是快照。
+**返回角色描述的是 C 函数实际返回什么**：`int` 是 `int64_t`，`float` 是 `double`，`str` 是 `const char*`，`handle` 是 `void*`。只有 `value` 走 `NbVal` 通道，那只在绑 runtime 自己的函数时才用——绑 libc / libz 一律用标量角色。返回角色 `status` 表示"0 成功、非 0 panic"。
+
+`c_bind_value` 是**每次读**，不是快照。
+
+runtime 符号（`nb_*`）不是 C 库，绑它们**不写 `c_link`**；编译器无条件链接 `nbrt`。
 
 ## 11. 会 panic 的地方（运行期）
 

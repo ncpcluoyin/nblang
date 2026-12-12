@@ -1,4 +1,4 @@
-# 降级规范（AST → C）（冻结 v3.15）
+# 降级规范（AST → C）（冻结 v3.17）
 
 ## 0. 为什么这份文件必须存在
 
@@ -368,12 +368,12 @@ int main(int argc, char **argv) {
 | 换行 | `\n`，不用 `\r\n` |
 | 行宽 | 不折行，多长都一行 |
 | 空行 | 顶层声明之间一个空行；函数体内不空行 |
-| 顶层声明顺序 | 先 `#include`，再**原样嵌入**一份 runtime 声明块，再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
+| 顶层声明顺序 | 先 `#include`，再**原样嵌入** runtime 声明块（来源 `runtime/nbrt.h`，编译器逐字节读取），再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
 | 局部声明 | 函数开口处**一次性**声明本次用到的所有 `t*`、`a*`（标签不需要声明），顺序按编号 |
 | 注释 | 产物里不写注释 |
 | 版本串 | **产物里不出现编译器版本** |
 
-那份 runtime 声明块由编译器**原样嵌入**（stage0 里是 `runtime_h.py` 的一个字符串常量），不手写任何原型。理由：原型的形参类型一旦和 runtime 实际定义漂移，链接期或运行期才会炸，而且两份实现各写一份必然漂移。**声明只有一处真相**。
+那份 runtime 声明块由编译器**原样嵌入**：读 `runtime/nbrt.h`，逐字节拷进产物，不手写任何原型。理由：原型的形参类型一旦和 runtime 实际定义漂移，要等到链接期或运行期才会炸，而两份实现各写一份必然漂移。**声明只有一处真相，就是 `runtime/nbrt.h`。**
 
 生成器必须自己产出上面这个形状，**不要依赖 `clang-format` 之类的后处理**——那会让"产物"依赖外部工具的版本。
 
@@ -424,5 +424,6 @@ S1 开工前逐条过。任何一条不满足，fixpoint 会以"很难看出原�
 | 数据 | `nb_rec_new` `nb_rec_key` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_at` `nb_set_at` `nb_field` `nb_set_field` |
 | 迭代 | `nb_iter_len` `nb_iter_at` |
 | 匹配 | `nb_match_int` `nb_match_float` `nb_match_str` `nb_match_null` |
-| 位置 | `nb_here` `nb_set_here` `nb_panic` |
+| 位置 | `nb_here` `nb_set_here` `nb_panic` `nb_panic_msg` `nb_panic_fmt` |
 | 启动 | `nb_startup` |
+| FFI glue | `nb_arg_int` `nb_arg_float` `nb_arg_str` `nb_arg_handle` `nb_handle_or_null` `nb_handle_require` `nb_scalar_int` `nb_scalar_float` `nb_scalar_str` `nb_bytes_alloc` `nb_str_take` `nb_panic_arity` `nb_panic_status`（见 `07` §8.1） |

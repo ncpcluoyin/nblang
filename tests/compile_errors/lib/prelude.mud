@@ -2,7 +2,7 @@
 ;; std 没有 `std` 聚合层（08 §1：一个模块一个文件），按模块 import；
 ;; 测试用例数量多，这里把常用名字聚合成一个模块，减少用例里的样板。
 ;;
-;; 注意：format 的签名是 format(tpl, [args 数组])（02 §3.3，v3.15）：
+;; 注意：format 的签名是 format(tpl, [args 数组])（02 §3.3）：
 ;; 语言没有变参声明（00 §3），第二个实参是数组。
 let io     = import("std/core/io");
 let string = import("std/core/string");

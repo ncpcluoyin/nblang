@@ -1435,11 +1435,11 @@ NbVal nb_type_of(NbVal v) {
  * 13. FFI glue 辅助（07 §2–§5）
  * -------------------------------------------------------------- */
 
-/* 角色 int：取 long；tag 错 panic "<who>: want int, got X"。
- * 注意 Windows 的 long 是 32 位（header 冻结成 long），超出会截断。 */
-long nb_arg_int(NbVal v, const char *who) {
+/* 角色 int：取 int64_t（07 §4：语言 int ↔ C int64_t，不用 long）；tag 错
+ * panic "<who>: want int, got X"。 */
+int64_t nb_arg_int(NbVal v, const char *who) {
     if (v.tag != NB_TAG_INT) nbx_want_tag(v, "int", who);
-    return (long)v.u.i;
+    return v.u.i;
 }
 
 /* 角色 float：取 double；tag 错 panic。 */
@@ -1506,9 +1506,9 @@ NbVal nb_scalar_float(double v) {
     return nb_float(v);
 }
 
-/* 标量构造器：str；NULL -> null，否则 strlen 拷贝。 */
+/* 标量构造器：str（07 §3）；C 的 NULL 是错误，panic "null str"。 */
 NbVal nb_scalar_str(const char *s) {
-    if (s == NULL) return nb_null();
+    if (s == NULL) nb_panic_msg("null str");
     return nbx_str_copy(s, (int64_t)strlen(s));
 }
 
