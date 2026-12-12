@@ -1,0 +1,2 @@
+err_bytes_without.mud:4:21: error: return role bytes needs an out_bytes parameter
+nblc: 1 error

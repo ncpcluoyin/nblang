@@ -1,0 +1,2 @@
+err_c_bind_nested.mud:3:11: error: c_bind_* is only allowed as the initializer of a top-level let
+nblc: 1 error

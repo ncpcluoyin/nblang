@@ -1,0 +1,3 @@
+let io = import("std/core/io");
+let say = io.say;
+let main = lmb () { say("x") };

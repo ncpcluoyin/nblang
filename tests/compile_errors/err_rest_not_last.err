@@ -1,0 +1,2 @@
+err_rest_not_last.mud:4:21: error: rest must be the last parameter
+nblc: 1 error

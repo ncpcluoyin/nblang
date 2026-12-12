@@ -1,0 +1,237 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "nblang",
+  "scopeName": "source.nblang",
+  "comment": "nblang v3.13 的 TextMate 语法。只做词法高亮：不做跨行语义分析，也不认识 std 的名字。",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#ffi" },
+    { "include": "#declarations" },
+    { "include": "#keywords" },
+    { "include": "#word-operators" },
+    { "include": "#constants" },
+    { "include": "#function-call" },
+    { "include": "#field" },
+    { "include": "#property" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "match": ";;.*$",
+          "name": "comment.line.double-semicolon.nblang"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "begin": "\"",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.nblang" }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.nblang" }
+          },
+          "name": "string.quoted.double.nblang",
+          "patterns": [
+            {
+              "match": "\\\\(?:[\"\\\\nt0]|x[0-9A-Fa-f]{2})",
+              "name": "constant.character.escape.nblang"
+            },
+            {
+              "match": "\\\\.",
+              "name": "invalid.illegal.escape.nblang"
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "match": "\\b\\d+\\.\\d+(?:[eE][+-]?\\d+)?",
+          "name": "constant.numeric.float.nblang"
+        },
+        {
+          "match": "\\b0[xX][0-9A-Fa-f]+\\b",
+          "name": "constant.numeric.hex.nblang"
+        },
+        {
+          "match": "\\b\\d+\\b",
+          "name": "constant.numeric.integer.nblang"
+        }
+      ]
+    },
+    "ffi": {
+      "patterns": [
+        {
+          "match": "\\b(c_header|c_link)\\b",
+          "name": "keyword.other.ffi.nblang"
+        },
+        {
+          "begin": "\\b(c_bind_func)\\s*(?=\\()",
+          "beginCaptures": {
+            "1": { "name": "keyword.other.ffi.nblang" }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "match": "\"(?:[^\"\\\\]|\\\\.)*\"",
+              "name": "string.quoted.double.c-symbol.nblang"
+            },
+            {
+              "match": "\\b(handle)\\s*(!)",
+              "captures": {
+                "1": { "name": "support.type.ffi.nblang" },
+                "2": { "name": "keyword.operator.nblang" }
+              }
+            },
+            {
+              "match": "\\b(int|float|str|value|handle|out_bytes|rest|status|bytes|none)\\b",
+              "name": "support.type.ffi.nblang"
+            }
+          ]
+        },
+        {
+          "begin": "\\b(c_bind_value)\\s*(?=\\()",
+          "beginCaptures": {
+            "1": { "name": "keyword.other.ffi.nblang" }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "match": "\"(?:[^\"\\\\]|\\\\.)*\"",
+              "name": "string.quoted.double.c-symbol.nblang"
+            },
+            {
+              "match": "\\b(handle)\\s*(!)",
+              "captures": {
+                "1": { "name": "support.type.ffi.nblang" },
+                "2": { "name": "keyword.operator.nblang" }
+              }
+            },
+            {
+              "match": "\\b(int|float|str|value|handle|status|bytes|none)\\b",
+              "name": "support.type.ffi.nblang"
+            }
+          ]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(let)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.nblang" },
+            "2": { "name": "variable.other.constant.nblang" }
+          }
+        },
+        {
+          "match": "\\b(var)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.nblang" },
+            "2": { "name": "variable.other.readwrite.nblang" }
+          }
+        },
+        {
+          "match": "\\b(let|var)\\b",
+          "name": "storage.type.nblang"
+        },
+        {
+          "match": "\\b(lmb)\\b",
+          "name": "keyword.declaration.function.nblang"
+        },
+        {
+          "match": "\\b(record|import|export)\\b",
+          "name": "keyword.declaration.nblang"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "match": "\\b(if|else|while|for|in|match|break|continue|return)\\b",
+          "name": "keyword.control.nblang"
+        }
+      ]
+    },
+    "word-operators": {
+      "patterns": [
+        {
+          "match": "\\b(not\\s+in|is\\s+not)\\b",
+          "name": "keyword.operator.word.nblang"
+        },
+        {
+          "match": "\\b(and|or|not|is)\\b",
+          "name": "keyword.operator.word.nblang"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "match": "\\bnull\\b",
+          "name": "constant.language.null.nblang"
+        },
+        {
+          "match": "\\b_\\b",
+          "name": "constant.other.wildcard.nblang"
+        }
+      ]
+    },
+    "function-call": {
+      "patterns": [
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.nblang" }
+          }
+        }
+      ]
+    },
+    "field": {
+      "patterns": [
+        {
+          "match": "(\\.)\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "punctuation.accessor.nblang" },
+            "2": { "name": "variable.other.property.nblang" }
+          }
+        }
+      ]
+    },
+    "property": {
+      "patterns": [
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*:)",
+          "captures": {
+            "1": { "name": "variable.other.property.nblang" }
+          }
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "match": "->|<<|>>|<=|>=|==|!=|[+\\-*/%&|^~<>=!]",
+          "name": "keyword.operator.nblang"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "match": "[()\\[\\]{},;.:]",
+          "name": "punctuation.nblang"
+        }
+      ]
+    }
+  }
+}

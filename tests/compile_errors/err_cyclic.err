@@ -1,0 +1,2 @@
+cycle_b.mud:2:16: error: cyclic import: cycle_a -> cycle_b -> cycle_a
+nblc: 1 error

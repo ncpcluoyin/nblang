@@ -1,0 +1,2 @@
+err_export_twice.mud:7:1: error: module has more than one export statement
+nblc: 1 error

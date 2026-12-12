@@ -1,0 +1,2 @@
+err_main_params.mud:2:12: error: main must be a 0-parameter function
+nblc: 1 error

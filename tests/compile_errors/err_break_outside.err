@@ -1,0 +1,2 @@
+err_break_outside.mud:3:3: error: break outside loop
+nblc: 1 error

@@ -1,0 +1,406 @@
+# -*- coding: utf-8 -*-
+"""run.py - nblang stage0 的回归测试运行器（spec v3.13）。
+
+用法：
+
+    python tests/run.py                # 跑全部
+    python tests/run.py -k arith       # 只跑名字含 arith 的
+    python tests/run.py --update       # 用当前结果重写期望文件
+
+用例约定
+--------
+
+``tests/cases/NAME.mud`` —— 能编译运行的程序：
+
+    NAME.in       喂给 stdin 的字节（可选）
+    NAME.args     程序参数（shell 规则切分，可选）
+    NAME.out      期望 stdout（缺省为空）
+    NAME.err      期望 stderr（panic 用例）
+    NAME.status   期望退出码（缺省 0）
+
+``tests/compile_errors/NAME.mud`` —— 必须编译失败：只跑 nblc，比对 .err，期望退 1。
+
+``tests/cli/NAME.mud`` —— -tokens / -ast 快照。
+
+``tests/ir/NAME.mud`` —— -ir 快照（NAME.ir）。
+
+所有 nblc 调用都带 ``-I 仓库根目录``（std/ 在根目录下，模块名 std/core/io
+解析成 std/core/io.mud）。每个用例的 C 与运行时 nbrt.o 一起链接。
+"""
+
+import argparse
+import glob
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STAGE0 = os.path.join(ROOT, "stage0")
+NBLC = os.path.join(STAGE0, "nblc.py")
+STD_DIR = ROOT
+CASES = os.path.join(ROOT, "tests", "cases")
+COMPILE_ERRORS = os.path.join(ROOT, "tests", "compile_errors")
+CLI_CASES = os.path.join(ROOT, "tests", "cli")
+IR_CASES = os.path.join(ROOT, "tests", "ir")
+BUILD = os.path.join(ROOT, "build", "tests")
+
+CC = os.environ.get("CC", "gcc")
+CFLAGS = ["-std=c11", "-O2", "-Wall", "-Wextra"]
+
+NBRT_SRC = os.path.join(ROOT, "runtime", "nbrt.c")
+NBRT_H = os.path.join(ROOT, "runtime", "nbrt.h")
+NBRT_O = os.path.join(BUILD, "nbrt.o")
+
+
+class Results:
+    def __init__(self):
+        self.passed = 0
+        self.skipped = []
+        self.failed = []
+
+    def pass_case(self, name):
+        self.passed += 1
+        print("PASS %s" % name)
+
+    def skip_case(self, name, reason):
+        self.skipped.append((name, reason))
+        print("SKIP %s: %s" % (name, reason))
+
+    def fail_case(self, name, reason):
+        self.failed.append((name, reason))
+        print("FAIL %s: %s" % (name, reason))
+
+
+def run_command(args, stdin=b"", cwd=ROOT):
+    proc = subprocess.run(args, cwd=cwd, input=stdin,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def read_bytes(path, default=b""):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def write_bytes(path, data):
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def first_difference(expected, actual):
+    if expected == actual:
+        return None
+    limit = min(len(expected), len(actual))
+    for i in range(limit):
+        if expected[i] != actual[i]:
+            return ("first difference at byte %d: expected %r, got %r"
+                    % (i, expected[i:i + 20], actual[i:i + 20]))
+    if len(expected) < len(actual):
+        return ("extra output: %r" % (actual[len(expected):len(expected) + 40],))
+    return ("missing output: %r" % (expected[len(actual):len(actual) + 40],))
+
+
+def check_bytes(results, name, label, expected, actual, path=None,
+                update=False):
+    if update and path is not None:
+        write_bytes(path, actual)
+        return True
+    diff = first_difference(expected, actual)
+    if diff is None:
+        return True
+    results.fail_case(name, "%s mismatch: %s" % (label, diff))
+    return False
+
+
+def build_runtime(results):
+    """把 runtime/nbrt.c 编成 nbrt.o（运行时库）。"""
+    os.makedirs(BUILD, exist_ok=True)
+    rc, out, err = run_command([CC] + CFLAGS + ["-c", NBRT_SRC,
+                                                "-o", NBRT_O])
+    if rc != 0:
+        results.fail_case("build/runtime",
+                          "cc failed (%d): %s"
+                          % (rc, err.decode("utf-8", "replace").strip()))
+        return False
+    return True
+
+
+def nblc_cmd(source, extra):
+    return [sys.executable, NBLC, source, "-I", STD_DIR] + extra
+
+
+def compile_to_executable(source, name):
+    c_path = os.path.join(BUILD, name + ".c")
+    exe_path = os.path.join(BUILD, name)
+    if os.name == "nt":
+        exe_path += ".exe"
+    rc, out, err = run_command(nblc_cmd(source, ["-o", c_path]))
+    if rc != 0:
+        return None, "nblc failed (%d): %s" % (
+            rc, err.decode("utf-8", "replace").strip())
+    link_flags = []
+    try:
+        with open(c_path + ".libs", "r", encoding="utf-8") as f:
+            link_flags = [line.strip() for line in f if line.strip()]
+    except OSError:
+        pass
+    link_flags = [flag for flag in link_flags if flag != "-lnbrt"]
+    rc, out, err = run_command([CC] + CFLAGS + [c_path, NBRT_O]
+                               + link_flags + ["-o", exe_path])
+    if rc != 0:
+        return None, "cc failed (%d): %s" % (
+            rc, err.decode("utf-8", "replace").strip())
+    return exe_path, None
+
+
+def run_runtime_cases(results, pattern, update):
+    for source in sorted(glob.glob(os.path.join(CASES, "*.mud"))):
+        name = os.path.splitext(os.path.basename(source))[0]
+        if pattern and pattern not in name:
+            continue
+        base = os.path.join(CASES, name)
+        exe, error = compile_to_executable(source, name)
+        if error:
+            lowered = error.lower()
+            if name.startswith("zlib") and ("zlib" in lowered
+                                            or "-lz" in lowered):
+                results.skip_case(name, "zlib not available")
+                continue
+            results.fail_case(name, error)
+            continue
+
+        args = []
+        if os.path.isfile(base + ".args"):
+            with open(base + ".args", "r", encoding="utf-8") as f:
+                args = shlex.split(f.read())
+        stdin = read_bytes(base + ".in")
+
+        rc, out, err = run_command([exe] + args, stdin=stdin)
+
+        expected_status = 0
+        if os.path.isfile(base + ".status"):
+            with open(base + ".status", "r", encoding="utf-8") as f:
+                expected_status = int(f.read().strip())
+        expected_out = read_bytes(base + ".out")
+        expected_err = read_bytes(base + ".err")
+
+        ok = True
+        if update:
+            write_bytes(base + ".out", out)
+            if err:
+                write_bytes(base + ".err", err)
+            elif os.path.isfile(base + ".err"):
+                os.remove(base + ".err")
+            if rc != 0:
+                write_bytes(base + ".status", ("%d\n" % rc).encode())
+            elif os.path.isfile(base + ".status"):
+                os.remove(base + ".status")
+        else:
+            if rc != expected_status:
+                results.fail_case(name, "exit status %d, expected %d "
+                                        "(stderr: %r)"
+                                  % (rc, expected_status, err))
+                ok = False
+            ok = check_bytes(results, name, "stdout", expected_out, out,
+                             base + ".out", update) and ok
+            if expected_err or err:
+                ok = check_bytes(results, name, "stderr", expected_err, err,
+                                 base + ".err", update) and ok
+        if ok:
+            results.pass_case(name)
+
+
+def run_compile_error_cases(results, pattern, update):
+    for source in sorted(glob.glob(os.path.join(COMPILE_ERRORS, "*.mud"))):
+        name = os.path.splitext(os.path.basename(source))[0]
+        if pattern and pattern not in name:
+            continue
+        base = os.path.join(COMPILE_ERRORS, name)
+        rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
+        rc, out, err = run_command(nblc_cmd(rel, []))
+        if update:
+            write_bytes(base + ".err", err)
+            results.pass_case(name)
+            continue
+        expected_err = read_bytes(base + ".err")
+        ok = True
+        if rc != 1:
+            results.fail_case(name, "exit status %d, expected 1 (stderr: %r)"
+                              % (rc, err))
+            ok = False
+        ok = check_bytes(results, name, "stderr", expected_err, err,
+                         base + ".err", update) and ok
+        if ok:
+            results.pass_case(name)
+
+
+def run_cli_cases(results, pattern, update):
+    for source in sorted(glob.glob(os.path.join(CLI_CASES, "*.mud"))):
+        name = os.path.splitext(os.path.basename(source))[0]
+        if pattern and pattern not in name:
+            continue
+        base = os.path.join(CLI_CASES, name)
+        rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
+        for flag, suffix in (("-tokens", ".tokens"), ("-ast", ".ast")):
+            expected_path = base + suffix
+            rc, out, err = run_command(nblc_cmd(rel, [flag]))
+            if update:
+                write_bytes(expected_path, out)
+                results.pass_case("%s%s" % (name, suffix))
+                continue
+            if rc != 0:
+                results.fail_case(name + suffix,
+                                  "%s failed (%d): %r" % (flag, rc, err))
+                continue
+            expected = read_bytes(expected_path)
+            if check_bytes(results, name + suffix, flag, expected, out,
+                           expected_path, update):
+                results.pass_case(name + suffix)
+
+
+def run_ir_cases(results, pattern, update):
+    for source in sorted(glob.glob(os.path.join(IR_CASES, "*.mud"))):
+        name = os.path.splitext(os.path.basename(source))[0]
+        if pattern and pattern not in name:
+            continue
+        base = os.path.join(IR_CASES, name)
+        rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
+        rc, out, err = run_command(nblc_cmd(rel, ["-ir"]))
+        expected_path = base + ".ir"
+        if update:
+            write_bytes(expected_path, out)
+            results.pass_case(name + ".ir")
+            continue
+        if rc != 0:
+            results.fail_case(name + ".ir", "-ir failed (%d): %r" % (rc, err))
+            continue
+        expected = read_bytes(expected_path)
+        if check_bytes(results, name + ".ir", "-ir", expected, out,
+                       expected_path, update):
+            results.pass_case(name + ".ir")
+
+
+def read_text(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def check_contract(results):
+    """静态检查：runtime 声明/实现/标准库绑定三者一致。
+
+    runtime 是仓库里的真 C 文件：runtime/nbrt.h（声明，会原样嵌进生成的
+    C）与 runtime/nbrt.c（实现，编成 nbrt.o）。这里直接读文件，不经
+    stage0 的 Python 包装，避免"两份真相"。
+    """
+    header = read_text(NBRT_H)
+    impl = read_text(NBRT_SRC)
+
+    # nbrt.h 会被原样嵌进生成的 C，09 §8 要求产物里没有注释。
+    if "/*" in header or "//" in header:
+        results.fail_case("static/runtime_contract",
+                          "runtime/nbrt.h must not contain comments "
+                          "(it is embedded verbatim into generated C)")
+        return
+
+    declared = set(re.findall(r"\b(nb_[a-z_0-9]+)\s*\(", header))
+    implemented = set(re.findall(r"\b(nb_[a-z_0-9]+)\s*\(", impl))
+    missing = sorted(declared - implemented)
+    if missing:
+        results.fail_case("static/runtime_contract",
+                          "declared but not implemented: %s"
+                          % ", ".join(missing))
+        return
+
+    missing = []
+    for source in glob.glob(os.path.join(ROOT, "std", "**", "*.mud"),
+                            recursive=True):
+        text = read_text(source)
+        for symbol in re.findall(r'c_bind_(?:func|value)\("([^"]+)"', text):
+            if symbol.startswith("nb_") and symbol not in declared:
+                missing.append("%s (%s)" % (symbol,
+                                            os.path.relpath(source, ROOT)))
+    if missing:
+        results.fail_case("static/runtime_contract",
+                          "not declared in runtime/nbrt.h: %s"
+                          % ", ".join(missing))
+        return
+    results.pass_case("static/runtime_contract")
+
+
+def check_determinism(results):
+    """09 §10：同一份源码两次产出的 C 逐字节相同，且没有版本/时间/绝对路径。"""
+    source = os.path.join(ROOT, "tests", "cli", "imports.mud")
+    if not os.path.isfile(source):
+        results.fail_case("static/deterministic", "sample source missing")
+        return
+    first = os.path.join(BUILD, "det1.c")
+    second = os.path.join(BUILD, "det2.c")
+    os.makedirs(BUILD, exist_ok=True)
+    rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
+    for output in (first, second):
+        rc, out, err = run_command(nblc_cmd(rel, ["-o", output]))
+        if rc != 0:
+            results.fail_case("static/deterministic",
+                              "nblc failed: %r" % err)
+            return
+    data1 = read_bytes(first)
+    data2 = read_bytes(second)
+    if data1 != data2:
+        results.fail_case("static/deterministic",
+                          "two compilations differ")
+        return
+    text = data1.decode("utf-8", "replace")
+    for bad in (ROOT, "0.3.0", "nblc", "/*", "\r\n"):
+        if bad and bad in text:
+            results.fail_case("static/deterministic",
+                              "generated C contains %r" % bad)
+            return
+    # 09 §10 第 8 条：产物加 -Wall 编译无 warning。
+    rc, out, err = run_command([CC] + CFLAGS + ["-Werror", "-c", first,
+                                                "-o",
+                                                os.path.join(BUILD, "det.o")])
+    if rc != 0:
+        results.fail_case("static/deterministic",
+                          "generated C not -Wall clean: %r"
+                          % err.decode("utf-8", "replace")[:500])
+        return
+    results.pass_case("static/deterministic")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="tests/run.py")
+    ap.add_argument("-k", "--filter", metavar="SUBSTR")
+    ap.add_argument("--update", action="store_true")
+    opts = ap.parse_args(argv)
+    os.makedirs(BUILD, exist_ok=True)
+
+    results = Results()
+    check_contract(results)
+    if build_runtime(results):
+        check_determinism(results)
+        run_runtime_cases(results, opts.filter, opts.update)
+        run_compile_error_cases(results, opts.filter, opts.update)
+        run_cli_cases(results, opts.filter, opts.update)
+        run_ir_cases(results, opts.filter, opts.update)
+
+    print()
+    if results.failed:
+        print("%d passed, %d skipped, %d failed"
+              % (results.passed, len(results.skipped), len(results.failed)))
+        for name, reason in results.failed:
+            print("  FAIL %s: %s" % (name, reason))
+        for name, reason in results.skipped:
+            print("  SKIP %s: %s" % (name, reason))
+        return 1
+    print("%d passed, %d skipped, 0 failed"
+          % (results.passed, len(results.skipped)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

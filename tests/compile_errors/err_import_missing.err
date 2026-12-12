@@ -1,0 +1,2 @@
+err_import_missing.mud:2:16: error: module not found: no_such_module
+nblc: 1 error

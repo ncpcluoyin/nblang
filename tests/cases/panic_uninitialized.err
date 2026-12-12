@@ -1,0 +1,1 @@
+panic: panic_uninitialized.mud:6:3: uninitialized: x

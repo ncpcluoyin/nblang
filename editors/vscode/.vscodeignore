@@ -1,0 +1,7 @@
+# 打包 .vsix 时排除开发用文件
+.vscode/**
+tests/**
+samples/**
+README.md
+.vscodeignore
+**/*.vsix

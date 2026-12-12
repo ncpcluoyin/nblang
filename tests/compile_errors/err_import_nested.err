@@ -1,0 +1,2 @@
+err_import_nested.mud:3:13: error: import is only allowed in a top-level 'let x = import("m")'
+nblc: 1 error

@@ -1,0 +1,1 @@
+panic: panic_type.mud:6:3: add: want int or float, got str

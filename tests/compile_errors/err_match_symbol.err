@@ -1,0 +1,2 @@
+err_match_symbol.mud:4:5: error: match patterns are literals, null or '_'; a name cannot introduce a binding
+nblc: 1 error

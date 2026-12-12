@@ -1,0 +1,1 @@
+panic: panic_ffi_arg.mud:7:3: sqrt: want float, got int

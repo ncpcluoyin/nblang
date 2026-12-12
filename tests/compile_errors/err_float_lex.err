@@ -1,0 +1,2 @@
+err_float_lex.mud:2:10: error: float literal needs a digit after '.'
+nblc: 1 error

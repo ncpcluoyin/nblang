@@ -1,0 +1,41 @@
+{
+  "name": "nblang",
+  "displayName": "nblang",
+  "description": "nblang (.mud) 语法高亮：关键字、运算符、字符串、数字、FFI 角色与记录字段。",
+  "version": "0.1.0",
+  "publisher": "nblang",
+  "private": true,
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "nblang",
+    "mud",
+    "syntax highlighting"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "nblang",
+        "aliases": [
+          "nblang",
+          "mud"
+        ],
+        "extensions": [
+          ".mud"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "nblang",
+        "scopeName": "source.nblang",
+        "path": "./syntaxes/nblang.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+panic: panic_float_mod.mud:6:3: mod: want int, got float

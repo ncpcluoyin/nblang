@@ -1,0 +1,2 @@
+err_missing_semicolon.mud:4:3: error: expected ';' after binding, got 'y'
+nblc: 1 error

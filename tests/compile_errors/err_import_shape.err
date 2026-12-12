@@ -1,0 +1,2 @@
+err_import_shape.mud:2:11: error: import must be the whole initializer of a top-level let
+nblc: 1 error

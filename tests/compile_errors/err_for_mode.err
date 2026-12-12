@@ -1,0 +1,2 @@
+err_for_mode.mud:3:7: error: for needs 'let' or 'var' before the loop variable
+nblc: 1 error

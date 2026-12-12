@@ -1,0 +1,172 @@
+# -*- coding: utf-8 -*-
+"""build.py - 把 .mud 编译成可执行文件的一站式脚本。
+
+分工（spec/04-interfaces.md §3、05-bootstrap.md §4）：
+
+    nblc      只把 .mud 变成 C 源码，绝不调用外部程序；
+    build.py   负责两件事：
+               1. 把 runtime/nbrt.c 编成 build/nbrt.o（运行时库）；
+               2. 调 cc 把生成的 C 与 nbrt.o 链接成可执行文件。
+
+nblc 与 runtime 是两个编译单元：nblc 在编译期只读 runtime/nbrt.h（公共
+声明，原样嵌进生成的 C，09 §8）；runtime/nbrt.c 由本脚本单独编。
+
+用法示例：
+
+    python build.py examples/hello.mud              # 生成 build/hello(.exe)
+    python build.py examples/fib.mud -o build/fib   # 指定产物路径
+    python build.py examples/wc.mud --run -- README.md
+    python build.py examples/hello.mud --keep-c     # 保留生成的 C 源码
+
+退出码：0 成功；1 nblc 或 cc 失败；其余为 --run 时被运行程序的退出码。
+"""
+
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+
+# 仓库根目录（本文件所在目录）与 stage0 的位置。
+ROOT = os.path.dirname(os.path.abspath(__file__))
+STAGE0 = os.path.join(ROOT, "stage0")
+NBLC = os.path.join(STAGE0, "nblc.py")
+BUILD_DIR = os.path.join(ROOT, "build")
+STD_DIR = ROOT                      # std/ 在仓库根目录下
+NBRT_SRC = os.path.join(ROOT, "runtime", "nbrt.c")
+NBRT_O = os.path.join(BUILD_DIR, "nbrt.o")
+
+
+def build_arg_parser():
+    """定义 build.py 的命令行。"""
+    ap = argparse.ArgumentParser(
+        prog="build.py",
+        description="Compile a .mud file: nblc -> C, then cc -> executable. "
+                    "nblc itself never calls cc; this script does.")
+    ap.add_argument("source", metavar="file.mud",
+                    help="the nblang source file to compile")
+    ap.add_argument("-o", "--output", metavar="PATH",
+                    help="write the executable to PATH "
+                         "(default: build/<source stem>)")
+    ap.add_argument("--cc", default=os.environ.get("CC", "gcc"),
+                    help="C compiler to use (default: $CC or gcc)")
+    ap.add_argument("--cflags", default="-std=c11 -O2",
+                    help="extra flags for cc (default: -std=c11 -O2)")
+    ap.add_argument("--keep-c", action="store_true",
+                    help="keep the generated C file next to the executable")
+    ap.add_argument("-V", "--verbose", action="store_true",
+                    help="pass -V to nblc: print scan/parse/lower/emit "
+                         "debug messages to stderr")
+    ap.add_argument("--emit-only", action="store_true",
+                    help="only generate C source, do not compile")
+    ap.add_argument("--run", action="store_true",
+                    help="run the executable after building it; arguments "
+                         "after the options are passed to the program")
+    return ap
+
+
+def default_output(source):
+    """默认产物路径：build/<源文件名去扩展名>，Windows 上加 .exe。"""
+    stem = os.path.splitext(os.path.basename(source))[0]
+    path = os.path.join(BUILD_DIR, stem)
+    if os.name == "nt":
+        path += ".exe"
+    return path
+
+
+def run_command(cmd):
+    """运行一个子进程并把它的输出原样透传到当前终端。"""
+    try:
+        return subprocess.call(cmd)
+    except FileNotFoundError:
+        sys.stderr.write("build.py: cannot find %r\n" % (cmd[0],))
+        return 1
+
+
+def build_runtime(cc, cflags):
+    """把 runtime/nbrt.c 编成 build/nbrt.o；返回 0 或失败码。"""
+    os.makedirs(BUILD_DIR, exist_ok=True)
+    return run_command([cc] + shlex.split(cflags)
+                       + ["-c", NBRT_SRC, "-o", NBRT_O])
+
+
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    # parse_known_args：--run 之后多出来的位置参数留给被运行的程序用。
+    opts, program_args = build_arg_parser().parse_known_args(argv)
+    program_args = [arg for arg in program_args if arg != "--"]
+    if program_args and not opts.run:
+        sys.stderr.write("build.py: unexpected arguments: %s "
+                         "(they are only used with --run)\n"
+                         % " ".join(program_args))
+        return 1
+
+    source = opts.source
+    if not os.path.isfile(source):
+        sys.stderr.write("build.py: no such file: %s\n" % source)
+        return 1
+    if not source.endswith(".mud"):
+        sys.stderr.write("build.py: %s: unknown file suffix "
+                         "(expected .mud)\n" % source)
+        return 1
+
+    output = opts.output or default_output(source)
+    c_path = os.path.splitext(output)[0] + ".c"
+
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(c_path)), exist_ok=True)
+    except OSError as exc:
+        sys.stderr.write("build.py: cannot create output directory: %s\n"
+                         % (exc.strerror or exc))
+        return 1
+
+    # 1. nblc：.mud -> .c（只产文本，不碰 cc）。-I 仓库根目录 => 找到 std/。
+    nblc_cmd = [sys.executable, NBLC, source, "-I", STD_DIR, "-o", c_path]
+    if opts.verbose:
+        nblc_cmd.append("-V")
+    rc = run_command(nblc_cmd)
+    if rc != 0:
+        return rc if rc else 1
+
+    if opts.emit_only:
+        sys.stderr.write("build.py: wrote %s\n" % c_path)
+        return 0
+
+    # 2. 运行时库（nbrt）：每次构建都重编，保证与 runtime/nbrt.c 同步。
+    rc = build_runtime(opts.cc, opts.cflags)
+    if rc != 0:
+        return 1
+
+    # 3. 外部 c_link 库：nblc 写在 <输出>.libs 里；nbrt 由本脚本直接链接。
+    link_flags = []
+    libs_path = c_path + ".libs"
+    try:
+        with open(libs_path, "r", encoding="utf-8") as f:
+            link_flags = [line.strip() for line in f if line.strip()]
+    except OSError:
+        pass
+    link_flags = [flag for flag in link_flags if flag != "-lnbrt"]
+
+    cc_cmd = ([opts.cc] + shlex.split(opts.cflags)
+              + [c_path, NBRT_O] + link_flags + ["-o", output])
+    rc = run_command(cc_cmd)
+    if rc != 0:
+        return 1
+
+    if not opts.keep_c:
+        for path in (c_path, libs_path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    sys.stderr.write("build.py: wrote %s\n" % output)
+
+    if opts.run:
+        return run_command([output] + program_args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

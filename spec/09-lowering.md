@@ -1,0 +1,402 @@
+# 降级规范（AST → C）（冻结 v3.13）
+
+## 0. 为什么这份文件必须存在
+
+`06-roadmap.md` 的 fixpoint 判据是：**stage0 与 S1 对同一份源码产出的 C 文本逐字节相同**。这不是"行为一致"，是字面相同。
+
+所以降级的每一步都必须**唯一**：临时变量怎么编号、作用域指针怎么存、标签怎么起、C 里的空行放哪，全部写死。本文档就是这份唯一解。
+
+两条硬规则：
+
+1. **产物里不许出现编译器版本、时间戳、绝对路径、随机数。** 任何"每次编译都可能不同"的东西都会让 fixpoint 永远不成立。
+2. **处理顺序由依赖图决定**，不由文件名排序、不由哈希表遍历顺序决定。
+
+## 1. 值的 C 表示
+
+```c
+typedef struct { int64_t tag; union { int64_t i; double f; void *p; } u; } NbVal;
+```
+
+16 字节。tag 见 `01-semantics.md` §2（0 int / 1 str / 2 arr / 3 rec / 4 function / 5 null / 6 handle / 7 float）。
+
+堆对象（都在 arena 上）：
+
+```c
+typedef struct { char *bytes; int64_t len; } NbStr;
+typedef struct { int64_t len; NbVal *items; } NbArr;
+typedef struct { char *key; int64_t klen; NbVal v; } NbField;
+typedef struct { int64_t n; NbField *f; } NbRec;          /* 字段按构造顺序 */
+typedef struct { void *code; NScope *env; int64_t arity; } NbClosure;
+```
+
+`null` 用 tag 单独表示，不用 NULL 指针。
+
+**槽位未初始化**用 tag `-1`，`u.p` 指向名字字节（不是 NUL 结尾，长度由编译器生成的常量决定）：
+
+```c
+/* tag == -1 时 u.p 指向 NbStr */
+```
+
+## 2. 帧与作用域
+
+```c
+typedef struct NScope {
+    struct NScope *parent;
+    int64_t        n;
+    NbVal         *slots;
+    uint8_t       *frozen;      /* 1 = 只读 */
+} NScope;
+```
+
+- **每个块 `{ }` 分配一个 NScope**，包括函数体本身。`parent` 指向上层块。
+- 槽位号由编译器按块内 `let` / `var` 的出现顺序分配：`0, 1, 2, …`。
+- **闭包捕获的是 `cur` 指针本身**，所以被捕获的块必须活得比函数调用长——arena 上分配，不释放。
+- 因为 `parent` 链把"局部块"和"捕获来的块"串成同一条链，**取槽位只需要一条规则**：从 `cur` 沿 `parent` 走 `depth` 步，取第 `idx` 个槽。
+
+这就是 `01-semantics.md` §3.1 允许的那个优化，而且它彻底消掉了运行期的名字查找：**运行期没有名字，只有 `(depth, idx)`。**
+
+### 2.1 名字解析在编译期
+
+对一个 `Sym`，编译器沿作用域链找到最近的同名槽位，记下 `(depth, idx)`。**找不到就是编译错误 `unbound: x`**（不是 panic）。
+
+这条改变了 `01` 早先的表述（原来说 `unbound` 是运行期 panic），理由：
+
+- 运行期查名字要维护"名字 → 槽"的表，那是编译器里那张被设计掉的表搬了个位置。
+- 查名字时的深度遍历是纯开销，编译期算好是零开销。
+- 拼错名字在编译期报错，比跑到一半才崩好。
+
+**代价**：一个块里的绑定必须在**处理该块的语句之前**全部收集。于是同一块内引用后面才声明的名字，不再是 `unbound`，而是 `uninitialized: x`（槽位已存在但还没赋值）。这条差异写进 `01` §3.4。
+
+## 3. 生成的 C 的形状
+
+每个 nblang 函数 → 一个 C 函数：
+
+```c
+static NbVal fn_<k>(NScope *env, NbVal *argv, int64_t argc);
+```
+
+- `<k>` 是按**降级顺序**分配的函数编号，从 0 起，一个模块内递增，再按模块初始化顺序跨模块递增。
+- 不用 `...` 变参，不用按 arity 生成多个原型：`argv` 是指向实参数组的指针。统一形状才能保证两份实现写出一模一样的签名。
+- 函数体第一件事是建自己的块：
+
+```c
+static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
+    NbVal t0, t1, t2;
+    NScope *cur = nb_scope_new(env, 2);
+    NScope *save0 = cur;
+    nb_arity(argc, 2);
+    nb_slot_def(cur, 0, "a", 1);      /* 参数也要建槽 */
+    nb_slot_set(cur, 0, argv[0]);
+    ...
+    return t2;
+}
+```
+
+- 每个模块的顶层语句 → `static NbVal init_<模块>(void)`，模块记录存在全局 `NbVal nb_mod_<mangled>;`
+- `<mangled>` = 模块名把 `/` 换成 `__`；模块名只含 `[A-Za-z0-9_/]`（`08` §1），所以变换是单射的。
+
+## 4. 临时变量与标签
+
+| 对象 | 命名 | 分配规则 |
+|---|---|---|
+| 临时值 | `t0, t1, …` | **后序遍历**表达式树，每个非原子节点分配下一个号 |
+| 标签 | `L0, L1, …` | 每需要一个就取下一个号 |
+| 块作用域指针 | `cur` | 只有一个，进出块时改它 |
+| 实参数组 | `a0, a1, …` | 每次调用一个新号 |
+
+**原子节点不分配临时变量**，内联使用：`Int` `Float` `Str` `Null` 字面量、`Sym`（直接 `nb_slot_get(cur, d, i)`）。
+
+计数器**在一个 C 函数内全局递增，不回收**。这样"第几个临时变量"只取决于源码，不取决于寄存器压力之类的实现细节。
+
+## 5. 各构造的降级
+
+`nb_*` 里凡是对应 runtime 原文的，见 `02` §3。凡是本文新引入的 `nb_scope_*` / `nb_slot_*` / `nb_call` / `nb_match_*` / `nb_iter_*`，都是**编译器与 runtime 的私有契约**，不通过 `c_bind_func` 暴露给 nblang，见 §11。
+
+### 5.1 字面量与符号
+
+```c
+t0 = nb_int(42);            /* 整数 */
+t0 = nb_float(1.5);         /* float，用 %.17g 字面量 */
+t0 = nb_str("abc", 3);      /* 字节 + 长度，不靠 strlen */
+t0 = nb_null();
+/* Sym：不产生语句，直接用 */
+```
+
+### 5.2 块
+
+```c
+NScope *save1 = cur;
+cur = nb_scope_new(save1, <本块槽位数>);
+/* 逐条语句 */
+t0 = <最后一条不带分号的表达式的临时变量>;
+cur = save1;
+```
+
+最后一条语句带 `;` 或块为空时：`t0 = nb_null();`。
+
+**注意**：块的最后一个表达式若是原子（比如 `y`），仍需写 `t0 = nb_slot_get(cur, 0, 0);`，因为块要返回一个临时变量。
+
+### 5.3 绑定与赋值
+
+```c
+/* let x = e; —— 槽位先建，再求值，再写入 */
+nb_slot_def(cur, <idx>, "x", 1);      /* frozen = 1；var 时传 0 */
+<e 的降级，结果在 tN>
+nb_slot_set(cur, <idx>, tN);
+```
+
+赋值：
+
+```c
+<e 的降级>
+nb_slot_set(cur, <idx>, tN);          /* frozen 时 panic: immutable: x */
+```
+
+`nb_slot_set` 面对未初始化槽位时**不做只读检查**（首次写入是合法的），这与"`let` 槽位先建立后赋值"配套。判据是：槽位 tag 为 `-1` 时视为"尚未初始化"，跳过 frozen 检查。
+
+### 5.4 一元与二元
+
+```c
+t2 = nb_add(t0, t1);
+t2 = nb_negate(t0);
+t2 = nb_not(t0);
+```
+
+实参顺序：**左先右后**，各自先降级完再生成这行。
+
+### 5.5 短路
+
+```c
+/* a and b */
+t2 = <a>;
+if (!nb_truth(t2)) goto L0;
+t3 = <b>;
+t2 = nb_truth(t3) ? nb_int(1) : nb_int(0);
+L0:;
+```
+
+`or` 对称（条件取反）。`nb_truth` 在非 int 时 panic `condition must be int`。
+
+### 5.6 if
+
+```c
+/* if c { a } else { b } */
+t3 = <c>;
+if (nb_truth(t3)) goto L0;
+t2 = <b>;
+goto L1;
+L0:;
+t2 = <a>;
+L1:;
+```
+
+无 `else` 时，`b` 的位置直接 `t2 = nb_null();`。
+
+### 5.7 while
+
+```c
+L0:;
+t1 = <cond>;
+if (!nb_truth(t1)) goto L1;
+<body>
+goto L0;
+L1:;
+t0 = nb_null();          /* while 的值恒为 null */
+```
+
+### 5.8 for
+
+```c
+t1 = <iter 表达式>;
+t2 = nb_iter_len(t1);
+t3 = nb_int(0);
+L0:;
+if (t3.u.i >= t2.u.i) goto L1;
+t4 = nb_iter_at(t1, t3);
+NScope *save5 = cur;
+cur = nb_scope_new(save5, 1);
+nb_slot_def(cur, 0, "v", 1);       /* var 时 frozen = 0 */
+nb_slot_set(cur, 0, t4);
+<body>
+cur = save5;
+t3 = nb_add(t3, nb_int(1));
+goto L0;
+L1:;
+t0 = nb_null();
+```
+
+`break` → `goto L2;`（`L2` 是紧跟循环后的标签，**在 `L1:;` 之后**，这样 `break` 不会执行到"返回 null"那句——所以 `L1:; t0 = nb_null(); L2:;` 的顺序必须是先 null 后 break 标签）。
+
+`continue` → `goto L5;`，`L5` 是"推进迭代变量"那一步的标签。
+
+### 5.9 match
+
+降级成 if 链，用 `nb_match_*` 判定，**不调 `==`**：
+
+```c
+t2 = <subject>;
+if (nb_match_int(t2, 0)) { t0 = "零"; goto L9; }
+if (nb_match_str(t2, "done", 4) && nb_truth(<guard>)) { t0 = "结束"; goto L9; }
+if (nb_match_null(t2)) { t0 = "空"; goto L9; }
+t0 = "其他";            /* _ 分支；没有 _ 时这里是 t0 = nb_null(); */
+L9:;
+```
+
+判定函数：`nb_match_int` / `nb_match_float` / `nb_match_str` / `nb_match_null`。语义按 `01` §4.3：先比类型再比值，**不走 `nb_eq`**。
+
+`nb_match_float` 用 IEEE 相等，所以 `-0.0` 匹配 `0.0`，而 NaN 永不命中（`nan` 作模式是死分支，写 `_ if v != v -> …` 才抓得到）。`nb_match_str` 按字节比长度再比内容。守卫在判定通过后求值，`nb_truth` 为 0 就继续试下一个分支。
+
+### 5.10 lmb
+
+```c
+/* 先降级函数体，得到 fn_k，再在当前位置建闭包 */
+t0 = nb_closure_new((void *)fn_3, cur, <arity>);
+```
+
+函数体单独降级到 `fn_3`，<k> 按**遇到该 lmb 的顺序**分配（深度优先），所以嵌套闭包是外层先编号。
+
+### 5.11 调用
+
+```c
+t5 = <callee>;
+...
+NbVal a3[2] = { t6, t7 };
+t8 = nb_call(t5, a3, 2);
+```
+
+- `callee` 先降级，再按**从左到右**降级各实参。
+- `a<n>` 的 `<n>` 用同一个 `a` 计数器。
+- `nb_call` 负责 arity 检查（`arity: want 2, got 3`）与非函数检查（`not a function`）。
+
+### 5.12 record / array
+
+```c
+t0 = nb_rec_new(2);
+nb_rec_key(t0, 0, "x", 1);
+nb_rec_key(t0, 1, "y", 1);
+<各字段值的降级>
+nb_rec_put(t0, 0, t1);
+nb_rec_put(t0, 1, t2);
+```
+
+```c
+t0 = nb_arr_new(3);
+nb_arr_put(t0, 0, t1);
+nb_arr_put(t0, 1, t2);
+nb_arr_put(t0, 2, t3);
+```
+
+先 `new` 再逐个填，这样 `[f(), g()]` 的求值顺序天然是左到右。
+
+### 5.13 索引与成员
+
+```c
+t2 = nb_at(t0, t1);                 /* 读 */
+nb_set_at(t0, t1, t2);              /* 写 */
+t1 = nb_field(t0, "x", 1);          /* 读 */
+nb_set_field(t0, "x", 1, t1);       /* 写，键不存在即 panic */
+```
+
+注意：语法里的 `a[i]` / `p.x` **直接**降级成 `nb_at` / `nb_field`，与 `std/core/array` 导出的 `at`、`field` 是同一个符号的两条入口。数据结构的访问不该经过模块记录绕一圈。
+
+## 6. panic 位置插桩
+
+`01` §9 要求 panic 带 `文件:行:列`。做法：全局变量 + 每条语句一行赋值。
+
+```c
+static NbHere nb_here;
+
+/* 每条语句之前 */
+nb_here.file = 2; nb_here.line = 17; nb_here.col = 5;
+```
+
+- **每条语句一条**，不多不少。"语句"= 块里的每个 `statement`，包括模块顶层。
+- 表达式内部**不插桩**——所以 `a[f(x)]` 崩了，报的是那条语句的位置。
+- `nb_here.file` 是 `file_id`；`file_id` 按**扫描期深度优先发现的顺序**从 0 分配（`04` §1）。
+- panic 输出 `panic: <file>:<line>:<col>: <msg>`，退 2。
+
+## 7. 启动序列
+
+```c
+int main(int argc, char **argv) {
+    nb_startup(argc, argv);
+    NbVal m0 = init_lexer();
+    NbVal m1 = init_ast();
+    ...
+    nb_call(nb_field(nb_mod_main, "main", 4), NULL, 0);
+    return 0;
+}
+```
+
+- 初始化顺序 = 从入口出发、按 `import` 在源码中出现的顺序做深度优先，**后序**输出（依赖在前）。
+- 每个模块只初始化一次，即使被多个模块 import。
+- `import("m")` 降级为对 `nb_mod_<mangled>` 的引用——模块记录是静态值。
+- 退出码：`main` 正常返回即 0；`nb_exec` 遇 panic 退 2。
+- **写 stdout 不缓冲**：`nb_write_fd` 直接 `write(2)`。省掉 flush 就省掉"两份实现缓冲策略不同"这一类 diff。
+
+## 8. C 文本格式
+
+这一节全是"为了逐字节相同"，没有美学成分。
+
+| 项 | 规定 |
+|---|---|
+| 缩进 | 4 空格，不用 tab |
+| 换行 | `\n`，不用 `\r\n` |
+| 行宽 | 不折行，多长都一行 |
+| 空行 | 顶层声明之间一个空行；函数体内不空行 |
+| 顶层声明顺序 | 先 `#include`，再 runtime 原型，再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
+| 局部声明 | 函数开口处**一次性**声明本次用到的所有 `t*`、`a*`、`L*` 无（标签不需要声明），顺序按编号 |
+| 注释 | 产物里不写注释 |
+| 版本串 | **产物里不出现编译器版本** |
+
+生成器必须自己产出上面这个形状，**不要依赖 `clang-format` 之类的后处理**——那会让"产物"依赖外部工具的版本。
+
+## 9. `-ir` 的文本形式
+
+`-ir` 打印 §5 降级后的语句序列，供快照测试。一行一条，格式：
+
+```
+fn_3 @a.mud:12
+  t0 = slot_get 0 0
+  t1 = int 42
+  t2 = add t0 t1
+  ret t2
+```
+
+- 缩进 2 空格。
+- 首行 `fn_<k> @<文件>:<行>`，`init_<模块>` 同理。
+- 每条语句一行，操作名用 §5 里的短名，不带 `nb_` 前缀。
+- 这个格式**只给人看与比快照**，不参与 fixpoint（fixpoint 比的是 C）。
+
+## 10. 确定性检查单
+
+S1 开工前逐条过。任何一条不满足，fixpoint 会以"很难看出原因"的方式失败。
+
+| # | 检查 |
+|---|---|
+| 1 | 同一份源码编译两次，C 文本逐字节相同（先证 stage0 自己满足） |
+| 2 | 产物里 grep 不到版本号、时间戳、绝对路径、tmp 目录名 |
+| 3 | 模块处理顺序由依赖图的后序决定，与文件名、字典遍历顺序无关 |
+| 4 | `file_id` 按扫描发现顺序分配，与哈希顺序无关 |
+| 5 | 临时变量与标签的编号只依赖源码，不依赖任何"可用性分析" |
+| 6 | 所有遍历代码里的容器（`map` / `vec`）都是**插入序**，没有依赖哈希顺序的循环 |
+| 7 | 浮点字面量用 `%.17g` 输出，不用 `%g` |
+| 8 | 生成的 C 加 `-Wall` 编译无 warning（warning 会让"能不能编"随编译器版本飘） |
+
+第 6 条最容易踩：`std/core/map` 的 `keys` 若按哈希桶顺序返回，两份实现的输出顺序就可能不同。**`keys` 必须按插入序**——这条已在 `02` §3.2 规定，这里再强调一次。
+
+## 11. 私有契约符号汇总
+
+这些符号**不出现在任何 `.mud` 里**，只由生成的 C 调用。它们是编译器和 runtime 之间的接口，改它就是改 ABIdiff 的来源，一改就要重跑全量用例。
+
+| 类别 | 符号 |
+|---|---|
+| 构造 | `nb_int` `nb_float` `nb_str` `nb_null` |
+| 算术 / 位 / 比较 | `nb_add` `nb_sub` `nb_mul` `nb_div` `nb_mod` `nb_negate` `nb_and` `nb_or` `nb_xor` `nb_not_bits` `nb_shl` `nb_shr` `nb_lt` `nb_le` `nb_gt` `nb_ge` `nb_eq` `nb_ne` `nb_is` `nb_in` `nb_not` `nb_truth` |
+| 作用域 | `nb_scope_new` `nb_slot_def` `nb_slot_get` `nb_slot_set` |
+| 调用 | `nb_closure_new` `nb_call` `nb_arity` |
+| 数据 | `nb_rec_new` `nb_rec_key` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_at` `nb_set_at` `nb_field` `nb_set_field` |
+| 迭代 | `nb_iter_len` `nb_iter_at` |
+| 匹配 | `nb_match_int` `nb_match_float` `nb_match_str` `nb_match_null` |
+| 位置 | `nb_here` `nb_panic` |
+| 启动 | `nb_startup` |
