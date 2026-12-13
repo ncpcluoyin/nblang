@@ -147,9 +147,12 @@ let read_source = lmb (let path) {
 };
 
 ;; -tokens：每行 `<kind> <text> @<line>:<col>`（04 §5）。
+;; token 的 file 字段是**模块显示名**（04 §1），不是命令行路径；诊断里
+;; 出现的也必须是它，所以先算出来再交给 lexer。
 let dump_tokens = lmb (let source) {
   let text = read_source(source);
-  let tokens = lexer.tokenize(text, source, 0);
+  let display = modules.entry_module_name(source);
+  let tokens = lexer.tokenize(text, display, 0);
   var i = 0;
   while i < array.len(tokens) {
     io.say(lexer.format_token(array.at(tokens, i)));
@@ -160,8 +163,9 @@ let dump_tokens = lmb (let source) {
 ;; -ast：与源码同形的紧凑形式，一条语句一行（04 §5）。
 let dump_ast = lmb (let source) {
   let text = read_source(source);
-  let tokens = lexer.tokenize(text, source, 0);
-  let module_ast = parser.parse(tokens, source);
+  let display = modules.entry_module_name(source);
+  let tokens = lexer.tokenize(text, display, 0);
+  let module_ast = parser.parse(tokens, display);
   io.write(io.stdout, parser.format_ast(module_ast))
 };
 

@@ -10,14 +10,18 @@ B = A( stage1 源码 )           # nblang 版编译自己
 assert A 的产物 == B 的产物     # C 文本逐字节相同
 ```
 
-## 当前状态：骨架
+## 当前状态：骨架 + 词法
 
 已经能用的部分：
 
 - 命令行解析与退出码（`spec/04-interfaces.md` §8）：`-h` / `-v` /
   `-S` / 用法错误的行为与 stage0 一致；
 - 诊断出口 `diag.mud`：error（退 1）/ usage_error（退 2）/ panic（退 2）/
-  not_implemented（退 2）/ `-V` 调试消息，全部写 stderr；
+  not_implemented（退 2）/ `-V` 调试消息，全部写 stderr；带错误计数与
+  退出前的汇总行（`nblc: 1 error`），成批报错用 `report`/`report_at`；
+- 入口模块名 `modules.entry_module_name`：清洗过的 basename（`04` §1）；
+- **词法 `lexer.mud`**：`-tokens` 与 stage0 逐字节一致（输出 + stderr +
+  退出码），已覆盖全部语料与 400 组随机字节串；
 - 输出路径 `write_c`：给了 `-o` 写文件，否则写 stdout；
 - 模块划分与依赖方向（`spec/03-project.md` §5、§11）。
 
@@ -26,13 +30,30 @@ implemented yet` 并退 2）：
 
 | 阶段 | 文件 | 对应 stage0 |
 |---|---|---|
-| 词法 | `lexer.mud` | `stage0/lexer.py` |
 | 模块扫描 / 排序 | `modules.mud` | `stage0/modules.py` |
 | 语法分析 / `-ast` | `parser.mud` | `stage0/parser.py` |
 | 降级 | `lower.mud` | `stage0/lower.py` |
 | C 生成 | `emit_c.mud` | `stage0/emit_c.py` |
 
-`-tokens` / `-ast` / `-c` / `-deps` / 默认编译都会停在第一个未实现阶段。
+`-ast` / `-c` / `-deps` / `-ir` / 默认编译都会停在第一个未实现阶段。
+`-tokens` 已经完整可用。
+
+## 怎么验证（差分对比）
+
+`stage1/tests/compare.py` 是 S1 的尺子：把 stage0 与 stage1 对同一份源码的
+退出码、stdout、stderr 逐字节比较。
+
+```sh
+python stage1/tests/compare.py                  # 全部 flag × 全部语料
+python stage1/tests/compare.py --flag=-tokens   # 只比 -tokens
+python stage1/tests/compare.py -k std/core      # 只跑路径含 std/core 的
+python stage1/tests/compare.py --no-build       # 复用现有 exe，不重编
+python stage1/tests/compare.py -f '' -v         # 只比默认 C 输出，失败时全量打印
+```
+
+语料是 `tests/{cases,cli,compile_errors,ir}`、`examples/`、`std/`、`stage1/`
+里的全部 `.mud`（共 157 个，含反例——诊断文本的差异只有反例能暴露）。
+状态分三种：`OK`（一致）、`TODO`（stage1 报"尚未实现"）、`FAIL`（其余）。
 
 ## 文件与依赖
 

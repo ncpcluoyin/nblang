@@ -27,12 +27,79 @@
 ;; 实现是 stage0/modules.py 的 build_search_path() / scan() / validate()，S1
 ;; 要逐条对齐（包括 `ambiguous entry`、`no entry` 这些消息文本）。
 ;;
-;; 依赖：stage1/lexer、stage1/diag。依赖方向见 03 §5：modules 在 parser 之下。
+;; 依赖：stage1/lexer、stage1/diag、std/core/{string,array,vec}。依赖方向见
+;; 03 §5：modules 在 parser 之下。
 ;;
-;; 状态：骨架。scan 与 resolve 都还没实现，走到就退出 2。
+;; 状态：`entry_module_name` 已实现（-tokens / -ast 的显示名要用它）；
+;; scan 与 resolve 仍是骨架，走到就退出 2。
 
-let diag  = import("diag");
-let lexer = import("lexer");
+let diag   = import("diag");
+let lexer  = import("lexer");
+let string = import("std/core/string");
+let array  = import("std/core/array");
+let vec    = import("std/core/vec");
+
+;; ── 入口模块名（04 §1，v3.30 定死的清洗规则）────────────────────────────
+;; 入口模块名 = 命令行文件名的**清洗过的 basename**：
+;;   1. 丢掉目录部分（`/` 与 `\` 都算分隔符）；
+;;   2. 去掉 ".mud" 后缀；
+;;   3. 非 `[a-zA-Z0-9_]` 的字符换成 `_`；
+;;   4. 首字符是数字则前置 `_`；
+;;   5. 清洗后为空则用 "entry"。
+;;
+;; 用 basename 是为了让绝对路径永远进不了产物与 stderr（09 §10 第 2 条）；
+;; 清洗是为了让它同时是合法的 C 标识符（09 §3 的 <mangled>）。
+;;
+;; 例：`nblc dir/main.mud` -> main；`nblc D:/x/foo-bar.mud` -> foo_bar；
+;;     `nblc ./2pass.mud` -> _2pass。
+let entry_module_name = lmb (let path) {
+  let n = array.len(path);
+
+  ;; 1) 找最后一个路径分隔符。语言没有 rfind / replace，一个循环就够了，
+  ;;    而且比"先 replace 再 split"少两次分配。
+  var cut = 0;
+  var i = 0;
+  while i < n {
+    let c = array.at(path, i);
+    if c == 47 or c == 92 { cut = i + 1 };   ;; '/' 或 '\'
+    i = i + 1
+  };
+  var name = string.slice(path, cut, n);
+
+  ;; 2) 去掉 ".mud" 后缀（只去一次，与 stage0 的 endswith 相同）。
+  let m = array.len(name);
+  if m >= 4 {
+    if string.slice(name, m - 4, m) == ".mud" {
+      name = string.slice(name, 0, m - 4)
+    }
+  };
+
+  ;; 3) 逐字节清洗：只留 ASCII 字母、数字与 `_`，其余一律换成 `_`。
+  ;;    多字节 UTF-8 的每个字节都会各变一个 `_`，这是"按字节处理"的
+  ;;    直接结果，与 stage0 的逐字符循环在合法 ASCII 名字上等价。
+  let out = vec.new();
+  var j = 0;
+  while j < array.len(name) {
+    let c = array.at(name, j);
+    let keep = (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
+               or (c >= 97 and c <= 122) or c == 95;
+    if keep {
+      vec.push(out, string.character(c))
+    } else {
+      vec.push(out, "_")
+    };
+    j = j + 1
+  };
+  let cleaned = string.join(vec.to_array(out), "");
+
+  ;; 4) 首字符是数字则前置 `_`；5) 空名字用 "entry"。
+  if array.len(cleaned) == 0 { return "entry" };
+  let first = array.at(cleaned, 0);
+  if first >= 48 and first <= 57 {
+    return string.format("_{}", [cleaned])
+  };
+  cleaned
+};
 
 ;; 构造模块摘要记录；参数顺序与上面注释的字段顺序一致。
 ;; scan 真正实现前，这个函数是模块记录形状的唯一说明处。
@@ -53,4 +120,4 @@ let resolve = lmb (let graph) {
   diag.not_implemented("stage1 modules (resolve)")
 };
 
-export module_info, scan, resolve;
+export entry_module_name, module_info, scan, resolve;
