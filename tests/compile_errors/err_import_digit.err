@@ -1,0 +1,2 @@
+err_import_digit:3:18: error: invalid module name: 123
+nblc: 1 error

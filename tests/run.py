@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.29）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.30）。
 
 用法：
 
@@ -26,8 +26,8 @@
 
 所有 nblc 调用都带 ``-I 仓库根目录``（std/ 在根目录下，模块名 std/core/io
 解析成 std/core/io.mud），并以“源文件所在目录 + 文件名”调用：入口模块名
-就是文件名去掉 .mud（04 §1），与 cwd 无关。每个用例的 C 与运行时 nbrt.o
-一起链接。
+是文件名的清洗后 basename（04 §1），与 cwd 无关。每个用例的 C 与运行时
+nbrt.o 一起链接。
 """
 
 import argparse
@@ -133,10 +133,10 @@ def build_runtime(results):
 
 
 def nblc_cmd(source, extra):
-    """构造一次 nblc 调用（04 §1：入口模块名 = 命令行文件名去掉 .mud）。
+    """构造一次 nblc 调用（04 §1：入口模块名 = 清洗后的 basename）。
 
-    用“源文件所在目录 + 文件名”调用，入口模块名就是 `<文件名去后缀>`；
-    这样同一份用例的模块名与 cwd、仓库位置都无关。
+    用“源文件所在目录 + 文件名”调用，入口模块名就是文件名的清洗后
+    basename；这样同一份用例的模块名与 cwd、仓库位置都无关。
     """
     return [sys.executable, NBLC, os.path.basename(source), "-I", STD_DIR] + extra
 
@@ -259,7 +259,7 @@ def run_cli_cases(results, pattern, update):
         if pattern and pattern not in name:
             continue
         base = os.path.join(CLI_CASES, name)
-        # -deps 也进快照：v3.29 定死了「一行一模块、按初始化顺序、模块名」的格式。
+        # -deps 也进快照：v3.30 定死了「一行一模块、按初始化顺序、模块名」的格式。
         for flag, suffix in (("-tokens", ".tokens"), ("-ast", ".ast"),
                              ("-deps", ".deps")):
             expected_path = base + suffix
@@ -371,6 +371,58 @@ def check_panic_text(results):
     results.pass_case("static/panic_text")
 
 
+def check_names(results):
+    """04 §1 / 09 §3 / 08 §1：入口名清洗、`<mangled>` 单射、模块名段首规则。
+
+    这三条是 v3.30 定死的产物契约：入口名必须是清洗过的 basename（绝对路径
+    进不了产物），`<mangled>` 必须单射（`a/b` 与 `a__b` 不能撞全局），模块名
+    每个段的首字符必须是字母或 `_`（否则 nb_mod_123 编不过）。
+    """
+    if STAGE0 not in sys.path:
+        sys.path.insert(0, STAGE0)
+    import modules
+    import lower
+
+    bad = []
+    entry_cases = (
+        ("dir/main.mud", "main"),
+        ("D:/x/foo-bar.mud", "foo_bar"),
+        ("./2pass.mud", "_2pass"),
+        ("---.mud", "___"),
+        ("", "entry"),
+    )
+    for path, want in entry_cases:
+        got = modules.entry_module_name(path)
+        if got != want:
+            bad.append("entry_module_name(%r) = %r, want %r"
+                       % (path, got, want))
+
+    mangle_cases = (
+        ("std/core/array", "std_S_core_S_array"),
+        ("a_b", "a_U_b"),
+        ("a/b", "a_S_b"),
+        ("a__b", "a_U__U_b"),
+        ("main", "main"),
+    )
+    for name, want in mangle_cases:
+        got = lower.mangle(name)
+        if got != want:
+            bad.append("mangle(%r) = %r, want %r" % (name, got, want))
+    colliding = ["a/b", "a__b", "a_b", "a_S_b", "a_U_b"]
+    mangled = [lower.mangle(name) for name in colliding]
+    if len(set(mangled)) != len(mangled):
+        bad.append("mangle is not injective on %r" % (colliding,))
+
+    for name in ("123", "a/1b", "", "a//b", "a/"):
+        if not modules._invalid_module_name(name):
+            bad.append("module name %r should be rejected (08 §1)" % name)
+
+    if bad:
+        results.fail_case("static/names", "; ".join(bad))
+        return
+    results.pass_case("static/names")
+
+
 def check_determinism(results):
     """09 §10：同一份源码两次产出的 C 逐字节相同，且没有版本/时间/绝对路径。"""
     source = os.path.join(ROOT, "tests", "cli", "imports.mud")
@@ -460,6 +512,7 @@ def main(argv=None):
     results = Results()
     check_contract(results)
     check_panic_text(results)
+    check_names(results)
     if build_runtime(results):
         check_determinism(results)
         check_sidecars(results)

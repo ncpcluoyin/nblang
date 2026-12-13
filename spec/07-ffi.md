@@ -1,4 +1,4 @@
-# C 库绑定标准（冻结 v3.29）
+# C 库绑定标准（冻结 v3.30）
 
 ## 0. 目标与边界
 
@@ -278,7 +278,7 @@ static NbVal nb_wrap_<mangled>_g<idx>(NScope *env, NbVal *av, int64_t n);
 ```
 
 - 必须是两个：`nb_call` 只认 `(NScope*, NbVal*, int64_t)` 这一种 ABI（`09` §3），而 C 符号的实参是散开的。`wrap` 只是个三行适配器，`(void)env; return nb_c_…(av, n);`
-- `<mangled>` = 模块名把 `/` 换成 `__`；`<idx>` = **该模块内全部 `c_bind_func` / `c_bind_field` / `c_bind_field_set` / `c_bind_deref` / `c_bind_deref_set` / `c_bind_alloc` 按源码位置升序（行、列）编号**，从 0 起，共用一个计数器。两个名字共用同一个 `<idx>`。
+- `<mangled>` 同 `09` §3 的单射规则（`_`→`_U`，`/`→`_S`）；`<idx>` = **该模块内全部 `c_bind_func` / `c_bind_field` / `c_bind_field_set` / `c_bind_deref` / `c_bind_deref_set` / `c_bind_alloc` 按源码位置升序（行、列）编号**，从 0 起，共用一个计数器。两个名字共用同一个 `<idx>`。
 - 用**源码位置**而不是"降级顺序"定编号：写在 `lmb` 函数体里的绑定，降级时机与写出位置不一致，按位置排才与实现策略无关。
 - `n` 是语言侧实参个数。固定元数不符 → `nb_panic_arity(want, n)`；含 `rest` 时检查下限。
 - 名字的编号规则属于**产物确定性**的一部分：`09` §10 的逐字节比对要靠它，两边实现必须一致。

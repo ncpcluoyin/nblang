@@ -15,12 +15,12 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.29**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.30**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
 - 自举骨架 [`stage1/`](stage1/)（S1：命令行与模块边界已就位，编译阶段待实现）；
-- 121 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 127 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成；S1（用 nblang 重写编译器并做 fixpoint）已搭好骨架**
 （[`stage1/`](stage1/)，命令行与模块划分可用，词法/语法/降级/生成待实现）。
@@ -352,8 +352,9 @@ let localtime = c_bind_func("localtime", [int_ptr], handle);
 | 参数个数 | 调用时 | `panic: <file>:<line>:<col>: <fn>: want N args, got M`，退 2 |
 | 语义错误 | 运行期 | `panic: …`（类型、越界、除零、不可变、未初始化等），退 2 |
 
-panic 的 `file` 是**模块名**（04 §1）：入口取命令行文件名去掉 `.mud`
-（`nblc dir/main.mud` → `dir/main`），其余模块取 `import("…")` 里的字符串。
+panic 的 `file` 是**模块名**（04 §1）：入口取命令行文件名的**清洗过的
+basename**（`nblc dir/main.mud` → `main`、`foo-bar.mud` → `foo_bar`、
+`2pass.mud` → `_2pass`），其余模块取 `import("…")` 里的字符串。
 诊断、panic 位置、`-deps` 一律只显示模块名，不显示解析出的物理路径。
 `std/core/io` 的 `panic`、`exit` 是语言侧入口；编译器内部不变量被打破也走
 panic 语义（退 2）。
@@ -443,7 +444,7 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 - 每个 nblang 函数 → 一个 C 函数
   `static NbVal fn_<k>(NScope *env, NbVal *argv, int64_t argc)`；
 - 每个模块的顶层语句 → `static NbVal init_<模块>(void)`，模块记录存在
-  `NbVal nb_mod_<mangled>`（`/` 换 `__`）；
+  `NbVal nb_mod_<mangled>`（`_`→`_U_`、`/`→`_S_`，09 §3：必须单射）；
 - 函数体是**平坦的 goto 风格**：开口处一次性声明 `t*` / `a*`，之后是直线语句，
   作用域用 `cur = save*` 显式进出，没有嵌套花括号；**每条语句前一行**
   `nb_set_here(file_id, line, col);`；
@@ -526,7 +527,7 @@ handle]`，长度取 C 返回值）。
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 121 项）
+python tests/run.py              # 全部回归（当前 127 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -543,7 +544,7 @@ python tests/run.py --update     # 用当前输出重写期望文件
 `pair.mud`、`mem_null.mud`、`zstatus.mud` 是 FFI/边界用例的辅助模块
 （`zstatus.mud` 用 `c_bind_func` 直接绑 `compress2` 来覆盖 `status` 角色）。
 
-另有五个静态检查：
+另有六个静态检查：
 
 1. `static/runtime_contract`：`runtime/nbrt.h` 里每个 `nb_*` 声明在
    `runtime/nbrt.c` 里有实现；`std/**` 里每个 `c_bind_func("nb_…")` 都在
@@ -553,10 +554,12 @@ python tests/run.py --update     # 用当前输出重写期望文件
    编译一次，保证 09 §10 第 8 条。
 3. `static/sidecars`：`.libs` 每行 `-l<名字>`、`nbrt` 在最前；写 stdout 时
    不生成 `.libs`，只在 stderr 提示第三方库（04 §8、07 §1）。
-4. `static/panic_text`：所有用例的 `.err` 里不许出现 `nb_` 前缀——消息里
+4. `static/names`：入口名清洗（basename、非法字符换 `_`、数字开头前置 `_`）、
+   `<mangled>` 的单射性与例子、模块名段首规则（04 §1、08 §1、09 §3）。
+5. `static/panic_text`：所有用例的 `.err` 里不许出现 `nb_` 前缀——消息里
    的名字必须是语言层的（01 §9.5）。只放行 record 三处明文例外：
    `nb_field` / `nb_set_field` / `nb_has_field`。
-5. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
+6. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
 
 覆盖范围：整数/浮点语义、字符串/数组/记录、闭包与递归、控制流与 match、
 `array.grow`、分块 `vec`（跨块 push / reserve / to_array / 库层 panic）、
@@ -642,12 +645,10 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 - **`c_bind_value` 不占槽位**：01 说“名字就是槽位”，但 07 §4 要求每次读取都
   重新读 C 符号，槽位模型表达不了“动态读取”。lower 把这种绑定解析成对
   `nb_v_<mangled>_<binding>()` 的调用，不分配槽；导出时也调一次 getter。
-- **入口模块名可能超出模块名字符集**：04 §1 规定入口名取命令行文件名
-  （去 `.mud`、`\` 换 `/`），但 09 §3 的 `<mangled>`（`/` → `__`）假设模块名
-  只含 `[A-Za-z0-9_/]`。文件名若含空格、`-` 或开头的数字，
-  `nb_mod_<mangled>` 可能不是合法 C 标识符。实现不做消毒（消毒会让显示名
-  与 04 §1 不一致，也会影响 S1 fixpoint 的“同一份源码”定义）——建议规范
-  约定入口文件名也落在该字符集内。
+- **`<mangled>` 的正文与例子不一致**：09 §3 正文写 `_`→`_U`、`/`→`_S`，
+  但同段的例子要 `a_b`→`a_U_b`、`std/core/array`→`std_S_core_S_array`。
+  实现按例子（`_`→`_U_`、`/`→`_S_`，带尾部下划线）；正文少写了两个尾随
+  `_`，已在报告里登记。
 - **`==` 与比较的类型混合**：01 §6 允许数值提升，02 §3 比较表写“混合即错”。
   实现按 01（数值提升；`==` 对引用类型 panic `use is`）。
 - **路径原语已删除**（02 §3 路径一节）：模块名字符集受限后不需要 normalize；
@@ -693,7 +694,7 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.29 一致的降级形状（`nb_set_here`、
+`static/deterministic`）。S1 必须采用与 v3.30 一致的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。

@@ -135,7 +135,7 @@ def generate_c(order, lowered):
                   "    nb_startup(argc, argv);"]
     for module in lowered:
         main_lines.append("    %s();" % module["init"]["name"])
-    entry = _entry_module(order)
+    entry = _entry_module(order, lowered)
     main_lines.append('    nb_call(nb_field(nb_mod_%s, "main", 4), NULL, 0);'
                       % entry)
     main_lines.append("    return 0;")
@@ -146,11 +146,20 @@ def generate_c(order, lowered):
     return text, _links(order)
 
 
-def _entry_module(order):
-    """入口模块的 mangled 名：可达模块中唯一导出 main 的那个。"""
+def _entry_module(order, lowered):
+    """入口模块的 mangled 名：可达模块中唯一导出 main 的那个。
+
+    mangled 名由 lower 按 09 §3 的单射规则算好（`lowered[i]["mangled"]`），
+    这里**不要**再写一份替换规则——两份规则一旦漂移，启动序列就会调一个
+    不存在的 `nb_mod_*`。
+    """
+    by_name = {module["name"]: module for module in lowered}
     for info in order:
         if "main" in info.exports:
-            return info.name.replace("/", "__")
+            module = by_name.get(info.name)
+            if module is None:
+                break
+            return module["mangled"]
     raise AssertionError("no entry module")
 
 

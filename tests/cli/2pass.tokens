@@ -1,0 +1,19 @@
+IDENT let @2:1
+IDENT x @2:5
+OP = @2:7
+INT 1 @2:9
+PUNCT ; @2:10
+IDENT let @4:1
+IDENT main @4:5
+OP = @4:10
+IDENT lmb @4:12
+PUNCT ( @4:16
+PUNCT ) @4:17
+PUNCT { @4:19
+IDENT x @5:3
+PUNCT } @6:1
+PUNCT ; @6:2
+IDENT export @8:1
+IDENT main @8:8
+PUNCT ; @8:12
+EOF  @8:13

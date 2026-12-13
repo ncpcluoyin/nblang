@@ -1,4 +1,4 @@
-init_std__core__array @std/core/array:1
+init_std_S_core_S_array @std/core/array:1
   scope_new 0 6
   (void)cur
   slot_def 0 filled 1
@@ -8,22 +8,22 @@ init_std__core__array @std/core/array:1
   slot_def 4 slice 1
   slot_def 5 grow 1
   here 3 12 1
-  t0 = closure nb_wrap_std__core__array_g0 2
+  t0 = closure nb_wrap_std_S_core_S_array_g0 2
   slot_set 0 0 t0
   here 3 13 1
-  t1 = closure nb_wrap_std__core__array_g1 1
+  t1 = closure nb_wrap_std_S_core_S_array_g1 1
   slot_set 0 1 t1
   here 3 14 1
-  t2 = closure nb_wrap_std__core__array_g2 2
+  t2 = closure nb_wrap_std_S_core_S_array_g2 2
   slot_set 0 2 t2
   here 3 15 1
-  t3 = closure nb_wrap_std__core__array_g3 3
+  t3 = closure nb_wrap_std_S_core_S_array_g3 3
   slot_set 0 3 t3
   here 3 16 1
-  t4 = closure nb_wrap_std__core__array_g4 3
+  t4 = closure nb_wrap_std_S_core_S_array_g4 3
   slot_set 0 4 t4
   here 3 17 1
-  t5 = closure nb_wrap_std__core__array_g5 2
+  t5 = closure nb_wrap_std_S_core_S_array_g5 2
   slot_set 0 5 t5
   t6 = rec_new 6
   t6 rec_key 0 filled
@@ -38,23 +38,23 @@ init_std__core__array @std/core/array:1
   t6 rec_put 4 slot_get 0 4
   t6 rec_key 5 grow
   t6 rec_put 5 slot_get 0 5
-  nb_mod_std__core__array = t6
+  nb_mod_std_S_core_S_array = t6
   ret t6
 
-init_std__core__type @std/core/type:1
+init_std_S_core_S_type @std/core/type:1
   scope_new 0 3
   (void)cur
   slot_def 0 type_of 1
   slot_def 1 to_float 1
   slot_def 2 to_int 1
   here 4 10 1
-  t0 = closure nb_wrap_std__core__type_g0 1
+  t0 = closure nb_wrap_std_S_core_S_type_g0 1
   slot_set 0 0 t0
   here 4 11 1
-  t1 = closure nb_wrap_std__core__type_g1 1
+  t1 = closure nb_wrap_std_S_core_S_type_g1 1
   slot_set 0 1 t1
   here 4 12 1
-  t2 = closure nb_wrap_std__core__type_g2 1
+  t2 = closure nb_wrap_std_S_core_S_type_g2 1
   slot_set 0 2 t2
   t3 = rec_new 3
   t3 rec_key 0 type_of
@@ -63,7 +63,7 @@ init_std__core__type @std/core/type:1
   t3 rec_put 1 slot_get 0 1
   t3 rec_key 2 to_int
   t3 rec_put 2 slot_get 0 2
-  nb_mod_std__core__type = t3
+  nb_mod_std_S_core_S_type = t3
   ret t3
 
 fn_0 @std/core/string:41
@@ -1438,7 +1438,7 @@ fn_11 @std/core/string:233
   t88 = t87
   ret t88
 
-init_std__core__string @std/core/string:1
+init_std_S_core_S_string @std/core/string:1
   scope_new 0 19
   (void)cur
   slot_def 0 array 1
@@ -1461,23 +1461,23 @@ init_std__core__string @std/core/string:1
   slot_def 17 to_string 1
   slot_def 18 format 1
   here 2 22 1
-  slot_set 0 0 mod std__core__array
+  slot_set 0 0 mod std_S_core_S_array
   here 2 23 1
-  slot_set 0 1 mod std__core__type
+  slot_set 0 1 mod std_S_core_S_type
   here 2 27 1
-  t0 = closure nb_wrap_std__core__string_g0 2
+  t0 = closure nb_wrap_std_S_core_S_string_g0 2
   slot_set 0 2 t0
   here 2 28 1
-  t1 = closure nb_wrap_std__core__string_g1 1
+  t1 = closure nb_wrap_std_S_core_S_string_g1 1
   slot_set 0 3 t1
   here 2 31 1
-  t2 = closure nb_wrap_std__core__string_g2 1
+  t2 = closure nb_wrap_std_S_core_S_string_g2 1
   slot_set 0 4 t2
   here 2 32 1
-  t3 = closure nb_wrap_std__core__string_g3 1
+  t3 = closure nb_wrap_std_S_core_S_string_g3 1
   slot_set 0 5 t3
   here 2 35 1
-  t4 = closure nb_wrap_std__core__string_g4 1
+  t4 = closure nb_wrap_std_S_core_S_string_g4 1
   slot_set 0 6 t4
   here 2 41 1
   t5 = closure fn_0 1
@@ -1536,7 +1536,7 @@ init_std__core__string @std/core/string:1
   t17 rec_put 8 slot_get 0 17
   t17 rec_key 9 slice
   t17 rec_put 9 slot_get 0 8
-  nb_mod_std__core__string = t17
+  nb_mod_std_S_core_S_string = t17
   ret t17
 
 fn_12 @std/core/vec:26
@@ -1936,7 +1936,7 @@ fn_20 @std/core/vec:84
   t17 = slot_get 0 1
   ret t17
 
-init_std__core__vec @std/core/vec:1
+init_std_S_core_S_vec @std/core/vec:1
   scope_new 0 12
   (void)cur
   slot_def 0 array 1
@@ -1952,9 +1952,9 @@ init_std__core__vec @std/core/vec:1
   slot_def 10 reserve 1
   slot_def 11 to_array 1
   here 5 16 1
-  slot_set 0 0 mod std__core__array
+  slot_set 0 0 mod std_S_core_S_array
   here 5 20 1
-  t0 = closure nb_wrap_std__core__vec_g0 1
+  t0 = closure nb_wrap_std_S_core_S_vec_g0 1
   slot_set 0 1 t0
   here 5 23 1
   slot_set 0 2 int 32
@@ -2002,7 +2002,7 @@ init_std__core__vec @std/core/vec:1
   t10 rec_put 6 slot_get 0 10
   t10 rec_key 7 to_array
   t10 rec_put 7 slot_get 0 11
-  nb_mod_std__core__vec = t10
+  nb_mod_std_S_core_S_vec = t10
   ret t10
 
 fn_21 @std/core/io:40
@@ -2327,7 +2327,7 @@ fn_26 @std/core/io:109
   t3 = t2
   ret t3
 
-init_std__core__io @std/core/io:1
+init_std_S_core_S_io @std/core/io:1
   scope_new 0 21
   (void)cur
   slot_def 0 string 1
@@ -2352,37 +2352,37 @@ init_std__core__io @std/core/io:1
   slot_def 19 say 1
   slot_def 20 print 1
   here 1 17 1
-  slot_set 0 0 mod std__core__string
+  slot_set 0 0 mod std_S_core_S_string
   here 1 18 1
-  slot_set 0 1 mod std__core__vec
+  slot_set 0 1 mod std_S_core_S_vec
   here 1 19 1
-  slot_set 0 2 mod std__core__array
+  slot_set 0 2 mod std_S_core_S_array
   here 1 22 1
-  t0 = closure nb_wrap_std__core__io_g0 2
+  t0 = closure nb_wrap_std_S_core_S_io_g0 2
   slot_set 0 3 t0
   here 1 23 1
-  t1 = closure nb_wrap_std__core__io_g1 2
+  t1 = closure nb_wrap_std_S_core_S_io_g1 2
   slot_set 0 4 t1
   here 1 24 1
-  t2 = closure nb_wrap_std__core__io_g2 3
+  t2 = closure nb_wrap_std_S_core_S_io_g2 3
   slot_set 0 5 t2
   here 1 25 1
-  t3 = closure nb_wrap_std__core__io_g3 1
+  t3 = closure nb_wrap_std_S_core_S_io_g3 1
   slot_set 0 6 t3
   here 1 26 1
-  t4 = closure nb_wrap_std__core__io_g4 1
+  t4 = closure nb_wrap_std_S_core_S_io_g4 1
   slot_set 0 7 t4
   here 1 27 1
-  t5 = closure nb_wrap_std__core__io_g5 1
+  t5 = closure nb_wrap_std_S_core_S_io_g5 1
   slot_set 0 8 t5
   here 1 28 1
-  t6 = closure nb_wrap_std__core__io_g6 0
+  t6 = closure nb_wrap_std_S_core_S_io_g6 0
   slot_set 0 9 t6
   here 1 29 1
-  t7 = closure nb_wrap_std__core__io_g7 1
+  t7 = closure nb_wrap_std_S_core_S_io_g7 1
   slot_set 0 10 t7
   here 1 30 1
-  t8 = closure nb_wrap_std__core__io_g8 1
+  t8 = closure nb_wrap_std_S_core_S_io_g8 1
   slot_set 0 11 t8
   here 1 33 1
   slot_set 0 12 int 0
@@ -2445,7 +2445,7 @@ init_std__core__io @std/core/io:1
   t15 rec_put 16 slot_get 0 13
   t15 rec_key 17 stderr
   t15 rec_put 17 slot_get 0 14
-  nb_mod_std__core__io = t15
+  nb_mod_std_S_core_S_io = t15
   ret t15
 
 fn_27 @control:4
@@ -2564,7 +2564,7 @@ init_control @control:1
   slot_def 1 describe 1
   slot_def 2 main 1
   here 0 2 1
-  slot_set 0 0 mod std__core__io
+  slot_set 0 0 mod std_S_core_S_io
   here 0 4 1
   t0 = closure fn_27 1
   slot_set 0 1 t0

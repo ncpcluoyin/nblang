@@ -78,13 +78,31 @@ def display_path(path):
 
 
 def entry_module_name(path):
-    """入口模块名（04 §1）：命令行文件名去掉 ".mud"，反斜杠换成 "/"。
+    """入口模块名（04 §1）：命令行文件名的**清洗过的 basename**。
 
-    这里**不做** C 标识符消毒、也不取 basename：`nblc dir/main.mud` 的入口
-    模块名就是 `dir/main`。物理路径规范化只用于判重与读取，不进入显示名。
+    规则（04 §1，v3.30）：
+      1. 丢掉目录部分（`/` 与 `\\` 都算分隔符）；
+      2. 去掉 ".mud" 后缀；
+      3. 非 `[a-zA-Z0-9_]` 的字符换成 `_`；
+      4. 首字符是数字则前置 `_`；
+      5. 清洗后为空则用 "entry"。
+
+    用 basename 是为了让绝对路径永远进不了产物与 stderr（09 §10 第 2 条）；
+    清洗是为了让模块名同时是合法的 C 标识符（09 §3）。
     """
-    name = path[:-4] if path.endswith(".mud") else path
-    return name.replace("\\", "/")
+    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    if name.endswith(".mud"):
+        name = name[:-4]
+    cleaned = []
+    for ch in name:
+        cleaned.append(ch if (ch.isascii() and
+                              (ch.isalnum() or ch == "_")) else "_")
+    name = "".join(cleaned)
+    if not name:
+        return "entry"
+    if name[0].isdigit():
+        return "_" + name
+    return name
 
 
 def _read_source(path, module_name):
@@ -136,15 +154,17 @@ def _invalid_module_name(name):
     """模块名字符集（08 §1）：[A-Za-z0-9_] 与作为分隔的 '/'。
 
     不得以 '/' 开头或结尾、不得有连续 '//'、不得含 '.'，因此没有需要规范化
-    的路径段。
+    的路径段。v3.30 起**每个段的首字符必须是字母或 '_'**：模块名要变成 C
+    标识符（09 §3），`import("123")` 会得到 `nb_mod_123` 这种编不过的名字。
     """
     if not name or name.startswith("/") or name.endswith("/") or "//" in name:
         return True
-    for ch in name:
-        if ch == "/":
-            continue
-        if ch not in _MODULE_CHARS:
+    for segment in name.split("/"):
+        if segment[0].isdigit():
             return True
+        for ch in segment:
+            if ch not in _MODULE_CHARS:
+                return True
     return False
 
 
