@@ -1,4 +1,4 @@
-# 降级规范（AST → C）（冻结 v3.31）
+# 降级规范（AST → C）（冻结 v3.32）
 
 ## 0. 为什么这份文件必须存在
 
@@ -92,7 +92,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
 }
 ```
 
-- 每个模块的顶层语句 → `static NbVal init_<模块>(void)`，模块记录存在全局 `NbVal nb_mod_<mangled>;`
+- 每个模块的顶层语句 → `static NbVal init_<mangled>(void)`，模块记录存在全局 `NbVal nb_mod_<mangled>;`（两者用同一个单射变换，见下一条）
 - `<mangled>` 必须**单射**，否则 `a/b` 与 `a__b` 会撞成同一个全局。规则：**每个分隔字符自带尾随下划线**——`_` → `_U_` 先做，`/` → `_S_` 后做。于是 `a_b` → `a_U_b`、`std/core/array` → `std_S_core_S_array`。
 
 ## 4. 临时变量与标签
@@ -348,18 +348,20 @@ nb_set_here(2, 17, 5);
 ```c
 int main(int argc, char **argv) {
     nb_startup(argc, argv);
-    NbVal m0 = init_lexer();
-    NbVal m1 = init_ast();
+    init_lexer();
+    init_ast();
     ...
     nb_call(nb_field(nb_mod_main, "main", 4), NULL, 0);
     return 0;
 }
 ```
 
+模块记录的全局由各 `init_<mangled>` 自己赋值，不要在这里接成局部变量——没人用，`-Wall` 会报 unused。
+
 - 初始化顺序 = 从入口出发、按 `import` 在源码中出现的顺序做深度优先，**后序**输出（依赖在前）。
 - 每个模块只初始化一次，即使被多个模块 import。
 - `import("m")` 降级为对 `nb_mod_<mangled>` 的引用——模块记录是静态值。
-- 退出码：`main` 正常返回即 0；`nb_exec` 遇 panic 退 2。
+- 退出码：`main` 正常返回即 0；运行期 panic 由 runtime 直接 `_Exit(2)`，不经过任何 C 层包装。
 - **写 stdout 不缓冲**：`nb_write_fd` 直接 `write(2)`。省掉 flush 就省掉"两份实现缓冲策略不同"这一类 diff。
 
 ## 8. C 文本格式
@@ -396,7 +398,7 @@ fn_3 @a:12
 ```
 
 - 缩进 2 空格。
-- 首行 `fn_<k> @<模块名>:<行>`（**模块名，不是路径**，见 `04` §1），`init_<模块>` 同理——所以是 `init_std_S_core_S_array` 这种（`<模块>` 是 §3 的单射变换），`@std/core/array:1`。
+- 首行 `fn_<k> @<模块名>:<行>`（**模块名，不是路径**，见 `04` §1），`init_<mangled>` 同理——所以是 `init_std_S_core_S_array` 这种，`@std/core/array:1`。
 - 每条语句一行，操作名用 §5 里的短名，不带 `nb_` 前缀。
 - 立即数的写法按 `04` §5.1：字符串用带引号的转义形式，浮点用 `%.17g` 并补 `.0`。所以是 `t1 = str "a\nb"`、`t1 = float 1.0`。
 - 这个格式**只给人看与比快照**，不参与 fixpoint（fixpoint 比的是 C）。

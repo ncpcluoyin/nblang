@@ -1,0 +1,2 @@
+err_float_overflow:3:9: error: float literal out of range
+nblc: 1 error

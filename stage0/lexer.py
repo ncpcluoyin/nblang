@@ -16,6 +16,7 @@
    parser 在"一元减号 + INT 字面量"处做常量折叠，语义等价且没有歧义。
 """
 
+import math
 from dataclasses import dataclass
 
 # stage0 目录被加入 sys.path，各模块按顶层模块互相 import（见 nblc.py）。
@@ -225,6 +226,8 @@ class Lexer:
         也是错误。错误时返回 False，调用方停止扫描。
         """
         start = self.pos
+        start_line = self.line
+        start_col = self._col()
 
         # 十六进制整数。0x 后必须至少一个 hex 位。
         if self.data.startswith(b"0x", self.pos) or \
@@ -265,7 +268,13 @@ class Lexer:
                        and self.data[self.pos] in _DIGITS):
                     self._advance()
             text = self.data[start:self.pos]
-            self._add("FLOAT", start, self.pos, float(text.decode("ascii")))
+            value = float(text.decode("ascii"))
+            # 01 §7.2（v3.32）：浮点字面量超出 binary64 范围是编译错误。
+            # 否则 -ast 会打印 inf.0，C 产物里的 nb_float(inf) 也会让 cc 报错。
+            if not math.isfinite(value):
+                self._error("float literal out of range", start_line, start_col)
+                return False
+            self._add("FLOAT", start, self.pos, value)
             return True
 
         text = self.data[start:self.pos]

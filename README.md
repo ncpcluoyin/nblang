@@ -15,12 +15,12 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.31**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.32**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
 - 自举骨架 [`stage1/`](stage1/)（S1：命令行与模块边界已就位，编译阶段待实现）；
-- 127 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 129 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成；S1（用 nblang 重写编译器并做 fixpoint）已搭好骨架**
 （[`stage1/`](stage1/)，命令行与模块划分可用，词法/语法/降级/生成待实现）。
@@ -34,8 +34,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 - 值：int（64 位有符号）、float（fp64）、str（UTF-8/字节）、arr、record、
   function、null、handle（FFI）；
 - 十六进制字面量（`0x…`）与十进制共用 int64 值域，越界是编译错误；
+- 浮点字面量超出 binary64 范围是编译错误（`float literal out of range`）；
+  计算产生的 `±∞` / NaN 不受影响；
 - `main` 的元数不在编译期检查：入口以 0 个实参调用，需要实参是运行期
   `arity: want <N>, got 0` panic（静态看不出一个值的元数，08 §2.1）；
+- 同名不同文件是编译错误 `duplicate module name: <名>`（08 §1）；
 - 编译期名字解析：找不到名字是**编译错误**，不是运行期 panic；
 - 闭包与递归（含相互递归）、`if/else`、`while`、`for`、`match`、`break/continue/return`；
 - FFI：`c_header` / `c_link` / `c_bind_func` / `c_bind_value`，覆盖 `math`、
@@ -404,7 +407,7 @@ scan(入口)                          modules.py
   ├─ 只看顶层形状：export / c_header / c_link / let x = import("m")
   ├─ 模块名 → 路径（-I 在前，然后入口目录、<入口目录>/lib、NBLANG_PATH）
   ├─ 判重（模块名不含 . / ..，直接比路径字符串）、环检测、file_id 分配
-  │  显示名一律是模块名；物理路径只用于读取与判重
+│  显示名一律是模块名；判重键是字符串（不做 abspath/normcase）
   └─ 入口 = 可达模块中唯一导出 main 的那个
 逐模块 parse（各出独立 AST）         parser.py
 validate（import 位置、跨模块字段；main 元数不查，c_bind_* 从 v3.21 起不限位置）
@@ -527,7 +530,7 @@ handle]`，长度取 C 返回值）。
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 127 项）
+python tests/run.py              # 全部回归（当前 129 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -555,7 +558,8 @@ python tests/run.py --update     # 用当前输出重写期望文件
 3. `static/sidecars`：`.libs` 每行 `-l<名字>`、`nbrt` 在最前；写 stdout 时
    不生成 `.libs`，只在 stderr 提示第三方库（04 §8、07 §1）。
 4. `static/names`：入口名清洗（basename、非法字符换 `_`、数字开头前置 `_`）、
-   `<mangled>` 的单射性与例子、模块名段首规则（04 §1、08 §1、09 §3）。
+   `<mangled>` 的单射性与例子、模块名段首规则、判重键的字符串拼法，以及
+   现场生成的 fixture 验证 `duplicate module name`（04 §1、08 §1、09 §3）。
 5. `static/panic_text`：所有用例的 `.err` 里不许出现 `nb_` 前缀——消息里
    的名字必须是语言层的（01 §9.5）。只放行 record 三处明文例外：
    `nb_field` / `nb_set_field` / `nb_has_field`。
@@ -567,7 +571,8 @@ python tests/run.py --update     # 用当前输出重写期望文件
 `c_bind_alloc` / `c_bind_deref` / `c_bind_field` 全家的读写）、stdin 的
 `read_line/read_byte/read_all/EOF`、文件读写、各类 panic（原语类型错的消息
 用语言层名字，含 `grow` 三条与通用格式；record 三处例外也逐条锁住）、
-编译期错误、CLI/IR 快照。zlib 是可选依赖，缺的时候相关用例
+`not` 的优先级、`c_bind_value` 的惰性绑定（两次读之间的 errno 变化）、
+浮点字面量越界、编译期错误、CLI/IR 快照。zlib 是可选依赖，缺的时候相关用例
 自动 SKIP。`time` / `time_tm` 只断言
 确定性部分（常量 > 0、clock 不回退、difftime 的差、2026-12-13 的 wday/yday），
 不断言具体时钟值。
@@ -626,35 +631,44 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 **v3.31**（`00`–`08`、`10` 标 v3.30，`09` 标 v3.31；v3.31 只改
-`09`）。v3.15–v3.31 已把 stage0 的反馈逐条吸收：09 的模板、`format` 的数组
-形式、FFI 返回角色的标量语义（`int` 是 `int64_t`）、glue 的两函数形状、关闭类
-符号表、`std/core/record`、02 §3.0 的“唯一约束导出”、`std/c` 的接口清单
-（`10`）、九种绑定形式与 `int_ptr` / `float_ptr` / `cstr` / `out_buf`、
-`c_bind_*` 不限位置、`<idx>` 按源码位置编号、`bytes` 的两种长度来源、
-`array.grow`、vec 分块布局与 `reserve`、赋值目标规则、`map` 行为、模块名进
-文件表、调试输出的转义与浮点格式、`main` 元数、十六进制值域、`.libs` /
-`-deps` 格式、入口名清洗、`<mangled>` 单射、模块名段首规则。
+规范冻结在 **v3.32**（`00`–`10` 统一）。v3.15–v3.32 已把 stage0 的反馈逐条
+吸收：09 的模板、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是
+`int64_t`）、glue 的两函数形状、关闭类符号表、`std/core/record`、02 §3.0
+的“唯一约束导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` /
+`float_ptr` / `cstr` / `out_buf`、`c_bind_*` 不限位置、`<idx>` 按源码位置
+编号、`bytes` 的两种长度来源、`array.grow`、vec 分块布局与 `reserve`、赋值
+目标规则、`map` 行为、模块名进文件表、调试输出的转义与浮点格式、`main`
+元数、十六进制值域、`.libs` / `-deps` 格式、入口名清洗、`<mangled>` 单射、
+模块名段首规则、`not` 优先级、比较的数值混搭、`c_bind_value` 的惰性绑定、
+原语表的“参数类型”列、浮点字面量越界、判重键的字符串规则、
+`duplicate module name`。
 
-**下面只剩两条真正没对齐的语义缺口**；其余是规范没写清、实现自选的取舍
-（见下一节）。这两条都可能在 S1 fixpoint 上暴露。
+### 当前没有语义缺口
 
-### 必须记录的语义缺口
+早期版本登记过的差异（`unbound` 是编译错误、块值在恢复 `cur` 之前写出、
+路径原语已删除、panic 文件名用模块名、`-ast` 浮点格式、`main` 元数、
+十六进制值域、`.libs` / `-deps` 格式、入口名清洗、`<mangled>` 单射、
+`c_bind_value` 不占槽、`==` / `<` 的数值混搭等）已经全部进规范或用测试锁住。
+**当前实现与冻结规范之间没有已知的语义缺口。**
 
-- **`c_bind_value` 不占槽位**：01 说“名字就是槽位”，但 07 §4 要求每次读取都
-  重新读 C 符号，槽位模型表达不了“动态读取”。lower 把这种绑定解析成对
-  `nb_v_<mangled>_<binding>()` 的调用，不分配槽；导出时也调一次 getter。
-- **`==` / `<` 的数值混搭**：01 §6 允许 int 与 float 互相数值提升；02 §3 的
-  比较表写“同 int、同 float 或同 str；混合即错”，字面可读成 int 对 float
-  也错。实现按 01（数值提升；`==` 对引用类型 panic `use is`）。
+### 修订记录
+
+- 2026-12-13 按 v3.31 / `acc8fa7` 复核：删掉已吸收的条目（`unbound`、
+  块值恢复顺序、路径原语、panic 文件名、`-ast` 浮点、`.libs` / `-deps`、
+  `main` 元数、十六进制、入口名、`<mangled>`、模块名段首规则）。
+- 2026-12-13 v3.32：A3 惰性绑定、A2 比较混搭、A4 角色列进规范后，
+  “已知语义缺口”归零；实现侧补了浮点字面量越界、字符串判重键、
+  `duplicate module name` 检查。
 
 ### 实现取舍（规范没写清或只给了示例的）
 
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
   （`04 §8`）。
-- **判重键**：用 `abspath` + `normcase` 后的路径，而不是字面拼接的
-  “搜索目录 + 模块名 + `.mud`”字符串（08 §1）。效果是同一文件经不同相对
-  写法仍只扫一次；Windows 上大小写不敏感（与文件系统一致）。
+- **判重键**：按 08 §1 的字面字符串——入口键 = 命令行参数原样，模块键 =
+  搜索目录原样 + `/` + 模块名 + `.mud`；不 `abspath`、不 `normcase`。
+  目录为空（入口在 cwd）时键里省略前导 `/`（否则会变成绝对根路径），这是
+  唯一一处对公式的读法补充。`static/names` 锁了键的拼法，并用现场生成的
+  fixture 验证同名不同文件会报 `duplicate module name`。
 - **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
   438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
   `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
@@ -697,7 +711,7 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.31 一致的降级形状（`nb_set_here`、
+`static/deterministic`）。S1 必须采用与 v3.32 一致的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。

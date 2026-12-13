@@ -118,17 +118,31 @@ def _read_source(path, module_name):
 # ---------------------------------------------------------------------------
 # 搜索路径
 # ---------------------------------------------------------------------------
+def _join_dir(directory, name):
+    """目录 + "/" + name；目录为空（入口就在 cwd）时不留前导斜杠。"""
+    return directory + "/" + name if directory else name
+
+
+def _module_key(directory, name):
+    """模块的判重键（08 §1）：搜索目录原样 + "/" + 模块名 + ".mud"。"""
+    return _join_dir(directory, name + ".mud")
+
+
 def build_search_path(entry_path, extra_dirs, environ=None):
     """构造模块搜索目录列表（04 §8、08 §1）。
 
     顺序（先命中者胜）：`-I` 给的目录 → 入口文件所在目录 →
     `<入口目录>/lib` → NBLANG_PATH（':' 分隔；Windows 同时认 ';'）。
+
+    目录一律**原样保留**（不 abspath、不 normcase）：判重键就是"目录 +
+    `/` + 模块名 + `.mud`"拼出来的字符串，入口键是命令行参数原样。这条让
+    S1 也能用纯字符串实现（08 §1，v3.32）。
     """
     environ = os.environ if environ is None else environ
-    entry_dir = os.path.dirname(os.path.abspath(entry_path)) or "."
+    entry_dir = os.path.dirname(entry_path)
     dirs = list(extra_dirs)
     dirs.append(entry_dir)
-    dirs.append(os.path.join(entry_dir, "lib"))
+    dirs.append(_join_dir(entry_dir, "lib"))
 
     raw = environ.get("NBLANG_PATH", "")
     if raw:
@@ -139,10 +153,9 @@ def build_search_path(entry_path, extra_dirs, environ=None):
     seen = set()
     result = []
     for d in dirs:
-        key = os.path.normcase(os.path.abspath(d))
-        if key not in seen:
-            seen.add(key)
-            result.append(os.path.abspath(d))
+        if d not in seen:
+            seen.add(d)
+            result.append(d)
     return result
 
 
@@ -169,11 +182,11 @@ def _invalid_module_name(name):
 
 
 def resolve_module(name, search_paths):
-    """按搜索路径把模块名解析成文件路径；找不到返回 None。"""
+    """按搜索路径把模块名解析成文件路径（= 判重键）；找不到返回 None。"""
     for directory in search_paths:
-        candidate = os.path.join(directory, *name.split("/")) + ".mud"
+        candidate = _module_key(directory, name)
         if os.path.isfile(candidate):
-            return os.path.abspath(candidate)
+            return candidate
     return None
 
 
@@ -372,25 +385,34 @@ def _scan_binding(info, index):
 def scan(entry_path, search_paths, need_entry=True):
     """从入口文件出发做深度优先扫描，返回 (graph, order, entry)。
 
-    graph : path -> ModuleInfo
+    graph : 判重键（字符串，08 §1）-> ModuleInfo
     order : 依赖在前、入口在后的模块列表（生成初始化顺序）
     entry : 入口模块（need_entry=False 时可能为 None）
+
+    判重键不做任何路径规范化：入口键 = 命令行参数原样，模块键 = 搜索目录
+    原样 + "/" + 模块名 + ".mud"（08 §1，v3.32）。所以 S1 用纯字符串拼接
+    就能得到同一套键，不需要 getcwd / abspath / normcase。
     """
     graph = {}
     order = []
     name_to_info = {}
-    visiting = []                 # [(path, module_name)]，环检测用
+    visiting = []                 # [(key, module_name)]，环检测用
     file_id_counter = [0]
 
-    entry_abs = os.path.abspath(entry_path)
-    # 入口名取自命令行原样（04 §1）；abspath 只用于判重与读取。
+    # 入口键 = 命令行参数原样；入口名 = 清洗过的 basename（04 §1）。
+    entry_key = entry_path
     entry_name = entry_module_name(entry_path)
 
-    def visit(path, module_name, import_loc):
-        # 08 §1：模块名不含 . / ..，解析出的路径不需要规范化；直接比字符串。
-        key = os.path.normcase(os.path.abspath(path))
+    def visit(key, module_name, import_loc):
         if key in graph:
             return graph[key]
+        # 08 §1（v3.32）：同名但不同文件是编译错误——两个同名模块会 mangle
+        # 成同一个 nb_mod_*，拖到链接期才炸，比一条干净的错误难查。
+        previous = name_to_info.get(module_name)
+        if previous is not None and previous.path != key:
+            messages.error("duplicate module name: %s" % module_name,
+                           import_loc)
+            raise ScanError("duplicate module name")
         for position, (stack_key, stack_name) in enumerate(visiting):
             if stack_key == key:
                 chain = [name for _k, name in visiting[position:]]
@@ -403,10 +425,11 @@ def scan(entry_path, search_paths, need_entry=True):
         file_id_counter[0] += 1
         info = ModuleInfo(name=module_name, path=key,
                           display=module_name, file_id=file_id)
+        name_to_info[module_name] = info
 
         visiting.append((key, module_name))
         try:
-            source = _read_source(path, module_name)
+            source = _read_source(key, module_name)
             info.tokens = lexer.tokenize(source, info.display, file_id)
             if messages.counts()[0]:
                 raise ScanError("lex error")
@@ -431,11 +454,10 @@ def scan(entry_path, search_paths, need_entry=True):
             visiting.pop()
 
         graph[key] = info
-        name_to_info.setdefault(module_name, info)
         order.append(info)
         return info
 
-    visit(entry_abs, entry_name, None)
+    visit(entry_key, entry_name, None)
     if messages.counts()[0]:
         raise ScanError("scan failed")
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.31）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.32）。
 
 用法：
 
@@ -430,6 +430,43 @@ def check_names(results):
     for name in ("123", "a/1b", "", "a//b", "a/"):
         if not modules._invalid_module_name(name):
             bad.append("module name %r should be rejected (08 §1)" % name)
+
+    # 08 §1（v3.32）：判重键是字符串——入口键 = 命令行参数原样，模块键 =
+    # 搜索目录原样 + "/" + 模块名 + ".mud"，不做 abspath / normcase。
+    key_cases = (
+        ("", "io", "io.mud"),
+        (".", "io", "./io.mud"),
+        ("lib", "a/b", "lib/a/b.mud"),
+        ("tests/cases", "prelude", "tests/cases/prelude.mud"),
+    )
+    for directory, name, want in key_cases:
+        got = modules._module_key(directory, name)
+        if got != want:
+            bad.append("module_key(%r, %r) = %r, want %r"
+                       % (directory, name, got, want))
+
+    # 08 §1（v3.32）：入口名与 import 名相同、但指向不同文件 →
+    # `duplicate module name`（不是链接期重复符号）。fixture 现场生成：
+    #   sub/main.mud 是入口（模块名 main），-I other 里也有 main.mud。
+    fixture = os.path.join(BUILD, "dupname")
+    subdir = os.path.join(fixture, "sub")
+    otherdir = os.path.join(fixture, "other")
+    os.makedirs(subdir, exist_ok=True)
+    os.makedirs(otherdir, exist_ok=True)
+    with open(os.path.join(subdir, "main.mud"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write('let d = import("main");\n'
+                'let main = lmb () { d };\n'
+                'export main;\n')
+    with open(os.path.join(otherdir, "main.mud"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write("let v = 1;\nexport v;\n")
+    rc, _out, err = run_command(
+        [sys.executable, NBLC, "sub/main.mud", "-I", "other"], cwd=fixture)
+    text = err.decode("utf-8", "replace")
+    if rc != 1 or "duplicate module name: main" not in text:
+        bad.append("duplicate module name not reported (rc=%d, stderr=%r)"
+                   % (rc, text))
 
     if bad:
         results.fail_case("static/names", "; ".join(bad))

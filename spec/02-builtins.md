@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.30）
+# std 与 runtime 契约（冻结 v3.32）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -211,7 +211,7 @@ let rest = io.read_all(io.stdin);        ;; 剩下全要
 let one  = io.read_byte(io.stdin);       ;; 一个字节的码位
 ```
 
-**`read_line` 的实现需要跨调用保存"读到一半的缓冲"**，用模块级 `var` 做，语言不为此加隐式状态。它的行为写死在上面那张表里：不带换行、EOF 无残留给 `null`、末行无换行仍算一行。
+**`read_line` 的行为**（不带换行、EOF 无残留给 `null`、末行无换行仍算一行）就是上面那张表，那是规范。**怎么实现是自由的**：可以拿模块级 `var` 攒缓冲，也可以每次读一个字节直到换行（stage0 走的是后者，完全无状态）。语言不为它加隐式状态，实现也不必。
 
 内建类型 `arr` / `str` **只由字面量构造**（`[]`、`[1,2,3]`、`"…"`、`record[…]`），没有 `array.new()` 这类函数式构造——否则同一个东西就有两种写法。想给构造起名字的是**你自己的模块**，例如 `vec.new()`。
 
@@ -235,42 +235,50 @@ let one  = io.read_byte(io.stdin);       ;; 一个字节的码位
 
 ### 算术与位运算
 
-| 名 | 符号 | 角色 | 语义 | panic |
+这一节的符号**不是绑定**，是编译器私有契约（`09` §11）：运算符是语法，生成代码直接调它们，所以签名一律是裸 `NbVal`。
+
+| 名 | 符号 | 签名 | 语义 | panic |
 |---|---|---|---|---|
-| `+` `-` `*` | `nb_add` `nb_sub` `nb_mul` | `value value → value` | 同为 int 则整数回绕；任一 float 则提升 | 非 int/float |
+| `+` `-` `*` | `nb_add` `nb_sub` `nb_mul` | `NbVal, NbVal → NbVal` | 同为 int 则整数回绕；任一 float 则提升 | 非 int/float |
 | `/` `%` | `nb_div` `nb_mod` | 同上 | int 则截断除法；`%` 仅 int | 除零、`%` 遇 float |
-| `negate` | `nb_negate` | `value → value` | 保持类型 | 非 int/float |
-| `&` `\|` `^` | `nb_and` `nb_or` `nb_xor` | `value value → value` | 仅 int | 非 int |
-| `~` | `nb_not_bits` | `value → value` | 仅 int | 非 int |
-| `<<` `>>` | `nb_shl` `nb_shr` | `value value → value` | 仅 int，移位量 `&63` | 非 int |
-| `not` | `nb_not` | `value → value` | 逻辑非，0→1 | 非 int |
+| `negate` | `nb_negate` | `NbVal → NbVal` | 保持类型 | 非 int/float |
+| `&` `\|` `^` | `nb_and` `nb_or` `nb_xor` | `NbVal, NbVal → NbVal` | 仅 int | 非 int |
+| `~` | `nb_not_bits` | `NbVal → NbVal` | 仅 int | 非 int |
+| `<<` `>>` | `nb_shl` `nb_shr` | `NbVal, NbVal → NbVal` | 仅 int，移位量 `&63` | 非 int |
+| `not` | `nb_not` | `NbVal → NbVal` | 逻辑非，0→1 | 非 int |
 
 ### 比较
 
 | 名 | 符号 | 语义 | panic |
 |---|---|---|---|
-| `<` `<=` `>` `>=` | `nb_lt` `nb_le` `nb_gt` `nb_ge` | 同 int、同 float 或同 str；混合即错 | 类型混合或不可比 |
-| `=` `!=` | `nb_eq` `nb_ne` | 值相等：只接受 int / float / str / null | `arr`/`rec`/`function`/`handle` 用了就 panic `use is` |
+| `<` `<=` `>` `>=` | `nb_lt` `nb_le` `nb_gt` `nb_ge` | 同 int、同 float、同 str，或 int 与 float **混搭**（按 `01` §6 提升为 double） | 其余组合 panic `cannot compare <type> and <type>`；`arr` / `rec` / `function` / `handle` 一律不可比 |
+| `=` `!=` | `nb_eq` `nb_ne` | 值相等：同为数值时提升比较、同为 str 时按字节、null 只等 null；**非数值混搭（如 int 对 str）返回 0，不 panic** | 只有 `arr`/`rec`/`function`/`handle` 参与时 panic `use is` |
 | `is` `is not` | `nb_is` | 同一性：只接受 arr / rec / function / handle / null | 值类型用了就 panic `is needs reference values` |
 
 ### 数据
 
 **定长**是这一节的硬边界：`arr` 对应 C 的数组，长度在构造时确定。**可增长的容器不是原语**，见 §4。
 
-| 名 | 符号 | 角色 | 语义 | panic |
+| 名 | 符号 | 参数类型 → 返回 | 语义 | panic |
 |---|---|---|---|---|
-| `filled` | `nb_filled` | `int value → value` | 长度 n 的新数组，每格都是同一个值 | n 为负、非 int |
-| `len` | `nb_len` | `value → int` | str 为字节数，arr 为元素数，rec 为字段数 | 其它类型 |
-| `at` | `nb_at` | `value value → value` | str → 0..255；arr → 元素 | 越界、负下标、非 int 下标 |
-| `set_at` | `nb_set_at` | `value value value → value` | 写数组 | 越界 |
-| `slice` | `nb_slice` | `value value value → value` | 半开区间，str 与 arr 都支持 | 越界、`from > to` |
-| `grow` | `nb_arr_grow` | `value int → value` | 返回长度 `n` 的新数组：前 `len(a)` 个元素照抄，其余为 `null`。语义是纯函数，但实现**可以**在 `a` 的元素区正好位于 arena 顶端时原地延长，省掉复制 | `n < len(a)`、非 arr、`n` 非 int |
-| `field` | `nb_field` | `value value → value` | 键必须是 str | 非 rec、键不存在 |
-| `set_field` | `nb_set_field` | `value value value → value` | **只改已有字段**；字段集在 `record[…]` 时确定 | 非 rec、键非 str、键不存在 |
-| `has_field` | `nb_has_field` | `value value → int` | 0/1 | 非 rec、键非 str |
-| `keys` | `nb_keys` | `value → value` | 字段名数组，插入序 | 非 rec |
+| `filled` | `nb_filled` | `int, value → arr` | 长度 n 的新数组，每格都是同一个值 | n 为负、n 非 int |
+| `len` | `nb_len` | `str \| arr \| rec → int` | str 为字节数，arr 为元素数，rec 为字段数 | 其它类型 |
+| `at` | `nb_at` | `str \| arr, int → int \| value` | str → 0..255；arr → 元素 | 越界、负下标、下标非 int、接收者不是 str/arr |
+| `set_at` | `nb_set_at` | `arr, int, value → null` | 写数组 | 越界、接收者非 arr |
+| `slice` | `nb_slice` | `str \| arr, int, int → str \| arr` | 半开区间，str 与 arr 都支持 | 越界、`from > to` |
+| `grow` | `nb_arr_grow` | `arr, int → arr` | 返回长度 `n` 的新数组：前 `len(a)` 个元素照抄，其余为 `null`。语义是纯函数，但实现**可以**在 `a` 的元素区正好位于 arena 顶端时原地延长，省掉复制 | `n < len(a)`、非 arr、`n` 非 int |
+| `field` | `nb_field` | `rec, str → value` | 读字段 | 非 rec、键非 str、键不存在 |
+| `set_field` | `nb_set_field` | `rec, str, value → null` | **只改已有字段**；字段集在 `record[…]` 时确定 | 非 rec、键非 str、键不存在 |
+| `has_field` | `nb_has_field` | `rec, str → int` | 0/1 | 非 rec、键非 str |
+| `keys` | `nb_keys` | `rec → arr` | 字段名数组，插入序 | 非 rec |
 
 `rec` 对应 C 的 `struct`：字段集在构造时定死，`set_field` 不能加新键。**动态键的映射不是原语**，用 `std/core/map` 库，见 §4。
+
+**这一列写的是「语言层接受的类型 → 返回的类型」，与绑定里写的角色是两件事。** `|` 表示接受其中任一（消息里写成英文列举：`want str, arr or rec`）；`value` 表示任意类型。
+
+绑定侧一律用 `value`（下一节），所以这一列只决定两样东西：契约，以及 `01` §9.5 那条 panic 文案里的期望类型。
+
+**本节按原语类别列表，模块归属见 §3 顶部的分组表**（例如 `to_float` 归 `std/core/type`，不因为排在这里的「字符串」小节就归 `string`）。
 
 ### 原语的参数角色一律写 `value`
 
@@ -304,27 +312,27 @@ let grow = c_bind_func("nb_arr_grow", [value, value], value);  ;; ✓ 类型在 
 
 **这一节只剩"nblang 写不出来的部分"。** 模板扫描、查找、切分、整数解析、十进制输出全是纯循环，一律用 nblang 写在 `std/core/string` 里（§3.3），runtime 不留符号。
 
-| 名 | 符号 | 角色 | 语义 | panic |
+| 名 | 符号 | 参数类型 → 返回 | 语义 | panic |
 |---|---|---|---|---|
-| `join` | `nb_join` | `arr str → str` | **元素必须都是 str**，一次分配拼完（唯一的高效字符串构建手段） | 非 arr、元素非 str、分隔符非 str |
-| `character` | `nb_character` | `int → str` | 0..255 的一个字节 | 越界 |
-| `parse_float` | `nb_parse_float` | `str → float` | 可选 `-` 与首尾空白，等价 `strtod` | 格式不符 |
+| `join` | `nb_join` | `arr, str → str` | **元素必须都是 str**，一次分配拼完（唯一的高效字符串构建手段） | 非 arr、元素非 str、分隔符非 str |
+| `character` | `nb_character` | `int → str` | 0..255 的一个字节 | 越界、非 int |
+| `parse_float` | `nb_parse_float` | `str → float` | 可选 `-` 与首尾空白，等价 `strtod` | 格式不符、非 str |
 | `to_string_float` | `nb_to_string_float` | `float → str` | `%.17g`（最短往返表示是另一个项目，不做） | 非 float |
-| `to_float` | `nb_to_float` | `value → float` | int → float | 非 int/float |
-| `to_int` | `nb_to_int` | `value → int` | 向零截断 | NaN、±∞、越界、非数值 |
+| `to_float` | `nb_to_float` | `int \| float → float` | int → float | 其它类型 |
+| `to_int` | `nb_to_int` | `int \| float → int` | 向零截断 | NaN、±∞、越界、非数值 |
 
 ### 系统
 
-| 名 | 符号 | 角色 | 语义 | panic |
+| 名 | 符号 | 参数类型 → 返回 | 语义 | panic |
 |---|---|---|---|---|
 | `file_exists` | `nb_file_exists` | `str → int` | 0/1 | 非 str |
-| `read_fd` | `nb_read_fd` | `int int → str` | 一次 `read(2)`，最多读第二个实参那么多字节；返回实际读到的，`""` 表示 EOF | 非 int、负长度、读失败 |
-| `write_fd` | `nb_write_fd` | `int str → null` | 写文件描述符 | 非 int、写失败 |
-| `open` | `nb_open` | `str int int → int` | `open(2)`：路径、flags、mode；返回 fd | 非 str、打开失败 |
+| `read_fd` | `nb_read_fd` | `int, int → str` | 一次 `read(2)`，最多读第二个实参那么多字节；返回实际读到的，`""` 表示 EOF | 非 int、负长度、读失败 |
+| `write_fd` | `nb_write_fd` | `int, str → null` | 写文件描述符 | 非 int、写失败 |
+| `open` | `nb_open` | `str, int, int → int` | `open(2)`：路径、flags、mode；返回 fd | 非 str、打开失败 |
 | `close` | `nb_close` | `int → null` | `close(2)` | 非 int、关闭失败 |
 | `isatty` | `nb_isatty` | `int → int` | 0/1 | 非 int |
 | `environment` | `nb_environment` | `str → value` | 不存在给 `null` | 非 str |
-| `arguments` | `nb_arguments` | 0 参 → arr | 不含程序名 | — |
+| `arguments` | `nb_arguments` | `→ arr` | 不含程序名 | — |
 | `exit` | `nb_exit` | `int → 不返回` | 退出 | 非 int |
 | `panic` | `nb_panic` | `str → 不返回` | 中止 | 非 str |
 | `type_of` | `nb_type_of` | `value → str` | 类型名 | — |
@@ -341,8 +349,8 @@ let grow = c_bind_func("nb_arr_grow", [value, value], value);  ;; ✓ 类型在 
 ;; std/core/io.mud
 ;; runtime 符号不是 C 库：不写 c_link，也不写 c_header（声明块已无条件嵌入）
 
-let write_fd  = c_bind_func("nb_write_fd",  [int, str], none);
-let to_string = c_bind_func("nb_to_string_float", [float], str);
+let write_fd  = c_bind_func("nb_write_fd",  [value, value], none);
+let to_string = c_bind_func("nb_to_string_float", [value], str);
 
 export write_fd, to_string;
 ```
