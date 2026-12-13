@@ -1,4 +1,4 @@
-# C 库绑定标准（冻结 v3.24）
+# C 库绑定标准（冻结 v3.27）
 
 ## 0. 目标与边界
 
@@ -293,7 +293,7 @@ glue **不直接摸 `NbVal` 布局**，只用下列 runtime 接口（都在 `run
 
 | 符号 | 用途 |
 |---|---|
-| `nb_arg_int(NbVal, const char *who)` | 取 int 实参；类型不符 panic `<who>: want int, got <type>` |
+| `nb_arg_int(NbVal, const char *who)` | 取 int 实参；类型不符 panic `<who>: want int, got <type>`。`<who>` 由 glue 填 `c_bind_func` 的符号实参 |
 | `nb_arg_float(NbVal, const char *who)` | 取 float 实参 |
 | `nb_arg_str(NbVal, const char *who, size_t *len)` | 取 str 实参，字节与长度分开给 C |
 | `nb_arg_handle(NbVal, const char *who)` | 取 handle；`null` 给内部指针为 `NULL` 的 handle（**不 panic**，`time(null)` 靠它）；已关闭 → panic `closed handle` |

@@ -24,7 +24,7 @@ let io = import("std/core/io");
 
 ;; 可读且存在给 1，否则 0（02 §3.1：唯一可预期失败的通道）。
 ;; 返回角色用 value：runtime 的 nb_file_exists 返回 NbVal。
-let file_exists = c_bind_func("nb_file_exists", [str], value);
+let file_exists = c_bind_func("nb_file_exists", [value], value);
 
 ;; 整个文件：open + read_all + close。打不开由 nb_open panic。
 let read_file = lmb (let path) {

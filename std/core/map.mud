@@ -16,7 +16,7 @@
 let array = import("std/core/array");
 
 ;; 私有 panic：理由同 vec.mud。
-let panic = c_bind_func("nb_panic", [str], none);
+let panic = c_bind_func("nb_panic", [value], none);
 
 ;; 空映射：keys/vals 是容量 0 的定长数组，size 是已用长度。
 let new = lmb () {

@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "nblang",
   "scopeName": "source.nblang",
-  "comment": "nblang v3.26 的 TextMate 语法。只做词法高亮：不做跨行语义分析，也不认识 std 的名字。",
+  "comment": "nblang v3.27 的 TextMate 语法。只做词法高亮：不做跨行语义分析，也不认识 std 的名字。",
   "patterns": [
     { "include": "#comments" },
     { "include": "#strings" },

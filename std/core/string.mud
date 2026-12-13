@@ -24,15 +24,15 @@ let type  = import("std/core/type");
 
 ;; ── 薄绑定（runtime 原语，02 §3 字符串表）────────────────────────────────
 ;; join 是唯一的技术性例外：字符串唯一的高效构建手段，必须一次分配一次 memcpy。
-let join      = c_bind_func("nb_join",      [value, str], value);
-let character = c_bind_func("nb_character", [int], value);
+let join      = c_bind_func("nb_join",      [value, value], value);
+let character = c_bind_func("nb_character", [value], value);
 ;; 浮点解析与 %.17g 输出是 runtime 薄壳（05 §四）；parse_int / to_string 的
 ;; 整数分支已经在 nblang 里（02 §3.3）。
-let parse_float      = c_bind_func("nb_parse_float",      [str], value);
-let to_string_float  = c_bind_func("nb_to_string_float",  [float], value);
+let parse_float      = c_bind_func("nb_parse_float",      [value], value);
+let to_string_float  = c_bind_func("nb_to_string_float",  [value], value);
 
 ;; 私有不导出的 panic：见文件头"私有再绑定"。
-let panic = c_bind_func("nb_panic", [str], none);
+let panic = c_bind_func("nb_panic", [value], none);
 
 ;; ── 转发 / 极薄层（02 §3.3）──────────────────────────────────────────────
 

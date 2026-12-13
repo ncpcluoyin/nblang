@@ -19,15 +19,15 @@ let vec    = import("std/core/vec");
 let array  = import("std/core/array");
 
 ;; ── 薄绑定（02 §3 系统表）────────────────────────────────────────────────
-let read_fd     = c_bind_func("nb_read_fd",     [int, int], value);
-let write_fd    = c_bind_func("nb_write_fd",    [int, str], none);
-let open        = c_bind_func("nb_open",        [str, int, int], int);
-let close       = c_bind_func("nb_close",       [int], none);
-let isatty      = c_bind_func("nb_isatty",      [int], value);
-let environment = c_bind_func("nb_environment", [str], value);
+let read_fd     = c_bind_func("nb_read_fd",     [value, value], value);
+let write_fd    = c_bind_func("nb_write_fd",    [value, value], none);
+let open        = c_bind_func("nb_open",        [value, value, value], int);
+let close       = c_bind_func("nb_close",       [value], none);
+let isatty      = c_bind_func("nb_isatty",      [value], value);
+let environment = c_bind_func("nb_environment", [value], value);
 let arguments   = c_bind_func("nb_arguments",   [], value);
-let exit        = c_bind_func("nb_exit",        [int], none);
-let panic       = c_bind_func("nb_panic",       [str], none);
+let exit        = c_bind_func("nb_exit",        [value], none);
+let panic       = c_bind_func("nb_panic",       [value], none);
 
 ;; 句柄名字（02 §3.3 末尾写死的三个值）。
 let stdin  = 0;

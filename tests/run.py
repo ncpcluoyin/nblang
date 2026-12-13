@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.26）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.27）。
 
 用法：
 
@@ -335,6 +335,26 @@ def check_contract(results):
     results.pass_case("static/runtime_contract")
 
 
+def check_panic_text(results):
+    """01 §9.5：消息里的名字一律是语言层的，不能出现 nb_ 前缀。
+
+    扫所有用例的 .err（panic 文本与编译错误文本），出现 nb_ 就算违规——
+    那是 runtime 私有符号，用户从没见过。std/c 的 <who> 是 C 符号，不叫 nb_*。
+    """
+    bad = []
+    for directory in (CASES, COMPILE_ERRORS):
+        for path in glob.glob(os.path.join(directory, "*.err")):
+            text = read_bytes(path).decode("utf-8", "replace")
+            if "nb_" in text:
+                bad.append(os.path.basename(path))
+    if bad:
+        results.fail_case("static/panic_text",
+                          "runtime symbol leaked into messages: %s"
+                          % ", ".join(sorted(bad)))
+        return
+    results.pass_case("static/panic_text")
+
+
 def check_determinism(results):
     """09 §10：同一份源码两次产出的 C 逐字节相同，且没有版本/时间/绝对路径。"""
     source = os.path.join(ROOT, "tests", "cli", "imports.mud")
@@ -389,6 +409,7 @@ def main(argv=None):
 
     results = Results()
     check_contract(results)
+    check_panic_text(results)
     if build_runtime(results):
         check_determinism(results)
         run_runtime_cases(results, opts.filter, opts.update)

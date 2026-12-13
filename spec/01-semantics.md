@@ -1,4 +1,4 @@
-# nblang 语义规范（冻结 v3.25）
+# nblang 语义规范（冻结 v3.27）
 
 ## 1. 执行模型
 
@@ -241,6 +241,8 @@ panic: <file>:<line>:<col>: <msg>
 | 场合 | 文本 |
 |---|---|
 | 实参个数 | `arity: want <N>, got <M>` |
+| `grow` 参数 | `grow: want arr, got <type>` / `grow: want int, got <type>` |
+| `grow` 缩容 | `grow: cannot shrink <len> to <n>` |
 | 运算符要 int | `<op>: want int, got <type>` |
 | 运算符要数值 | `<op>: want int or float, got <type>` |
 | FFI 实参角色 | `<who>: want <role>, got <type>` |
@@ -268,6 +270,10 @@ panic: <file>:<line>:<col>: <msg>
 | 句柄失效 | `closed handle` |
 | 管道断开 | `broken pipe` |
 | arena 耗尽 | `out of memory` |
+
+**消息里的名字一律是语言层的**：写 `grow`，不写 `nb_arr_grow`。用户从没见过 `nb_` 前缀，错误消息里出现它只会让人去找一个不存在的函数。
+
+**唯一的例外是 `std/c`**：那里绑的是别人的符号，`<who>` 就是 `c_bind_func` 第一个实参的那个字符串（`07` §8.1），写 `compress2` 而不是另外编一个名字。
 
 **不在上表的是编译器内部不变量**（例如 `slot: index out of range`、`rec_key: negative key length`）。它们触发就说明生成的代码或 runtime 有 bug，不承诺给用户看。
 

@@ -1,3 +1,30 @@
+## v3.27 — 2026-12-13
+
+`array.grow` 的 panic 文案定下来，顺带堵掉同一类洞。**内容变更：`01` `02` `07`。**
+
+### 定下的三条
+
+| 场合 | 文本 |
+|---|---|
+| 参数类型 | `grow: want arr, got <type>` / `grow: want int, got <type>` |
+| 缩容 | `grow: cannot shrink <len> to <n>` |
+
+已进 `01` §9.5。
+
+### 同一类洞：原语绑定用了具体角色
+
+现在 `std/core` 里 `filled` `grow` `join` `character` `parse_float` `to_string_float` `panic` 的绑定用了 `int` / `str` / `float` 角色，类型检查因此落在 glue 里，而 glue 只知道自己手里的**符号字符串**——报出来是 `nb_arr_grow: want int, got str`。`nb_arr_grow` 是用户从没见过的名字。
+
+新规则（`02` §3）：
+
+> **原语的参数角色一律写 `value`，类型检查做在 runtime 内部。** `std/c` 不适用——那里绑的是别人的 C 函数，具体角色是唯一手段，`<who>` 就是符号串。
+
+于是：
+
+- `01` §9.5 补一句"消息里的名字一律是语言层的"，并且 `std/c` 是唯一例外。
+- `07` §8.1 明确 `nb_arg_*` 的 `<who>` 由 glue 填 `c_bind_func` 的符号实参。
+- 实现侧要做的：把那七个绑定的角色改成 `value`，把对应的 tag 检查补进 runtime（`grow` 的 int 检查从 glue 挪进 `nb_arr_grow`）。改完那七条消息里就不会再有 `nb_` 前缀。
+
 ## v3.26 — 2026-12-13
 
 `guide.md` 跟到 v3.25。**只有活文档变更，冻结文件无改动（仍为 v3.25）。**

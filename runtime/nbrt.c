@@ -352,11 +352,17 @@ void nb_panic_fmt(const char *fmt, ...) {
     nbx_panic_emit(nbx_fmt_text, len);
 }
 
-/* 语言层 panic(str)：消息是任意字节，可以含 NUL，原样写 stderr。 */
-void nb_panic(const char *p, int64_t len) {
-    if (len < 0) len = 0;
-    if (len > 0 && p == NULL) len = 0;
-    nbx_panic_emit(p, (size_t)len);
+static const char *nbx_tag_name(int64_t tag);
+
+/* 语言层 panic(str)：消息是任意字节，可以含 NUL，原样写 stderr。
+ * 绑定走 value 角色（02 §3），类型检查与消息都在这里（01 §9.5）。 */
+void nb_panic(NbVal v) {
+    NbStr *s;
+
+    if (v.tag != NB_TAG_STR)
+        nb_panic_fmt("panic: want str, got %s", nbx_tag_name(v.tag));
+    s = (NbStr *)v.u.p;
+    nbx_panic_emit(s->bytes, (size_t)s->len);
 }
 
 /* arity: want N, got M。 */
@@ -488,6 +494,39 @@ static char *nbx_cstr_copy(const char *p, int64_t len, const char *who) {
     for (i = 0; i < len; i++) buf[i] = p[i];
     buf[len] = '\0';
     return buf;
+}
+
+/* 原语绑定用 value 角色（02 §3）：类型检查在这里做，消息用语言层名字
+ * （01 §9.5：不出现 nb_ 前缀）。 */
+static int64_t nbx_int_arg(NbVal v, const char *who) {
+    if (v.tag != NB_TAG_INT)
+        nb_panic_fmt("%s: want int, got %s", who, nbx_tag_name(v.tag));
+    return v.u.i;
+}
+
+static double nbx_float_arg(NbVal v, const char *who) {
+    if (v.tag != NB_TAG_FLOAT)
+        nb_panic_fmt("%s: want float, got %s", who, nbx_tag_name(v.tag));
+    return v.u.f;
+}
+
+/* str 实参：返回 NbStr*。原语不经过 C 边界，允许含 NUL。 */
+static NbStr *nbx_str_arg(NbVal v, const char *who) {
+    if (v.tag != NB_TAG_STR)
+        nb_panic_fmt("%s: want str, got %s", who, nbx_tag_name(v.tag));
+    return (NbStr *)v.u.p;
+}
+
+/* 需要 C 字符串（路径/环境变量）的 str 实参：含 NUL 会截断，panic
+ * "embedded nul"（07 §4 的规则对 syscall 路径同样适用）。 */
+static char *nbx_cstr_arg(NbVal v, const char *who) {
+    NbStr *s = nbx_str_arg(v, who);
+    int64_t i;
+
+    for (i = 0; i < s->len; i++) {
+        if (s->bytes[i] == '\0') nb_panic_msg("embedded nul");
+    }
+    return nbx_cstr_copy(s->bytes, s->len, who);
 }
 
 /* ASCII 空白（parse_float 的 trim 用）。 */
@@ -976,14 +1015,13 @@ void nb_arr_put(NbVal arr, int64_t idx, NbVal v) {
  * n < a->len panic；非 arr panic；n 非 int 由 glue 的 nb_arg_int 拦下
  * （02 §3 数据表把 grow 写成 `value int → value`）。
  * 02 允许实现把元素区在 arena 顶端时原地延长，这里先退回复制——最坏等于旧版。 */
-NbVal nb_arr_grow(NbVal arr, int64_t n) {
+NbVal nb_arr_grow(NbVal arr, NbVal n) {
     NbArr *src = nbx_arr(arr, "grow");
     NbVal out;
     NbArr *dst;
-    int64_t new_len;
+    int64_t new_len = nbx_int_arg(n, "grow");
     int64_t i;
 
-    new_len = n;
     if (new_len < src->len)
         nb_panic_fmt("grow: cannot shrink %lld to %lld",
                      (long long)src->len, (long long)new_len);
@@ -994,15 +1032,16 @@ NbVal nb_arr_grow(NbVal arr, int64_t n) {
 }
 
 /* n 个 v 的新数组；n < 0 panic。 */
-NbVal nb_filled(int64_t n, NbVal v) {
+NbVal nb_filled(NbVal n, NbVal v) {
     NbVal arr;
     NbArr *a;
+    int64_t len = nbx_int_arg(n, "filled");
     int64_t i;
 
-    if (n < 0) nb_panic_fmt("filled: negative size: %lld", (long long)n);
-    arr = nb_arr_new(n);
+    if (len < 0) nb_panic_fmt("filled: negative size: %lld", (long long)len);
+    arr = nb_arr_new(len);
     a = (NbArr *)arr.u.p;
-    for (i = 0; i < n; i++) a->items[i] = v;
+    for (i = 0; i < len; i++) a->items[i] = v;
     return arr;
 }
 
@@ -1221,9 +1260,12 @@ int64_t nb_match_null(NbVal v) {
  * 11. 字符串/数字原语
  * -------------------------------------------------------------- */
 
-/* join：元素必须都是 str；一次分配拼完。 */
-NbVal nb_join(NbVal arr, const char *sep, int64_t seplen) {
+/* join：元素必须都是 str；一次分配拼完。sep 走 value 角色，由这里查类型。 */
+NbVal nb_join(NbVal arr, NbVal sepv) {
     NbArr *a;
+    NbStr *seps;
+    const char *sep;
+    int64_t seplen;
     int64_t total = 0;
     int64_t i;
     char *buf;
@@ -1231,8 +1273,9 @@ NbVal nb_join(NbVal arr, const char *sep, int64_t seplen) {
 
     if (arr.tag != NB_TAG_ARR)
         nb_panic_fmt("join: want arr, got %s", nbx_tag_name(arr.tag));
-    if (seplen < 0) nb_panic_fmt("join: negative separator length: %lld", (long long)seplen);
-    if (seplen > 0 && sep == NULL) nb_panic_msg("join: null separator");
+    seps = nbx_str_arg(sepv, "join");
+    sep = seps->bytes;
+    seplen = seps->len;
 
     a = (NbArr *)arr.u.p;
     for (i = 0; i < a->len; i++) {
@@ -1266,8 +1309,9 @@ NbVal nb_join(NbVal arr, const char *sep, int64_t seplen) {
 }
 
 /* character：0..255 的一个字节。 */
-NbVal nb_character(int64_t n) {
+NbVal nb_character(NbVal nv) {
     char *buf;
+    int64_t n = nbx_int_arg(nv, "character");
 
     if (n < 0 || n > 255) nb_panic_msg("character: want int in 0..255");
     buf = (char *)nbx_arena_alloc(1);
@@ -1277,7 +1321,10 @@ NbVal nb_character(int64_t n) {
 
 /* parse_float：首尾 trim ASCII 空白后交给 strtod，必须整串消费；
  * 格式不符 panic。临时副本可以 malloc（不是 panic 路径）。 */
-NbVal nb_parse_float(const char *s, int64_t len) {
+NbVal nb_parse_float(NbVal sv) {
+    NbStr *str = nbx_str_arg(sv, "parse_float");
+    const char *s = str->bytes;
+    int64_t len = str->len;
     int64_t begin = 0;
     int64_t end;
     int64_t i;
@@ -1285,8 +1332,6 @@ NbVal nb_parse_float(const char *s, int64_t len) {
     char *stop = NULL;
     double value;
 
-    if (len < 0) nb_panic_fmt("parse_float: negative length: %lld", (long long)len);
-    if (len > 0 && s == NULL) nb_panic_msg("parse_float: null input");
     end = len;
     while (begin < end && nbx_is_space(s[begin])) begin++;
     while (end > begin && nbx_is_space(s[end - 1])) end--;
@@ -1306,8 +1351,9 @@ NbVal nb_parse_float(const char *s, int64_t len) {
 }
 
 /* to_string_float：snprintf "%.17g"。 */
-NbVal nb_to_string_float(double f) {
+NbVal nb_to_string_float(NbVal fv) {
     char buf[64];
+    double f = nbx_float_arg(fv, "to_string_float");
     int n = snprintf(buf, sizeof buf, "%.17g", f);
 
     if (n < 0 || (size_t)n >= sizeof buf)
@@ -1345,20 +1391,19 @@ static int nbx_argc;
 static char **nbx_argv;
 
 /* 路径存在且可读：0/1。 */
-NbVal nb_file_exists(const char *p, int64_t len) {
-    char *path;
+NbVal nb_file_exists(NbVal p) {
+    char *path = nbx_cstr_arg(p, "file_exists");
 
-    if (len < 0) nb_panic_fmt("file_exists: negative length: %lld", (long long)len);
-    if (len > 0 && p == NULL) nb_panic_msg("file_exists: null path");
-    path = nbx_cstr_copy(p, len, "file_exists");
     return nb_int(nbx_os_exists(path) ? 1 : 0);
 }
 
 /* 一次 read，最多 max 字节；max < 0 panic；返回实际读到的 str，
  * "" 表示 EOF，读失败 panic。缓冲从 arena 拿。 */
-NbVal nb_read_fd(int64_t fd, int64_t max) {
+NbVal nb_read_fd(NbVal fdv, NbVal maxv) {
     char *buf;
     int64_t n;
+    int64_t fd = nbx_int_arg(fdv, "read_fd");
+    int64_t max = nbx_int_arg(maxv, "read_fd");
 
     if (max < 0) nb_panic_fmt("read_fd: negative size: %lld", (long long)max);
     if (max == 0) return nb_str(NULL, 0);
@@ -1368,45 +1413,46 @@ NbVal nb_read_fd(int64_t fd, int64_t max) {
     return nb_str(buf, n);
 }
 
-/* 全写 fd；任何失败（含 EPIPE）panic "broken pipe"。 */
-void nb_write_fd(int64_t fd, const char *p, int64_t len) {
-    if (len < 0) nb_panic_fmt("write_fd: negative length: %lld", (long long)len);
-    if (len > 0 && p == NULL) nb_panic_msg("write_fd: null data");
-    if (!nbx_os_write_all(fd, p, (size_t)len)) nb_panic_msg("broken pipe");
+/* 全写 fd；任何失败（含 EPIPE）panic "broken pipe"。允许写含 NUL 的字节。 */
+void nb_write_fd(NbVal fdv, NbVal sv) {
+    NbStr *s = nbx_str_arg(sv, "write_fd");
+    int64_t fd = nbx_int_arg(fdv, "write_fd");
+
+    if (!nbx_os_write_all(fd, s->bytes, (size_t)s->len))
+        nb_panic_msg("broken pipe");
 }
 
 /* open(2)：路径 NUL 副本、flags/mode 原样透传；失败 panic。 */
-int64_t nb_open(const char *p, int64_t len, int64_t flags, int64_t mode) {
-    char *path;
+int64_t nb_open(NbVal pv, NbVal flagsv, NbVal modev) {
+    char *path = nbx_cstr_arg(pv, "open");
+    int64_t flags = nbx_int_arg(flagsv, "open");
+    int64_t mode = nbx_int_arg(modev, "open");
     int64_t fd;
 
-    if (len < 0) nb_panic_fmt("open: negative path length: %lld", (long long)len);
-    if (len > 0 && p == NULL) nb_panic_msg("open: null path");
-    path = nbx_cstr_copy(p, len, "open");
     fd = nbx_os_open(path, flags, mode);
     if (fd < 0) nb_panic_fmt("open: cannot open %s", path);
     return fd;
 }
 
 /* close(2)：失败 panic。 */
-void nb_close(int64_t fd) {
+void nb_close(NbVal fdv) {
+    int64_t fd = nbx_int_arg(fdv, "close");
+
     if (nbx_os_close(fd) != 0) nb_panic_msg("close: failed");
 }
 
 /* isatty：0/1。 */
-NbVal nb_isatty(int64_t fd) {
+NbVal nb_isatty(NbVal fdv) {
+    int64_t fd = nbx_int_arg(fdv, "isatty");
+
     return nb_int(nbx_os_isatty(fd) ? 1 : 0);
 }
 
 /* 环境变量：不存在给 null，存在则拷进 arena（值可能被外部改，不借用）。 */
-NbVal nb_environment(const char *p, int64_t len) {
-    char *name;
+NbVal nb_environment(NbVal p) {
+    char *name = nbx_cstr_arg(p, "environment");
     char *value;
 
-    if (len < 0)
-        nb_panic_fmt("environment: negative length: %lld", (long long)len);
-    if (len > 0 && p == NULL) nb_panic_msg("environment: null name");
-    name = nbx_cstr_copy(p, len, "environment");
     value = getenv(name);
     if (value == NULL) return nb_null();
     return nbx_str_copy(value, (int64_t)strlen(value));
@@ -1430,7 +1476,9 @@ NbVal nb_arguments(void) {
 }
 
 /* 退出：_Exit（不跑清理、不 flush）。 */
-void nb_exit(int64_t code) {
+void nb_exit(NbVal codev) {
+    int64_t code = nbx_int_arg(codev, "exit");
+
     _Exit((int)code);
 }
 

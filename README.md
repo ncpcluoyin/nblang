@@ -15,11 +15,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.26**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.27**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
-- 103 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 108 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成，S1（用 nblang 重写编译器并做 fixpoint）尚未开始**。
 下文如实记录实现与规范之间的全部偏差，见[已知偏差与规范缺口](#已知偏差与规范缺口)。
@@ -308,6 +308,11 @@ export compress2, seek_set;
 **C 的返回值**（<0 当 0，>容量按容量截断）；两者都没有是绑定期编译错误，
 两者同时出现也报错。
 
+**`std/core` 的原语绑定参数角色一律写 `value`**（02 §3，`rest` 除外）：类型
+检查在 runtime 内部做，消息里出现的是语言层名字（`filled: want int, got str`），
+不会出现 `nb_` 前缀。`std/c` 是唯一例外——那里绑的是别人的 C 函数，`<who>`
+就是 `c_bind_func` 第一个实参的符号串。
+
 **聚合类型不经编译器**：`c_bind_field` / `c_bind_field_set` 读写结构体字段，
 `c_bind_deref` / `c_bind_deref_set` 读写 `*(T *)p`，`c_bind_alloc(T)` 在 arena
 里分配 `sizeof(T)` 并清零。类型名与字段名**原样拼进生成的 C**，偏移由 `cc`
@@ -502,7 +507,7 @@ handle]`，长度取 C 返回值）。
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 103 项）
+python tests/run.py              # 全部回归（当前 108 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -519,7 +524,7 @@ python tests/run.py --update     # 用当前输出重写期望文件
 `pair.mud`、`mem_null.mud`、`zstatus.mud` 是 FFI/边界用例的辅助模块
 （`zstatus.mud` 用 `c_bind_func` 直接绑 `compress2` 来覆盖 `status` 角色）。
 
-另有三个静态检查：
+另有四个静态检查：
 
 1. `static/runtime_contract`：`runtime/nbrt.h` 里每个 `nb_*` 声明在
    `runtime/nbrt.c` 里有实现；`std/**` 里每个 `c_bind_func("nb_…")` 都在
@@ -527,14 +532,17 @@ python tests/run.py --update     # 用当前输出重写期望文件
 2. `static/deterministic`：同一份源码两次 `nblc -o` 的 C 逐字节相同；产物不含
    仓库绝对路径、版本号、`nblc`、注释、CRLF；并加 `-Wall -Wextra -Werror`
    编译一次，保证 09 §10 第 8 条。
-3. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
+3. `static/panic_text`：所有用例的 `.err` 里不许出现 `nb_` 前缀——消息里
+   的名字必须是语言层的（01 §9.5）。
+4. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
 
 覆盖范围：整数/浮点语义、字符串/数组/记录、闭包与递归、控制流与 match、
 `array.grow`、分块 `vec`（跨块 push / reserve / to_array / 库层 panic）、
 `map`、模块、FFI（math/ctype/stdlib malloc/rand/time/zlib，以及
 `c_bind_alloc` / `c_bind_deref` / `c_bind_field` 全家的读写）、stdin 的
-`read_line/read_byte/read_all/EOF`、文件读写、各类 panic、编译期错误、CLI/IR
-快照。zlib 是可选依赖，缺的时候相关用例自动 SKIP。`time` / `time_tm` 只断言
+`read_line/read_byte/read_all/EOF`、文件读写、各类 panic（含原语类型错的消息
+用语言层名字）、编译期错误、CLI/IR 快照。zlib 是可选依赖，缺的时候相关用例
+自动 SKIP。`time` / `time_tm` 只断言
 确定性部分（常量 > 0、clock 不回退、difftime 的差、2026-12-13 的 wday/yday），
 不断言具体时钟值。
 
@@ -621,12 +629,19 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 - **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
   438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
   `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
-- **`array.grow` 的 panic 文案规范还没给**：02 §3 数据表只写了触发条件
-  （非 arr、`n` 非 int、`n < len(a)`），`01` §9.5 的表里没有对应文本。实现
-  目前是 `grow: want arr, got <type>`（由 `nbx_arr`）、
-  `nb_arr_grow: want int, got <type>`（由 glue 的 `nb_arg_int`）与
-  `grow: cannot shrink <len> to <n>`；测试 `panic_grow_shrink` 锁着最后一条。
-  建议补进 01 §9.5。
+- **`std/core/record` 的三个绑定还留着 `str` 角色**：`02 §3` 要求原语绑定的
+  参数一律写 `value`，但 `field` / `set_field` / `has_field` 同时被语法降级
+  直接调用（`p.x` → `nb_field(p, "x", 1)`，09 §5.13），runtime 签名是
+  `(NbVal, const char *key, int64_t klen)`，没法用 `value` 传 key。所以这三个
+  绑定保留 `[value, str]`；key 类型错时 glue 的消息仍会带 `nb_field`，与新
+  规则冲突。要修得改 09 §5.13（key 以 str 值传递）或给绑定加专用符号。
+- **原语类型错的文案，`01 §9.5` 只补了 `grow`**：其余原语（`filled` /
+  `character` / `join` / `parse_float` / `to_string_float` / `panic` /
+  `read_fd` / `write_fd` / `open` / `close` / `isatty` / `environment` /
+  `exit` / `file_exists`）的类型错消息没有逐条进表。实现统一成
+  `<原语名>: want <int|str|float>, got <type>`，测试锁了 `filled` / `join` /
+  `close` / `panic` 四条（`panic_filled_type` 等）。建议要么补进 `01` §9.5，
+  要么在 `02` 各条目里登记文本。
 ### 实现取舍（规范没写清或只给了示例的）
 
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
@@ -665,7 +680,7 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.26 一致的降级形状（`nb_set_here`、
+`static/deterministic`）。S1 必须采用与 v3.27 一致的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。

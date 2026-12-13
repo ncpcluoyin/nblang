@@ -17,7 +17,7 @@ let array = import("std/core/array");
 
 ;; 私有 panic：vec 不 import io（io 反过来要 import vec），所以本地绑一个
 ;; 不导出的 nb_panic。与 string.mud 同一处理，理由见该文件头。
-let panic = c_bind_func("nb_panic", [str], none);
+let panic = c_bind_func("nb_panic", [value], none);
 
 ;; 块大小固定 32（02 §3.2.1）。
 let __block = 32;

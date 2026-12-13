@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.24）
+# std 与 runtime 契约（冻结 v3.27）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -246,6 +246,20 @@ let one  = io.read_byte(io.stdin);       ;; 一个字节的码位
 | `keys` | `nb_keys` | `value → value` | 字段名数组，插入序 | 非 rec |
 
 `rec` 对应 C 的 `struct`：字段集在构造时定死，`set_field` 不能加新键。**动态键的映射不是原语**，用 `std/core/map` 库，见 §4。
+
+### 原语的参数角色一律写 `value`
+
+`std/core` 的绑定里，原语的参数角色**全部写 `value`**（`rest` 除外），类型检查做在 runtime 内部。
+
+为什么：用 `int` / `str` 这类具体角色等于把类型检查交给 glue，而 glue 只知道自己手里那个**符号字符串**，报出来的消息就是 `nb_filled: want int, got float`——`nb_filled` 用户从没见过。写成 `value` 让原语自己查，消息才能是 `filled: want int, got <type>`（`01` §9.5）。
+
+```nblang
+;; std/core/array.mud
+let len  = c_bind_func("nb_len",  [value], value);            ;; ✓
+let grow = c_bind_func("nb_arr_grow", [value, value], value);  ;; ✓ 类型在 C 里查
+```
+
+**这条只管 runtime 原语。** `std/c` 绑的是别人的 C 函数，没法让它自己报 nblang 风格的消息，那里的具体角色是唯一手段，`<who>` 就是符号字符串。
 
 ### 字符串
 
