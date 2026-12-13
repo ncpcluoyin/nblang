@@ -23,6 +23,10 @@ let format = string.format;
 let len = array.len;      ;; len 同时接受 str 与 arr
 let at = array.at;        ;; at 对 str 返回 0..255 的字节
 
+;;这里引入time时间戳来作为seed
+let _time = import("std/c/time");
+let time = _time.time;
+
 ;; 是否为一个合法的十进制整数（允许一个前导负号）。
 let is_number = lmb (let text) {
   let n = len(text);
@@ -42,7 +46,7 @@ let is_number = lmb (let text) {
 let main = lmb () {
   ;; 种子：第一个命令行参数；缺省 1，所以默认答案序列是固定的。
   let args = io.arguments();
-  var seed = 1;
+  var seed = time(null);
   if len(args) > 0 {
     if is_number(args[0]) == 1 { seed = parse_int(args[0]) }
   };

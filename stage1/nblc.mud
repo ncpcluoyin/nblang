@@ -30,10 +30,11 @@ let modules = import("modules");
 let parser  = import("parser");
 let lower   = import("lower");
 let emit_c  = import("emit_c");
+let util = import("util");
 
 ;; 与 stage0 共用版本号（04 §8 的 -v 输出必须能对上），源头是 stage0/util.py
 ;; 的 VERSION；stage0 升版本时这里跟着改。
-let VERSION = "0.3.0";
+let VERSION = util.VERSION;
 
 ;; 用法行（04 §8）。stage0 用 argparse 打印完整帮助；stage1 先给一行用法，
 ;; S1 收尾时再补齐（见 README 的 TODO）。
