@@ -1,2 +1,2 @@
-err_bad_role.mud:4:35: error: unknown parameter role 'integer'
+err_bad_role:4:35: error: unknown parameter role 'integer'
 nblc: 1 error

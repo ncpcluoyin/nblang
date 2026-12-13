@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 import lexer
 import messages
-from parser import (Let, Var, Lambda, Import, BindFunc, BindValue, Field, Sym,
+from parser import (Let, Var, Import, BindFunc, BindValue, Field, Sym,
                     is_dataclass, fields as dataclass_fields)
 
 
@@ -37,9 +37,9 @@ class ScanError(Exception):
 # ---------------------------------------------------------------------------
 @dataclass
 class ModuleInfo:
-    name: str                 # 模块名（入口文件用文件名去扩展名）
-    path: str                 # 绝对路径（已规范化）
-    display: str              # 给人看/写进错误消息的路径
+    name: str                 # 模块名（入口 = 命令行文件名去掉 .mud；其余 = import 字符串）
+    path: str                 # 绝对路径（已规范化，只用于判重与读取）
+    display: str              # 显示名 = 模块名（04 §1：诊断/-deps/IR 只显示模块名）
     file_id: int
     tokens: list = field(default_factory=list)
 
@@ -65,7 +65,11 @@ class ModuleInfo:
 # 路径显示与文件读取
 # ---------------------------------------------------------------------------
 def display_path(path):
-    """把物理路径压成相对当前目录、'/' 分隔的形式（只用于 I/O 错误消息）。"""
+    """把物理路径压成相对当前目录、'/' 分隔的形式。
+
+    只用于输出产物的 I/O 错误消息（`-o` / `.libs`，它们不是模块）；源模块
+    的显示名一律是模块名（04 §1），不要拿这个函数拼诊断。
+    """
     try:
         rel = os.path.relpath(os.path.abspath(path), os.getcwd())
     except ValueError:
@@ -73,25 +77,23 @@ def display_path(path):
     return rel.replace(os.sep, "/")
 
 
-def _entry_module_name(path):
-    """入口文件 → 模块名（用于文件表与 nb_mod_* 命名，必须能拼成 C 标识符）。"""
-    stem = os.path.splitext(os.path.basename(path))[0]
-    name = "".join(ch if ch in _MODULE_CHARS else "_" for ch in stem)
-    if not name:
-        name = "entry"
-    if name[0].isdigit():
-        name = "m_" + name
-    return name
+def entry_module_name(path):
+    """入口模块名（04 §1）：命令行文件名去掉 ".mud"，反斜杠换成 "/"。
+
+    这里**不做** C 标识符消毒、也不取 basename：`nblc dir/main.mud` 的入口
+    模块名就是 `dir/main`。物理路径规范化只用于判重与读取，不进入显示名。
+    """
+    name = path[:-4] if path.endswith(".mud") else path
+    return name.replace("\\", "/")
 
 
-def _read_source(path):
+def _read_source(path, module_name):
     """读源文件为 bytes；失败报 error 并抛 ScanError。"""
     try:
         with open(path, "rb") as f:
             return f.read()
     except OSError as exc:
-        messages.error("cannot read '%s': %s"
-                       % (display_path(path), exc.strerror or exc))
+        messages.error("cannot read '%s': %s" % (module_name, exc.strerror or exc))
         raise ScanError(str(exc))
 
 
@@ -361,7 +363,8 @@ def scan(entry_path, search_paths, need_entry=True):
     file_id_counter = [0]
 
     entry_abs = os.path.abspath(entry_path)
-    entry_name = _entry_module_name(entry_abs)
+    # 入口名取自命令行原样（04 §1）；abspath 只用于判重与读取。
+    entry_name = entry_module_name(entry_path)
 
     def visit(path, module_name, import_loc):
         # 08 §1：模块名不含 . / ..，解析出的路径不需要规范化；直接比字符串。
@@ -379,11 +382,11 @@ def scan(entry_path, search_paths, need_entry=True):
         file_id = file_id_counter[0]
         file_id_counter[0] += 1
         info = ModuleInfo(name=module_name, path=key,
-                          display=module_name + ".mud", file_id=file_id)
+                          display=module_name, file_id=file_id)
 
         visiting.append((key, module_name))
         try:
-            source = _read_source(path)
+            source = _read_source(path, module_name)
             info.tokens = lexer.tokenize(source, info.display, file_id)
             if messages.counts()[0]:
                 raise ScanError("lex error")
@@ -459,17 +462,17 @@ def validate(graph, order, entry):
 
     检查项（01 §8、08 §5、07 §1）：
 
-    * main 必须是 0 参数函数；
     * import 必须是顶层 let 的整个右侧；
     * 跨模块字段必须是对方 export 过的名字。
+
+    main 的元数**不在编译期检查**（08 §2.1）：入口一律以 0 个实参调用，
+    需要实参的 main 是运行期 panic（`arity: want <N>, got 0`）。静态看不出
+    一个值的元数，写成编译错误就是凭空发明规则。
 
     `c_bind_*` 从 v3.21 起是普通表达式，任何模块、任何位置都能写（07 §1），
     所以这里不再做"绑定模块"检查。
     """
     ok = True
-
-    if entry is not None:
-        _validate_main(entry)
 
     name_to_info = {}
     for info in order:
@@ -484,22 +487,6 @@ def validate(graph, order, entry):
             ok = False
 
     return ok
-
-
-def _validate_main(entry):
-    """入口模块的 main 必须是 0 参数函数（01 §1）。"""
-    for stmt in entry.stmts:
-        if isinstance(stmt, (Let, Var)) and stmt.name == "main":
-            if not isinstance(stmt.value, Lambda):
-                messages.error("main must be a 0-parameter function",
-                               (stmt.file, stmt.line, stmt.col))
-            elif len(stmt.value.params) != 0:
-                messages.error("main must be a 0-parameter function",
-                               (stmt.value.file, stmt.value.line,
-                                stmt.value.col))
-            return
-    # 出现在导出表里却没解析到顶层绑定，扫描期本该拦住，走到这里说明有 bug。
-    messages.panic("entry module exports main but has no main binding")
 
 
 def _validate_imports(info):

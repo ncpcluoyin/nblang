@@ -1,2 +1,2 @@
-err_dup_param.mud:2:25: error: duplicate parameter: x
+err_dup_param:2:25: error: duplicate parameter: x
 nblc: 1 error

@@ -23,10 +23,10 @@ from parser import (Int, Float, Str, Null, Sym, Wild, Call, Index, Field,
                     Unary, Binary, Logical, Compare, Block, If, While, For,
                     Match, Lambda, Record, Array, BindFunc, BindValue,
                     BindField, BindFieldSet, BindDeref, BindDerefSet,
-                    BindAlloc, BIND_FORMS,
+                    BindAlloc, BIND_FORMS, escape_bytes,
                     Import, Let, Var, Assign, Return, Break, Continue,
                     ExprStmt)
-from util import INT_MIN
+from util import INT_MIN, debug_float
 
 
 # 带 <idx> 编号的绑定形式（07 §8：c_bind_value 不占号）。
@@ -432,8 +432,9 @@ class Lowerer:
             return Atom("nb_float(%s)" % c_float(node.value),
                         "float %s" % ir_float(node.value))
         if isinstance(node, Str):
+            # -ir 的 str 立即数按 04 §5.1 写成带引号的转义形式。
             return Atom("nb_str(%s, %d)" % (cstr(node.value), len(node.value)),
-                        "str %d" % len(node.value))
+                        "str %s" % escape_bytes(node.value))
         if isinstance(node, Null):
             return Atom("nb_null()", "null")
         if isinstance(node, Sym):
@@ -1227,16 +1228,13 @@ def c_int(value):
 
 
 def c_float(value):
-    """float → C 字面量，固定 %.17g（09 §10 第 7 条）。"""
-    text = "%.17g" % value
-    if "." not in text and "e" not in text and "E" not in text \
-            and "inf" not in text and "nan" not in text:
-        text += ".0"
-    return text
+    """float → C 字面量：纯 %.17g（09 §10 第 7 条；补 ".0" 只在调试输出里）。"""
+    return "%.17g" % value
 
 
 def ir_float(value):
-    return "%.17g" % value
+    """-ir 的浮点立即数：%.17g 并补 ".0"（04 §5.1）。"""
+    return debug_float(value)
 
 
 def _sanitize(name):

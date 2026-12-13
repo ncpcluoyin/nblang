@@ -1,2 +1,2 @@
-err_bind_field_role.mud:3:48: error: unknown c_bind_field role 'value'
+err_bind_field_role:3:48: error: unknown c_bind_field role 'value'
 nblc: 1 error

@@ -1,2 +1,2 @@
-err_duplicate_field.mud:2:23: error: duplicate field: x
+err_duplicate_field:2:23: error: duplicate field: x
 nblc: 1 error

@@ -109,7 +109,8 @@ def _read_file(path):
             return f.read()
     except OSError as exc:
         messages.error("cannot read '%s': %s"
-                       % (modules.display_path(path), exc.strerror or exc))
+                       % (modules.entry_module_name(path),
+                          exc.strerror or exc))
         return None
 
 
@@ -118,14 +119,16 @@ def _dump_tokens(source_path):
     data = _read_file(source_path)
     if data is None:
         return 1
-    tokens = lexer.tokenize(data, modules.display_path(source_path), 0)
+    tokens = lexer.tokenize(data, modules.entry_module_name(source_path), 0)
     if messages.counts()[0]:
         messages.summary()
         return 1
     out = sys.stdout
     messages.debug("tokens: %d (including EOF)" % len(tokens))
     for tok in tokens:
-        text = tok.display()
+        # 04 §5.2：词素原文；字符串按 §5.1 转义（其余 kind 原样）。
+        text = parser.escape_bytes(tok.value) if tok.kind == "STR" \
+            else tok.display()
         out.write("%s %s @%d:%d\n" % (tok.kind, text, tok.line, tok.col))
     out.flush()
     return 0
@@ -136,7 +139,7 @@ def _dump_ast(source_path):
     data = _read_file(source_path)
     if data is None:
         return 1
-    display = modules.display_path(source_path)
+    display = modules.entry_module_name(source_path)
     tokens = lexer.tokenize(data, display, 0)
     if messages.counts()[0]:
         messages.summary()
@@ -154,7 +157,7 @@ def _dump_ast(source_path):
 
 
 def _dump_deps(source_path, search_paths):
-    """-deps：打印模块依赖图（08 §6）。格式：`<路径>: <依赖>...`，依赖在前。"""
+    """-deps：打印模块依赖图（04 §8、08 §6）。格式：`<模块名>: <依赖>...`。"""
     try:
         _graph, order, _entry = modules.scan(source_path, search_paths,
                                              need_entry=False)
@@ -251,7 +254,7 @@ def _debug_lowered(lowered):
 
 def _frontend(source_path, search_paths):
     """scan → 逐模块 parse → validate。返回 (order, entry)；失败返回 None。"""
-    messages.debug("source: %s" % modules.display_path(source_path))
+    messages.debug("source: %s" % modules.entry_module_name(source_path))
     messages.debug("search path: %s" % os.pathsep.join(search_paths))
     try:
         graph, order, entry = modules.scan(source_path, search_paths)

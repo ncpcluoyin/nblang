@@ -1,1 +1,1 @@
-panic: panic_parse_float.mud:7:3: parse_float: invalid float
+panic: panic_parse_float:7:3: parse_float: invalid float

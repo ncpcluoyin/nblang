@@ -1,2 +1,2 @@
-err_assign_call.mud:5:11: error: assignment target must start with a name
+err_assign_call:5:11: error: assignment target must start with a name
 nblc: 1 error

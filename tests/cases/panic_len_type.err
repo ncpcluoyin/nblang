@@ -1,1 +1,1 @@
-panic: panic_len_type.mud:6:3: len: want str, arr or rec, got function
+panic: panic_len_type:6:3: len: want str, arr or rec, got function

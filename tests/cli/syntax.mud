@@ -6,6 +6,7 @@ let f = lmb (let a, var b) {
 };
 let r = record[ name: "n", value: f(1, 2) ];
 let s = "hi\n";
+let esc = "A\x01\0";
 while x < 10 { x = x + 1 }
 for let v in y { v }
 let m = match r.name { "n" -> 1, null -> 2, _ -> 3 };

@@ -23,7 +23,18 @@ let main = lmb () {
   };
   say(map.len(m));
   say(join(map.keys(m), ","));
-  say(map.get(m, "k9"))
+  say(map.get(m, "k9"));
+  ;; remove：删中间键，其余键保持相对顺序（02 §3.2.2）
+  map.remove(m, "a");
+  say(format("{} {}", [map.len(m), map.has(m, "a")]));
+  say(join(map.keys(m), ","));
+  ;; keys 返回新数组：改返回值不影响 map 自己
+  let ks = map.keys(m);
+  std.set_at(ks, 0, "zz");
+  say(join(map.keys(m), ","));
+  ;; remove 不存在的键：什么都不做
+  map.remove(m, "nope");
+  say(map.len(m))
 };
 
 export main;

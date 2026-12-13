@@ -46,7 +46,7 @@ def _sorted_fns(module):
 
 
 def _emit_ir(module, file_name):
-    """-ir 文本：每个函数一段，首行 `fn_k @file:line`，每条语句缩进 2 空格。"""
+    """-ir 文本：每个函数一段，首行 `fn_k @<模块名>:<行>`，每条语句缩进 2 空格。"""
     out = []
     for fn in _sorted_fns(module):
         out.append("%s @%s:%d" % (fn["name"], file_name, fn["line"]))
@@ -61,10 +61,10 @@ def _emit_ir(module, file_name):
 
 
 def _file_names(order):
-    """file_id → 显示名：模块名 + ".mud"（不用物理路径，保证无绝对路径）。"""
+    """file_id → 显示名：模块名（04 §1；不用物理路径，保证无绝对路径）。"""
     by_id = {}
     for info in order:
-        by_id[info.file_id] = info.name + ".mud"
+        by_id[info.file_id] = info.name
     return [by_id[i] for i in range(len(by_id))]
 
 
@@ -158,8 +158,7 @@ def generate_ir(order, lowered):
     """-ir 的完整文本（09 §9）。"""
     out = []
     for module in lowered:
-        file_name = module["name"] + ".mud"
-        out.append(_emit_ir(module, file_name))
+        out.append(_emit_ir(module, module["name"]))
     return "\n\n".join(out) + "\n"
 
 

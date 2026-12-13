@@ -1,1 +1,1 @@
-panic: panic_divzero.mud:6:3: div by zero
+panic: panic_divzero:6:3: div by zero

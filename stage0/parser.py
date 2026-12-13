@@ -26,7 +26,7 @@
 from dataclasses import dataclass, fields, is_dataclass
 
 import messages
-from util import INT_MIN, INT_MAX
+from util import INT_MIN, INT_MAX, debug_float
 
 
 # ---------------------------------------------------------------------------
@@ -1185,7 +1185,7 @@ class Parser:
     # ---------------------------------------------------------------- 常量检查
 
     def _check_int_literals(self, stmts):
-        """整数字面量必须落在 [INT_MIN, INT_MAX]（01 §7.1）。
+        """整数字面量必须落在 [INT_MIN, INT_MAX]（01 §7.1，十进制/十六进制同一条）。
 
         解析阶段允许 Int(2^63) 短暂存在，好让一元减号折叠出 INT_MIN；
         这里统一走一遍 AST，把仍然越界的字面量报出来。
@@ -1286,8 +1286,8 @@ def _fmt(node, parent_prec=0):
     if isinstance(node, Int):
         return str(node.value), _PREC_PRIMARY
     if isinstance(node, Float):
-        text = repr(node.value)
-        return text, _PREC_PRIMARY
+        # 04 §5.1：调试输出用 %.17g 并补 ".0"（不是 Python repr 的最短往返）。
+        return debug_float(node.value), _PREC_PRIMARY
     if isinstance(node, Str):
         return escape_bytes(node.value), _PREC_PRIMARY
     if isinstance(node, Null):

@@ -1,2 +1,2 @@
-err_dup_binding.mud:3:5: error: duplicate binding: x
+err_dup_binding:3:5: error: duplicate binding: x
 nblc: 1 error

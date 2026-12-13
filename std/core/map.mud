@@ -4,7 +4,7 @@
 ;;       has/remove/keys/len。全部是 nblang 代码，插入序保持稳定。
 ;; 依赖：std/core/array、runtime 的 nb_panic（本地私有绑定，见 vec.mud 同款
 ;;       理由：map 不 import io，避免成环）。
-;; 对应规范：02 §3.2 的 std/core/map 行。
+;; 对应规范：02 §3.2 的 std/core/map 行 + §3.2.2 的行为表（v3.29 写死）。
 ;;
 ;; 为什么是库不是原语：哈希表是 C++ 的 std::unordered_map，C 没有对应物，
 ;; 02 §4 规定必须写成库。这里用线性查找而不是哈希：编译器规模的符号表足够，

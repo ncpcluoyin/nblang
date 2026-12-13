@@ -1,2 +1,2 @@
-err_param_mode.mud:2:14: error: parameter needs 'let' or 'var' before its name
+err_param_mode:2:14: error: parameter needs 'let' or 'var' before its name
 nblc: 1 error

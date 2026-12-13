@@ -1,4 +1,4 @@
-init_std__core__array @std/core/array.mud:1
+init_std__core__array @std/core/array:1
   scope_new 0 6
   (void)cur
   slot_def 0 filled 1
@@ -41,7 +41,7 @@ init_std__core__array @std/core/array.mud:1
   nb_mod_std__core__array = t6
   ret t6
 
-init_std__core__type @std/core/type.mud:1
+init_std__core__type @std/core/type:1
   scope_new 0 3
   (void)cur
   slot_def 0 type_of 1
@@ -66,7 +66,7 @@ init_std__core__type @std/core/type.mud:1
   nb_mod_std__core__type = t3
   ret t3
 
-fn_0 @std/core/string.mud:41
+fn_0 @std/core/string:41
   scope_new env 1
   (void)cur
   arity 1
@@ -79,7 +79,7 @@ fn_0 @std/core/string.mud:41
   t2 = t1
   ret t2
 
-fn_1 @std/core/string.mud:46
+fn_1 @std/core/string:46
   scope_new env 3
   (void)cur
   arity 3
@@ -98,7 +98,7 @@ fn_1 @std/core/string.mud:46
   t2 = t1
   ret t2
 
-fn_2 @std/core/string.mud:51
+fn_2 @std/core/string:51
   scope_new env 2
   (void)cur
   arity 2
@@ -114,7 +114,7 @@ fn_2 @std/core/string.mud:51
   t2 = t1
   ret t2
 
-fn_3 @std/core/string.mud:56
+fn_3 @std/core/string:56
   scope_new env 1
   (void)cur
   arity 1
@@ -127,7 +127,7 @@ fn_3 @std/core/string.mud:56
   t1 = t0
   ret t1
 
-fn_4 @std/core/string.mud:63
+fn_4 @std/core/string:63
   scope_new env 7
   (void)cur
   arity 3
@@ -164,7 +164,7 @@ fn_4 @std/core/string.mud:63
   save0 = cur
   scope_new save0 0
   here 2 66 29
-  a2[0] = str 23
+  a2[0] = str "find: from out of range"
   t5 = call slot_get 2 6 a2 1
   t6 = t5
   cur = save0
@@ -298,7 +298,7 @@ fn_4 @std/core/string.mud:63
   t36 = slot_get 0 6
   ret t36
 
-fn_5 @std/core/string.mud:89
+fn_5 @std/core/string:89
   scope_new env 6
   (void)cur
   arity 2
@@ -374,7 +374,7 @@ fn_5 @std/core/string.mud:89
   t14 = slot_get 0 5
   ret t14
 
-fn_6 @std/core/string.mud:107
+fn_6 @std/core/string:107
   scope_new env 8
   (void)cur
   arity 2
@@ -402,7 +402,7 @@ fn_6 @std/core/string.mud:107
   save0 = cur
   scope_new save0 0
   here 2 110 15
-  a2[0] = str 22
+  a2[0] = str "split: empty separator"
   t3 = call slot_get 2 6 a2 1
   t4 = t3
   cur = save0
@@ -420,7 +420,7 @@ fn_6 @std/core/string.mud:107
   here 2 112 3
   t7 = field slot_get 1 0 filled
   a4[0] = slot_get 0 4
-  a4[1] = str 0
+  a4[1] = str ""
   t8 = call t7 a4 2
   slot_set 0 5 t8
   here 2 113 3
@@ -498,7 +498,7 @@ fn_6 @std/core/string.mud:107
   t26 = slot_get 0 5
   ret t26
 
-fn_7 @std/core/string.mud:136
+fn_7 @std/core/string:136
   scope_new env 1
   (void)cur
   arity 1
@@ -568,7 +568,7 @@ fn_7 @std/core/string.mud:136
   t12 = int 0
   ret t12
 
-fn_8 @std/core/string.mud:144
+fn_8 @std/core/string:144
   scope_new env 6
   (void)cur
   arity 1
@@ -646,7 +646,7 @@ fn_8 @std/core/string.mud:144
   save2 = cur
   scope_new save2 0
   here 2 150 17
-  a5[0] = str 26
+  a5[0] = str "parse_int: invalid integer"
   t17 = call slot_get 2 6 a5 1
   t18 = t17
   cur = save2
@@ -685,7 +685,7 @@ fn_8 @std/core/string.mud:144
   save4 = cur
   scope_new save4 0
   here 2 156 17
-  a7[0] = str 26
+  a7[0] = str "parse_int: invalid integer"
   t26 = call slot_get 2 6 a7 1
   t27 = t26
   cur = save4
@@ -727,7 +727,7 @@ fn_8 @std/core/string.mud:144
   save6 = cur
   scope_new save6 0
   here 2 160 27
-  a9[0] = str 26
+  a9[0] = str "parse_int: invalid integer"
   t34 = call slot_get 3 6 a9 1
   t35 = t34
   cur = save6
@@ -749,7 +749,7 @@ fn_8 @std/core/string.mud:144
   save7 = cur
   scope_new save7 0
   here 2 164 41
-  a10[0] = str 19
+  a10[0] = str "parse_int: overflow"
   t40 = call slot_get 3 6 a10 1
   t41 = t40
   cur = save7
@@ -765,7 +765,7 @@ fn_8 @std/core/string.mud:144
   save8 = cur
   scope_new save8 0
   here 2 168 24
-  a11[0] = str 19
+  a11[0] = str "parse_int: overflow"
   t44 = call slot_get 3 6 a11 1
   t45 = t44
   cur = save8
@@ -791,7 +791,7 @@ fn_8 @std/core/string.mud:144
   save11 = cur
   scope_new save11 0
   here 2 171 24
-  a12[0] = str 19
+  a12[0] = str "parse_int: overflow"
   t50 = call slot_get 5 6 a12 1
   t51 = t50
   cur = save11
@@ -813,7 +813,7 @@ fn_8 @std/core/string.mud:144
   save13 = cur
   scope_new save13 0
   here 2 173 24
-  a13[0] = str 19
+  a13[0] = str "parse_int: overflow"
   t55 = call slot_get 5 6 a13 1
   t56 = t55
   cur = save13
@@ -869,7 +869,7 @@ fn_8 @std/core/string.mud:144
   t72 = t71
   ret t72
 
-fn_9 @std/core/string.mud:189
+fn_9 @std/core/string:189
   scope_new env 8
   (void)cur
   arity 1
@@ -888,7 +888,7 @@ fn_9 @std/core/string.mud:189
   save0 = cur
   scope_new save0 0
   here 2 190 15
-  ret str 1
+  ret str "0"
   t1 = null
   cur = save0
   t2 = t1
@@ -921,7 +921,7 @@ fn_9 @std/core/string.mud:189
   here 2 196 3
   t8 = field slot_get 1 0 filled
   a0[0] = int 20
-  a0[1] = str 0
+  a0[1] = str ""
   t9 = call t8 a0 2
   slot_set 0 3 t9
   here 2 197 3
@@ -981,7 +981,7 @@ fn_9 @std/core/string.mud:189
   here 2 206 3
   t25 = field slot_get 1 0 filled
   a3[0] = slot_get 0 5
-  a3[1] = str 0
+  a3[1] = str ""
   t26 = call t25 a3 2
   slot_set 0 6 t26
   here 2 207 3
@@ -993,7 +993,7 @@ fn_9 @std/core/string.mud:189
   t28 = field slot_get 2 0 set_at
   a4[0] = slot_get 1 6
   a4[1] = int 0
-  a4[2] = str 1
+  a4[2] = str "-"
   t29 = call t28 a4 3
   t30 = t29
   cur = save4
@@ -1038,12 +1038,12 @@ fn_9 @std/core/string.mud:189
   drop t43
   here 2 214 3
   a7[0] = slot_get 0 6
-  a7[1] = str 0
+  a7[1] = str ""
   t44 = call slot_get 1 2 a7 2
   t45 = t44
   ret t45
 
-fn_10 @std/core/string.mud:217
+fn_10 @std/core/string:217
   scope_new env 2
   (void)cur
   arity 1
@@ -1056,7 +1056,7 @@ fn_10 @std/core/string.mud:217
   t1 = call t0 a0 1
   slot_set 0 1 t1
   here 2 219 3
-  t2 = eq slot_get 0 1 str 3
+  t2 = eq slot_get 0 1 str "int"
   br_false t2 L0
   save0 = cur
   scope_new save0 0
@@ -1073,7 +1073,7 @@ fn_10 @std/core/string.mud:217
   L1:
   drop t5
   here 2 220 3
-  t6 = eq slot_get 0 1 str 5
+  t6 = eq slot_get 0 1 str "float"
   br_false t6 L2
   save1 = cur
   scope_new save1 0
@@ -1090,7 +1090,7 @@ fn_10 @std/core/string.mud:217
   L3:
   drop t9
   here 2 221 3
-  t10 = eq slot_get 0 1 str 3
+  t10 = eq slot_get 0 1 str "str"
   br_false t10 L4
   save2 = cur
   scope_new save2 0
@@ -1105,12 +1105,12 @@ fn_10 @std/core/string.mud:217
   L5:
   drop t12
   here 2 222 3
-  t13 = eq slot_get 0 1 str 4
+  t13 = eq slot_get 0 1 str "null"
   br_false t13 L6
   save3 = cur
   scope_new save3 0
   here 2 222 21
-  ret str 4
+  ret str "null"
   t14 = null
   cur = save3
   t15 = t14
@@ -1120,12 +1120,12 @@ fn_10 @std/core/string.mud:217
   L7:
   drop t15
   here 2 223 3
-  a3[0] = str 31
+  a3[0] = str "to_string: cannot convert value"
   t16 = call slot_get 1 6 a3 1
   t17 = t16
   ret t17
 
-fn_11 @std/core/string.mud:233
+fn_11 @std/core/string:233
   scope_new env 8
   (void)cur
   arity 2
@@ -1153,7 +1153,7 @@ fn_11 @std/core/string.mud:233
   t4 = add slot_get 0 2 slot_get 0 3
   t5 = add t4 int 1
   a2[0] = t5
-  a2[1] = str 0
+  a2[1] = str ""
   t6 = call t3 a2 2
   slot_set 0 4 t6
   here 2 237 3
@@ -1237,7 +1237,7 @@ fn_11 @std/core/string.mud:233
   save4 = cur
   scope_new save4 0
   here 2 248 27
-  a8[0] = str 28
+  a8[0] = str "format: not enough arguments"
   t29 = call slot_get 5 6 a8 1
   t30 = t29
   cur = save4
@@ -1277,7 +1277,7 @@ fn_11 @std/core/string.mud:233
   save5 = cur
   scope_new save5 0
   here 2 254 9
-  a12[0] = str 25
+  a12[0] = str "format: unbalanced braces"
   t41 = call slot_get 4 6 a12 1
   t42 = t41
   cur = save5
@@ -1333,7 +1333,7 @@ fn_11 @std/core/string.mud:233
   save8 = cur
   scope_new save8 0
   here 2 262 9
-  a16[0] = str 25
+  a16[0] = str "format: unbalanced braces"
   t59 = call slot_get 4 6 a16 1
   t60 = t59
   cur = save8
@@ -1417,7 +1417,7 @@ fn_11 @std/core/string.mud:233
   save11 = cur
   scope_new save11 0
   here 2 273 21
-  a21[0] = str 26
+  a21[0] = str "format: too many arguments"
   t83 = call slot_get 2 6 a21 1
   t84 = t83
   cur = save11
@@ -1433,12 +1433,12 @@ fn_11 @std/core/string.mud:233
   a22[2] = slot_get 0 6
   t86 = call slot_get 1 8 a22 3
   a23[0] = t86
-  a23[1] = str 0
+  a23[1] = str ""
   t87 = call slot_get 1 2 a23 2
   t88 = t87
   ret t88
 
-init_std__core__string @std/core/string.mud:1
+init_std__core__string @std/core/string:1
   scope_new 0 19
   (void)cur
   slot_def 0 array 1
@@ -1539,7 +1539,7 @@ init_std__core__string @std/core/string.mud:1
   nb_mod_std__core__string = t17
   ret t17
 
-fn_12 @std/core/vec.mud:26
+fn_12 @std/core/vec:26
   scope_new env 0
   (void)cur
   (void)argv
@@ -1554,7 +1554,7 @@ fn_12 @std/core/vec.mud:26
   t2 = t1
   ret t2
 
-fn_13 @std/core/vec.mud:31
+fn_13 @std/core/vec:31
   scope_new env 3
   (void)cur
   arity 1
@@ -1592,7 +1592,7 @@ fn_13 @std/core/vec.mud:31
   t11 = null
   ret t11
 
-fn_14 @std/core/vec.mud:39
+fn_14 @std/core/vec:39
   scope_new env 2
   (void)cur
   arity 2
@@ -1646,7 +1646,7 @@ fn_14 @std/core/vec.mud:39
   t21 = null
   ret t21
 
-fn_15 @std/core/vec.mud:46
+fn_15 @std/core/vec:46
   scope_new env 1
   (void)cur
   arity 1
@@ -1659,7 +1659,7 @@ fn_15 @std/core/vec.mud:46
   save0 = cur
   scope_new save0 0
   here 5 47 20
-  a0[0] = str 19
+  a0[0] = str "vec: pop from empty"
   t2 = call slot_get 2 1 a0 1
   t3 = t2
   cur = save0
@@ -1690,7 +1690,7 @@ fn_15 @std/core/vec.mud:46
   t16 = t15
   ret t16
 
-fn_16 @std/core/vec.mud:53
+fn_16 @std/core/vec:53
   scope_new env 2
   (void)cur
   arity 2
@@ -1714,7 +1714,7 @@ fn_16 @std/core/vec.mud:53
   save0 = cur
   scope_new save0 0
   here 5 54 29
-  a0[0] = str 23
+  a0[0] = str "vec: index out of range"
   t4 = call slot_get 2 1 a0 1
   t5 = t4
   cur = save0
@@ -1739,7 +1739,7 @@ fn_16 @std/core/vec.mud:53
   t14 = t13
   ret t14
 
-fn_17 @std/core/vec.mud:59
+fn_17 @std/core/vec:59
   scope_new env 3
   (void)cur
   arity 3
@@ -1765,7 +1765,7 @@ fn_17 @std/core/vec.mud:59
   save0 = cur
   scope_new save0 0
   here 5 60 29
-  a0[0] = str 23
+  a0[0] = str "vec: index out of range"
   t4 = call slot_get 2 1 a0 1
   t5 = t4
   cur = save0
@@ -1791,7 +1791,7 @@ fn_17 @std/core/vec.mud:59
   t14 = t13
   ret t14
 
-fn_18 @std/core/vec.mud:64
+fn_18 @std/core/vec:64
   scope_new env 1
   (void)cur
   arity 1
@@ -1802,7 +1802,7 @@ fn_18 @std/core/vec.mud:64
   t1 = t0
   ret t1
 
-fn_19 @std/core/vec.mud:69
+fn_19 @std/core/vec:69
   scope_new env 4
   (void)cur
   arity 2
@@ -1880,7 +1880,7 @@ fn_19 @std/core/vec.mud:69
   t22 = t21
   ret t22
 
-fn_20 @std/core/vec.mud:84
+fn_20 @std/core/vec:84
   scope_new env 3
   (void)cur
   arity 1
@@ -1936,7 +1936,7 @@ fn_20 @std/core/vec.mud:84
   t17 = slot_get 0 1
   ret t17
 
-init_std__core__vec @std/core/vec.mud:1
+init_std__core__vec @std/core/vec:1
   scope_new 0 12
   (void)cur
   slot_def 0 array 1
@@ -2005,7 +2005,7 @@ init_std__core__vec @std/core/vec.mud:1
   nb_mod_std__core__vec = t10
   ret t10
 
-fn_21 @std/core/io.mud:40
+fn_21 @std/core/io:40
   scope_new env 2
   (void)cur
   arity 1
@@ -2044,7 +2044,7 @@ fn_21 @std/core/io.mud:40
   t9 = t8
   ret t9
 
-fn_22 @std/core/io.mud:53
+fn_22 @std/core/io:53
   scope_new env 5
   (void)cur
   arity 1
@@ -2211,7 +2211,7 @@ fn_22 @std/core/io.mud:53
   a9[0] = slot_get 1 1
   t45 = call t44 a9 1
   a10[0] = t45
-  a10[1] = str 0
+  a10[1] = str ""
   t46 = call t43 a10 2
   t47 = t46
   cur = save8
@@ -2220,7 +2220,7 @@ fn_22 @std/core/io.mud:53
   t49 = t48
   ret t49
 
-fn_23 @std/core/io.mud:83
+fn_23 @std/core/io:83
   scope_new env 3
   (void)cur
   arity 1
@@ -2270,12 +2270,12 @@ fn_23 @std/core/io.mud:83
   a4[0] = slot_get 0 1
   t13 = call t12 a4 1
   a5[0] = t13
-  a5[1] = str 0
+  a5[1] = str ""
   t14 = call t11 a5 2
   t15 = t14
   ret t15
 
-fn_24 @std/core/io.mud:96
+fn_24 @std/core/io:96
   scope_new env 2
   (void)cur
   arity 2
@@ -2290,7 +2290,7 @@ fn_24 @std/core/io.mud:96
   t1 = t0
   ret t1
 
-fn_25 @std/core/io.mud:103
+fn_25 @std/core/io:103
   scope_new env 1
   (void)cur
   arity 1
@@ -2306,12 +2306,12 @@ fn_25 @std/core/io.mud:103
   drop t2
   here 1 105 3
   a2[0] = slot_get 1 13
-  a2[1] = str 1
+  a2[1] = str "\n"
   t3 = call slot_get 1 18 a2 2
   t4 = t3
   ret t4
 
-fn_26 @std/core/io.mud:109
+fn_26 @std/core/io:109
   scope_new env 1
   (void)cur
   arity 1
@@ -2327,7 +2327,7 @@ fn_26 @std/core/io.mud:109
   t3 = t2
   ret t3
 
-init_std__core__io @std/core/io.mud:1
+init_std__core__io @std/core/io:1
   scope_new 0 21
   (void)cur
   slot_def 0 string 1
@@ -2448,7 +2448,7 @@ init_std__core__io @std/core/io.mud:1
   nb_mod_std__core__io = t15
   ret t15
 
-fn_27 @basic.mud:4
+fn_27 @basic:4
   scope_new env 2
   (void)cur
   arity 2
@@ -2461,7 +2461,7 @@ fn_27 @basic.mud:4
   t1 = t0
   ret t1
 
-fn_28 @basic.mud:8
+fn_28 @basic:8
   scope_new env 0
   (void)cur
   (void)argv
@@ -2476,7 +2476,7 @@ fn_28 @basic.mud:8
   t3 = t2
   ret t3
 
-init_basic @basic.mud:1
+init_basic @basic:1
   scope_new 0 3
   (void)cur
   slot_def 0 io 1

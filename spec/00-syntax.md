@@ -1,4 +1,4 @@
-# nblang 语法规范（冻结 v3.24）
+# nblang 语法规范（冻结 v3.29）
 
 ## 0. 源文件
 
@@ -214,6 +214,7 @@ a[1] = 99;                        ;; 数组元素可写，不受 let 限制
 
 - 有位置：`<file>:<line>:<col>: <level>: <msg>`
 - 无位置：`<prog>: <level>: <msg>`
+- `<file>` 是**模块名**，不是路径（见 `04` §1）；`<prog>` 是程序名 `nblc`
 - `<level>` 仅四种：`error` `warning` `note` `debug`
 - 消息正文小写、不以句号结尾、不折行
 - 全部写 stderr；编译产物写 stdout

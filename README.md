@@ -15,12 +15,12 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.28**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.29**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
 - 自举骨架 [`stage1/`](stage1/)（S1：命令行与模块边界已就位，编译阶段待实现）；
-- 115 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 121 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成；S1（用 nblang 重写编译器并做 fixpoint）已搭好骨架**
 （[`stage1/`](stage1/)，命令行与模块划分可用，词法/语法/降级/生成待实现）。
@@ -33,6 +33,9 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 - 多模块程序：`import("std/core/io")` 从搜索路径解析，`main` 是唯一入口；
 - 值：int（64 位有符号）、float（fp64）、str（UTF-8/字节）、arr、record、
   function、null、handle（FFI）；
+- 十六进制字面量（`0x…`）与十进制共用 int64 值域，越界是编译错误；
+- `main` 的元数不在编译期检查：入口以 0 个实参调用，需要实参是运行期
+  `arity: want <N>, got 0` panic（静态看不出一个值的元数，08 §2.1）；
 - 编译期名字解析：找不到名字是**编译错误**，不是运行期 panic；
 - 闭包与递归（含相互递归）、`if/else`、`while`、`for`、`match`、`break/continue/return`；
 - FFI：`c_header` / `c_link` / `c_bind_func` / `c_bind_value`，覆盖 `math`、
@@ -118,9 +121,11 @@ build.py:  nblc file.mud -I . -o build/x.c     # .mud -> C（纯文本）
 
 ### 一次链接的产物
 
-除了可执行文件，`nblc` 还会在 C 输出旁边写一个 `<输出>.libs`，内容是
-`c_link` 收集到的外部库（如 `-lz`、`-lm`），首行是 `-lnbrt`。`build.py` 读到
-这些 flag 后把 `-lnbrt` 换成 `build/nbrt.o`，其余原样交给 `cc`。
+除了可执行文件，`nblc` 还会在 C 输出旁边写一个 `<输出>.libs`：每行一个
+`-l<名字>`，顺序按 09 §8（模块初始化顺序 + 模块内源码顺序，去重保首次），
+`nbrt` 排在第一个。`build.py` 读到这些 flag 后把 `-lnbrt` 换成
+`build/nbrt.o`，其余原样交给 `cc`。产物写 stdout（没给 `-o`）时不生成
+`.libs`，只在 stderr 打一条 note 列出第三方库（不含 `nbrt`）。
 
 ---
 
@@ -136,12 +141,12 @@ nblc [-tokens|-ast|-ir|-S|-c] [-I DIR] [-deps] [-o PATH] [-v] [-V] file.mud
 |---|---|
 | （默认） | 生成 C 源码。给了 `-o` 写文件，否则写 stdout |
 | `-c` | 只跑前端（scan/parse/validate），不生成任何东西 |
-| `-tokens` | 打印 token 流，每行 `<kind> <text> @<line>:<col>`（快照测试用） |
-| `-ast` | 打印与源码同形的紧凑 AST（快照测试用） |
-| `-ir` | 打印 09 §9 的降级文本（每行一条 IR 指令，快照测试用） |
+| `-tokens` | 打印 token 流，每行 `<kind> <text> @<line>:<col>`；字符串按 04 §5.1 转义（快照测试用） |
+| `-ast` | 打印与源码同形的紧凑 AST；浮点用 `%.17g` 并补 `.0`（快照测试用） |
+| `-ir` | 打印 09 §9 的降级文本；首行 `@<模块名>:<行>`，立即数按 04 §5.1（快照测试用） |
 | `-S` | S5 才定义；现在报用法错误并退 2 |
 | `-I DIR` | 追加模块搜索目录，可重复；**排在默认搜索路径最前** |
-| `-deps` | 打印 `<模块>: <依赖>...`，依赖在前 |
+| `-deps` | 打印 `<模块名>: <依赖1>, <依赖2>`，一行一模块、按初始化顺序；无依赖写 `-` |
 | `-o PATH` | 输出路径。不产可执行文件；非 `.c` 后缀会 warning |
 | `-v` / `--version` | 打印 `nblc 0.3.0` |
 | `-V` / `--verbose` | 打开 debug 消息（stderr），不影响 C 产物 |
@@ -347,7 +352,9 @@ let localtime = c_bind_func("localtime", [int_ptr], handle);
 | 参数个数 | 调用时 | `panic: <file>:<line>:<col>: <fn>: want N args, got M`，退 2 |
 | 语义错误 | 运行期 | `panic: …`（类型、越界、除零、不可变、未初始化等），退 2 |
 
-panic 的 `file` 是**合成的模块名**（`<模块名>.mud`），产物里不出现物理路径。
+panic 的 `file` 是**模块名**（04 §1）：入口取命令行文件名去掉 `.mud`
+（`nblc dir/main.mud` → `dir/main`），其余模块取 `import("…")` 里的字符串。
+诊断、panic 位置、`-deps` 一律只显示模块名，不显示解析出的物理路径。
 `std/core/io` 的 `panic`、`exit` 是语言侧入口；编译器内部不变量被打破也走
 panic 语义（退 2）。
 
@@ -396,9 +403,10 @@ scan(入口)                          modules.py
   ├─ 只看顶层形状：export / c_header / c_link / let x = import("m")
   ├─ 模块名 → 路径（-I 在前，然后入口目录、<入口目录>/lib、NBLANG_PATH）
   ├─ 判重（模块名不含 . / ..，直接比路径字符串）、环检测、file_id 分配
+  │  显示名一律是模块名；物理路径只用于读取与判重
   └─ 入口 = 可达模块中唯一导出 main 的那个
 逐模块 parse（各出独立 AST）         parser.py
-validate（main 形态、import 位置、跨模块字段；c_bind_* 从 v3.21 起不再限制位置）
+validate（import 位置、跨模块字段；main 元数不查，c_bind_* 从 v3.21 起不限位置）
 lower（编译期名字解析 + 09 的降级模板）  lower.py
 emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 ```
@@ -442,7 +450,7 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 - 顶层声明顺序：`#include` → **原样嵌入的 runtime 声明块** → 文件表 →
   `nb_mod_*` 全局 → FFI glue → `fn_*` 前置声明 → `fn_*`/`init_*` → `main`；
 - 文件表 `nb_file_names` / `nb_file_count` 由生成的 C 定义，runtime 只
-  `extern`，panic 时用它把 `file_id` 换回模块名。
+  `extern`，panic 时用它把 `file_id` 换回模块名（存的就是模块名，不带 `.mud`）。
 
 ### 确定性
 
@@ -518,7 +526,7 @@ handle]`，长度取 C 返回值）。
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 115 项）
+python tests/run.py              # 全部回归（当前 121 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -527,7 +535,7 @@ python tests/run.py --update     # 用当前输出重写期望文件
 |---|---|
 | `tests/cases/*.mud` | 能编译运行的程序：`.in`（stdin）/ `.out`（stdout）/ `.err`（stderr）/ `.status`（退出码）/ `.args`（argv） |
 | `tests/compile_errors/*.mud` | 必须编译失败：比对 `nblc` stderr 原文，期望退 1 |
-| `tests/cli/*.mud` | `-tokens` / `-ast` 快照 |
+| `tests/cli/*.mud` | `-tokens` / `-ast` / `-deps` 快照 |
 | `tests/ir/*.mud` | `-ir` 快照 |
 
 `tests/cases/lib/` 与 `tests/compile_errors/lib/` 下是测试专用的小模块：
@@ -535,7 +543,7 @@ python tests/run.py --update     # 用当前输出重写期望文件
 `pair.mud`、`mem_null.mud`、`zstatus.mud` 是 FFI/边界用例的辅助模块
 （`zstatus.mud` 用 `c_bind_func` 直接绑 `compress2` 来覆盖 `status` 角色）。
 
-另有四个静态检查：
+另有五个静态检查：
 
 1. `static/runtime_contract`：`runtime/nbrt.h` 里每个 `nb_*` 声明在
    `runtime/nbrt.c` 里有实现；`std/**` 里每个 `c_bind_func("nb_…")` 都在
@@ -543,10 +551,12 @@ python tests/run.py --update     # 用当前输出重写期望文件
 2. `static/deterministic`：同一份源码两次 `nblc -o` 的 C 逐字节相同；产物不含
    仓库绝对路径、版本号、`nblc`、注释、CRLF；并加 `-Wall -Wextra -Werror`
    编译一次，保证 09 §10 第 8 条。
-3. `static/panic_text`：所有用例的 `.err` 里不许出现 `nb_` 前缀——消息里
+3. `static/sidecars`：`.libs` 每行 `-l<名字>`、`nbrt` 在最前；写 stdout 时
+   不生成 `.libs`，只在 stderr 提示第三方库（04 §8、07 §1）。
+4. `static/panic_text`：所有用例的 `.err` 里不许出现 `nb_` 前缀——消息里
    的名字必须是语言层的（01 §9.5）。只放行 record 三处明文例外：
    `nb_field` / `nb_set_field` / `nb_has_field`。
-4. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
+5. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
 
 覆盖范围：整数/浮点语义、字符串/数组/记录、闭包与递归、控制流与 match、
 `array.grow`、分块 `vec`（跨块 push / reserve / to_array / 库层 panic）、
@@ -632,9 +642,12 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 - **`c_bind_value` 不占槽位**：01 说“名字就是槽位”，但 07 §4 要求每次读取都
   重新读 C 符号，槽位模型表达不了“动态读取”。lower 把这种绑定解析成对
   `nb_v_<mangled>_<binding>()` 的调用，不分配槽；导出时也调一次 getter。
-- **panic 的文件名用合成模块名**：`file_id → <模块名>.mud`（入口文件用
-  文件名 stem 并做 C 标识符消毒）。这样产物不含物理路径、跨目录编译也稳定；
-  代价是 panic 消息里没有完整相对路径。
+- **入口模块名可能超出模块名字符集**：04 §1 规定入口名取命令行文件名
+  （去 `.mud`、`\` 换 `/`），但 09 §3 的 `<mangled>`（`/` → `__`）假设模块名
+  只含 `[A-Za-z0-9_/]`。文件名若含空格、`-` 或开头的数字，
+  `nb_mod_<mangled>` 可能不是合法 C 标识符。实现不做消毒（消毒会让显示名
+  与 04 §1 不一致，也会影响 S1 fixpoint 的“同一份源码”定义）——建议规范
+  约定入口文件名也落在该字符集内。
 - **`==` 与比较的类型混合**：01 §6 允许数值提升，02 §3 比较表写“混合即错”。
   实现按 01（数值提升；`==` 对引用类型 panic `use is`）。
 - **路径原语已删除**（02 §3 路径一节）：模块名字符集受限后不需要 normalize；
@@ -646,8 +659,8 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
   （`04 §8`）。
-- **文件表**：`nb_file_names` 的定义由生成的 C 提供，runtime 只 `extern`；
-  `nb_file_count` 同理。
+- **文件表**：`nb_file_names` 的定义由生成的 C 提供，值是模块名；runtime
+  只 `extern`，`nb_file_count` 同理。
 - **C 顶层顺序**：glue 与 `fn_*` 前置声明插在 runtime 声明之后、模块全局之前
   （09 §8 没给 glue 的位置）。
 - **标签清理**：未被 `goto` 引用的标签在降级收尾时删掉，保证 `-Wall` 不报
@@ -680,7 +693,7 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.28 一致的降级形状（`nb_set_here`、
+`static/deterministic`）。S1 必须采用与 v3.29 一致的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。

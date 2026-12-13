@@ -1,1 +1,1 @@
-panic: panic_io_type.mud:7:3: close: want int, got str
+panic: panic_io_type:7:3: close: want int, got str

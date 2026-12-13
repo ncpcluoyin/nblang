@@ -1,2 +1,2 @@
-err_buf_both.mud:2:21: error: out_bytes and out_buf cannot be combined
+err_buf_both:2:21: error: out_bytes and out_buf cannot be combined
 nblc: 1 error

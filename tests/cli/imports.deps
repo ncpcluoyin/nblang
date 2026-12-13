@@ -1,0 +1,6 @@
+std/core/array: -
+std/core/type: -
+std/core/string: std/core/array, std/core/type
+std/core/vec: std/core/array
+std/core/io: std/core/string, std/core/vec, std/core/array
+imports: std/core/io

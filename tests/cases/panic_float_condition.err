@@ -1,1 +1,1 @@
-panic: panic_float_condition.mud:6:3: condition must be int
+panic: panic_float_condition:6:3: condition must be int

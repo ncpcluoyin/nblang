@@ -1,1 +1,1 @@
-panic: panic_slice.mud:7:3: slice: out of range
+panic: panic_slice:7:3: slice: out of range

@@ -1,1 +1,1 @@
-panic: panic_record_field.mud:7:3: nb_field: want str, got int
+panic: panic_record_field:7:3: nb_field: want str, got int

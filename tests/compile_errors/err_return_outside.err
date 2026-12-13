@@ -1,2 +1,2 @@
-err_return_outside.mud:2:1: error: return outside function
+err_return_outside:2:1: error: return outside function
 nblc: 1 error

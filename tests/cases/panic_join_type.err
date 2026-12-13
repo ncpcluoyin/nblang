@@ -1,1 +1,1 @@
-panic: panic_join_type.mud:6:3: join: want str, got int
+panic: panic_join_type:6:3: join: want str, got int

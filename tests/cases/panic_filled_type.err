@@ -1,1 +1,1 @@
-panic: panic_filled_type.mud:6:3: filled: want int, got str
+panic: panic_filled_type:6:3: filled: want int, got str

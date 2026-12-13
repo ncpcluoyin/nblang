@@ -1,4 +1,4 @@
-# C 库绑定标准（冻结 v3.27）
+# C 库绑定标准（冻结 v3.29）
 
 ## 0. 目标与边界
 
@@ -16,6 +16,10 @@
 |---|---|---|---|
 | `c_header "zlib.h";` | 语句 | — | 一条 `#include`，重复只写一次 |
 | `c_link "z";` | 语句 | — | 记入 `<输出>.libs`，由外层脚本交给链接器 |
+
+**`.libs` 的格式**：每行一个链接项，带 `-l` 前缀、`\n` 结尾，顺序按 `09` §8（模块初始化顺序 + 模块内源码顺序，去重保首次）。runtime 的 `nbrt` 也在里面。
+
+**`-o` 缺省时（产物写 stdout）不生成 `.libs`**——没有"输出旁"可放。此时若用到第三方库，编译器往 stderr 打一条 `note` 列出需要的 `-l` 项（不含 `nbrt`，构建脚本总会单独链它）。要机读链接信息就用 `-deps`。
 | `c_bind_value("SEEK_SET", int)` | 表达式 | 该 C 符号/宏的值 | 零参 getter |
 | `c_bind_func("compress2", [out_bytes, str, int], bytes)` | 表达式 | 函数值 | 角色转换 + 调用 |
 | `c_bind_field("struct tm", "tm_year", int)` | 表达式 | **1 参**函数值：`handle → 值` | `((struct tm *)h->p)->tm_year` |

@@ -1,0 +1,2 @@
+err_int_overflow_hex:3:9: error: integer literal out of range
+nblc: 1 error

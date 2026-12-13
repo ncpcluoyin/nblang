@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.28）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.29）。
 
 用法：
 
@@ -20,12 +20,14 @@
 
 ``tests/compile_errors/NAME.mud`` —— 必须编译失败：只跑 nblc，比对 .err，期望退 1。
 
-``tests/cli/NAME.mud`` —— -tokens / -ast 快照。
+``tests/cli/NAME.mud`` —— -tokens / -ast / -deps 快照。
 
 ``tests/ir/NAME.mud`` —— -ir 快照（NAME.ir）。
 
 所有 nblc 调用都带 ``-I 仓库根目录``（std/ 在根目录下，模块名 std/core/io
-解析成 std/core/io.mud）。每个用例的 C 与运行时 nbrt.o 一起链接。
+解析成 std/core/io.mud），并以“源文件所在目录 + 文件名”调用：入口模块名
+就是文件名去掉 .mud（04 §1），与 cwd 无关。每个用例的 C 与运行时 nbrt.o
+一起链接。
 """
 
 import argparse
@@ -131,7 +133,17 @@ def build_runtime(results):
 
 
 def nblc_cmd(source, extra):
-    return [sys.executable, NBLC, source, "-I", STD_DIR] + extra
+    """构造一次 nblc 调用（04 §1：入口模块名 = 命令行文件名去掉 .mud）。
+
+    用“源文件所在目录 + 文件名”调用，入口模块名就是 `<文件名去后缀>`；
+    这样同一份用例的模块名与 cwd、仓库位置都无关。
+    """
+    return [sys.executable, NBLC, os.path.basename(source), "-I", STD_DIR] + extra
+
+
+def run_nblc(source, extra):
+    """跑一次 nblc：cwd 设成源文件所在目录（见 nblc_cmd）。"""
+    return run_command(nblc_cmd(source, extra), cwd=os.path.dirname(source))
 
 
 def compile_to_executable(source, name):
@@ -139,7 +151,7 @@ def compile_to_executable(source, name):
     exe_path = os.path.join(BUILD, name)
     if os.name == "nt":
         exe_path += ".exe"
-    rc, out, err = run_command(nblc_cmd(source, ["-o", c_path]))
+    rc, out, err = run_nblc(source, ["-o", c_path])
     if rc != 0:
         return None, "nblc failed (%d): %s" % (
             rc, err.decode("utf-8", "replace").strip())
@@ -224,8 +236,7 @@ def run_compile_error_cases(results, pattern, update):
         if pattern and pattern not in name:
             continue
         base = os.path.join(COMPILE_ERRORS, name)
-        rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
-        rc, out, err = run_command(nblc_cmd(rel, []))
+        rc, out, err = run_nblc(source, [])
         if update:
             write_bytes(base + ".err", err)
             results.pass_case(name)
@@ -248,10 +259,11 @@ def run_cli_cases(results, pattern, update):
         if pattern and pattern not in name:
             continue
         base = os.path.join(CLI_CASES, name)
-        rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
-        for flag, suffix in (("-tokens", ".tokens"), ("-ast", ".ast")):
+        # -deps 也进快照：v3.29 定死了「一行一模块、按初始化顺序、模块名」的格式。
+        for flag, suffix in (("-tokens", ".tokens"), ("-ast", ".ast"),
+                             ("-deps", ".deps")):
             expected_path = base + suffix
-            rc, out, err = run_command(nblc_cmd(rel, [flag]))
+            rc, out, err = run_nblc(source, [flag])
             if update:
                 write_bytes(expected_path, out)
                 results.pass_case("%s%s" % (name, suffix))
@@ -272,8 +284,7 @@ def run_ir_cases(results, pattern, update):
         if pattern and pattern not in name:
             continue
         base = os.path.join(IR_CASES, name)
-        rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
-        rc, out, err = run_command(nblc_cmd(rel, ["-ir"]))
+        rc, out, err = run_nblc(source, ["-ir"])
         expected_path = base + ".ir"
         if update:
             write_bytes(expected_path, out)
@@ -369,9 +380,8 @@ def check_determinism(results):
     first = os.path.join(BUILD, "det1.c")
     second = os.path.join(BUILD, "det2.c")
     os.makedirs(BUILD, exist_ok=True)
-    rel = os.path.relpath(source, ROOT).replace(os.sep, "/")
     for output in (first, second):
-        rc, out, err = run_command(nblc_cmd(rel, ["-o", output]))
+        rc, out, err = run_nblc(source, ["-o", output])
         if rc != 0:
             results.fail_case("static/deterministic",
                               "nblc failed: %r" % err)
@@ -405,6 +415,41 @@ def check_determinism(results):
     results.pass_case("static/deterministic")
 
 
+def check_sidecars(results):
+    """04 §8 / 07 §1：`.libs` 的格式，以及写 stdout 时不生成 `.libs`。
+
+    `.libs` 每行一个 `-l<名字>`、顺序按 09 §8（runtime 的 `nbrt` 在最前），
+    以 `\\n` 结尾。`-o` 缺省（产物写 stdout）时不生成 `.libs`，只在 stderr
+    打一条 note 列出第三方库（不含 `nbrt`，构建脚本总会单独链它）。
+    """
+    source = os.path.join(CASES, "math.mud")
+    if not os.path.isfile(source):
+        results.fail_case("static/sidecars", "sample source missing")
+        return
+    out = os.path.join(BUILD, "sidecar.c")
+    rc, stdout, err = run_nblc(source, ["-o", out])
+    if rc != 0:
+        results.fail_case("static/sidecars", "nblc failed: %r" % err)
+        return
+    libs = read_bytes(out + ".libs")
+    if libs != b"-lnbrt\n-lm\n":
+        results.fail_case("static/sidecars",
+                          "unexpected .libs: %r" % libs)
+        return
+    # -o 缺省：只写 stdout，不写 .libs；stderr 提示第三方库。
+    rc, stdout, err = run_nblc(source, [])
+    if rc != 0:
+        results.fail_case("static/sidecars",
+                          "stdout mode failed: %r" % err)
+        return
+    note = err.decode("utf-8", "replace")
+    if "-lm" not in note or "nbrt" in note:
+        results.fail_case("static/sidecars",
+                          "stdout mode note wrong: %r" % note)
+        return
+    results.pass_case("static/sidecars")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tests/run.py")
     ap.add_argument("-k", "--filter", metavar="SUBSTR")
@@ -417,6 +462,7 @@ def main(argv=None):
     check_panic_text(results)
     if build_runtime(results):
         check_determinism(results)
+        check_sidecars(results)
         run_runtime_cases(results, opts.filter, opts.update)
         run_compile_error_cases(results, opts.filter, opts.update)
         run_cli_cases(results, opts.filter, opts.update)

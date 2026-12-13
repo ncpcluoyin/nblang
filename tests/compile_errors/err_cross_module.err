@@ -1,2 +1,2 @@
-err_cross_module.mud:5:8: error: module 'pair' has no export: nope
+err_cross_module:5:8: error: module 'pair' has no export: nope
 nblc: 1 error

@@ -1,2 +1,2 @@
-nblc: error: ambiguous entry: has_main_a.mud, has_main_b.mud
+nblc: error: ambiguous entry: has_main_a, has_main_b
 nblc: 1 error

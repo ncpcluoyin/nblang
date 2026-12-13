@@ -29,4 +29,9 @@ IDENT a @5:20
 OP >= @5:22
 FLOAT 1.0 @5:25
 PUNCT ; @5:28
-EOF  @5:29
+IDENT let @6:1
+IDENT e @6:5
+OP = @6:7
+FLOAT 1.0e20 @6:9
+PUNCT ; @6:15
+EOF  @7:1

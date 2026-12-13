@@ -1,2 +1,2 @@
-err_chained_compare.mud:3:12: error: chained comparison is not allowed; write it with 'and'
+err_chained_compare:3:12: error: chained comparison is not allowed; write it with 'and'
 nblc: 1 error

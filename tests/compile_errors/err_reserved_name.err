@@ -1,2 +1,2 @@
-err_reserved_name.mud:2:5: error: reserved keyword 'if' cannot be used as a binding name
+err_reserved_name:2:5: error: reserved keyword 'if' cannot be used as a binding name
 nblc: 1 error

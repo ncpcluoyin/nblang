@@ -4,7 +4,7 @@
 这里只放"没有依赖、谁都能用"的东西，避免模块之间互相 import 成环。
 """
 
-# 编译器版本。随规范版本一起走：S0 冻结规范 v3.28，stage0 记为 0.3.0。
+# 编译器版本。随规范版本一起走：S0 冻结规范 v3.29，stage0 记为 0.3.0。
 VERSION = "0.3.0"
 
 # 语言 int 是 64 位有符号（spec/01-semantics.md §2、§7.1）。
@@ -26,3 +26,16 @@ TAG_FLOAT = 7
 def plural(count, word):
     """拼出 "1 error" / "2 errors" 这样的词。"""
     return "%d %s%s" % (count, word, "" if count == 1 else "s")
+
+
+def debug_float(value):
+    """浮点的调试写法（04 §5.1）：`%.17g`，没有 '.' / 'e' / 'E' 时补 ".0"。
+
+    只用于 -ast / -ir 快照（两者都靠人看与逐字节比对）。C 产物里的浮点
+    字面量与 `string.to_string_float` 都是纯 `%.17g`，不补 ".0"——三处别混
+    （04 §5.1 明文规定）。
+    """
+    text = "%.17g" % value
+    if "." not in text and "e" not in text and "E" not in text:
+        text += ".0"
+    return text
