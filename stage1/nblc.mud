@@ -379,7 +379,7 @@ let write_c = lmb (let text, let output, let links) {
         array.set_at(lines, k, string.format("-l{}", [array.at(links, k)]));
         k = k + 1
       };
-      fs.write_file(output + ".libs",
+      fs.write_file(string.format("{}.libs", [output]),
                     string.format("{}\n", [string.join(lines, "\n")]))
     }
   }
