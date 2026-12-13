@@ -146,11 +146,20 @@ let warning = lmb (let msg) {
   __emit("warning", msg)
 };
 
+;; 带位置的警告：`<file>:<line>:<col>: warning: <msg>`（00 §9）。
+;; 目前唯一的来源是 parser：`_` 之后的 match 分支不可达（01 §4.3 不报错，
+;; 只给 warning）。stage0 的 messages.warning(msg, loc) 就是这个形状。
+let warning_at = lmb (let file, let line, let col, let msg) {
+  __warnings = __warnings + 1;
+  io.write(io.stderr,
+           string.format("{}:{}:{}: warning: {}\n", [file, line, col, msg]))
+};
+
 ;; note：只打印，不计数（stage0 的 messages.note 同样不计数）。
 let note = lmb (let msg) {
   __emit("note", msg)
 };
 
 export set_debug, debugging, debug, error, error_at, report, report_at,
-       usage_error, not_implemented, panic, warning, note,
+       usage_error, not_implemented, panic, warning, warning_at, note,
        summary, finish;

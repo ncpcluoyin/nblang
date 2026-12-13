@@ -9,22 +9,1583 @@
 ;; 比对前统一压掉空白（04 §5）。stage0 的对应实现是 stage0/parser.py 的
 ;; format_ast()，S1 要逐字对齐。
 ;;
-;; 依赖：stage1/diag、stage1/lexer。没有单独的 ast.mud：节点形状就是 04 §2
-;; 的两张表，等 parser 落地时一起写构造函数，避免先发明一层中间表示。
+;; ── 实现方式：状态记录 + 自由函数 ──────────────────────────────────────
+;; stage0 把状态放在 Parser 对象里（self.pos / self.scopes / self.loop_depth…）。
+;; nblang 没有类，这里用一个 state record 显式当第一个参数传下去：
+;;     record[ tokens, file, pos, scopes, loop_depth, lambda_depth, import_ok ]
+;; 好处是每个函数"读了什么、写了什么"一眼可见，不用猜 self 里还藏着什么。
 ;;
-;; 状态：骨架。parse 与 format_ast 都还没实现，走到就退出 2。
+;; ── 三个容易踩的点 ────────────────────────────────────────────────────
+;; 1. 作用域栈**只**用来查"同层重复绑定"（00 §5），不查 unbound —— 名字解析
+;;    与 unbound 是 lower 的事（01 §3.4 的槽位模型）。所以 -c 能过、默认编译
+;;    可能报 `unbound: x`，这不是 bug。
+;; 2. `for` 的循环变量与循环体局部名**共用一个块**（09 §5.8 的模板）：
+;;    先 push 一层作用域，声明循环变量，然后解析块时**不再** push。`lmb`
+;;    的形参与函数体同理。其余块（if/while/裸块）各 push 一层。
+;; 3. 整数越界不在这里逐字面量报，而是在整个模块解析完之后**泛型遍历一遍
+;;    AST**（对应 stage0 的 _check_int_literals）：解析期要允许 Int(2^63)
+;;    短暂存在，好让一元减号把它折成 INT_MIN（`-9223372036854775808`）。
+;;
+;; 依赖：stage1/diag、stage1/lexer、std/core/{array,string,vec,map,record,type}。
+;; 没有单独的 ast.mud：节点形状就是 04 §2 的两张表，构造函数与解析器放在一起。
 
-let diag  = import("diag");
-let lexer = import("lexer");
+let diag        = import("diag");
+let lexer       = import("lexer");
+let array       = import("std/core/array");
+let string      = import("std/core/string");
+let vec         = import("std/core/vec");
+let map         = import("std/core/map");
+let record_mod  = import("std/core/record");
+let type        = import("std/core/type");
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 保留字与角色表
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; 00 §1 的关键字 + 07 的四个绑定关键字。任何一级都不许把保留字当
+;; 变量名 / 参数名 / 字段名。与 stage0 的 parser.KEYWORDS 是同一张表。
+let __is_keyword = lmb (let name) {
+  match name {
+    "lmb" -> 1, "let" -> 1, "var" -> 1, "return" -> 1, "break" -> 1,
+    "continue" -> 1, "if" -> 1, "else" -> 1, "while" -> 1, "for" -> 1,
+    "in" -> 1, "match" -> 1, "record" -> 1, "and" -> 1, "or" -> 1,
+    "not" -> 1, "is" -> 1, "null" -> 1, "import" -> 1, "export" -> 1,
+    "c_header" -> 1, "c_link" -> 1, "c_bind_func" -> 1, "c_bind_value" -> 1,
+    _ -> 0,
+  }
+};
+
+;; 07 §2 的参数角色（封闭集合）。
+let __is_param_role = lmb (let role) {
+  match role {
+    "int" -> 1, "float" -> 1, "str" -> 1, "cstr" -> 1, "value" -> 1,
+    "handle" -> 1, "out_bytes" -> 1, "out_buf" -> 1, "int_ptr" -> 1,
+    "float_ptr" -> 1, "rest" -> 1,
+    _ -> 0,
+  }
+};
+
+;; 07 §3 的返回角色（"handle!" 单独表示，见 __parse_return_role）。
+let __is_return_role = lmb (let role) {
+  match role {
+    "value" -> 1, "int" -> 1, "float" -> 1, "str" -> 1, "handle" -> 1,
+    "handle!" -> 1, "status" -> 1, "bytes" -> 1, "none" -> 1,
+    _ -> 0,
+  }
+};
+
+;; c_bind_field 的读角色（07 §8）：标量 int/float，指针 handle，char[N] str。
+let __is_field_role = lmb (let role) {
+  match role {
+    "int" -> 1, "float" -> 1, "handle" -> 1, "str" -> 1,
+    _ -> 0,
+  }
+};
+
+;; 写字段 / 写解引用目标只收标量（07 §8.2）。
+let __is_scalar_role = lmb (let role) {
+  if role == "int" { return 1 };
+  if role == "float" { return 1 };
+  0
+};
+
+;; 字符分类（给标识符 / C 名字校验用）。只看 ASCII：非 ASCII 在 nblang 里
+;; 不是合法标识符（00 §1），lexer 也不会把它切成 IDENT。
+let __is_ascii_alpha = lmb (let c) {
+  (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+};
+let __is_ascii_digit = lmb (let c) { c >= 48 and c <= 57 };
+let __is_ascii_alnum = lmb (let c) {
+  __is_ascii_alpha(c) or __is_ascii_digit(c)
+};
+
+;; 整个字符串都是 ASCII？（stage0 的 text.isascii()）
+let __is_ascii = lmb (let text) {
+  var i = 0;
+  var ok = 1;
+  while i < array.len(text) and ok == 1 {
+    if array.at(text, i) > 127 { ok = 0 };
+    i = i + 1
+  };
+  ok
+};
+
+;; 字符在不在允许集合里：只接受 ASCII 字母/数字/`_`（+ 可选空格）。
+;; used_space=1 时再接受空格（C 类型名允许 `unsigned int`）。
+let __is_c_name = lmb (let text, let allow_space) {
+  if array.len(text) == 0 { return 0 };
+  let first = array.at(text, 0);
+  if __is_ascii_alpha(first) == 0 and first != 95 { return 0 };
+  var i = 0;
+  while i < array.len(text) {
+    let c = array.at(text, i);
+    let ok = __is_ascii_alnum(c) or c == 95 or (allow_space == 1 and c == 32);
+    if ok == 0 { return 0 };
+    i = i + 1
+  };
+  1
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 节点构造函数
+;; ═══════════════════════════════════════════════════════════════════════
+;; stage0 的 _mk(cls, tok, **kwargs) 等价物：位置从 token 取，其余字段显式传。
+;; nblang 的 record 字段集在构造时固定，所以每种节点一个构造函数；字段顺序
+;; 与 stage0 dataclass 的声明顺序一致（泛型遍历的递归顺序因此也一致）。
+;; 节点不带 file：一个模块的所有 token 共享同一个显示名，函数里用 st.file。
+
+let __int = lmb (let tok, let value, let big) {
+  record[ k: "Int", line: tok.line, col: tok.col, val: value, big: big ]
+};
+let __float = lmb (let tok, let value) {
+  record[ k: "Float", line: tok.line, col: tok.col, val: value ]
+};
+let __str = lmb (let tok, let value) {
+  record[ k: "Str", line: tok.line, col: tok.col, val: value ]
+};
+let __null = lmb (let tok) {
+  record[ k: "Null", line: tok.line, col: tok.col ]
+};
+let __sym = lmb (let tok, let name) {
+  record[ k: "Sym", line: tok.line, col: tok.col, name: name ]
+};
+let __wild = lmb (let tok) {
+  record[ k: "Wild", line: tok.line, col: tok.col ]
+};
+let __call = lmb (let tok, let callee, let args) {
+  record[ k: "Call", line: tok.line, col: tok.col,
+          callee: callee, args: args ]
+};
+let __index_node = lmb (let tok, let recv, let index) {
+  record[ k: "Index", line: tok.line, col: tok.col,
+          recv: recv, index: index ]
+};
+let __field_node = lmb (let tok, let recv, let name) {
+  record[ k: "Field", line: tok.line, col: tok.col,
+          recv: recv, name: name ]
+};
+let __unary = lmb (let tok, let op, let x) {
+  record[ k: "Unary", line: tok.line, col: tok.col, op: op, x: x ]
+};
+let __binary = lmb (let tok, let op, let l, let r) {
+  record[ k: "Binary", line: tok.line, col: tok.col, op: op, l: l, r: r ]
+};
+let __logical = lmb (let tok, let op, let l, let r) {
+  record[ k: "Logical", line: tok.line, col: tok.col, op: op, l: l, r: r ]
+};
+let __compare = lmb (let tok, let op, let l, let r) {
+  record[ k: "Compare", line: tok.line, col: tok.col, op: op, l: l, r: r ]
+};
+let __block = lmb (let tok, let body) {
+  record[ k: "Block", line: tok.line, col: tok.col, body: body ]
+};
+let __if = lmb (let tok, let cond, let then, let els) {
+  record[ k: "If", line: tok.line, col: tok.col,
+          cond: cond, then: then, els: els ]
+};
+let __while = lmb (let tok, let cond, let body) {
+  record[ k: "While", line: tok.line, col: tok.col, cond: cond, body: body ]
+};
+let __for = lmb (let tok, let mode, let name, let iter, let body) {
+  record[ k: "For", line: tok.line, col: tok.col,
+          mode: mode, name: name, iter: iter, body: body ]
+};
+;; Arm 在 stage0 里没有位置（不是 Node 子类），这里也不带 line/col。
+let __arm = lmb (let pattern, let guard, let body) {
+  record[ k: "Arm", pattern: pattern, guard: guard, body: body ]
+};
+let __match = lmb (let tok, let subject, let arms) {
+  record[ k: "Match", line: tok.line, col: tok.col,
+          subject: subject, arms: arms ]
+};
+;; Param / RecField 带位置但不带 k：它们只作为字段元素出现，不是独立语句。
+let __param = lmb (let mode, let name, let line, let col) {
+  record[ mode: mode, name: name, line: line, col: col ]
+};
+let __lambda = lmb (let tok, let params, let body) {
+  record[ k: "Lambda", line: tok.line, col: tok.col,
+          params: params, body: body ]
+};
+let __recfield = lmb (let name, let value, let line, let col) {
+  record[ name: name, value: value, line: line, col: col ]
+};
+let __record = lmb (let tok, let fields) {
+  record[ k: "Record", line: tok.line, col: tok.col, fields: fields ]
+};
+let __array = lmb (let tok, let elements) {
+  record[ k: "Array", line: tok.line, col: tok.col, elements: elements ]
+};
+let __bind_func = lmb (let tok, let symbol, let params, let ret) {
+  record[ k: "BindFunc", line: tok.line, col: tok.col,
+          symbol: symbol, params: params, ret: ret ]
+};
+let __bind_value = lmb (let tok, let symbol, let ret) {
+  record[ k: "BindValue", line: tok.line, col: tok.col,
+          symbol: symbol, ret: ret ]
+};
+let __bind_field = lmb (let tok, let ctype, let field, let role) {
+  record[ k: "BindField", line: tok.line, col: tok.col,
+          ctype: ctype, field: field, role: role ]
+};
+let __bind_field_set = lmb (let tok, let ctype, let field, let role) {
+  record[ k: "BindFieldSet", line: tok.line, col: tok.col,
+          ctype: ctype, field: field, role: role ]
+};
+let __bind_deref = lmb (let tok, let ctype, let role) {
+  record[ k: "BindDeref", line: tok.line, col: tok.col,
+          ctype: ctype, role: role ]
+};
+let __bind_deref_set = lmb (let tok, let ctype, let role) {
+  record[ k: "BindDerefSet", line: tok.line, col: tok.col,
+          ctype: ctype, role: role ]
+};
+let __bind_alloc = lmb (let tok, let ctype) {
+  record[ k: "BindAlloc", line: tok.line, col: tok.col, ctype: ctype ]
+};
+let __import_node = lmb (let tok, let module) {
+  record[ k: "Import", line: tok.line, col: tok.col, module: module ]
+};
+;; ── 语句 ──
+let __let = lmb (let tok, let name, let value) {
+  record[ k: "Let", line: tok.line, col: tok.col, name: name, value: value ]
+};
+let __var = lmb (let tok, let name, let value) {
+  record[ k: "Var", line: tok.line, col: tok.col, name: name, value: value ]
+};
+let __assign = lmb (let tok, let target, let value) {
+  record[ k: "Assign", line: tok.line, col: tok.col,
+          target: target, value: value ]
+};
+let __return = lmb (let tok, let value) {
+  record[ k: "Return", line: tok.line, col: tok.col, value: value ]
+};
+let __break = lmb (let tok) {
+  record[ k: "Break", line: tok.line, col: tok.col ]
+};
+let __continue = lmb (let tok) {
+  record[ k: "Continue", line: tok.line, col: tok.col ]
+};
+let __expr_stmt = lmb (let tok, let expr, let semi) {
+  record[ k: "ExprStmt", line: tok.line, col: tok.col,
+          expr: expr, semi: semi ]
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 状态记录与 token 操作
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; 解析一个模块的全部状态。所有 __parse_* 函数都收它当第一个参数。
+;;   pos          下一个待读 token 的下标
+;;   scopes       作用域栈：vec，每项是一张 map（名字 -> 1）
+;;   loop_depth   >0 才允许 break/continue
+;;   lambda_depth >0 才允许 return
+;;   import_ok    当前表达式是否在"顶层 let 的整个右侧"位置
+let __state = lmb (let tokens, let file) {
+  record[ tokens: tokens, file: file, pos: 0,
+          scopes: vec.new(), loop_depth: 0, lambda_depth: 0,
+          import_ok: 0 ]
+};
+
+;; 看第 offset 个 token。越界返回最后一个（永远是 EOF）——stage0 的 _peek
+;; 同样这么兜底，这样调用方不用到处判越界。
+let __peek = lmb (let st, let offset) {
+  let n = array.len(st.tokens);
+  let i = st.pos + offset;
+  if i >= n {
+    array.at(st.tokens, n - 1)
+  } else {
+    array.at(st.tokens, i)
+  }
+};
+
+;; 前进一个 token；EOF 不再前进（否则会越界）。
+let __advance = lmb (let st) {
+  let tok = __peek(st, 0);
+  if tok.kind != lexer.TK_EOF { st.pos = st.pos + 1 };
+  tok
+};
+
+;; tok 的文本是否等于 text。写成"不是符号就一律不等"，避免把 STR/INT 的
+;; 内容当符号比较（stage0 的 _at_text 还要求 kind 在 IDENT/OP/PUNCT 里）。
+let __text_is = lmb (let tok, let text) {
+  let kind = tok.kind;
+  if kind == lexer.TK_IDENT or kind == lexer.TK_OP or kind == lexer.TK_PUNCT {
+    if tok.text == text { 1 } else { 0 }
+  } else {
+    0
+  }
+};
+
+let __at_text = lmb (let st, let text) {
+  __text_is(__peek(st, 0), text)
+};
+
+let __at_text_at = lmb (let st, let offset, let text) {
+  __text_is(__peek(st, offset), text)
+};
+
+;; 当前 token 是不是关键字 text（只认 IDENT，`"if"` 这种字符串字面量不算）。
+let __at_keyword = lmb (let st, let text) {
+  let tok = __peek(st, 0);
+  if tok.kind == lexer.TK_IDENT and tok.text == text { 1 } else { 0 }
+};
+
+;; 吃一个符号；不是就给 null（不是报错）。
+let __eat_text = lmb (let st, let text) {
+  if __at_text(st, text) == 1 { return __advance(st) };
+  null
+};
+
+;; 错误消息里怎么称呼一个 token（stage0 的 _describe）。
+let __describe = lmb (let tok) {
+  if tok.kind == lexer.TK_EOF { return "end of file" };
+  if tok.kind == lexer.TK_STR { return "string literal" };
+  string.format("'{}'", [tok.text])
+};
+
+;; 报错即中止（01 §9 失败即中止）：diag.error_at 打印后退出 1，
+;; 所以调用点后面不用再写"返回/中止"的控制流。
+let __error = lmb (let st, let msg) {
+  let tok = __peek(st, 0);
+  diag.error_at(st.file, tok.line, tok.col, msg)
+};
+
+let __error_at = lmb (let st, let msg, let tok) {
+  diag.error_at(st.file, tok.line, tok.col, msg)
+};
+
+;; 必须是 text（默认消息 `expected '<text>'`）。
+let __expect_text = lmb (let st, let text) {
+  let tok = __peek(st, 0);
+  if tok.kind == lexer.TK_EOF or tok.text != text {
+    __error(st, string.format("expected '{}', got {}",
+                              [text, __describe(tok)]))
+  };
+  __advance(st)
+};
+
+;; 与上一个相同，但错误消息里的"期望"用调用方给的整句（含引号）。
+;; 例如 `expected ';' after binding, got 'y'`。
+let __expect_text_as = lmb (let st, let text, let what) {
+  let tok = __peek(st, 0);
+  if tok.kind == lexer.TK_EOF or tok.text != text {
+    __error(st, string.format("expected {}, got {}",
+                              [what, __describe(tok)]))
+  };
+  __advance(st)
+};
+
+let __expect_kind = lmb (let st, let kind, let what) {
+  let tok = __peek(st, 0);
+  if tok.kind != kind {
+    __error(st, string.format("expected {}, got {}",
+                              [what, __describe(tok)]))
+  };
+  __advance(st)
+};
+
+;; 吃一个合法名字，返回它的 token（名字就是 tok.text）。
+;; 拒绝：非 IDENT、保留字、`_`、非 ASCII（stage0 的 _expect_name）。
+let __expect_name = lmb (let st, let what) {
+  let tok = __peek(st, 0);
+  if tok.kind != lexer.TK_IDENT {
+    __error(st, string.format("expected {}, got {}",
+                              [what, __describe(tok)]))
+  };
+  let text = tok.text;
+  if __is_keyword(text) == 1 {
+    __error_at(st, string.format("reserved keyword '{}' cannot be used as {}",
+                                 [text, what]), tok)
+  };
+  if text == "_" {
+    __error_at(st, "'_' is only a wildcard pattern, not a name", tok)
+  };
+  if __is_ascii(text) == 0 {
+    __error_at(st, "identifier must be ascii", tok)
+  };
+  __advance(st)
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 作用域（只管重复绑定，不管 unbound）
+;; ═══════════════════════════════════════════════════════════════════════
+
+let __push_scope = lmb (let st) {
+  vec.push(st.scopes, map.new())
+};
+
+let __pop_scope = lmb (let st) {
+  vec.pop(st.scopes)
+};
+
+;; 当前（最内层）作用域。
+let __current_scope = lmb (let st) {
+  vec.get(st.scopes, vec.len(st.scopes) - 1)
+};
+
+;; 在当前作用域声明 name；同层重复是编译错误（00 §5）。
+;; 位置用调用方给的 line/col —— 参数与 record 字段没有"名字 token"可传
+;; （stage0 为此专门造了 _FakeTok）。
+let __declare = lmb (let st, let name, let line, let col) {
+  let scope = __current_scope(st);
+  if map.has(scope, name) == 1 {
+    diag.error_at(st.file, line, col,
+                  string.format("duplicate binding: {}", [name]))
+  };
+  map.put(scope, name, 1)
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 表达式：优先级链
+;; ═══════════════════════════════════════════════════════════════════════
+;; 00 §2 的 11 级（高 -> 低）：
+;;   1 一元 - ~   2 * / %   3 + -   4 << >>   5 &   6 ^   7 |
+;;   8 比较（< <= > >= == != in "not in" is "is not"）
+;;   9 not        10 and     11 or
+;; 注意 `not` 比一元 `-` **低**、比比较**低**、比 and 高（Python 语义，v3.32
+;; 收口），所以 `not 1 == 2` 读作 `not (1 == 2)`。
+
+;; 6 个"同形"的左结合二元层共用一个循环：每层只差子层函数与运算符集合。
+;; 这样加一个运算符只改一行；也避免把同一段 while 抄六遍抄出笔误。
+let __parse_binary_level = lmb (let st, let sub, let ops) {
+  var left = sub(st);
+  var looping = 1;
+  while looping == 1 {
+    let tok = __peek(st, 0);
+    var matched = 0;
+    if tok.kind == lexer.TK_OP {
+      var i = 0;
+      while i < array.len(ops) and matched == 0 {
+        if array.at(ops, i) == tok.text { matched = 1 };
+        i = i + 1
+      }
+    };
+    if matched == 0 {
+      looping = 0
+    } else {
+      __advance(st);
+      left = __binary(tok, tok.text, left, sub(st))
+    }
+  };
+  left
+};
+
+;; 比较层的运算符集合，给 __parse_comparison 与"链式比较"检查共用。
+let __is_cmp_op = lmb (let text) {
+  match text {
+    "<" -> 1, "<=" -> 1, ">" -> 1, ">=" -> 1, "==" -> 1, "!=" -> 1,
+    _ -> 0,
+  }
+};
+
+let __parse_or = lmb (let st) {
+  var left = __parse_and(st);
+  while __at_keyword(st, "or") == 1 {
+    let tok = __advance(st);
+    left = __logical(tok, "or", left, __parse_and(st))
+  };
+  left
+};
+
+let __parse_and = lmb (let st) {
+  var left = __parse_not(st);
+  while __at_keyword(st, "and") == 1 {
+    let tok = __advance(st);
+    left = __logical(tok, "and", left, __parse_not(st))
+  };
+  left
+};
+
+let __parse_not = lmb (let st) {
+  if __at_keyword(st, "not") == 1 {
+    let tok = __advance(st);
+    return __unary(tok, "not", __parse_not(st))
+  };
+  __parse_comparison(st)
+};
+
+let __parse_comparison = lmb (let st) {
+  let left = __parse_bitor(st);
+  var op = "";
+  let tok = __peek(st, 0);
+  if tok.kind == lexer.TK_OP and __is_cmp_op(tok.text) == 1 {
+    op = tok.text;
+    __advance(st)
+  } else if tok.kind == lexer.TK_IDENT and tok.text == "in" {
+    op = "in";
+    __advance(st)
+  } else if tok.kind == lexer.TK_IDENT and tok.text == "is" {
+    op = "is";
+    __advance(st);
+    if __at_keyword(st, "not") == 1 {
+      __advance(st);
+      op = "is not"
+    }
+  } else if tok.kind == lexer.TK_IDENT and tok.text == "not"
+            and __at_text_at(st, 1, "in") == 1 {
+    ;; `x not in xs`：两个词合成一个运算符。
+    __advance(st);
+    __advance(st);
+    op = "not in"
+  };
+  if op == "" { return left };
+
+  let right = __parse_bitor(st);
+  let node = __compare(tok, op, left, right);
+
+  ;; 没有链式比较：`a < b < c` 是错误，写 `a < b and b < c`（00 §2）。
+  let nxt = __peek(st, 0);
+  var chained = 0;
+  if nxt.kind == lexer.TK_OP and __is_cmp_op(nxt.text) == 1 { chained = 1 };
+  if nxt.kind == lexer.TK_IDENT {
+    if nxt.text == "in" or nxt.text == "is" or nxt.text == "not" {
+      chained = 1
+    }
+  };
+  if chained == 1 {
+    __error_at(st, "chained comparison is not allowed; write it with 'and'",
+               nxt)
+  };
+  node
+};
+
+let __parse_bitor = lmb (let st) {
+  __parse_binary_level(st, __parse_bitxor, ["|"])
+};
+
+let __parse_bitxor = lmb (let st) {
+  __parse_binary_level(st, __parse_bitand, ["^"])
+};
+
+let __parse_bitand = lmb (let st) {
+  __parse_binary_level(st, __parse_shift, ["&"])
+};
+
+let __parse_shift = lmb (let st) {
+  __parse_binary_level(st, __parse_add, ["<<", ">>"])
+};
+
+let __parse_add = lmb (let st) {
+  __parse_binary_level(st, __parse_mul, ["+", "-"])
+};
+
+let __parse_mul = lmb (let st) {
+  __parse_binary_level(st, __parse_unary, ["*", "/", "%"])
+};
+
+let __parse_expr = lmb (let st) {
+  __parse_or(st)
+};
+
+;; 一元 `-` / `~`。递归调用自己，所以 `--5` 也成立。
+let __parse_unary = lmb (let st) {
+  let tok = __peek(st, 0);
+  if tok.kind == lexer.TK_OP and (tok.text == "-" or tok.text == "~") {
+    let op = tok.text;
+    __advance(st);
+    let x = __parse_unary(st);
+    ;; 负号并入整数字面量（01 §7.1）：`-x` 里 x 是 Int 就折叠成 Int(-x)，
+    ;; 这样 9223372036854775808 这种"绝对值超 INT_MAX"的写法能表示 INT_MIN。
+    ;; 越界状态 big=2 不折（它的值已经不可靠，留给 _check_int_literals 报）。
+    if op == "-" and x.k == "Int" and x.big != 2 {
+      return __int(tok, 0 - x.val, 0)
+    };
+    return __unary(tok, op, x)
+  };
+  __parse_postfix(st)
+};
+
+;; 后缀：调用 / 索引 / 成员，绑定最紧、左结合（00 §3）。
+;; 这里逐次判 tok.text，不要求 kind —— stage0 也是这么写的，反正符号只在
+;; 这几种 kind 上出现。
+let __parse_postfix = lmb (let st) {
+  var node = __parse_primary(st);
+  var looping = 1;
+  while looping == 1 {
+    let tok = __peek(st, 0);
+    if tok.text == "(" {
+      __advance(st);
+      node = __call(tok, node, __parse_arguments(st))
+    } else if tok.text == "[" {
+      __advance(st);
+      let index = __parse_expr(st);
+      __expect_text(st, "]");
+      node = __index_node(tok, node, index)
+    } else if tok.text == "." {
+      __advance(st);
+      let name_tok = __expect_name(st, "a field name");
+      node = __field_node(name_tok, node, name_tok.text)
+    } else {
+      looping = 0
+    }
+  };
+  node
+};
+
+;; 调用实参：`( expr, expr )`。这里不允许末尾逗号（00 §3 未开这个口）。
+let __parse_arguments = lmb (let st) {
+  let args = vec.new();
+  if __eat_text(st, ")") is not null { return vec.to_array(args) };
+  var done = 0;
+  while done == 0 {
+    vec.push(args, __parse_expr(st));
+    let comma = __eat_text(st, ",");
+    if comma is null {
+      __expect_text_as(st, ")", "')' or ','");
+      done = 1
+    }
+  };
+  vec.to_array(args)
+};
+
+;; 主表达式。关键字分发全在这里；顺序与 stage0 的 _parse_primary 一致。
+let __parse_primary = lmb (let st) {
+  let tok = __peek(st, 0);
+
+  if tok.kind == lexer.TK_INT { return __int(__advance(st), tok.value, tok.big) };
+  if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.value) };
+  if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.value) };
+
+  if tok.kind == lexer.TK_IDENT {
+    let text = tok.text;
+
+    if text == "null" {
+      __advance(st);
+      return __null(tok)
+    };
+    if text == "if" { return __parse_if(st) };
+    if text == "while" { return __parse_while(st) };
+    if text == "for" { return __parse_for(st) };
+    if text == "match" { return __parse_match(st) };
+    if text == "record" { return __parse_record_literal(st) };
+    if text == "lmb" { return __parse_lambda(st) };
+
+    ;; FFI 绑定表达式（07 §2/§3/§8）。都是普通表达式，任何位置可写。
+    if text == "c_bind_func" { return __parse_c_bind_func(st) };
+    if text == "c_bind_value" { return __parse_c_bind_value(st) };
+    if text == "c_bind_field" { return __parse_c_bind_field(st, "c_bind_field") };
+    if text == "c_bind_field_set" {
+      return __parse_c_bind_field(st, "c_bind_field_set")
+    };
+    if text == "c_bind_deref" { return __parse_c_bind_deref(st, "c_bind_deref") };
+    if text == "c_bind_deref_set" {
+      return __parse_c_bind_deref(st, "c_bind_deref_set")
+    };
+    if text == "c_bind_alloc" { return __parse_c_bind_alloc(st) };
+
+    ;; import 是表达式，但位置受限：只允许顶层 `let x = import("m")` 的
+    ;; 整个右侧（04 §2.1、08 §4）。位置合法性靠 st.import_ok 判；更深一层
+    ;; 的检查（右侧不是整个 Import）在扫描后 validate 里。
+    if text == "import" {
+      if st.import_ok == 0 {
+        __error_at(st,
+                   "import is only allowed in a top-level 'let x = import(\"m\")'",
+                   tok)
+      };
+      __advance(st);
+      __expect_text(st, "(");
+      let module_tok = __expect_kind(st, lexer.TK_STR, "a module name string");
+      __expect_text(st, ")");
+      return __import_node(tok, module_tok.value)
+    };
+
+    ;; 其余保留字不能当表达式。
+    if text == "_" {
+      __error_at(st, "'_' is only a wildcard pattern, not an expression", tok)
+    };
+    if __is_keyword(text) == 1 {
+      __error_at(st, string.format("expected expression, got keyword '{}'",
+                                   [text]), tok)
+    };
+    __advance(st);
+    return __sym(tok, text)
+  };
+
+  ;; 分组、块、数组
+  if tok.text == "(" {
+    __advance(st);
+    let inner = __parse_expr(st);
+    __expect_text(st, ")");
+    return inner
+  };
+  if tok.text == "{" { return __parse_block(st) };
+  if tok.text == "[" { return __parse_array_literal(st) };
+
+  __error(st, string.format("expected expression, got {}", [__describe(tok)]))
+};
+
+;; ── if / while / for / match ──────────────────────────────────────────
+
+let __parse_if = lmb (let st) {
+  let tok = __advance(st);
+  let cond = __parse_expr(st);
+  let then = __parse_block(st);
+  var els = null;
+  if __at_keyword(st, "else") == 1 {
+    __advance(st);
+    if __at_text(st, "{") == 1 {
+      els = __parse_block(st)
+    } else {
+      ;; `else if c {…}` 就是 else 后接一个 if 表达式（00 §3）。
+      els = __parse_expr(st)
+    }
+  };
+  __if(tok, cond, then, els)
+};
+
+let __parse_while = lmb (let st) {
+  let tok = __advance(st);
+  let cond = __parse_expr(st);
+  st.loop_depth = st.loop_depth + 1;
+  let body = __parse_block(st);
+  st.loop_depth = st.loop_depth - 1;
+  __while(tok, cond, body)
+};
+
+;; `for (let|var) NAME in EXPR block`。
+;; 循环变量只在循环体里可见、每轮新建（01 §4.2）；它与循环体局部名共用
+;; 一个块（09 §5.8），所以：先 push 作用域 → 声明循环变量 → 解析块时
+;; 不再 push。
+let __parse_for = lmb (let st) {
+  let tok = __advance(st);
+  let mode_tok = __peek(st, 0);
+  var mode = "";
+  if mode_tok.kind == lexer.TK_IDENT
+     and (mode_tok.text == "let" or mode_tok.text == "var") {
+    mode = mode_tok.text;
+    __advance(st)
+  } else {
+    __error_at(st, "for needs 'let' or 'var' before the loop variable",
+               mode_tok)
+  };
+  let name_tok = __expect_name(st, "a loop variable name");
+  __expect_text_as(st, "in", "'in' after the loop variable");
+  let iter = __parse_expr(st);
+
+  __push_scope(st);
+  __declare(st, name_tok.text, name_tok.line, name_tok.col);
+  st.loop_depth = st.loop_depth + 1;
+  let body = __parse_block_no_scope(st);
+  st.loop_depth = st.loop_depth - 1;
+  __pop_scope(st);
+  __for(tok, mode, name_tok.text, iter, body)
+};
+
+;; `match subject { pattern (if guard)? -> expr, … }`
+let __parse_match = lmb (let st) {
+  let tok = __advance(st);
+  let subject = __parse_expr(st);
+  __expect_text(st, "{");
+  let arms = vec.new();
+  var unreachable_after_wild = 0;
+  while __at_text(st, "}") == 0 {
+    if __peek(st, 0).kind == lexer.TK_EOF {
+      __error(st, "unterminated match block")
+    };
+    let pattern = __parse_pattern(st);
+    if unreachable_after_wild == 1 {
+      ;; `_` 之后的分支永远到不了：01 §4.3 规定只 warning、不报错。
+      ;; stage0 只会警告紧随 `_` 的**一条**，这里保持一致。
+      diag.warning_at(st.file, pattern.line, pattern.col,
+                      "unreachable match arm after '_'");
+      unreachable_after_wild = 0
+    };
+    var guard = null;
+    if __at_keyword(st, "if") == 1 {
+      __advance(st);
+      guard = __parse_expr(st)
+    };
+    __expect_text_as(st, "->", "'->' after match pattern");
+    let body = __parse_expr(st);
+    vec.push(arms, __arm(pattern, guard, body));
+    ;; 只有"无守卫的 _" 才让后面的分支必然不可达；`_ if g` 的守卫可能为假。
+    if pattern.k == "Wild" and guard is null { unreachable_after_wild = 1 };
+    __eat_text(st, ",")            ;; 分支末尾逗号可选
+  };
+  __expect_text(st, "}");
+  if vec.len(arms) == 0 { __error(st, "match needs at least one arm") };
+  __match(tok, subject, vec.to_array(arms))
+};
+
+;; 模式只有三种：字面量、null、`_`（01 §4.3）。模式不引入任何名字。
+let __parse_pattern = lmb (let st) {
+  let tok = __peek(st, 0);
+  if tok.kind == lexer.TK_INT { return __int(__advance(st), tok.value, tok.big) };
+  if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.value) };
+  if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.value) };
+  if tok.text == "-" {
+    let nxt = __peek(st, 1);
+    if nxt.kind == lexer.TK_INT or nxt.kind == lexer.TK_FLOAT {
+      ;; 负数字面量模式：`-1 -> ...`。位置记在负号上（与 stage0 一致）。
+      let minus = __advance(st);
+      let num = __advance(st);
+      if num.kind == lexer.TK_INT {
+        if num.big == 2 {
+          return __int(minus, 0 - num.value, 2)
+        };
+        return __int(minus, 0 - num.value, 0)
+      };
+      return __float(minus, 0.0 - num.value)
+    }
+  };
+  if tok.kind == lexer.TK_IDENT and tok.text == "null" {
+    __advance(st);
+    return __null(tok)
+  };
+  if tok.kind == lexer.TK_IDENT and tok.text == "_" {
+    __advance(st);
+    return __wild(tok)
+  };
+  if tok.kind == lexer.TK_IDENT {
+    __error_at(st, "match patterns are literals, null or '_'; a name cannot introduce a binding", tok)
+  };
+  __error(st, string.format("invalid match pattern: {}", [__describe(tok)]))
+};
+
+;; `record[ name: expr, … ]`
+let __parse_record_literal = lmb (let st) {
+  let tok = __advance(st);
+  __expect_text_as(st, "[", "'[' after record");
+  let fields = vec.new();
+  let seen = map.new();
+  while __at_text(st, "]") == 0 {
+    if __peek(st, 0).kind == lexer.TK_EOF {
+      __error(st, "unterminated record literal")
+    };
+    let name_tok = __expect_name(st, "a record field name");
+    let name = name_tok.text;
+    if map.has(seen, name) == 1 {
+      __error_at(st, string.format("duplicate field: {}", [name]), name_tok)
+    };
+    map.put(seen, name, 1);
+    __expect_text_as(st, ":", "':' after field name");
+    let value = __parse_expr(st);
+    vec.push(fields, __recfield(name, value, name_tok.line, name_tok.col));
+    let comma = __eat_text(st, ",");
+    if comma is null { break }
+  };
+  __expect_text(st, "]");
+  __record(tok, vec.to_array(fields))
+};
+
+;; `[ elem, … ]`
+let __parse_array_literal = lmb (let st) {
+  let tok = __advance(st);
+  let elements = vec.new();
+  while __at_text(st, "]") == 0 {
+    if __peek(st, 0).kind == lexer.TK_EOF {
+      __error(st, "unterminated array literal")
+    };
+    vec.push(elements, __parse_expr(st));
+    let comma = __eat_text(st, ",");
+    if comma is null { break }
+  };
+  __expect_text(st, "]");
+  __array(tok, vec.to_array(elements))
+};
+
+;; `lmb (let p, var q) block`
+let __parse_lambda = lmb (let st) {
+  let tok = __advance(st);
+  __expect_text_as(st, "(", "'(' after lmb");
+  let params = vec.new();
+  let seen = map.new();
+  if __eat_text(st, ")") is null {
+    var done = 0;
+    while done == 0 {
+      let mode_tok = __peek(st, 0);
+      var mode = "";
+      if mode_tok.kind == lexer.TK_IDENT
+         and (mode_tok.text == "let" or mode_tok.text == "var") {
+        mode = mode_tok.text;
+        __advance(st)
+      } else {
+        __error_at(st, "parameter needs 'let' or 'var' before its name",
+                   mode_tok)
+      };
+      let name_tok = __expect_name(st, "a parameter name");
+      let name = name_tok.text;
+      if map.has(seen, name) == 1 {
+        __error_at(st, string.format("duplicate parameter: {}", [name]),
+                   name_tok)
+      };
+      map.put(seen, name, 1);
+      vec.push(params, __param(mode, name, name_tok.line, name_tok.col));
+      let comma = __eat_text(st, ",");
+      if comma is null {
+        __expect_text_as(st, ")", "')' or ','");
+        done = 1
+      }
+    }
+  };
+
+  ;; 参数与函数体局部名在同一个块里（09 §2：函数体本身是一个块）。
+  __push_scope(st);
+  var i = 0;
+  while i < vec.len(params) {
+    let p = vec.get(params, i);
+    __declare(st, p.name, p.line, p.col);
+    i = i + 1
+  };
+  st.lambda_depth = st.lambda_depth + 1;
+  let saved_import = st.import_ok;
+  st.import_ok = 0;               ;; lambda 体里不允许 import
+  let body = __parse_block_no_scope(st);
+  st.import_ok = saved_import;
+  st.lambda_depth = st.lambda_depth - 1;
+  __pop_scope(st);
+  __lambda(tok, vec.to_array(params), body)
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; FFI 绑定表达式（07 §2/§3/§8）
+;; ═══════════════════════════════════════════════════════════════════════
+;; 这些不是关键字，是"长得像调用"的特殊表达式；解析完就是普通节点，
+;; 生成代码时由 lower 交给 glue。
+
+;; `c_bind_func("sym", [role, …], ret)`
+let __parse_c_bind_func = lmb (let st) {
+  let tok = __advance(st);
+  __expect_text(st, "(");
+  let symbol_tok = __expect_kind(st, lexer.TK_STR, "a C symbol string");
+  __expect_text(st, ",");
+  __expect_text_as(st, "[", "'[' before parameter roles");
+  let params = vec.new();
+  if __eat_text(st, "]") is null {
+    var done = 0;
+    while done == 0 {
+      let role_tok = __expect_kind(st, lexer.TK_IDENT, "a parameter role");
+      let role = role_tok.text;
+      if __is_param_role(role) == 0 {
+        __error_at(st, string.format("unknown parameter role '{}'", [role]),
+                   role_tok)
+      };
+      vec.push(params, role);
+      let comma = __eat_text(st, ",");
+      if comma is null {
+        __expect_text_as(st, "]", "']' or ','");
+        done = 1
+      }
+    }
+  };
+  __expect_text(st, ",");
+  let ret = __parse_return_role(st, 0);
+  __expect_text(st, ")");
+  let param_list = vec.to_array(params);
+  __validate_bind_func(st, symbol_tok, param_list, ret);
+  __bind_func(tok, symbol_tok.value, param_list, ret)
+};
+
+;; `c_bind_value("sym", ret)`
+let __parse_c_bind_value = lmb (let st) {
+  let tok = __advance(st);
+  __expect_text(st, "(");
+  let symbol_tok = __expect_kind(st, lexer.TK_STR, "a C symbol string");
+  __expect_text(st, ",");
+  let ret = __parse_return_role(st, 1);
+  __expect_text(st, ")");
+  __check_c_symbol(st, symbol_tok);
+  __bind_value(tok, symbol_tok.value, ret)
+};
+
+;; `c_bind_field(T, f, role)` / `c_bind_field_set(T, f, role)`
+;;
+;; 读角色集合与写角色集合不同（07 §8）：读字段可以是 int/float/handle/str，
+;; 写字段只收标量 int/float（C 隐式转换到字段类型，不做宽度校验）。
+let __parse_c_bind_field = lmb (let st, let what) {
+  let tok = __advance(st);
+  __expect_text(st, "(");
+  let type_tok = __expect_kind(st, lexer.TK_STR, "a C type name string");
+  __expect_text(st, ",");
+  let field_tok = __expect_kind(st, lexer.TK_STR, "a C field name string");
+  __expect_text(st, ",");
+  let role_tok = __expect_kind(st, lexer.TK_IDENT, "a field role");
+  let role = role_tok.text;
+  var allowed = 0;
+  if what == "c_bind_field" {
+    allowed = __is_field_role(role)
+  } else {
+    allowed = __is_scalar_role(role)
+  };
+  if allowed == 0 {
+    __error_at(st, string.format("unknown {} role '{}'", [what, role]),
+               role_tok)
+  };
+  __expect_text(st, ")");
+  let ctype = __check_c_type(st, type_tok);
+  let field = __check_c_field(st, field_tok);
+  if what == "c_bind_field" {
+    return __bind_field(tok, ctype, field, role)
+  };
+  __bind_field_set(tok, ctype, field, role)
+};
+
+;; `c_bind_deref(T, role)` / `c_bind_deref_set(T, role)`
+let __parse_c_bind_deref = lmb (let st, let what) {
+  let tok = __advance(st);
+  __expect_text(st, "(");
+  let type_tok = __expect_kind(st, lexer.TK_STR, "a C type name string");
+  __expect_text(st, ",");
+  let role_tok = __expect_kind(st, lexer.TK_IDENT, "a deref role");
+  let role = role_tok.text;
+  if __is_scalar_role(role) == 0 {
+    __error_at(st, string.format("unknown {} role '{}'", [what, role]),
+               role_tok)
+  };
+  __expect_text(st, ")");
+  let ctype = __check_c_type(st, type_tok);
+  if what == "c_bind_deref" {
+    return __bind_deref(tok, ctype, role)
+  };
+  __bind_deref_set(tok, ctype, role)
+};
+
+;; `c_bind_alloc(T)`：0 参函数值，arena 里分配 sizeof(T) 并清零。
+let __parse_c_bind_alloc = lmb (let st) {
+  let tok = __advance(st);
+  __expect_text(st, "(");
+  let type_tok = __expect_kind(st, lexer.TK_STR, "a C type name string");
+  __expect_text(st, ")");
+  __bind_alloc(tok, __check_c_type(st, type_tok))
+};
+
+;; 返回角色：value/int/float/str/handle/handle!/status/bytes/none。
+;; `handle!` 由两个 token（IDENT "handle" + PUNCT "!"）拼成，特殊处理。
+let __parse_return_role = lmb (let st, let after_value) {
+  let tok = __expect_kind(st, lexer.TK_IDENT, "a return role");
+  var role = tok.text;
+  if role == "handle" and __at_text(st, "!") == 1 {
+    __advance(st);
+    role = "handle!"
+  };
+  if __is_return_role(role) == 0 {
+    __error_at(st, string.format("unknown return role '{}'", [role]), tok)
+  };
+  if after_value == 1
+     and (role == "status" or role == "bytes" or role == "none") {
+    __error_at(st, string.format("c_bind_value cannot use return role '{}'",
+                                 [role]), tok)
+  };
+  role
+};
+
+;; 数组里等于 value 的元素个数（stage0 的 params.count(x)）。
+let __count_in = lmb (let items, let value) {
+  var count = 0;
+  var i = 0;
+  while i < array.len(items) {
+    if array.at(items, i) == value { count = count + 1 };
+    i = i + 1
+  };
+  count
+};
+
+;; c_bind_func 的角色组合硬规则（07 §2、§3）。错误位置都落在符号串上，
+;; 与 stage0 一致（那条字符串是最能指出"哪个绑定写错了"的位置）。
+let __validate_bind_func = lmb (let st, let symbol_tok, let params, let ret) {
+  __check_c_symbol(st, symbol_tok);
+  if __count_in(params, "out_bytes") > 1 {
+    __error_at(st, "at most one out_bytes parameter", symbol_tok)
+  };
+  if __count_in(params, "out_buf") > 1 {
+    __error_at(st, "at most one out_buf parameter", symbol_tok)
+  };
+  if __count_in(params, "out_bytes") > 0
+     and __count_in(params, "out_buf") > 0 {
+    __error_at(st, "out_bytes and out_buf cannot be combined", symbol_tok)
+  };
+  if __count_in(params, "rest") > 0 {
+    if array.at(params, array.len(params) - 1) != "rest" {
+      __error_at(st, "rest must be the last parameter", symbol_tok)
+    }
+  };
+  if __count_in(params, "rest") > 1 {
+    __error_at(st, "at most one rest parameter", symbol_tok)
+  };
+  if ret == "bytes" and __count_in(params, "out_bytes") == 0
+     and __count_in(params, "out_buf") == 0 {
+    __error_at(st, "return role bytes needs an out_bytes or out_buf parameter", symbol_tok)
+  }
+};
+
+;; C 符号必须是普通 C 标识符：生成 glue 时直接当函数名用。
+let __check_c_symbol = lmb (let st, let tok) {
+  let text = tok.value;
+  if __is_ascii(text) == 0 {
+    __error_at(st, "C symbol must be ascii", tok)
+  };
+  if __is_c_name(text, 0) == 0 {
+    __error_at(st, string.format("C symbol is not a valid identifier: {}",
+                                 [text]), tok)
+  }
+};
+
+;; C 类型名原样拼进生成的 C（07 §4.1），只允许字母/数字/下划线/空格。
+;; 错误消息里的 %r 在 Python 里会加单引号；语料里的类型名都不含引号/反斜杠，
+;; 所以直接拼一对单引号就逐字一致。
+let __check_c_type = lmb (let st, let tok) {
+  let text = tok.value;
+  if __is_ascii(text) == 0 {
+    __error_at(st, "C type name must be ascii", tok)
+  };
+  if __is_c_name(text, 1) == 0 {
+    __error_at(st, string.format(
+      "C type name must be letters, digits, '_' or space: '{}'", [text]), tok)
+  };
+  text
+};
+
+;; 字段名必须是 C 标识符（07 §8.2 原样拼进去）。
+let __check_c_field = lmb (let st, let tok) {
+  let text = tok.value;
+  if __is_ascii(text) == 0 {
+    __error_at(st, "C field name must be ascii", tok)
+  };
+  if __is_c_name(text, 0) == 0 {
+    __error_at(st, string.format(
+      "C field name is not a valid identifier: '{}'", [text]), tok)
+  };
+  text
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 块与语句
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; `{ statement* }`，自己开一层作用域。
+let __parse_block = lmb (let st) {
+  let tok = __expect_text(st, "{");
+  __push_scope(st);
+  let body = __parse_statements(st, tok);
+  __expect_text(st, "}");
+  __pop_scope(st);
+  __block(tok, body)
+};
+
+;; 同上，但**不**开作用域：给 for 循环体与 lmb 函数体用——它们的局部名
+;; 与循环变量/形参共用一个块（09 §5.8、§2）。
+let __parse_block_no_scope = lmb (let st) {
+  let tok = __expect_text(st, "{");
+  let body = __parse_statements(st, tok);
+  __expect_text(st, "}");
+  __block(tok, body)
+};
+
+;; 块里的语句序列；遇到 `}` 停（不消费 `}`）。EOF 说明块没闭合，
+;; 错误位置指向开头的 `{`（stage0 一样）。
+let __parse_statements = lmb (let st, let open_tok) {
+  let body = vec.new();
+  while __at_text(st, "}") == 0 {
+    if __peek(st, 0).kind == lexer.TK_EOF {
+      __error_at(st, "unterminated block", open_tok)
+    };
+    let stmt = __parse_statement(st, 0);
+    if stmt is not null { vec.push(body, stmt) }
+  };
+  vec.to_array(body)
+};
+
+;; 一条语句。返回 null 表示"被消费掉但没有 AST 节点"（export/c_header/
+;; c_link），调用方据此决定要不要收。
+let __parse_statement = lmb (let st, let top_level) {
+  let tok = __peek(st, 0);
+  var text = "";
+  if tok.kind == lexer.TK_IDENT { text = tok.text };
+
+  if text == "let" { return __parse_binding(st, "let", top_level) };
+  if text == "var" { return __parse_binding(st, "var", top_level) };
+  if text == "return" { return __parse_return(st) };
+  if text == "break" { return __parse_break_continue(st, 0) };
+  if text == "continue" { return __parse_break_continue(st, 1) };
+
+  ;; 模块声明只在顶层；嵌套位置出现是好读的编译错误，不是"表达式"。
+  if text == "export" or text == "c_header" or text == "c_link" {
+    if top_level == 0 {
+      __error_at(st, string.format("'{}' is only allowed at top level",
+                                   [text]), tok)
+    };
+    return __parse_module_directive(st)
+  };
+
+  ;; 其余：表达式语句，或 `target = value` 赋值。
+  let expr = __parse_expr(st);
+  if __at_text(st, "=") == 1 {
+    __advance(st);
+    __check_assign_target(st, expr);
+    let value = __parse_expr(st);
+    __eat_text(st, ";");         ;; 赋值语句的分号可省（例子里有省略写法）
+    return __assign(tok, expr, value)
+  };
+
+  var semi = 0;
+  if __eat_text(st, ";") is not null { semi = 1 };
+  __expr_stmt(tok, expr, semi)
+};
+
+;; `let NAME = expr;` / `var NAME = expr;`
+let __parse_binding = lmb (let st, let mode, let top_level) {
+  let tok = __advance(st);
+  let name_tok = __expect_name(st, "a binding name");
+  __declare(st, name_tok.text, name_tok.line, name_tok.col);
+
+  __expect_text(st, "=");
+  ;; 顶层 let 的整个右侧才允许 import；lambda 体里会被重置为 0。
+  let saved = st.import_ok;
+  st.import_ok = 0;
+  if top_level == 1 and mode == "let" { st.import_ok = 1 };
+  let value = __parse_expr(st);
+  st.import_ok = saved;
+  __expect_text_as(st, ";", "';' after binding");
+  if mode == "let" { return __let(tok, name_tok.text, value) };
+  __var(tok, name_tok.text, value)
+};
+
+let __parse_return = lmb (let st) {
+  let tok = __advance(st);
+  if st.lambda_depth <= 0 {
+    __error_at(st, "return outside function", tok)
+  };
+  ;; 没有返回值的写法：return; / return 后面直接 } 或文件尾。
+  let nxt = __peek(st, 0);
+  var value = null;
+  if nxt.text == ";" or nxt.text == "}" or nxt.kind == lexer.TK_EOF {
+    null
+  } else {
+    value = __parse_expr(st)
+  };
+  __eat_text(st, ";");
+  __return(tok, value)
+};
+
+let __parse_break_continue = lmb (let st, let is_continue) {
+  let tok = __advance(st);
+  if st.loop_depth <= 0 {
+    __error_at(st, string.format("{} outside loop", [tok.text]), tok)
+  };
+  __eat_text(st, ";");
+  if is_continue == 1 { return __continue(tok) };
+  __break(tok)
+};
+
+;; 消费 export / c_header / c_link，但不产生 AST 节点（04 §2.2）。
+;; 真正的校验在扫描期：export 名必须在顶层绑定过、每模块恰好一条；
+;; c_header / c_link 收集成集合。这里只保证语法被正确跳过。
+let __parse_module_directive = lmb (let st) {
+  let tok = __advance(st);
+  if tok.text == "export" {
+    var looping = 1;
+    while looping == 1 {
+      if __peek(st, 0).kind == lexer.TK_IDENT {
+        __expect_name(st, "an exported name")
+      } else {
+        __error(st, string.format("expected a name in export, got {}",
+                                  [__describe(__peek(st, 0))]))
+      };
+      if __eat_text(st, ",") is not null {
+        if __at_text(st, ";") == 1 {
+          looping = 0        ;; 允许末尾逗号：export a, b,;
+        }
+      } else {
+        looping = 0
+      }
+    };
+    __expect_text_as(st, ";", "';' after export")
+  } else {
+    __expect_kind(st, lexer.TK_STR, "a string literal");
+    __expect_text_as(st, ";", string.format("';' after {}", [tok.text]))
+  };
+  null
+};
+
+;; 赋值目标必须是 `名字 ('.' 名字 | '[' expr ']')*`（00 §3 的 lvalue）。
+;; 链必须从名字出发，也**不能以调用结尾**：`f().x = 1` 不合法。
+let __check_assign_target = lmb (let st, let target) {
+  let k = target.k;
+  if k != "Sym" and k != "Field" and k != "Index" {
+    __error(st, "cannot assign to this expression")
+  };
+  var node = target;
+  while node.k == "Field" or node.k == "Index" {
+    node = node.recv
+  };
+  if node.k != "Sym" {
+    __error(st, "assignment target must start with a name")
+  }
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 模块入口与整数越界检查
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; 泛型遍历 AST，把仍然越界的 Int 报出来（stage0 的 _check_int_literals）。
+;; 这里用 record.keys + type_of 做反射，而不是维护一张"哪个字段是子节点"
+;; 的手工表：以后加节点不会漏（与 stage0 用 dataclasses.fields 同理）。
+;;
+;; big 的三种状态见 lexer.mud 文件头：0 正常、1 正好 2^63、2 已越界。
+;; 解析期允许 big=1 存在，好让一元减号折叠；折不掉就说明确实越界。
+let __check_int_literals = lmb (let file, let value) {
+  let t = type.type_of(value);
+  if t == "arr" {
+    var i = 0;
+    while i < array.len(value) {
+      __check_int_literals(file, array.at(value, i));
+      i = i + 1
+    }
+  } else if t == "rec" {
+    if record_mod.has_field(value, "k") == 1 {
+      if value.k == "Int" and value.big != 0 {
+        diag.error_at(file, value.line, value.col,
+                      "integer literal out of range")
+      }
+    };
+    let keys = record_mod.keys(value);
+    var j = 0;
+    while j < array.len(keys) {
+      let field_value = record_mod.field(value, array.at(keys, j));
+      let ft = type.type_of(field_value);
+      if ft == "rec" or ft == "arr" {
+        __check_int_literals(file, field_value)
+      };
+      j = j + 1
+    }
+  };
+  null
+};
 
 ;; 04 §3：parser.parse(tokens, filename) -> 单个模块的 AST。
 let parse = lmb (let tokens, let file) {
-  diag.not_implemented("stage1 parser (parse)")
+  let st = __state(tokens, file);
+  __push_scope(st);
+  let stmts = vec.new();
+  while __peek(st, 0).kind != lexer.TK_EOF {
+    let stmt = __parse_statement(st, 1);
+    if stmt is not null { vec.push(stmts, stmt) }
+  };
+  let statements = vec.to_array(stmts);
+  __check_int_literals(file, statements);
+  record[ file: file, statements: statements ]
 };
 
-;; 04 §5：-ast 的紧凑形式。
+;; ═══════════════════════════════════════════════════════════════════════
+;; -ast 输出（04 §5.3）
+;; ═══════════════════════════════════════════════════════════════════════
+;; "与源码同形的紧凑形式，一条语句一行"。stage0 的 _fmt 返回 (文本, 优先级)
+;; 但优先级只被原样传回、从未用于加括号——所以这里不需要优先级，直接按
+;; 结构拼。规则逐条对 stage0：
+;;   * 字面量按 §5.1 归一（十六进制转十进制、浮点 %.17g 补 .0）；
+;;   * 多余括号不保留、缩进不保留（本来就没存）；
+;;   * 二元/逻辑/比较一律 `l op r`，空格一个；
+;;   * 块 `{ stmt stmt }`（空块是 `{  }`——两段空格，与 stage0 的
+;;     "{ %s }" % "" 相同）；
+;;   * match 的臂用 ", " 连接，臂内是 `pattern [if guard] -> body`。
+
+;; 浮点的调试写法（04 §5.1）：%.17g，若没有 '.' / 'e' / 'E' 就补 ".0"。
+;; 注意这条**只管调试输出**：C 产物与 string.to_string_float 都是纯 %.17g。
+;; string.to_string 的 float 分支就是纯 %.17g（02 §3.3），所以借它格式化；
+;; to_string_float 本身不导出，不在 05 §一 表里，不能直接用。
+let __debug_float = lmb (let value) {
+  let text = string.to_string(value);
+  if string.find(text, ".", 0) < 0 and string.find(text, "e", 0) < 0
+     and string.find(text, "E", 0) < 0 {
+    return string.format("{}.0", [text])
+  };
+  text
+};
+
+;; 逗号连接的表达式列表（调用实参、数组元素、record 字段值都靠它）。
+let __fmt_list = lmb (let items) {
+  let parts = array.filled(array.len(items), "");
+  var i = 0;
+  while i < array.len(items) {
+    array.set_at(parts, i, __fmt(array.at(items, i)));
+    i = i + 1
+  };
+  string.join(parts, ", ")
+};
+
+;; 空格连接的语句列表（块体）。
+let __fmt_stmts = lmb (let stmts) {
+  let parts = array.filled(array.len(stmts), "");
+  var i = 0;
+  while i < array.len(stmts) {
+    array.set_at(parts, i, __fmt_stmt(array.at(stmts, i)));
+    i = i + 1
+  };
+  string.join(parts, " ")
+};
+
+;; 一个表达式 -> 文本。按 node.k 分派；k 之外的字段只有对应种类才有。
+let __fmt = lmb (let node) {
+  let k = node.k;
+  if k == "Int" { return string.to_string(node.val) };
+  if k == "Float" { return __debug_float(node.val) };
+  if k == "Str" { return lexer.escape_bytes(node.val) };
+  if k == "Null" { return "null" };
+  if k == "Sym" { return node.name };
+  if k == "Wild" { return "_" };
+  if k == "Call" {
+    return string.format("{}({})", [__fmt(node.callee), __fmt_list(node.args)])
+  };
+  if k == "Index" {
+    return string.format("{}[{}]", [__fmt(node.recv), __fmt(node.index)])
+  };
+  if k == "Field" {
+    return string.format("{}.{}", [__fmt(node.recv), node.name])
+  };
+  if k == "Unary" {
+    if node.op == "not" {
+      return string.format("not {}", [__fmt(node.x)])
+    };
+    return string.format("{}{}", [node.op, __fmt(node.x)])
+  };
+  if k == "Binary" {
+    return string.format("{} {} {}", [__fmt(node.l), node.op, __fmt(node.r)])
+  };
+  if k == "Logical" {
+    return string.format("{} {} {}", [__fmt(node.l), node.op, __fmt(node.r)])
+  };
+  if k == "Compare" {
+    return string.format("{} {} {}", [__fmt(node.l), node.op, __fmt(node.r)])
+  };
+  if k == "Block" {
+    return string.format("{{ {} }}", [__fmt_stmts(node.body)])
+  };
+  if k == "If" {
+    let text = string.format("if {} {}",
+                             [__fmt(node.cond), __fmt(node.then)]);
+    if node.els is null { return text };
+    return string.format("{} else {}", [text, __fmt(node.els)])
+  };
+  if k == "While" {
+    return string.format("while {} {}",
+                         [__fmt(node.cond), __fmt(node.body)])
+  };
+  if k == "For" {
+    return string.format("for {} {} in {} {}",
+                         [node.mode, node.name, __fmt(node.iter),
+                          __fmt(node.body)])
+  };
+  if k == "Match" {
+    return string.format("match {} {{ {} }}",
+                         [__fmt(node.subject), __fmt_arms(node.arms)])
+  };
+  if k == "Lambda" {
+    return string.format("lmb ({}) {}",
+                         [__fmt_params(node.params), __fmt(node.body)])
+  };
+  if k == "Record" {
+    return string.format("record[ {} ]", [__fmt_fields(node.fields)])
+  };
+  if k == "Array" {
+    return string.format("[{}]", [__fmt_list(node.elements)])
+  };
+  if k == "BindFunc" {
+    return string.format("c_bind_func(\"{}\", [{}], {})",
+                         [node.symbol, string.join(node.params, ", "),
+                          node.ret])
+  };
+  if k == "BindValue" {
+    return string.format("c_bind_value(\"{}\", {})", [node.symbol, node.ret])
+  };
+  if k == "BindField" {
+    return string.format("c_bind_field(\"{}\", \"{}\", {})",
+                         [node.ctype, node.field, node.role])
+  };
+  if k == "BindFieldSet" {
+    return string.format("c_bind_field_set(\"{}\", \"{}\", {})",
+                         [node.ctype, node.field, node.role])
+  };
+  if k == "BindDeref" {
+    return string.format("c_bind_deref(\"{}\", {})", [node.ctype, node.role])
+  };
+  if k == "BindDerefSet" {
+    return string.format("c_bind_deref_set(\"{}\", {})",
+                         [node.ctype, node.role])
+  };
+  if k == "BindAlloc" {
+    return string.format("c_bind_alloc(\"{}\")", [node.ctype])
+  };
+  if k == "Import" {
+    return string.format("import(\"{}\")", [node.module])
+  };
+  diag.panic(string.format("cannot format AST node '{}'", [k]))
+};
+
+let __fmt_arms = lmb (let arms) {
+  let parts = array.filled(array.len(arms), "");
+  var i = 0;
+  while i < array.len(arms) {
+    let arm = array.at(arms, i);
+    var text = __fmt(arm.pattern);
+    if arm.guard is not null {
+      text = string.format("{} if {}", [text, __fmt(arm.guard)])
+    };
+    array.set_at(parts, i,
+                 string.format("{} -> {}", [text, __fmt(arm.body)]));
+    i = i + 1
+  };
+  string.join(parts, ", ")
+};
+
+let __fmt_params = lmb (let params) {
+  let parts = array.filled(array.len(params), "");
+  var i = 0;
+  while i < array.len(params) {
+    let p = array.at(params, i);
+    array.set_at(parts, i, string.format("{} {}", [p.mode, p.name]));
+    i = i + 1
+  };
+  string.join(parts, ", ")
+};
+
+let __fmt_fields = lmb (let fields) {
+  let parts = array.filled(array.len(fields), "");
+  var i = 0;
+  while i < array.len(fields) {
+    let f = array.at(fields, i);
+    array.set_at(parts, i, string.format("{}: {}", [f.name, __fmt(f.value)]));
+    i = i + 1
+  };
+  string.join(parts, ", ")
+};
+
+;; 一条语句 -> 文本（末尾带分号的规则与源码一致）。
+let __fmt_stmt = lmb (let stmt) {
+  let k = stmt.k;
+  if k == "Let" {
+    return string.format("let {} = {};", [stmt.name, __fmt(stmt.value)])
+  };
+  if k == "Var" {
+    return string.format("var {} = {};", [stmt.name, __fmt(stmt.value)])
+  };
+  if k == "Assign" {
+    return string.format("{} = {};", [__fmt(stmt.target), __fmt(stmt.value)])
+  };
+  if k == "Return" {
+    if stmt.value is null { return "return;" };
+    return string.format("return {};", [__fmt(stmt.value)])
+  };
+  if k == "Break" { return "break;" };
+  if k == "Continue" { return "continue;" };
+  if k == "ExprStmt" {
+    if stmt.semi == 1 { return string.format("{};", [__fmt(stmt.expr)]) };
+    return __fmt(stmt.expr)
+  };
+  diag.panic(string.format("cannot format statement '{}'", [k]))
+};
+
+;; -ast 的正式输出：每个顶层语句一行，末尾补一个换行；没有语句就不输出
+;; 任何字节（stage0：`"\n".join(...) + ("\n" if stmts else "")`）。
 let format_ast = lmb (let module_ast) {
-  diag.not_implemented("stage1 parser (format_ast)")
+  let stmts = module_ast.statements;
+  if array.len(stmts) == 0 { return "" };
+  let lines = array.filled(array.len(stmts), "");
+  var i = 0;
+  while i < array.len(stmts) {
+    array.set_at(lines, i, __fmt_stmt(array.at(stmts, i)));
+    i = i + 1
+  };
+  string.format("{}\n", [string.join(lines, "\n")])
 };
 
 export parse, format_ast;
