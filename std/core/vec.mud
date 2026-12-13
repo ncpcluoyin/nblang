@@ -1,13 +1,17 @@
-;; std/core/vec.mud — 可增长数组（spec/02-builtins.md §3.2、§4）
+;; std/core/vec.mud — 可增长数组：分块布局（spec/02-builtins.md §3.2.1）
 ;;
-;; 职责：用 record 包一层 + 定长数组 + 手写扩容，提供 new/push/pop/get/set/
-;;       len/to_array。全部是 nblang 代码。
-;; 依赖：std/core/array（filled/len/at/set_at/slice）、runtime 的 nb_panic
+;; 形状（规范的一部分，keys(v) 与字段访问可观察）：
+;;
+;;     record[ blocks: [], size: 0 ]
+;;
+;; `blocks` 是块指针数组，每块固定 32 个元素；元素 i 在 blocks[i / 32][i % 32]。
+;; `blocks` 的长度是高水位（pop 不缩回）。分块是为了让扩容只复制块指针，
+;; 而不是像连续数组那样每次翻倍都留下整份旧缓冲区。
+;;
+;; 职责：new / push / pop / get / set / len / reserve / to_array。
+;; 依赖：std/core/array（filled/len/at/set_at/grow）、runtime 的 nb_panic
 ;;       （本地私有绑定，不 import io，避免 io -> vec 与 vec -> io 成环）。
-;; 对应规范：02 §3.2 "容器库必须提供的名字"的 std/core/vec 行。
-;;
-;; 为什么是库不是原语：可增长数组是 C++ 的 std::vector，C 没有对应物；
-;; 02 §4 明确它必须写成库，写不出来才说明语言缺能力。
+;; 对应规范：02 §3.2.1 的四条行为要点。
 
 let array = import("std/core/array");
 
@@ -15,57 +19,77 @@ let array = import("std/core/array");
 ;; 不导出的 nb_panic。与 string.mud 同一处理，理由见该文件头。
 let panic = c_bind_func("nb_panic", [str], none);
 
-;; 空向量：data 是容量为 0 的定长数组，size 是已用长度。
+;; 块大小固定 32（02 §3.2.1）。
+let __block = 32;
+
+;; 空向量：blocks 是高水位块数组，size 是逻辑元素数。
 let new = lmb () {
-  record[ data: [], size: 0 ]
+  record[ blocks: [], size: 0 ]
 };
 
-;; 扩容：容量按 2*旧容量+1 增长（空时给 1），把旧元素逐个搬过去。
-let __grow = lmb (let v) {
-  let old_cap = array.len(v.data);
-  let bigger = array.filled((old_cap * 2) + 1, null);
-  var i = 0;
-  while i < old_cap {
-    array.set_at(bigger, i, array.at(v.data, i));
-    i = i + 1
-  };
-  v.data = bigger
+;; 追加一块（高水位 +1）；新块用 32 个 null 填满。
+let __grow_blocks = lmb (let v) {
+  let n = array.len(v.blocks);
+  let bigger = array.grow(v.blocks, n + 1);
+  array.set_at(bigger, n, array.filled(__block, null));
+  v.blocks = bigger
 };
 
-;; 追加：满了先扩容，再写 size 位置并递增。
+;; 追加：只在跨块时追加一块，然后写 size 位置并递增。
 let push = lmb (let v, let x) {
-  if v.size == array.len(v.data) { __grow(v) };
-  array.set_at(v.data, v.size, x);
+  if v.size / __block + 1 > array.len(v.blocks) { __grow_blocks(v) };
+  array.set_at(array.at(v.blocks, v.size / __block), v.size % __block, x);
   v.size = v.size + 1
 };
 
-;; 弹出最后一个元素；空向量 panic（02 §3.2 的语义要求）。
+;; 弹出最后一个元素；空向量 panic `vec: pop from empty`（02 §3.2.1）。
 let pop = lmb (let v) {
-  if v.size == 0 { panic("pop: empty vector") };
+  if v.size == 0 { panic("vec: pop from empty") };
   v.size = v.size - 1;
-  array.at(v.data, v.size)
+  array.at(array.at(v.blocks, v.size / __block), v.size % __block)
 };
 
-;; 读：只允许 [0, size)，容量之外的格子属于内部垃圾，不能暴露。
+;; 读：自己查 [0, size)。不能指望 array.at：块内越界处是 null，会静默返回。
 let get = lmb (let v, let i) {
-  if i < 0 or i >= v.size { panic("vec.get: index out of range") };
-  array.at(v.data, i)
+  if i < 0 or i >= v.size { panic("vec: index out of range") };
+  array.at(array.at(v.blocks, i / __block), i % __block)
 };
 
-;; 写：同样只允许 [0, size)，不通过 set 往尾部塞元素（那是 push 的活）。
+;; 写：同样只允许 [0, size)。
 let set = lmb (let v, let i, let x) {
-  if i < 0 or i >= v.size { panic("vec.set: index out of range") };
-  array.set_at(v.data, i, x)
+  if i < 0 or i >= v.size { panic("vec: index out of range") };
+  array.set_at(array.at(v.blocks, i / __block), i % __block, x)
 };
 
 let len = lmb (let v) {
   v.size
 };
 
-;; 截到当前长度：返回新数组，这样 string.join(vec.to_array(v), "") 就能用，
-;; 用户不必去摸 v.data 这种内部字段（02 §3.2 明文要求）。
-let to_array = lmb (let v) {
-  array.slice(v.data, 0, v.size)
+;; 保证后续 n 次 push 不分配；容量已经够时什么都不做（02 §3.2.1）。
+let reserve = lmb (let v, let n) {
+  let need = (v.size + n + (__block - 1)) / __block;
+  var have = array.len(v.blocks);
+  if have < need {
+    let blocks = array.grow(v.blocks, need);
+    var i = have;
+    while i < need {
+      array.set_at(blocks, i, array.filled(__block, null));
+      i = i + 1
+    };
+    v.blocks = blocks
+  }
 };
 
-export new, push, pop, get, set, len, to_array;
+;; 截到 size 的新数组：string.join(vec.to_array(v), "") 靠它。
+let to_array = lmb (let v) {
+  let out = array.filled(v.size, null);
+  var i = 0;
+  while i < v.size {
+    array.set_at(out, i,
+                 array.at(array.at(v.blocks, i / __block), i % __block));
+    i = i + 1
+  };
+  out
+};
+
+export new, push, pop, get, set, len, reserve, to_array;

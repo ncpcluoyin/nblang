@@ -15,11 +15,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.22**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.26**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
-- 97 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 103 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成，S1（用 nblang 重写编译器并做 fixpoint）尚未开始**。
 下文如实记录实现与规范之间的全部偏差，见[已知偏差与规范缺口](#已知偏差与规范缺口)。
@@ -196,6 +196,9 @@ let w = { let t = 3; t; };  ;; 尾表达式的分号 -> 值是 null
 - 同名重复绑定是编译错误 `duplicate binding: x`；要遮蔽就开新块；
 - `let` 只冻结**绑定**，不冻结内容：`let p = record[ x: 1 ]` 之后 `p.x = 2`
   合法，`p = record[…]` 非法；
+- 赋值目标只有三种：`x`、`p.f`、`a[i]`。链必须从名字出发，**不能以调用
+  结尾**（`f().x = 1` 是编译错误）；`p.f` 等价 `set_field`、`a[i]` 等价
+  `set_at`；
 - 绑定槽位先建立、后求值右侧，所以右侧可以引用自己（递归、相互递归都靠这个）。
 
 ### 函数
@@ -248,8 +251,11 @@ xs[1] = 99;
 say(xs[0] + xs[2]);
 ```
 
-数组是定长原语（`filled/len/at/set_at/slice`），“可增长”是 `std/core/vec`
-用 nblang 写的库。`[x: 1]` 不是记录，记录必须带 `record` 前缀。
+数组是定长原语（`filled/len/at/set_at/slice/grow`）：`grow(a, n)` 返回长度 n
+的**新**数组（纯函数，前 len(a) 个元素照抄、其余 null，不能缩短）。“可增长”
+是 `std/core/vec` 用 nblang 写的库：分块布局（每块 32，字段 `blocks`/`size`，
+02 §3.2.1），`reserve(v, n)` 预先要够容量。`[x: 1]` 不是记录，记录必须带
+`record` 前缀。
 
 ### 模块
 
@@ -464,11 +470,11 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 |---|---|
 | `std/core/io` | `read_fd write_fd open close isatty environment arguments exit panic` + `read_byte read_line read_all write say print` + `stdin/stdout/stderr` |
 | `std/core/fs` | `file_exists read_file write_file` |
-| `std/core/array` | `filled len at set_at slice` |
+| `std/core/array` | `filled len at set_at slice grow` |
 | `std/core/string` | `format join find split character_code character parse_int parse_float to_string slice` |
 | `std/core/type` | `type_of to_float to_int` |
 | `std/core/record` | `field set_field has_field keys` |
-| `std/core/vec` | `new push pop get set len to_array` |
+| `std/core/vec` | `new push pop get set len reserve to_array`（分块布局，02 §3.2.1） |
 | `std/core/map` | `new put get has remove keys len` |
 | `std/c/*` | `math` `ctype` `stdio` `stdlib` `time` `zlib`（接口由 `spec/10-std-c.md` 规定） |
 
@@ -496,7 +502,7 @@ handle]`，长度取 C 返回值）。
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 97 项）
+python tests/run.py              # 全部回归（当前 103 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -524,7 +530,8 @@ python tests/run.py --update     # 用当前输出重写期望文件
 3. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
 
 覆盖范围：整数/浮点语义、字符串/数组/记录、闭包与递归、控制流与 match、
-`vec`/`map`、模块、FFI（math/ctype/stdlib malloc/rand/time/zlib，以及
+`array.grow`、分块 `vec`（跨块 push / reserve / to_array / 库层 panic）、
+`map`、模块、FFI（math/ctype/stdlib malloc/rand/time/zlib，以及
 `c_bind_alloc` / `c_bind_deref` / `c_bind_field` 全家的读写）、stdin 的
 `read_line/read_byte/read_all/EOF`、文件读写、各类 panic、编译期错误、CLI/IR
 快照。zlib 是可选依赖，缺的时候相关用例自动 SKIP。`time` / `time_tm` 只断言
@@ -585,13 +592,14 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 v3.22（`00`–`10`）。v3.15–v3.22 已把 stage0 的反馈逐条吸收：09 的
+规范冻结在 v3.26（`00`–`10`）。v3.15–v3.26 已把 stage0 的反馈逐条吸收：09 的
 六处模板错误、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是 `int64_t`）、
 glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.0 的“唯一约束
 导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` / `float_ptr` /
 `cstr` / `out_buf`、`c_bind_*` 不限位置、`<idx>` 按源码位置编号、`bytes` 的
-两种长度来源。下面仍是实现与规范之间的真实差异；**任何一条都可能在 S1
-fixpoint 上暴露**，所以写得比较细。
+两种长度来源、`array.grow`、vec 分块布局与 `reserve`、赋值目标的三条规则。
+下面仍是实现与规范之间的真实差异；**任何一条都可能在 S1 fixpoint 上暴露**，
+所以写得比较细。
 
 ### 必须记录的语义缺口
 
@@ -613,6 +621,12 @@ fixpoint 上暴露**，所以写得比较细。
 - **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
   438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
   `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
+- **`array.grow` 的 panic 文案规范还没给**：02 §3 数据表只写了触发条件
+  （非 arr、`n` 非 int、`n < len(a)`），`01` §9.5 的表里没有对应文本。实现
+  目前是 `grow: want arr, got <type>`（由 `nbx_arr`）、
+  `nb_arr_grow: want int, got <type>`（由 glue 的 `nb_arg_int`）与
+  `grow: cannot shrink <len> to <n>`；测试 `panic_grow_shrink` 锁着最后一条。
+  建议补进 01 §9.5。
 ### 实现取舍（规范没写清或只给了示例的）
 
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
@@ -651,7 +665,7 @@ fixpoint 上暴露**，所以写得比较细。
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.22 一致的降级形状（`nb_set_here`、
+`static/deterministic`）。S1 必须采用与 v3.26 一致的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。

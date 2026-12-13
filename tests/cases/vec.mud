@@ -1,4 +1,4 @@
-;; vec.mud — std/core/vec：可增长数组库（record 包定长数组 + 手写扩容）。
+;; vec.mud — std/core/vec：可增长数组库（分块布局，02 §3.2.1）。
 let std = import("prelude");
 let vec = import("std/core/vec");
 let say = std.say;

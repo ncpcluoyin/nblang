@@ -1,4 +1,4 @@
-# 实现接口（冻结 v3.22）
+# 实现接口（冻结 v3.24）
 
 Python 阶段与 nblang 自举阶段必须遵守同一组接口，否则两个实现对不上。
 
@@ -62,7 +62,7 @@ typedef struct Token {
 |---|---|
 | `Let` | `name: Sym`, `value` |
 | `Var` | `name: Sym`, `value` |
-| `Assign` | `name: Sym`, `value` |
+| `Assign` | `target: Sym \| Field \| Index`, `value` |
 | `Return` | `value`（可 `None`） |
 | `Break` / `Continue` | — |
 | `ExprStmt` | `expr`（带 `;`，值丢弃） |

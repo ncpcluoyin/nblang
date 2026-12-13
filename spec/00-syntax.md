@@ -1,4 +1,4 @@
-# nblang 语法规范（冻结 v3.22）
+# nblang 语法规范（冻结 v3.24）
 
 ## 0. 源文件
 
@@ -63,10 +63,12 @@ import export
 program := statement*
 
 statement := expr ';'?
-           | let | var | return | break | continue | export
+           | let | var | assign | return | break | continue | export
 
 let     := 'let' SYMBOL '=' expr ';'
 var     := 'var' SYMBOL '=' expr ';'
+assign  := lvalue '=' expr ';'
+lvalue  := SYMBOL ( '.' SYMBOL | '[' expr ']' )+       ;; 至少一个后缀，不得以调用结尾
 param   := ( 'let' | 'var' ) SYMBOL
 for     := 'for' ( 'let' | 'var' ) SYMBOL 'in' expr block
 return  := 'return' expr? ';'
@@ -136,6 +138,7 @@ let z = { let y = 3; y; };       ;; z 是 null，注意那个分号
 
 - 可变性由运行时给绑定打一个只读位实现，**不需要静态分析**，闭包捕获后依然生效。
 - 赋值写作 `x = e;`，是语句，不是表达式，所以 `a = b = c` 不存在。
+- **赋值目标只有三种**：`x`（名字）、`p.f`（字段）、`a[i]`（下标）。链从名字出发，**不得以调用结尾**——`f().x = 1` 不合法。`let` 只冻结名字，所以 `let p = record[…]` 之后 `p.x = 5` 合法、`p = …` 非法。
 - **同一作用域内重复绑定同名是错误**（`duplicate binding: x`）。要遮蔽就开新块。
 - `let` / `var` 的槽位**先建立、后求值右侧**，因此右侧可以引用自己。只在求值完成前读到它才是 `uninitialized: x`。
 - 赋值可以换类型：`var x = 1; x = "s";` 合法。变量无类型，语言不做跟踪。
@@ -194,7 +197,7 @@ a[1] = 99;                        ;; 数组元素可写，不受 let 限制
 | 语义 | 唯一形式 | 不存在的形式 |
 |---|---|---|
 | 绑定 | `let x = 3;` / `var x = 3;` | `x := 3`、`$x` |
-| 赋值 | `x = 3;` | `x += 1`、`x++` |
+| 赋值 | `x = 3;`（名字） / `p.x = 3;`（字段） / `a[i] = 3;`（下标） | `x += 1`、`x++`、`f().x = 1` |
 | 命名函数 | `let f = lmb (let x) { … };` | `func f(…)`、`let f(x) = …` |
 | 匿名函数 | `lmb (let x) { … }` | `lambda`、`\x ->` |
 | 条件 | `if c { a } else { b }` | 三元 `?:`、`when` |

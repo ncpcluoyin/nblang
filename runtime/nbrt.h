@@ -102,6 +102,7 @@ void nb_rec_key(NbVal rec, int64_t idx, const char *key, int64_t klen);
 void nb_rec_put(NbVal rec, int64_t idx, NbVal v);
 NbVal nb_arr_new(int64_t n);
 void nb_arr_put(NbVal arr, int64_t idx, NbVal v);
+NbVal nb_arr_grow(NbVal arr, int64_t n);
 NbVal nb_at(NbVal v, NbVal idx);
 void nb_set_at(NbVal v, NbVal idx, NbVal x);
 NbVal nb_field(NbVal rec, const char *key, int64_t klen);

@@ -972,6 +972,27 @@ void nb_arr_put(NbVal arr, int64_t idx, NbVal v) {
     a->items[idx] = v;
 }
 
+/* grow(a, n)：长度 n 的新数组，前 a->len 个元素照抄、其余 null；语义是纯函数。
+ * n < a->len panic；非 arr panic；n 非 int 由 glue 的 nb_arg_int 拦下
+ * （02 §3 数据表把 grow 写成 `value int → value`）。
+ * 02 允许实现把元素区在 arena 顶端时原地延长，这里先退回复制——最坏等于旧版。 */
+NbVal nb_arr_grow(NbVal arr, int64_t n) {
+    NbArr *src = nbx_arr(arr, "grow");
+    NbVal out;
+    NbArr *dst;
+    int64_t new_len;
+    int64_t i;
+
+    new_len = n;
+    if (new_len < src->len)
+        nb_panic_fmt("grow: cannot shrink %lld to %lld",
+                     (long long)src->len, (long long)new_len);
+    out = nb_arr_new(new_len);
+    dst = (NbArr *)out.u.p;
+    for (i = 0; i < src->len; i++) dst->items[i] = src->items[i];
+    return out;
+}
+
 /* n 个 v 的新数组；n < 0 panic。 */
 NbVal nb_filled(int64_t n, NbVal v) {
     NbVal arr;

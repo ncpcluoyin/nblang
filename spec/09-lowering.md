@@ -1,4 +1,4 @@
-# 降级规范（AST → C）（冻结 v3.22）
+# 降级规范（AST → C）（冻结 v3.24）
 
 ## 0. 为什么这份文件必须存在
 
@@ -168,6 +168,8 @@ nb_slot_set(cur, <depth>, 0, tN);
 <e 的降级>
 nb_slot_set(cur, <depth>, <idx>, tN);
 ```
+
+目标不是名字时（`p.f = e` / `a[i] = e`）走 `nb_set_field` / `nb_set_at`，见 §5.13。
 
 `nb_slot_set` 面对未初始化槽位（tag `-1`）时**不做只读检查**——首次写入是合法的，这与"`let` 槽位先建立后赋值"配套。
 
@@ -423,7 +425,7 @@ S1 开工前逐条过。任何一条不满足，fixpoint 会以"很难看出原�
 | 算术 / 位 / 比较 | `nb_add` `nb_sub` `nb_mul` `nb_div` `nb_mod` `nb_negate` `nb_and` `nb_or` `nb_xor` `nb_not_bits` `nb_shl` `nb_shr` `nb_lt` `nb_le` `nb_gt` `nb_ge` `nb_eq` `nb_ne` `nb_is` `nb_in` `nb_not` `nb_truth` |
 | 作用域 | `nb_scope_new` `nb_slot_def` `nb_slot_get` `nb_slot_set` |
 | 调用 | `nb_closure_new` `nb_call` `nb_arity` |
-| 数据 | `nb_rec_new` `nb_rec_key` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_at` `nb_set_at` `nb_field` `nb_set_field` |
+| 数据 | `nb_rec_new` `nb_rec_key` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_arr_grow` `nb_at` `nb_set_at` `nb_field` `nb_set_field` |
 | 迭代 | `nb_iter_len` `nb_iter_at` |
 | 匹配 | `nb_match_int` `nb_match_float` `nb_match_str` `nb_match_null` |
 | 位置 | `nb_here` `nb_set_here` `nb_panic` `nb_panic_msg` `nb_panic_fmt` |

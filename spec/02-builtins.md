@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.22）
+# std 与 runtime 契约（冻结 v3.24）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -60,7 +60,7 @@ let say    = lmb (let x) { write(1, string.format("{}\n", [x])) };  ;; 纯 nblan
 
 | 模块 | 导出 | 实现 |
 |---|---|---|
-| `std/core/array` | `filled` `len` `at` `set_at` `slice`（**定长**，没有任何增长操作）；`len` 同时接受 str 与 rec | 薄绑定 |
+| `std/core/array` | `filled` `len` `at` `set_at` `slice` `grow`（**定长**，没有任何增长操作；`grow` 返回新数组，不改原数组）；`len` 同时接受 str 与 rec | 薄绑定 |
 | `std/core/string` | `format` `join` `find` `split` `character_code` `character` `parse_int` `parse_float` `to_string` | 混合，见 §3.3 |
 | `std/core/io` | `read_fd` `write_fd` `open` `close` `isatty` `environment` `arguments` `exit` `panic`，加上 §3.1 规定的便利层 | 薄绑定 + nblang |
 | `std/core/fs` | `file_exists`（再导出原语），加上 §3.1 规定的便利层 | 薄绑定 + nblang |
@@ -118,10 +118,32 @@ read_fd(0, 4096)                    ;; ✗ 语言没有全局函数名
 
 | 模块 | 必须导出 |
 |---|---|
-| `std/core/vec` | `new` `push` `pop` `get` `set` `len` `to_array` |
+| `std/core/vec` | `new` `push` `pop` `get` `set` `len` `reserve` `to_array` |
 | `std/core/map` | `new` `put` `get` `has` `remove` `keys` `len` |
 
-`vec.to_array` 返回一个截到当前长度的数组，这样 `string.join(vec.to_array(v), "")` 就能用——否则用户得去摸 `v.data` 这种内部字段。
+### 3.2.1 `vec` 的内部形状
+
+**这个记录的字段集是规范的一部分**，因为 `keys` 与直接字段访问是可观察的——两份实现的 vec 形状不同，`keys(v)` 的输出就不同。
+
+```nblang
+record[ blocks: [], size: 0 ]       ;; blocks 是指针数组，size 是逻辑元素数
+```
+
+- 块大小**固定 32**（2 的幂，除法即移位）。元素 `i` 在 `blocks[i / 32][i % 32]`。
+- `blocks` 的长度是**高水位**，`pop` 不缩回。
+
+四个行为要点，缺一条实现就不合规：
+
+| 项 | 规定 |
+|---|---|
+| 越界 | `get` / `set` 必须自己查 `i < 0 or i >= size`，panic `vec: index out of range`。不能指望 `array.at`——它只检查块自己的 32 格，块内越界处是 `null`，会静默返回值 |
+| `pop` 空 | panic `vec: pop from empty` |
+| `push` 扩容 | 只有当 `size / 32 + 1` 超过 `blocks` 长度时才追加一块；追加用 `array.filled(32, null)`，`blocks` 本身用 `array.grow` 增长 |
+| `reserve(v, n)` | 保证后续 `n` 次 `push` 不分配。`n` 小于当前容量时什么都不做 |
+
+`to_array` 返回一个截到 `size` 的新数组（`string.join(vec.to_array(v), "")` 靠它）。
+
+**为什么分块而不是一个连续数组**：连续数组每次扩容都要复制全部元素，旧缓冲区留在 arena 里永不回收——容量 1,2,4,… 翻倍的总量约为终值的 4 倍。分块之后复制的是块指针（每 32 个元素一个），同样的增长只留下约 12% 的垃圾；配合 `array.grow` 的原地延长，顺序 `push` 时接近零。
 
 ### 3.3 `std/core/string` 里哪些必须用 nblang 写
 
@@ -217,6 +239,7 @@ let one  = io.read_byte(io.stdin);       ;; 一个字节的码位
 | `at` | `nb_at` | `value value → value` | str → 0..255；arr → 元素 | 越界、负下标、非 int 下标 |
 | `set_at` | `nb_set_at` | `value value value → value` | 写数组 | 越界 |
 | `slice` | `nb_slice` | `value value value → value` | 半开区间，str 与 arr 都支持 | 越界、`from > to` |
+| `grow` | `nb_arr_grow` | `value int → value` | 返回长度 `n` 的新数组：前 `len(a)` 个元素照抄，其余为 `null`。语义是纯函数，但实现**可以**在 `a` 的元素区正好位于 arena 顶端时原地延长，省掉复制 | `n < len(a)`、非 arr、`n` 非 int |
 | `field` | `nb_field` | `value value → value` | 键必须是 str | 非 rec、键不存在 |
 | `set_field` | `nb_set_field` | `value value value → value` | **只改已有字段**；字段集在 `record[…]` 时确定 | 非 rec、键非 str、键不存在 |
 | `has_field` | `nb_has_field` | `value value → int` | 0/1 | 非 rec、键非 str |

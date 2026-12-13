@@ -48,14 +48,19 @@ lmb (let n) { n * 2 }          ;; 函数值
 ## 2. 绑定
 
 ```nblang
-let limit = 100;      ;; 只读，lint = 200 会 panic
+let limit = 100;      ;; 只读，limit = 200 会 panic
 var i = 0;            ;; 可写
 i = i + 1;            ;; 赋值是语句，没有 +=、没有 ++
 
 let p = record[ x: 1 ];
 p.x = 5;              ;; 合法：let 只冻结绑定，不冻结内容
 p = record[ x: 2 ];   ;; panic: immutable: p
+
+let a = [1, 2, 3];
+a[1] = 99;            ;; 合法：数组元素可写，不受 let 限制
 ```
+
+**赋值目标只有三种**：名字 `x`、字段 `p.f`、下标 `a[i]`。链必须从名字出发，`f().x = 1` 不合法——调用之后不能再赋值。
 
 **引入名字只有两条路：`let` 和 `var`。** 参数、`for` 变量都必须在名字前写出其中之一；`match` 的模式不引入任何名字。
 
@@ -182,7 +187,10 @@ a[1] = 99;                                    ;; 可写
 array.len(a)                                  ;; 3
 array.slice(a, 1, 3)                          ;; [99, 30]，新数组
 array.filled(4, 0)                            ;; [0, 0, 0, 0]
+array.grow(a, 5)                              ;; [99, 30, null, null, null]
 ```
+
+`array.grow(a, n)` 返回一个长度 `n` 的**新数组**：前 `len(a)` 个元素照抄，其余是 `null`。`n` 小于现长度是 panic。它是"复制到更大数组"的唯一手段——**但实现会在可能时原地延长**（数组正好在 arena 顶端时），所以顺序构建时几乎不花内存。
 
 **数组是定长的**，没有 `push`。要可增长的用库：
 
@@ -190,8 +198,15 @@ array.filled(4, 0)                            ;; [0, 0, 0, 0]
 let vec = import("std/core/vec");
 let v = vec.new();
 vec.push(v, 1);
-vec.get(v, 0); vec.len(v)
+vec.get(v, 0); vec.len(v);
+
+vec.reserve(v, 10000);                        ;; 知道规模就先要够，之后 push 不再分配
+vec.to_array(v)                               ;; 截到当前长度的普通数组
 ```
+
+`vec` 内部是分块存的：每块 32 格，满了才追加一块，扩容时复制的是块指针而不是元素。所以 `push` 一万次留下的垃圾是几百字节，不是几兆。代价是 `get` 做两次下标——可以忽略。
+
+**别去读 `v.blocks` / `v.size`。** 那是内部字段，虽然名字写在规范里（因为 `keys` 会看到），但直接把它们当 API 用，等于把 vec 的实现钉死。
 
 记录：
 
@@ -245,6 +260,39 @@ str.parse_int("42")                           ;; 42
 - **字符串不可变**，拼接只有两个手段：`format`（模板）和 `join`（数组 + 分隔符）。
 - 长度和下标都按**字节**算。中文一个字三字节。
 - 拼很长的串用 `vec` 攒起来再 `join`，别一段段接（那是 O(n²)）。
+
+### 取一个字节
+
+语言里**没有"字符"这一级**：只有 int（0..255）和 str（字节串）。
+
+| 需要什么 | 写法 | 结果 |
+|---|---|---|
+| 第 `i` 个字节的码位 | `s[i]` 或 `array.at(s, i)` | **int** |
+| 第 `i` 个字节构成的 1 字节串 | `str.slice(s, i, i + 1)` | **str** |
+| 单字节串换成码位 | `str.character_code(c)` | int |
+| 码位造 1 字节串 | `str.character(n)` | str |
+| 遍历所有字节 | `for let b in s { … }` | 每轮 **int** |
+| 字节数 | `array.len(s)` | int |
+
+**`s[i]` 给的是 int，不是 str。** 这一点最容易写错：
+
+```nblang
+s[0] == "a"        ;; 永远为 0：int 与 str 比较按规范返回 0，不 panic
+s[0] == 97         ;; 这样才对
+```
+
+`slice` 是半开区间，`slice(s, 1, 1)` 是空串。
+
+判字节的常用写法：
+
+```nblang
+let is_digit = lmb (let b) { b >= 48 and b <= 57 };
+let is_alpha = lmb (let b) {
+  (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
+};
+```
+
+**没有 Unicode 解码。** `len("汉")` 是 3，`"汉"[0]` 是 230。要按码位处理得自己在库里解 UTF-8。
 
 ## 8. 读输入
 
@@ -324,23 +372,71 @@ export crc32, compress, o_rdonly;
 ```nblang
 let z = import("z");
 z.crc32(0, "hello")
-z.compress(data, 4096, 6)                     ;; 第 2 个实参是"我要多大缓冲区"
+z.compress(data, 4096, 6)                     ;; 第 1 个实参是"我要多大缓冲区"
 ```
 
-| 角色 | 收什么 |
-|---|---|
-| `int` `float` `str` | 各自的类型，`str` 自动补 NUL |
-| `value` | 任意值原样透传 |
-| `handle` | C 指针；`NULL` 变成 `null` |
-| `handle!` | 同上，但 `NULL` 直接 panic |
-| `out_bytes` | 一个 int 作容量，配合返回角色 `bytes` |
-| `rest` | 剩余实参打包成数组（必须放最后） |
+### 参数角色
 
-**返回角色描述的是 C 函数实际返回什么**：`int` 是 `int64_t`，`float` 是 `double`，`str` 是 `const char*`，`handle` 是 `void*`。只有 `value` 走 `NbVal` 通道，那只在绑 runtime 自己的函数时才用——绑 libc / libz 一律用标量角色。返回角色 `status` 表示"0 成功、非 0 panic"。
+| 角色 | C 侧 | 用于 |
+|---|---|---|
+| `int` `float` | `int64_t` `double` | 数字 |
+| `str` | `const char*, size_t` | 认长度的 API：`write`、`compress2` |
+| `cstr` | `const char*` | 只认 NUL 的 API：路径、格式串、`fopen` |
+| `handle` | `void*`；`null` 传 `NULL` | 任何指针 |
+| `out_bytes` | `char*, size_t*` | 容量走**指针**、长度写回指针的 API |
+| `out_buf` | `char*, size_t` | 容量走**值**、长度靠返回值报的 API（`strftime`） |
+| `int_ptr` `float_ptr` | `int64_t*` `double*` | 传 `const time_t*` 这类只读指针 |
+| `value` | `NbVal` | 只在绑 runtime 自己函数时用 |
+| `rest` | 剩余实参打包成数组 | 必须放最后，只给 runtime 用 |
 
-`c_bind_value` 是**每次读**，不是快照。
+`str` 和 `cstr` 选错，`cc` 会报 `too many arguments`——编译期就暴露，不会拖到运行期。
 
-runtime 符号（`nb_*`）不是 C 库，绑它们**不写 `c_link`**；编译器无条件链接 `nbrt`。
+### 返回角色
+
+`int` `float` `str` `handle` `handle!` `status` `bytes` `none` `value`。
+
+- 标量角色描述的是 **C 函数实际返回什么**：`int` 是 `int64_t`，`float` 是 `double`，`str` 是 `const char*`，`handle` 是 `void*`。
+- 只有 `value` 走 `NbVal` 通道，那只在绑 runtime 自己的函数时才用——绑 libc / libz 一律用标量角色。
+- `status` 是"0 成功、非 0 panic"。
+- `bytes` 取缓冲区的有效长度：有 `out_bytes` 就用它写回的，只有 `out_buf` 就用返回值。
+
+### 结构体怎么办
+
+语言没有结构体类型，一切聚合都通过 `handle` **间接**操作。偏移量不用你算——类型名原样拼进生成的 C，由 `cc` 算：
+
+```nblang
+c_header "time.h";
+
+let localtime = c_bind_func("localtime", [int_ptr], handle);   ;; struct tm*
+let tm_year   = c_bind_field("struct tm", "tm_year", int);     ;; 读字段
+let tm_set_mon = c_bind_field_set("struct tm", "tm_mon", int); ;; 写字段
+let tm_alloc  = c_bind_alloc("struct tm");                     ;; arena 里分配 sizeof
+
+let stat_call = c_bind_func("stat", [cstr, handle], status);   ;; 路径只认 NUL
+```
+
+```nblang
+let tm = localtime(time(null));
+io.say(tm_year(tm) + 1900);
+
+let t = tm_alloc();
+tm_set_mon(t, 11);
+```
+
+- `c_bind_field(T, 字段, 角色)` → `handle → 值`；`_set` 版本是 `(handle, 值) → null`。
+- `c_bind_deref(T, 角色)` / `c_bind_deref_set` 用于"指针指向的标量"。
+- `c_bind_alloc(T)` 每次求值都新分配一块，内容清零。
+- 类型名必须被某个 `c_header` 完整声明过。拼错的后果是 `cc` 编译期报错。
+
+**两个坑**：`localtime` / `gmtime` 返回的指针指向 libc 静态区，下一次调用就覆盖；`mktime` 会写回它收到的 `struct tm`。要留住数据就立刻读出字段，或者用 `tm_alloc` 自己拼一份。
+
+### 几条规矩
+
+- `c_bind_value` 是**每次读**，不是快照。宏和全局变量都能用。
+- `c_bind_*` 是普通表达式，**任何模块、任何位置都能写**；把 FFI 收在单独模块里只是习惯，不是规定。
+- runtime 符号（`nb_*`）不是 C 库：绑它们**不写 `c_link`，也不写 `c_header`**，编译器无条件链接 `nbrt` 并嵌入声明块。
+- 不支持：结构体按值、`union`、位域、变参 C 函数、函数指针、单精度。
+- 手写 C shim 是禁止的——加一个 C 库只写一个 `.mud`。
 
 ## 11. 会 panic 的地方（运行期）
 
@@ -349,6 +445,7 @@ runtime 符号（`nb_*`）不是 C 库，绑它们**不写 `c_link`**；编译�
 | `immutable: x` | 给 `let` 绑的名字赋值 |
 | `uninitialized: x` | 读到还没赋值的槽位（含同块内引用后面才声明的名字） |
 | `index out of range` | 数组/字符串越界、负下标 |
+| `slice: out of range` | `slice` 的区间不合法（`from < 0`、`to < from`、`to > 长度`） |
 | `no such field: z` | 给记录加不存在的字段 |
 | `not a function` | 调用了不是函数的值 |
 | `arity: want 2, got 3` | 实参数不对 |
@@ -358,6 +455,12 @@ runtime 符号（`nb_*`）不是 C 库，绑它们**不写 `c_link`**；编译�
 | `div by zero` | 整数除零 |
 | `embedded nul` | 传给 C 的 str 里有 `\0` |
 | `closed handle` | 已经关过的句柄又用 |
+| `null handle` | 需要指针的地方拿到了 `null` |
+| `null str` | C 返回了 `NULL`，而角色是 `str` |
+| `vec: index out of range` | 库层的消息，`vec.get` / `vec.set` 越界 |
+| `vec: pop from empty` | 对空 vec 做 `pop` |
+
+**库层 panic 一律 `<模块名>: <说明>`**，文案登记在该模块的规范条目里，测试同样逐字比对。所以看到 `vec:` 开头就知道是 `std/core/vec` 报的，不用猜。
 
 panic 会打印 `panic: 文件:行:列: 消息`，退出码 2。
 
@@ -389,6 +492,10 @@ pos.line = pos.line + 1;
 
 ;; 判断类型先比 type_of（注意要带模块前缀，它也是 std/core 导出的普通函数）
 if ty.type_of(x) == "str" { … }
+
+;; 要可变缓冲区、要让 C 填东西：交给 arena，别自己管内存
+let info = stat_alloc();
+stat_call(path, info)
 ```
 
 ## 13. 别这么写
@@ -403,3 +510,8 @@ if ty.type_of(x) == "str" { … }
 | 给内建类型起构造名（`array.new()`） | 字面量 `[]` 就是唯一构造 |
 | 靠缩进表达块 | 块只由 `{ }` 决定 |
 | 在函数里 `import` | 只允许顶层 `let` 右侧 |
+| `s[0] == "a"` | `s[0]` 是 int；与 str 比较恒为 0。写 `s[0] == 97` |
+| 绑 C 路径时用 `str` 角色 | 只认 NUL 的 API 要 `cstr`，否则 C 侧实参个数不对 |
+| 手写 C 包装函数 | 绑定是声明；加一个库只写一个 `.mud` |
+| `f().x = 1` | 赋值目标只能是"从名字出发的 `.` / `[]` 链"，调用之后不能再赋值 |
+| 直接读 `v.blocks` / `v.size` | 那是 `vec` 的内部字段；用 `vec.get` / `vec.len` |

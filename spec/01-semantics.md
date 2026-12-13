@@ -1,4 +1,4 @@
-# nblang 语义规范（冻结 v3.22）
+# nblang 语义规范（冻结 v3.25）
 
 ## 1. 执行模型
 
@@ -73,7 +73,10 @@ typedef struct { int tag; union { long i; double f; void *p; } u; } NbVal;   /* 
 
 - **`let` / `var` 的槽位先建立、后求值右侧**，因此右侧可以引用自己；求值完成前读到它才是 `uninitialized: x`。
 - **同一作用域内重复绑定同名是错误**（`duplicate binding: x`）。要遮蔽就开新块。
-- 赋值写作 `x = e;`，是语句。`x` 在编译期已解析到槽位：只读槽 → panic `immutable: x`。
+- 赋值写作 `x = e;`，是语句。三种目标各有各的检查：
+  - `x = e` → `x` 在编译期已解析到槽位，只读槽 → panic `immutable: x`
+  - `p.f = e` → 等价于 `set_field`；键不存在 → panic `no such field: f`
+  - `a[i] = e` → 等价于 `set_at`；越界 → panic `index out of range`
 - 赋值可以换类型。变量无类型，语言不做跟踪。
 
 ### 3.3 闭包
@@ -267,6 +270,17 @@ panic: <file>:<line>:<col>: <msg>
 | arena 耗尽 | `out of memory` |
 
 **不在上表的是编译器内部不变量**（例如 `slot: index out of range`、`rec_key: negative key length`）。它们触发就说明生成的代码或 runtime 有 bug，不承诺给用户看。
+
+**库层消息同样是契约。** `std/core` 里的 nblang 代码自己调 `panic` 时，文案一律以 `<模块名>: ` 开头（小写、不以句号结尾），并登记在该模块的规范条目里——不要在 `01` 这里重复，也不要两边都写。
+
+已登记的库层消息：
+
+| 模块 | 文本 | 出处 |
+|---|---|---|
+| `vec` | `vec: index out of range` | `02` §3.2.1 |
+| `vec` | `vec: pop from empty` | `02` §3.2.1 |
+
+原则和运行时消息一致：**测试逐字节比对 stderr**，两份实现必须产出同一句。加一条库层消息就等于改规范，要连同条目和测试一起改。
 
 ### 9.6 SIGPIPE
 

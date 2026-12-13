@@ -45,6 +45,7 @@ let at           = array.at;
 let set_at       = array.set_at;
 let filled       = array.filled;
 let slice        = array.slice;
+let grow         = array.grow;
 
 let field        = rec.field;
 let set_field    = rec.set_field;
@@ -64,7 +65,7 @@ export say, print, write, write_fd, read_fd, read_byte, read_line, read_all,
        stdin, stdout, stderr,
        format, join, find, split, char_code, character, parse_int,
        parse_float, to_string,
-       len, at, set_at, filled, slice,
+       len, at, set_at, filled, slice, grow,
        field, set_field, has_field, keys,
        type_of, to_float, to_int,
        read_file, write_file, file_exists;

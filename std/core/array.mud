@@ -7,11 +7,13 @@
 ;;
 ;; 定长是硬边界：arr 对应 C 数组，长度在构造时确定；可增长容器见
 ;; std/core/vec。len 用 value 角色，所以同时接受 str / arr / rec（02 §3.3）。
+;; grow 返回**新数组**（语义纯函数），只增加长度，不能缩短（02 §3 数据表）。
 
-let filled = c_bind_func("nb_filled", [int, value], value);
-let len    = c_bind_func("nb_len",    [value], value);
-let at     = c_bind_func("nb_at",     [value, value], value);
-let set_at = c_bind_func("nb_set_at", [value, value, value], none);
-let slice  = c_bind_func("nb_slice",  [value, value, value], value);
+let filled = c_bind_func("nb_filled",   [int, value], value);
+let len    = c_bind_func("nb_len",      [value], value);
+let at     = c_bind_func("nb_at",       [value, value], value);
+let set_at = c_bind_func("nb_set_at",   [value, value, value], none);
+let slice  = c_bind_func("nb_slice",    [value, value, value], value);
+let grow   = c_bind_func("nb_arr_grow", [value, int], value);
 
-export filled, len, at, set_at, slice;
+export filled, len, at, set_at, slice, grow;

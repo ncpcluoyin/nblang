@@ -560,9 +560,18 @@ class Parser:
         return None
 
     def _check_assign_target(self, target):
-        """赋值目标只能是名字、字段或下标（00 §8 的"唯一写法"）。"""
+        """赋值目标是 `名字 ('.' 名字 | '[' expr ']')*`（00 §3 的 lvalue）。
+
+        链必须从名字出发，也**不能以调用结尾**：`f().x = 1` 不合法。
+        """
         if not isinstance(target, (Sym, Field, Index)):
             self._error("cannot assign to this expression", self._peek())
+        node = target
+        while isinstance(node, (Field, Index)):
+            node = node.recv
+        if not isinstance(node, Sym):
+            self._error("assignment target must start with a name",
+                        self._peek())
 
     # ---------------------------------------------------------------- 表达式
 
