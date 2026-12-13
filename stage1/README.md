@@ -10,33 +10,34 @@ B = A( stage1 源码 )           # nblang 版编译自己
 assert A 的产物 == B 的产物     # C 文本逐字节相同
 ```
 
-## 当前状态：骨架 + 词法
+## 当前状态：前端完成，降级/生成进行中
 
-已经能用的部分：
+已经能用的部分（全部与 stage0 **逐字节一致**，见下面「怎么验证」）：
 
-- 命令行解析与退出码（`spec/04-interfaces.md` §8）：`-h` / `-v` /
-  `-S` / 用法错误的行为与 stage0 一致；
-- 诊断出口 `diag.mud`：error（退 1）/ usage_error（退 2）/ panic（退 2）/
-  not_implemented（退 2）/ `-V` 调试消息，全部写 stderr；带错误计数与
-  退出前的汇总行（`nblc: 1 error`），成批报错用 `report`/`report_at`；
-- 入口模块名 `modules.entry_module_name`：清洗过的 basename（`04` §1）；
-- **词法 `lexer.mud`**：`-tokens` 与 stage0 逐字节一致（输出 + stderr +
-  退出码），已覆盖全部语料与 400 组随机字节串；
-- 输出路径 `write_c`：给了 `-o` 写文件，否则写 stdout；
-- 模块划分与依赖方向（`spec/03-project.md` §5、§11）。
+- **命令行**（`spec/04-interfaces.md` §8）：`-h` 全文帮助、`-v`、`-S`、
+  `-tokens`/`-ast`/`-deps`/`-c`/`-ir`/`-o`/`-I`/`-deps`/`-V` 的解析与
+  退出码；用法错误按 argparse 的形状输出（usage 三行 + `nblc: error: …`，
+  `-h` 立即退 0、模式 flag 互斥、`unrecognized arguments: …`、`-Ifoo` /
+  `--output=PATH` 连写）；
+- **诊断** `diag.mud`：error（退 1）/ usage_error（退 2）/ panic（退 2）/
+  internal_error（退 2）/ not_implemented（退 2）/ warning / note / `-V`
+  调试。带错误计数与退出前的汇总行（`nblc: 1 error` / `nblc: 2 errors,
+  1 warning`）；成批报错用 `report`/`report_at` 再 `finish`；
+- **词法** `lexer.mud`：`-tokens` 一致（含整数越界状态、转义、注释、
+  行列号）；已覆盖 157 个语料 + 400 组随机字节串；
+- **模块扫描/排序** `modules.mud`：入口名清洗（`04` §1）、搜索路径、
+  字符串判重键、`duplicate module name` / `cyclic import` / `module not
+  found` / export 批量校验、`no entry` / `ambiguous entry`、跨模块
+  `has no export`；`-deps` 与 `-c` 一致；
+- **语法** `parser.mud`：11 级优先级、全部表达式/语句、`c_bind_*` 七种
+  绑定、`export`/`c_header`/`c_link` 消费、重复绑定、整数越界检查、
+  `format_ast`；`-ast` 一致，另有 1300 组随机/结构化语料的差分；
+- **C 文本装配** `emit_c.mud`：09 §8 的顶层布局、`-ir` 打印、
+  `runtime/nbrt.h` 定位与原样嵌入、`.libs` 顺序；
+- **降级** `lower.mud`：进行中（`-ir` 与默认编译的产物还在对齐）。
 
-还没实现的部分（走到就报 `nblc: error: stage1 <模块> (<函数>) is not
-implemented yet` 并退 2）：
-
-| 阶段 | 文件 | 对应 stage0 |
-|---|---|---|
-| 模块扫描 / 排序 | `modules.mud` | `stage0/modules.py` |
-| 语法分析 / `-ast` | `parser.mud` | `stage0/parser.py` |
-| 降级 | `lower.mud` | `stage0/lower.py` |
-| C 生成 | `emit_c.mud` | `stage0/emit_c.py` |
-
-`-ast` / `-c` / `-deps` / `-ir` / 默认编译都会停在第一个未实现阶段。
-`-tokens` 已经完整可用。
+`-tokens` / `-ast` / `-deps` / `-c` 四个前端模式已经完整可用；
+`-ir` 与默认（产出 C）要等 `lower.mud` 落地。
 
 ## 怎么验证（差分对比）
 
@@ -48,12 +49,25 @@ python stage1/tests/compare.py                  # 全部 flag × 全部语料
 python stage1/tests/compare.py --flag=-tokens   # 只比 -tokens
 python stage1/tests/compare.py -k std/core      # 只跑路径含 std/core 的
 python stage1/tests/compare.py --no-build       # 复用现有 exe，不重编
+python stage1/tests/compare.py --flag=-ir       # 只比 -ir
 python stage1/tests/compare.py -f '' -v         # 只比默认 C 输出，失败时全量打印
 ```
 
 语料是 `tests/{cases,cli,compile_errors,ir}`、`examples/`、`std/`、`stage1/`
 里的全部 `.mud`（共 157 个，含反例——诊断文本的差异只有反例能暴露）。
 状态分三种：`OK`（一致）、`TODO`（stage1 报"尚未实现"）、`FAIL`（其余）。
+
+fixpoint 本身（`spec/06-roadmap.md` §2）用另一个脚本：
+
+```sh
+python stage1/tests/fixpoint.py                  # c0==c1==c2 + 三方差分
+python stage1/tests/fixpoint.py --skip-three-way # 只验 fixpoint
+python stage1/tests/fixpoint.py -k tests/cases   # 三方差分只跑部分语料
+```
+
+它做四件事：stage0 编译 stage1 得 c0 → 用 c0 编出 A → A 编译 stage1 得 c1
+（比 c0/c1）→ 用 c1 编出 B、B 再编译 stage1 得 c2（比 c1/c2，确认自举已
+稳定）→ 对语料做三方差分（参考 stage0 / A / B 的 stdout+退出码一致）。
 
 ## 文件与依赖
 
@@ -104,23 +118,21 @@ python build.py stage1/nblc.mud -o build/stage1-nblc.exe --run -- -x   # 退 2
 python stage0/nblc.py stage1/nblc.mud -I . -o build/stage1-nblc.c
 ```
 
-## 实现顺序（建议）
+## 实现顺序（实际走的顺序）
 
-每一步都拿 stage0 的同一份输出当对照，不要等全写完再对：
+每一步都拿 stage0 的同一份输出当对照，不等全写完再对：
 
-1. **词法**：`lexer.tokenize`，让 `-tokens` 的输出与
-   `python stage0/nblc.py file.mud -tokens` 逐字节一致。
-2. **语法**：`parser.parse` + `format_ast`，让 `-ast` 快照一致。
-3. **模块**：`modules.scan` / `resolve`，让 `-deps` 与 `-c` 的行为、消息一致
-   （含 `no entry` / `ambiguous entry` / 环检测）。
-4. **降级**：`lower.lower`，按 `09` §5–§7 的形状；先用 `09` §9 的 `-ir`
-   文本对照（stage0 已实现 `-ir`）。
-5. **生成**：`emit_c.emit`，按 `09` §8 的固定格式，产出逐字节一致。
-6. **收尾**：`-o` 不以 `.c` 结尾时的 warning、`<输出>.libs`、完整 `-h` 帮助
-   文本、`fs` 错误消息、stderr 着色。
+1. ✅ **词法**：`lexer.tokenize` → `-tokens` 逐字节一致。
+2. ✅ **语法**：`parser.parse` + `format_ast` → `-ast` 一致。
+3. ✅ **模块**：`modules.scan` / `resolve` / `require_entry` / `validate`
+   → `-deps` 与 `-c`（含 `no entry` / `ambiguous entry` / 环检测）一致。
+4. ⏳ **降级**：`lower.lower`，按 `09` §5–§7；用 `-ir` 文本对照。
+5. ⏳ **生成**：`emit_c.generate_c`，按 `09` §8 的固定格式。
+6. ✅ **命令行收尾**：argparse 形状的用法错误、完整 `-h`、`.libs`、
+   `-o` 非 `.c` 警告、stdout 模式的 c_link note。
+7. ⏳ **验收**：`stage1/tests/fixpoint.py`（c0 == c1 == c2 + 三方差分）。
 
-每完成一步，跑一次 `python tests/run.py` 确认 stage0 没被碰坏；S1 的
-fixpoint 脚本在 stage1 能自编译之后再补（`stage1/tests/`）。
+每完成一步，跑一次 `python tests/run.py` 确认 stage0 没被碰坏。
 
 ## 契约
 
@@ -134,8 +146,8 @@ fixpoint 脚本在 stage1 能自编译之后再补（`stage1/tests/`）。
   里加特例（`05` §五）。
 - **C 产物确定性**（`09` §8）：只用 `\n`，无注释、版本号、时间戳、绝对路径；
   `tests/run.py` 的 `static/deterministic` 检查的就是这条。
-- 版本号与 stage0 同步：`stage1/nblc.mud` 的 `VERSION` 跟 `stage0/util.py`
-  的 `VERSION` 走（当前 `0.3.0`）。
+- 版本号与 stage0 同步：`stage1/util.mud` 的 `VERSION` 跟 `stage0/util.py`
+  的 `VERSION` 走（当前 `0.3.0`），`nblc -v` 的 stdout 因此逐字节相同。
 
 ## 与 stage0 的对照点
 
@@ -148,13 +160,30 @@ fixpoint 脚本在 stage1 能自编译之后再补（`stage1/tests/`）。
 | AST / `-ast` | `stage0/parser.py` | `stage1/parser.mud` |
 | 降级 / `-ir` | `stage0/lower.py` | `stage1/lower.mud` |
 | C 文本 | `stage0/emit_c.py` | `stage1/emit_c.mud` |
+| runtime 头读取 | `stage0/runtime_h.py` | `stage1/emit_c.mud` 内部 |
+
+## 设计决定（stage1 特有）
+
+`09`/`04` 没写死、但 stage1 必须自己选的地方，都记在这里：
+
+- **token 多一个 `big` 字段**：stage0 用 Python 任意精度 int 收数字，越界
+  留到 parser 报；nblang 的 int 是 64 位。所以 lexer 用 `big` 记三种状态
+  （0 正常 / 1 正好 2^63 / 2 已越界），parser 在整棵 AST 上统一报
+  `integer literal out of range`。`-tokens` 输出因此不受影响。
+- **`runtime/nbrt.h` 怎么找**：stage0 按 `runtime_h.py` 自身位置找；stage1
+  是可执行文件，没有 `__file__`。按模块搜索路径依次试
+  `<dir>/runtime/nbrt.h`，最后试 cwd 的 `runtime/nbrt.h`。`-I 仓库根`
+  （`build.py` 与测试都这么传）能命中。
+- **`-h` 文本**：原样抄 stage0 的 argparse 输出（连 "stage0" 字样），保证
+  两个实现的 `-h` 逐字节相同；到 S2 删 stage0 时再改文案。
+- **`.libs` 清理路径**：stage0 在 links 为空时删旧 `.libs`，语言层没有删
+  文件的原语；links 恒含 `nbrt`（非空），所以永远走不到。
 
 ## TODO
 
-- `-h` 的完整帮助文本（stage0 是 argparse 生成的）；
-- `-Ifoo`、`--` 这类 argparse 形式（目前只认 `-I DIR` 两个参数）；
-- `-o` 非 `.c` 结尾的 warning、`<输出>.libs` 的写出与清理；
 - 读文件失败时的诊断文本（语言层拿不到 `errno`，要对齐 stage0 的
   `cannot read 'x': <原因>`）；
 - stderr 着色（`NO_COLOR` / isatty，见 `messages.py` 的 `paint`）；
-- `stage1/tests/`：三方差分与 fixpoint 脚本。
+- 非法 UTF-8 模块名的诊断文本（stage0 用 `decode(utf-8, replace)`）；
+- `NBLANG_PATH` 分隔符是平台相关的（语料未设置该变量）；
+- `lower.mud` 落地后：`-ir` / 默认编译 / `.libs` 的逐字节对齐与 fixpoint。
