@@ -1,25 +1,2298 @@
-;; stage1/lower.mud — AST → 降级结果（spec/04-interfaces.md §3、spec/09-lowering.md）
+;; stage1/lower.mud — 编译期名字解析 + AST → 降级语句（spec/04-interfaces.md §3、
+;; spec/09-lowering.md）
 ;;
-;; lower(order) 接收按依赖排好序的模块数组（每个模块的 ast 字段已由
-;; parser.parse 填好），返回降级后的函数序列。每个模块降级成：
-;;     record[ name: "std/core/io",
-;;             init: closure,      ;; 顶层语句组成的初始化函数
-;;             fns: [closure…],    ;; 模块里的闭包，按出现顺序
-;;             glue: [str…] ]      ;; c_bind_* 生成的 glue 行（07 §8）
+;; 本文件是 stage0/lower.py（1305 行）的逐函数移植，目标不是"行为一致"，而是
+;; 产出的数据与 stage0 的 dict **逐键、逐字符串**一致——emit_c.mud 与 -ir 打印
+;; 直接按这些键取值，任何一处文本差一个字符，fixpoint 就不成立（06 §2）。
 ;;
-;; 09 §5 决定"生成什么语句、临时变量怎么编号"，§8 只负责按固定格式写 C；
-;; 这条分界是 fixpoint 能成立的前提，lower 里不许出现 C 文本拼接。
+;; ── 产出的形状（与 stage0 lower.py 的 dict 一一对应）─────────────────────
+;;     module = record[ name, mangled, file_id, init, fns, glue ]
+;;     fn     = record[ name, lines, ir, temps, argv, id, file_id, line, col,
+;;                      params ]
+;;     init   = record[ name, lines, ir, temps, argv ]   ;; 没有 id/line/…
+;;     argv   的元素 = record[ name, size ]              ;; stage0 的 (name,size)
+;;     lines / ir / glue = 字符串数组（一行一条，不带缩进；emit 负责缩进）
+;;     temps   = 本函数用掉的临时变量个数（emit 要声明 t0..t{temps-1}）
 ;;
-;; 依赖：stage1/diag。只读 AST 的字段形状（04 §2），不回调 parser 的函数。
+;; stage0 的 Lowerer / FnCtx / Entry / Frame / Atom / Temp / _Capture 六个类
+;; 在 nblang 里没有对应物，全部拆成"record + 第一个参数传 record"的自由函数：
+;;   * Lowerer -> __lowerer() 造的状态 record（这里是 lower_module 的局部量 st）；
+;;   * FnCtx    -> __ctx_new() 造的 record（lines/ir/temps/labels/… 都在里面）；
+;;   * Entry    -> record[ name, frozen, idx, getter ]，idx = -1 表示动态读取；
+;;   * Frame    -> record[ entries, table, count ]；
+;;   * Atom/Temp-> record[ kind, c, ir ]（kind = "atom" | "temp"）。stage0 用
+;;                 isinstance 判别，这里用 kind 字段；c_of/ir_of 就是取字段。
+;;   * _Capture -> record[ lines, ir, old_lines, old_ir ]，靠交换 ctx.lines /
+;;                 ctx.ir 实现"输出临时重定向"，见 __capture / __capture_end。
 ;;
-;; 状态：骨架。lower 还没实现，走到就退出 2。
+;; ── 移植时最容易踩的五个坑（都在下面注释里再标一次）────────────────────
+;; 1. 计数器顺序：temp/argv/save/label 都是"函数内全局递增不回收"，而且 stage0
+;;    在**哪个位置**取号决定了编号，所以模板里取号的先后顺序必须逐行照抄。
+;;    09 §5 各模板里的 t0/t1 只是示意，真正的号由这里定。
+;; 2. capture/replay：Python 用 with 把右侧表达式的输出暂存，等控制流的主干
+;;    写完再插回去。nblang 没有异常，但这里的"进出"是显式两次调用；嵌套
+;;    capture 靠 old_lines/old_ir 保存外层缓冲，天然可重入。
+;; 3. 删除未使用标签：09 §10 第 8 条要求产物 -Wall 无 warning，未被 goto 用
+;;    到的标签要删掉。nblang 没有 re，这里手写"找 goto 目标 + 整行匹配"。
+;; 4. c_bind_* 的 <idx> 按**源码位置**排（07 §8），不是按降级顺序；所以先
+;;    泛型遍历模块 AST 收集绑定节点，再按 (line,col) 插入排序编号。
+;; 5. 名字解析在编译期：Sym → (depth, idx)，找不到是编译错误 `unbound: x`
+;;    （diag.error_at 退 1），不是 panic。c_bind_value 的绑定不占槽位，
+;;    读取点调零参 getter（entry.idx = -1），所以它也不能被赋值。
+;;
+;; ── 和 stage0 的三处"语言层差异"────────────────────────────────────────
+;; a. stage0 用 messages.error 记账后抛 LowerError，由 nblc 汇总；stage1 的
+;;    diag.error_at 直接打印汇总行并退 1（两侧 stderr 因此仍逐字节相同）。
+;; b. AST 节点不带 file 字段（parser.mud 文件头：一个模块共享显示名），所以
+;;    报错位置里的文件名统一取 info.name（04 §1：模块名，不是路径）。
+;; c. panic 消息里 stage0 的 %r 无法复现（节点没有 repr），此时只保留消息
+;;    主干；这些分支都是编译器自身不变量，正常语料不会走到。
+;;
+;; 依赖：stage1/diag、stage1/lexer（-ir 的 str 立即数转义）、
+;;       std/core/{array,string,vec,map}。不 import parser：只按 04 §2 的字段
+;;       形状读 AST，不回调解析器函数。
 
-let diag = import("diag");
+let diag   = import("diag");
+let string = import("std/core/string");
+let array  = import("std/core/array");
+let vec    = import("std/core/vec");
+let map    = import("std/core/map");
+let lexer  = import("lexer");
 
-;; 04 §3：lower(ast/order) -> fn_list。stage1 按模块整体降级（模块间顺序已由
-;; modules.resolve 排好），所以参数是模块数组而不是单个 AST。
-let lower = lmb (let order) {
-  diag.not_implemented("stage1 lower (lower)")
+;; 私有再绑定（02 §3.0）：c_float 要的是"纯 %.17g"，string.mud 内部虽然绑了
+;; 同一个 runtime 符号，但按 02 的"唯一导出"它没有 export。这里做一次不导出
+;; 的再绑定，符号仍是 nb_to_string_float，行为就是 snprintf("%.17g")。
+;; 这不是重复实现：全仓库只有 runtime 一个 %.17g 真相。
+let to_string_float = c_bind_func("nb_to_string_float", [value], value);
+
+;; 64 位整数下界（与 lexer/parser/01 §7.1 同一个值）。写 `-9223372036854775807
+;; - 1` 而不是十进制直写：INT64_MIN 没有正的十进制字面量表示。
+let INT_MIN = -9223372036854775807 - 1;
+
+;; 四种绑定形式以外还有两种"读写操作"，07 §8 的 _BIND_TYPES 一共六种；
+;; c_bind_value 不占 <idx>（单独用 nb_v_* 命名），所以不在这张表里。
+let __is_bind_kind = lmb (let k) {
+  if k == "BindFunc" { return 1 };
+  if k == "BindField" { return 1 };
+  if k == "BindFieldSet" { return 1 };
+  if k == "BindDeref" { return 1 };
+  if k == "BindDerefSet" { return 1 };
+  if k == "BindAlloc" { return 1 };
+  0
 };
 
-export lower;
+;; ═══════════════════════════════════════════════════════════════════════
+;; C / IR 文本工具（stage0 lower.py 的 cstr / c_int / c_float / ir_float /
+;; mangle / _sanitize 六个模块级函数）
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; 三位八进制转义（0..255）。cstr 用 \%03o 而不是 \xNN：\x 会贪婪吞掉后面
+;; 的十六进制字符（"\x41" "B" 拼起来歧义），三位定长八进制不会（09 §5.1）。
+let __oct3 = lmb (let b) {
+  let hi = b / 64;
+  let mid = (b / 8) % 8;
+  let lo = b % 8;
+  string.format("\\{}{}{}",
+                [string.character(48 + hi), string.character(48 + mid),
+                 string.character(48 + lo)])
+};
+
+;; 字节串 → C 字符串字面量（stage0 lower.cstr）。转义顺序与 stage0 完全一致：
+;; `"` `\` `\n` `\t` 之外，可打印 ASCII 原样，其余三位八进制。
+;; 注意：这是**C 侧**的写法；-ir 里的 str 立即数用 lexer.escape_bytes（\xNN），
+;; 两者不同（04 §5.1 明文规定），别顺手合并。
+let __cstr = lmb (let data) {
+  let parts = vec.new();
+  vec.push(parts, "\"");
+  var i = 0;
+  while i < array.len(data) {
+    let b = array.at(data, i);
+    if b == 34 {
+      vec.push(parts, "\\\"")
+    } else if b == 92 {
+      vec.push(parts, "\\\\")
+    } else if b == 10 {
+      vec.push(parts, "\\n")
+    } else if b == 9 {
+      vec.push(parts, "\\t")
+    } else if b >= 32 and b <= 126 {
+      vec.push(parts, string.character(b))
+    } else {
+      vec.push(parts, __oct3(b))
+    };
+    i = i + 1
+  };
+  vec.push(parts, "\"");
+  string.join(vec.to_array(parts), "")
+};
+
+;; 整数 → C 的 int64 字面量（stage0 lower.c_int）。INT64_MIN 不能写成负字面量
+;; （C 里 -9223372036854775808 是"一元减 2^63"，2^63 已经越界），只能用
+;; `(-9223372036854775807LL - 1LL)` 这个惯用写法。
+let __c_int = lmb (let value) {
+  if value == INT_MIN {
+    return "(-9223372036854775807LL - 1LL)"
+  };
+  string.format("{}LL", [value])
+};
+
+;; float → C 字面量：**纯 %.17g**，不补 ".0"（09 §10 第 7 条；C 的 `1.` 与
+;; `1.0` 都是 double，补 .0 只会让文本与 stage0 不同）。
+;; runtime 的 nb_to_string_float 就是 snprintf("%.17g")，直接复用。
+let __c_float = lmb (let value) {
+  to_string_float(value)
+};
+
+;; -ir 的浮点立即数：%.17g 后**补 ".0"**（04 §5.1）。stage0 是 util.debug_float，
+;; 这里照抄它的判据：没有 '.' / 'e' / 'E' 才补。
+let __ir_float = lmb (let value) {
+  let text = to_string_float(value);
+  if string.find(text, ".", 0) < 0
+     and string.find(text, "e", 0) < 0
+     and string.find(text, "E", 0) < 0 {
+    string.format("{}.0", [text])
+  } else {
+    text
+  }
+};
+
+;; 模块名 → C 标识符（09 §3 的单射规则，stage0 lower.mangle）。
+;; **顺序不能换**：先 `_`→`_U_`，再 `/`→`_S_`；否则 `_S_` 里的 `_` 会被
+;; 第一步再编码一遍。单射是必须的：`a/b` 与 `a__b` 不能撞成同一个全局。
+;; nblang 没有 str.replace，这里逐字节重写一遍（模块名按 08 §1 是 ASCII，
+;; 用 string.character 逐字节还原不会破坏 UTF-8 之外的东西）。
+let mangle = lmb (let module_name) {
+  let parts = vec.new();
+  var i = 0;
+  while i < array.len(module_name) {
+    let c = array.at(module_name, i);
+    if c == 95 {
+      vec.push(parts, "_U_")
+    } else if c == 47 {
+      vec.push(parts, "_S_")
+    } else {
+      vec.push(parts, string.character(c))
+    };
+    i = i + 1
+  };
+  string.join(vec.to_array(parts), "")
+};
+
+;; 非 [A-Za-z0-9_] 一律换成 `_`（stage0 lower._sanitize）。c_bind_value 的
+;; getter 名 nb_v_<sanitized> 用它；模块名与绑定名都是 ASCII 标识符，所以
+;; 这里只做 ASCII 判定（stage0 的 str.isalnum 是 Unicode 的，但输入里不会
+;; 出现非 ASCII）。
+let __sanitize = lmb (let name) {
+  let parts = vec.new();
+  var i = 0;
+  while i < array.len(name) {
+    let c = array.at(name, i);
+    let keep = (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
+               or (c >= 97 and c <= 122) or c == 95;
+    if keep {
+      vec.push(parts, string.character(c))
+    } else {
+      vec.push(parts, "_")
+    };
+    i = i + 1
+  };
+  string.join(vec.to_array(parts), "")
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 表达式值：原子（内联进 C）或临时变量（stage0 的 Atom / Temp）
+;; ═══════════════════════════════════════════════════════════════════════
+;; stage0 用 isinstance(value, Atom) 判别；nblang 的 record 不能比类型，
+;; 所以多带一个 kind 字段。Temp 的 c 与 ir 都是变量名，Atom 的 c 是 C 表达式、
+;; ir 是 IR 表达式（例如 c = "nb_slot_get(cur, 0, 1)"，ir = "slot_get 0 1"）。
+
+let __atom = lmb (let c, let ir) {
+  record[ kind: "atom", c: c, ir: ir ]
+};
+
+let __temp_value = lmb (let name) {
+  record[ kind: "temp", c: name, ir: name ]
+};
+
+let __c_of  = lmb (let value) { value.c };
+let __ir_of = lmb (let value) { value.ir };
+let __is_temp = lmb (let value) { value.kind == "temp" };
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 名字表：Entry（槽位登记项）与 Frame（一个词法块）
+;; ═══════════════════════════════════════════════════════════════════════
+;; Entry.idx = -1 是哨兵，等价于 stage0 的 idx=None：c_bind_value 不占槽位，
+;; 读取时调 getter、赋值时是编译错误（07 §8）。
+let __entry = lmb (let name, let frozen, let idx, let getter) {
+  record[ name: name, frozen: frozen, idx: idx, getter: getter ]
+};
+
+;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
+;; count 是本块已分配的槽位数。注意 table 里同名覆盖与 stage0 的 dict 一致：
+;; parser 已经在同一作用域拒绝重复绑定，正常语料走不到覆盖分支。
+let __frame_new = lmb () {
+  record[ entries: vec.new(), table: map.new(), count: 0 ]
+};
+
+;; 登记一个绑定并返回 Entry（stage0 Frame.declare）。
+;; getter 非 null 时：c_bind_value 的动态读取项，frozen 恒 1、不占槽。
+let __frame_declare = lmb (let frame, let name, let frozen, let getter) {
+  ;; getter 是 str 或 null（不是引用值），所以用 == / != 判空；用 is 会 panic
+  ;; `is needs reference values`。
+  if getter != null {
+    let entry = __entry(name, 1, -1, getter);
+    map.put(frame.table, name, entry);
+    vec.push(frame.entries, entry);
+    entry
+  } else {
+    let entry = __entry(name, frozen, frame.count, null);
+    frame.count = frame.count + 1;
+    map.put(frame.table, name, entry);
+    vec.push(frame.entries, entry);
+    entry
+  }
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 一个 C 函数的降级状态（stage0 FnCtx）；第一个参数永远是它
+;; ═══════════════════════════════════════════════════════════════════════
+;; 字段对应 stage0：
+;;   lines/ir  —— 输出缓冲（capture 时会被整体换掉，见 __capture）
+;;   temps     —— 下一个临时变量号（函数内全局递增，不回收）
+;;   argv      —— 实参数组声明：record[ name: "a0", size: 2 ]
+;;   labels    —— 下一个标签号（同样不回收）
+;;   saves     —— 下一个 save 变量号
+;;   scopes    —— 词法块栈（vec of Frame），末尾是当前块
+;;   loops     —— 循环栈：record[ brk, cont, save_depth ]（stage0 的三元组）
+;;   saves_active —— 当前词法块对应的 save 变量，由内到外
+let __ctx_new = lmb (let name) {
+  record[ name: name, lines: vec.new(), ir: vec.new(), temps: 0,
+          argv: vec.new(), labels: 0, saves: 0,
+          scopes: vec.new(), loops: vec.new(), saves_active: vec.new() ]
+};
+
+;; 一条 C 语句配一条 IR 行（stage0 FnCtx.emit）。stage0 允许 ir=None 只写 C，
+;; 但 lower.py 里所有调用点都成对给，这里保持"必须成对"，少一个参数就编译不过，
+;; 反而能挡住漏写 IR 行的移植错误。
+let __emit = lmb (let ctx, let c_line, let ir_line) {
+  vec.push(ctx.lines, c_line);
+  vec.push(ctx.ir, ir_line)
+};
+
+;; 09 §6：每条语句前一行 nb_set_here(file_id, line, col)（stage0 emit_here）。
+;; 位置放在 lowerer（st）而不是 ctx 上：嵌套 lmb 降级时左右两侧共用同一个
+;; "当前语句位置"，stage0 的 self.here 也正是放在 Lowerer 上的。
+let __emit_here = lmb (let st, let ctx) {
+  __emit(ctx,
+         string.format("nb_set_here({}, {}, {});",
+                       [st.module.file_id, st.here_line, st.here_col]),
+         string.format("here {} {} {}",
+                       [st.module.file_id, st.here_line, st.here_col]))
+};
+
+;; ── 计数器（09 §4：函数内全局递增、不回收）────────────────────────────
+let __new_temp = lmb (let ctx) {
+  let name = string.format("t{}", [ctx.temps]);
+  ctx.temps = ctx.temps + 1;
+  name
+};
+
+;; 实参数组：a<下一个数>[size]。stage0 用的是 len(self.argv)，与计数器等价
+;; （argv 只增不减）。
+let __new_argv_slot = lmb (let ctx, let size) {
+  let name = string.format("a{}", [vec.len(ctx.argv)]);
+  vec.push(ctx.argv, record[ name: name, size: size ]);
+  name
+};
+
+let __new_save = lmb (let ctx) {
+  let name = string.format("save{}", [ctx.saves]);
+  ctx.saves = ctx.saves + 1;
+  name
+};
+
+let __new_label = lmb (let ctx) {
+  let name = string.format("L{}", [ctx.labels]);
+  ctx.labels = ctx.labels + 1;
+  name
+};
+
+;; ── capture / replay（stage0 _Capture 上下文管理器）────────────────────
+;; 用途：lower_if / lower_while / lower_for / lower_logical / lower_match 要
+;; "先降级子表达式、但把它的语句暂存"，等控制流骨架（标签、goto）写完再把
+;; 暂存段插回 ctx。Python 用 with 把 ctx.lines/ctx.ir 换成私有 list；这里
+;; 同样交换，只是分成 __capture（进入）与 __capture_end（退出）两步。
+;;
+;; 可嵌套：old_lines/old_ir 记住"进入时"的缓冲（也就是外层 capture 的缓冲），
+;; 退出时换回去，所以多层 capture 不会串。
+let __capture = lmb (let ctx) {
+  let cap = record[ lines: vec.new(), ir: vec.new(),
+                    old_lines: ctx.lines, old_ir: ctx.ir ];
+  ctx.lines = cap.lines;
+  ctx.ir = cap.ir;
+  cap
+};
+
+let __capture_end = lmb (let ctx, let cap) {
+  ctx.lines = cap.old_lines;
+  ctx.ir = cap.old_ir
+};
+
+;; 把暂存段追加回当前缓冲（stage0 replay）。顺序：先 lines 再 ir——两侧是
+;; 各自独立的数组，顺序不影响内容，但照抄 stage0。
+let __replay = lmb (let ctx, let cap) {
+  let lines = vec.to_array(cap.lines);
+  var i = 0;
+  while i < array.len(lines) {
+    vec.push(ctx.lines, array.at(lines, i));
+    i = i + 1
+  };
+  let ir = vec.to_array(cap.ir);
+  i = 0;
+  while i < array.len(ir) {
+    vec.push(ctx.ir, array.at(ir, i));
+    i = i + 1
+  }
+};
+
+;; ── 未使用标签清理（stage0 FnCtx.finish）──────────────────────────────
+;; 09 §10 第 8 条：产物要能过 -Wall，-Wunused-label 会把"for 的 continue
+;; 标签但循环体里没有 continue"这种正常情况报出来。stage0 的做法：
+;;   1. 用正则 `goto (L\d+);` 从**全部 C 行**里收集用到的标签；
+;;   2. 丢掉整行形如 `L3:;`（C） / `L3:`（IR）且标签不在集合里的行。
+;; nblang 没有 re，这里手写两个小解析器（整行匹配 + 找 goto 目标）。
+
+;; vec 里有没有 value（字符串线性查；标签数量是每函数几十个，够用）。
+let __vec_has = lmb (let items, let value) {
+  let arr = vec.to_array(items);
+  var i = 0;
+  var found = 0;
+  while i < array.len(arr) and found == 0 {
+    if array.at(arr, i) == value { found = 1 };
+    i = i + 1
+  };
+  found
+};
+
+;; 从一行 C 里找 `goto L<n>;` 的标签名；没有返回 null。
+;; 可能的两种 C 行：`goto L3;` 与 `if (!nb_truth(t0)) goto L3;`（还有 for 的
+;; `if (t3.u.i >= t2.u.i) goto L1;`），共同点是都含 "goto " 且标签紧跟其后、
+;; 以 ';' 结束。每行最多一个 goto，所以找到第一个就够。
+let __goto_label = lmb (let line) {
+  let pos = string.find(line, "goto ", 0);
+  if pos < 0 { return null };
+  var i = pos + 5;
+  let n = array.len(line);
+  if i >= n { return null };
+  if array.at(line, i) != 76 { return null };     ;; 'L'
+  i = i + 1;
+  var digits = 0;
+  while i < n and array.at(line, i) >= 48 and array.at(line, i) <= 57 {
+    i = i + 1;
+    digits = digits + 1
+  };
+  if digits == 0 { return null };
+  if i >= n { return null };
+  if array.at(line, i) != 59 { return null };     ;; ';'
+  string.slice(line, pos + 5, i)
+};
+
+;; 整行是不是标签行："L<digits><suffix>"。suffix 是 ":;"（C）或 ":"（IR）。
+;; 返回 "L<digits>"，不是标签行返回 null。
+;;
+;; 注意必须**整行**匹配：`if (x) goto L3;` 这类行虽然含 L3 但不是标签定义行，
+;; 早退条件（首字符必须是 'L'、数字后必须立刻接 suffix、且到行尾）把它排除。
+let __label_line = lmb (let line, let suffix) {
+  let n = array.len(line);
+  let m = array.len(suffix);
+  if n < 2 + m { return null };
+  if array.at(line, 0) != 76 { return null };     ;; 'L'
+  var i = 1;
+  while i < n and array.at(line, i) >= 48 and array.at(line, i) <= 57 {
+    i = i + 1
+  };
+  if i == 1 { return null };                      ;; 至少要一位数字
+  if i != n - m { return null };                  ;; 数字必须正好接 suffix
+  if array.slice(line, i, n) != suffix { return null };
+  string.slice(line, 0, i)
+};
+
+;; 收尾：删未使用标签，返回 stage0 finish() 的 dict 形状（fn 的公共五字段）。
+;; 注意 lines/ir 先转 array 再过滤；返回值是 record 而不是 dict，能直接喂给
+;; __fn_record 补 id/line/col/params。
+let __finish = lmb (let ctx) {
+  let lines = vec.to_array(ctx.lines);
+  let used = vec.new();
+  var i = 0;
+  while i < array.len(lines) {
+    let lab = __goto_label(array.at(lines, i));
+    if lab != null {
+      if __vec_has(used, lab) == 0 { vec.push(used, lab) }
+    };
+    i = i + 1
+  };
+
+  let kept_lines = vec.new();
+  i = 0;
+  while i < array.len(lines) {
+    let line = array.at(lines, i);
+    let lab = __label_line(line, ":;");
+    if lab == null {
+      vec.push(kept_lines, line)
+    } else if __vec_has(used, lab) == 1 {
+      vec.push(kept_lines, line)
+    };
+    i = i + 1
+  };
+
+  let ir = vec.to_array(ctx.ir);
+  let kept_ir = vec.new();
+  i = 0;
+  while i < array.len(ir) {
+    let line = array.at(ir, i);
+    let lab = __label_line(line, ":");
+    if lab == null {
+      vec.push(kept_ir, line)
+    } else if __vec_has(used, lab) == 1 {
+      vec.push(kept_ir, line)
+    };
+    i = i + 1
+  };
+
+  record[ name: ctx.name, lines: vec.to_array(kept_lines),
+          ir: vec.to_array(kept_ir), temps: ctx.temps,
+          argv: vec.to_array(ctx.argv) ]
+};
+
+;; fn 记录要在 finish() 的五字段上追加 id/file_id/line/col/params。
+;; nblang 的 record 字段集构造时固定、之后不能加字段，所以单独造一个新的
+;; record（stage0 是直接往 dict 里塞键）。
+let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
+                       let params) {
+  record[ name: base.name, lines: base.lines, ir: base.ir,
+          temps: base.temps, argv: base.argv, id: fn_id,
+          file_id: file_id, line: line, col: col, params: params ]
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 降级器的模块级状态（stage0 Lowerer 的部分字段）
+;; ═══════════════════════════════════════════════════════════════════════
+;; module        —— modules.resolve 排好的模块记录（只读 name/file_id/
+;;                  ast.statements/exports 四样，见文件头）；
+;; glue          —— 本模块生成的 glue 行（07 §8），按生成顺序；
+;; fns           —— 本模块的闭包函数，按遇到顺序（id 递增）；
+;; next_fn       —— 跨模块连续的函数编号（09 §3：一个模块内递增，再按模块
+;;                  初始化顺序跨模块递增）；
+;; next_value    —— 匿名 c_bind_value 的 getter 编号（_tmp0, _tmp1, …）；
+;; glue_indices  —— (line,col) → <idx>，07 §8 的"按源码位置编号"；
+;; value_symbols —— getter 名 → record[symbol, ret]，同名不同符号要加后缀；
+;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）。
+let __lowerer = lmb (let module, let fn_start) {
+  record[ module: module, glue: vec.new(), fns: vec.new(),
+          next_fn: fn_start, next_value: 0,
+          glue_indices: map.new(), value_symbols: map.new(),
+          here_line: 1, here_col: 1 ]
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 作用域与名字解析（stage0 Lowerer.declare / emit_defs / lookup /
+;; resolve_symbol / load_entry）
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; 当前词法块（scopes 栈顶）。
+let __top_frame = lmb (let ctx) {
+  vec.get(ctx.scopes, vec.len(ctx.scopes) - 1)
+};
+
+;; 登记一个 let/var；值正好是 c_bind_value 时，这个名字变成"动态读取"项
+;; （07 §8：不占槽位，每次读到都调一次零参 getter）。
+;; 典型例子：std/core/array 的 filled = c_bind_func(...) 是普通槽位；而
+;; `let errno = c_bind_value("nb_errno", int);` 这种才会走 getter 分支。
+let __declare = lmb (let st, let frame, let name, let frozen, let value_node) {
+  if value_node.k == "BindValue" {
+    let key = string.format("{}_{}", [mangle(st.module.name), name]);
+    let getter = __value_getter(st, key, value_node.symbol, value_node.ret);
+    return __frame_declare(frame, name, 1, getter)
+  };
+  __frame_declare(frame, name, frozen, null)
+};
+
+;; 块入口一次性建槽（09 §5.3）：只 nb_slot_def 不赋值，所以同块内前向引用
+;; 能在运行期报 uninitialized 而不是 unbound（01 §3.4）。
+;; c_bind_value 的动态项（idx = -1）没有槽位，跳过。
+let __emit_defs = lmb (let st, let ctx, let frame) {
+  let entries = vec.to_array(frame.entries);
+  var i = 0;
+  while i < array.len(entries) {
+    let entry = array.at(entries, i);
+    if entry.idx >= 0 {
+      __emit(ctx,
+             string.format("nb_slot_def(cur, {}, {}, {});",
+                           [entry.idx, __cstr(entry.name), entry.frozen]),
+             string.format("slot_def {} {} {}",
+                           [entry.idx, entry.name, entry.frozen]))
+    };
+    i = i + 1
+  }
+};
+
+;; 沿作用域链找名字，返回 record[entry, depth]；找不到 entry 是 null。
+;; depth 是"从当前块往上跨几层"，闭包捕获的块也在这条 parent 链上
+;; （09 §2：取槽位只需要一条规则）。
+;; stage0 的 lookup(start_frame, name) 其实不用第一个参数（它从
+;; self.ctx.scopes 找），这里省掉，只留 ctx。
+let __lookup = lmb (let ctx, let name) {
+  let scopes = vec.to_array(ctx.scopes);
+  var depth = 0;
+  var i = array.len(scopes) - 1;
+  while i >= 0 {
+    let frame = array.at(scopes, i);
+    if map.has(frame.table, name) == 1 {
+      return record[ entry: map.get(frame.table, name), depth: depth ]
+    };
+    i = i - 1;
+    depth = depth + 1
+  };
+  record[ entry: null, depth: 0 ]
+};
+
+;; Sym → (entry, depth)；找不到就是编译错误 `unbound: x`（01 §3.4/09 §2.1）。
+;; 注意 stage0 的 messages.error(msg, loc) 带位置打印后由 nblc 汇总退 1；
+;; stage1 的 diag.error_at 一步到位（打印 + 汇总 + 退 1），stderr 文本相同。
+;; 文件名是**模块名**（04 §1），stage1 的 AST 节点不带 file，所以取
+;; st.module.name（stage0 的 node.file 也就是 info.display = 模块名）。
+let __resolve_symbol = lmb (let st, let ctx, let node) {
+  let found = __lookup(ctx, node.name);
+  if found.entry is null {
+    diag.error_at(st.module.name, node.line, node.col,
+                  string.format("unbound: {}", [node.name]))
+  };
+  found
+};
+
+;; 读一个名字的值（stage0 load_entry）：
+;;   * 普通槽位：不产生语句，直接内联成 nb_slot_get(cur, depth, idx)（原子）；
+;;   * c_bind_value：产生一条 `tN = getter();` 并返回 Temp。
+let __load_entry = lmb (let st, let ctx, let entry, let depth) {
+  if entry.idx < 0 {
+    let temp = __new_temp(ctx);
+    __emit(ctx, string.format("{} = {}();", [temp, entry.getter]),
+           string.format("{} = {}", [temp, entry.getter]));
+    __temp_value(temp)
+  } else {
+    __atom(string.format("nb_slot_get(cur, {}, {})", [depth, entry.idx]),
+           string.format("slot_get {} {}", [depth, entry.idx]))
+  }
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; c_bind_* 的 <idx>：按源码位置（行、列）升序（07 §8）
+;; ═══════════════════════════════════════════════════════════════════════
+;; stage0 用 dataclass 反射递归遍历 + id(node) 做键。nblang 没有反射、也没有
+;; 可比较的节点身份，所以改成：
+;;   1. 按 04 §2 的节点表**手写**一份遍历（顺序无所谓，反正最后要按位置排）；
+;;   2. 键用 "line:col"（每个绑定的起始 token 位置唯一），值就是 <idx>。
+;; 遍历顺序与 stage0 的字段声明顺序不必一致：排序键是 (line,col)，同一位置
+;; 不会有第二个绑定。
+
+;; 节点的位置键。line/col 是 int，format 出来就是十进制。
+let __pos_key = lmb (let node) {
+  string.format("{}:{}", [node.line, node.col])
+};
+
+;; 递归遍历一个节点：自己（若是绑定形式）+ 所有子节点。
+;; 叶子（Int/Float/Str/Null/Sym/Wild/Break/Continue/Import/BindValue/BindAlloc）
+;; 没有子节点，else 分支留空即可。
+;; 注意 Param / RecField **没有 k 字段**（04 §2 的辅助 record），所以遍历
+;; Lambda.params 与 Record.fields 时只往深处走 .value，绝不把 Param/RecField
+;; 本身当节点传进来（否则访问 node.k 会 nb_field panic）。
+let __walk_node = lmb (let node, let out) {
+  if node is null { return null };
+  let k = node.k;
+  if __is_bind_kind(k) == 1 { vec.push(out, node) };
+  if k == "Call" {
+    __walk_node(node.callee, out);
+    __walk_list(node.args, out)
+  } else if k == "Index" {
+    __walk_node(node.recv, out);
+    __walk_node(node.index, out)
+  } else if k == "Field" {
+    __walk_node(node.recv, out)
+  } else if k == "Unary" {
+    __walk_node(node.x, out)
+  } else if k == "Binary" or k == "Logical" or k == "Compare" {
+    __walk_node(node.l, out);
+    __walk_node(node.r, out)
+  } else if k == "Block" {
+    __walk_list(node.body, out)
+  } else if k == "If" {
+    __walk_node(node.cond, out);
+    __walk_node(node.then, out);
+    __walk_node(node.els, out)
+  } else if k == "While" {
+    __walk_node(node.cond, out);
+    __walk_node(node.body, out)
+  } else if k == "For" {
+    __walk_node(node.iter, out);
+    __walk_node(node.body, out)
+  } else if k == "Match" {
+    __walk_node(node.subject, out);
+    let arms = node.arms;
+    var i = 0;
+    while i < array.len(arms) {
+      let arm = array.at(arms, i);
+      __walk_node(arm.pattern, out);
+      __walk_node(arm.guard, out);
+      __walk_node(arm.body, out);
+      i = i + 1
+    }
+  } else if k == "Lambda" {
+    __walk_node(node.body, out)
+  } else if k == "Record" {
+    let fields = node.fields;
+    var i = 0;
+    while i < array.len(fields) {
+      __walk_node(array.at(fields, i).value, out);
+      i = i + 1
+    }
+  } else if k == "Array" {
+    __walk_list(node.elements, out)
+  } else if k == "Let" or k == "Var" {
+    __walk_node(node.value, out)
+  } else if k == "Assign" {
+    __walk_node(node.target, out);
+    __walk_node(node.value, out)
+  } else if k == "Return" {
+    __walk_node(node.value, out)
+  } else if k == "ExprStmt" {
+    __walk_node(node.expr, out)
+  } else {
+    null
+  }
+};
+
+let __walk_list = lmb (let items, let out) {
+  var i = 0;
+  while i < array.len(items) {
+    __walk_node(array.at(items, i), out);
+    i = i + 1
+  }
+};
+
+;; 排序判据：(line, col) 升序。
+let __node_before = lmb (let a, let b) {
+  if a.line != b.line { return a.line < b.line };
+  a.col < b.col
+};
+
+;; 手写稳定插入排序（nblang 没有 sort）。稳定性靠"严格小于才后移"：
+;; 相等元素不前移，顺序保持插入序——与 stage0 的 list.sort 稳定一致。
+let __index_bindings = lmb (let stmts) {
+  let collected = vec.new();
+  __walk_list(stmts, collected);
+  let nodes = vec.to_array(collected);
+  var i = 1;
+  while i < array.len(nodes) {
+    let key = array.at(nodes, i);
+    var j = i - 1;
+    while j >= 0 and __node_before(key, array.at(nodes, j)) == 1 {
+      array.set_at(nodes, j + 1, array.at(nodes, j));
+      j = j - 1
+    };
+    array.set_at(nodes, j + 1, key);
+    i = i + 1
+  };
+  let positions = map.new();
+  i = 0;
+  while i < array.len(nodes) {
+    map.put(positions, __pos_key(array.at(nodes, i)), i);
+    i = i + 1
+  };
+  positions
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 语句降级（stage0 Lowerer.lower_stmt / jump_loop / lower_assign）
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; 模块整体降级（stage0 Lowerer.lower_module）。顺序必须逐行照抄：
+;;   1. 先给 c_bind_* 编 <idx>（按源码位置）；
+;;   2. 顶层 let/var 先全部登记（建槽在块入口，前向引用才是 uninitialized）；
+;;   3. init 函数：scope_new → (void)cur → 全部 slot_def → 逐条语句；
+;;   4. 模块记录：exports 逐个 nb_rec_key/nb_rec_put，再赋给 nb_mod_*；
+;;   5. finish() 删未使用标签，拼出 module record。
+let __lower_module = lmb (let st) {
+  let stmts = st.module.ast.statements;
+  st.glue_indices = __index_bindings(stmts);
+
+  let frame = __frame_new();
+  var i = 0;
+  while i < array.len(stmts) {
+    let stmt = array.at(stmts, i);
+    if stmt.k == "Let" or stmt.k == "Var" {
+      ;; isinstance(stmt, Let) 就是"是不是 let"：k 字符串比较给 0/1。
+      __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value)
+    };
+    i = i + 1
+  };
+
+  let ctx = __ctx_new(string.format("init_{}", [mangle(st.module.name)]));
+  vec.push(ctx.scopes, frame);
+  __emit(ctx,
+         string.format("NScope *cur = nb_scope_new(NULL, {});",
+                       [frame.count]),
+         string.format("scope_new 0 {}", [frame.count]));
+  ;; stage0 在函数体开头固定写一行 (void)cur：nblang 的 init 可能一条语句
+  ;; 都没有，没有它 C 会报 unused variable（09 §10 第 8 条要求无 warning）。
+  __emit(ctx, "(void)cur;", "(void)cur");
+  __emit_defs(st, ctx, frame);
+  i = 0;
+  while i < array.len(stmts) {
+    __lower_stmt(st, ctx, array.at(stmts, i));
+    i = i + 1
+  };
+
+  ;; 模块记录 = export 列出的名字 → 值（09 §7：import 降级成对 nb_mod_* 的
+  ;; 引用，模块记录本身是个静态值）。
+  let record_name = __new_temp(ctx);
+  let exports = st.module.exports;
+  __emit(ctx,
+         string.format("{} = nb_rec_new({});",
+                       [record_name, array.len(exports)]),
+         string.format("{} = rec_new {}",
+                       [record_name, array.len(exports)]));
+  i = 0;
+  while i < array.len(exports) {
+    let name = array.at(exports, i);
+    let found = __lookup(ctx, name);
+    if found.entry is null {
+      diag.panic(string.format("export '{}' missing from frame", [name]))
+    };
+    ;; 键是编译期常量，直接按 (const char*, len) 传（09 §5.13）。
+    __emit(ctx,
+           string.format("nb_rec_key({}, {}, {}, {});",
+                         [record_name, i, __cstr(name), array.len(name)]),
+           string.format("{} rec_key {} {}", [record_name, i, name]));
+    let value = __load_entry(st, ctx, found.entry, found.depth);
+    __emit(ctx,
+           string.format("nb_rec_put({}, {}, {});",
+                         [record_name, i, __c_of(value)]),
+           string.format("{} rec_put {} {}",
+                         [record_name, i, __ir_of(value)]));
+    i = i + 1
+  };
+  let global_name = string.format("nb_mod_{}", [mangle(st.module.name)]);
+  __emit(ctx, string.format("{} = {};", [global_name, record_name]),
+         string.format("{} = {}", [global_name, record_name]));
+  __emit(ctx, string.format("return {};", [record_name]),
+         string.format("ret {}", [record_name]));
+
+  record[ name: st.module.name, mangled: mangle(st.module.name),
+          file_id: st.module.file_id, init: __finish(ctx),
+          fns: vec.to_array(st.fns), glue: vec.to_array(st.glue) ]
+};
+
+;; 单条语句（stage0 lower_stmt）。每条语句（含模块顶层）先写一行 nb_set_here；
+;; 表达式内部不插桩（09 §6：a[f(x)] 崩了报的是整条语句的位置）。
+let __lower_stmt = lmb (let st, let ctx, let stmt) {
+  st.here_line = stmt.line;
+  st.here_col = stmt.col;
+  __emit_here(st, ctx);
+  let k = stmt.k;
+  if k == "Let" or k == "Var" {
+    let frame = __top_frame(ctx);
+    let entry = map.get(frame.table, stmt.name);
+    if entry is null {
+      diag.panic(string.format("binding '{}' not declared", [stmt.name]))
+    };
+    ;; c_bind_value：绑定本身不产生代码，读取点才调 getter（07 §8）。
+    if entry.idx >= 0 {
+      let value = __lower_expr(st, ctx, stmt.value);
+      __emit(ctx,
+             string.format("nb_slot_set(cur, 0, {}, {});",
+                           [entry.idx, __c_of(value)]),
+             string.format("slot_set 0 {} {}",
+                           [entry.idx, __ir_of(value)]))
+    };
+    return null
+  };
+  if k == "Assign" {
+    __lower_assign(st, ctx, stmt);
+    return null
+  };
+  if k == "Return" {
+    if stmt.value is null {
+      __emit(ctx, "return nb_null();", "ret null")
+    } else {
+      let value = __lower_expr(st, ctx, stmt.value);
+      __emit(ctx, string.format("return {};", [__c_of(value)]),
+             string.format("ret {}", [__ir_of(value)]))
+    };
+    return null
+  };
+  if k == "Break" {
+    __jump_loop(ctx, 0);
+    return null
+  };
+  if k == "Continue" {
+    __jump_loop(ctx, 1);
+    return null
+  };
+  if k == "ExprStmt" {
+    let value = __lower_expr(st, ctx, stmt.expr);
+    ;; 语句位置的表达式值被丢弃：Temp 要写一行 (void) 消掉 -Wunused。
+    ;; 原子（Sym/字面量/Import）没有临时变量，什么都不用写（stage0 同）。
+    if __is_temp(value) == 1 {
+      __emit(ctx, string.format("(void){};", [value.c]),
+             string.format("drop {}", [value.ir]))
+    };
+    return null
+  };
+  diag.panic("unknown statement")
+};
+
+;; break / continue（stage0 jump_loop）。生成代码是平铺的，跳出块不会自动
+;; 恢复 cur，所以这里按"当前词法块到循环所在块"的层数逐层写回 save。
+;; which：0 = break，1 = continue；循环记录见 __ctx_new 的 loops 说明。
+let __jump_loop = lmb (let ctx, let which) {
+  let loop = vec.get(ctx.loops, vec.len(ctx.loops) - 1);
+  let label = if which == 0 { loop.brk } else { loop.cont };
+  let save_depth = loop.save_depth;
+  let saves = vec.to_array(ctx.saves_active);
+  var index = array.len(saves) - 1;
+  while index >= save_depth {
+    let save = array.at(saves, index);
+    __emit(ctx, string.format("cur = {};", [save]),
+           string.format("cur = {}", [save]));
+    index = index - 1
+  };
+  __emit(ctx, string.format("goto {};", [label]),
+         string.format("goto {}", [label]))
+};
+
+;; 赋值语句（stage0 lower_assign）。三种目标：名字 / p.f / a[i]。
+;; 名字目标先解析：c_bind_value 的绑定不能赋值（它是 getter，不是槽位）。
+let __lower_assign = lmb (let st, let ctx, let stmt) {
+  let target = stmt.target;
+  if target.k == "Sym" {
+    let found = __resolve_symbol(st, ctx, target);
+    if found.entry.idx < 0 {
+      diag.error_at(st.module.name, target.line, target.col,
+                    string.format("cannot assign to c_bind_value binding: {}",
+                                  [target.name]))
+    };
+    let value = __lower_expr(st, ctx, stmt.value);
+    __emit(ctx,
+           string.format("nb_slot_set(cur, {}, {}, {});",
+                         [found.depth, found.entry.idx, __c_of(value)]),
+           string.format("slot_set {} {} {}",
+                         [found.depth, found.entry.idx, __ir_of(value)]));
+    return null
+  };
+  if target.k == "Field" {
+    let recv = __lower_expr(st, ctx, target.recv);
+    let value = __lower_expr(st, ctx, stmt.value);
+    __emit(ctx,
+           string.format("nb_set_field({}, {}, {}, {});",
+                         [__c_of(recv), __cstr(target.name),
+                          array.len(target.name), __c_of(value)]),
+           string.format("set_field {} {} {}",
+                         [__ir_of(recv), target.name, __ir_of(value)]));
+    return null
+  };
+  if target.k == "Index" {
+    let recv = __lower_expr(st, ctx, target.recv);
+    let index = __lower_expr(st, ctx, target.index);
+    let value = __lower_expr(st, ctx, stmt.value);
+    __emit(ctx,
+           string.format("nb_set_at({}, {}, {});",
+                         [__c_of(recv), __c_of(index), __c_of(value)]),
+           string.format("set_at {} {} {}",
+                         [__ir_of(recv), __ir_of(index), __ir_of(value)]));
+    return null
+  };
+  diag.panic("bad assignment target")
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 表达式降级（stage0 Lowerer.lower_expr 的分派 + 简单表达式）
+;; ═══════════════════════════════════════════════════════════════════════
+;; 分派用 node.k 字符串比较（04 §2.1 的种类名）；访问某个字段之前先确认 k，
+;; 否则 nb_field 会 panic（01 的记录字段语义）。顺序与 stage0 的 isinstance
+;; 链一致：先字面量/符号，再运算，再调用/索引/成员，再复杂表达式，最后绑定。
+
+let __lower_expr = lmb (let st, let ctx, let node) {
+  let k = node.k;
+  if k == "Int" {
+    ;; 原子：不分配临时变量，内联进使用处（09 §4）。
+    return __atom(string.format("nb_int({})", [__c_int(node.val)]),
+                  string.format("int {}", [node.val]))
+  };
+  if k == "Float" {
+    return __atom(string.format("nb_float({})", [__c_float(node.val)]),
+                  string.format("float {}", [__ir_float(node.val)]))
+  };
+  if k == "Str" {
+    ;; C 侧三字节八进制转义；-ir 侧是 04 §5.1 的 \xNN 形式（两边不同！）。
+    return __atom(string.format("nb_str({}, {})",
+                                [__cstr(node.val), array.len(node.val)]),
+                  string.format("str {}", [lexer.escape_bytes(node.val)]))
+  };
+  if k == "Null" {
+    return __atom("nb_null()", "null")
+  };
+  if k == "Sym" {
+    let found = __resolve_symbol(st, ctx, node);
+    return __load_entry(st, ctx, found.entry, found.depth)
+  };
+  if k == "Unary" {
+    let value = __lower_expr(st, ctx, node.x);
+    return __emit_temp(ctx,
+                       string.format("{}({})",
+                                     [__unary_c(node.op), __c_of(value)]),
+                       string.format("{} {}",
+                                     [__unary_ir(node.op), __ir_of(value)]))
+  };
+  if k == "Binary" {
+    ;; 左先右后（09 §5.4）。
+    let left = __lower_expr(st, ctx, node.l);
+    let right = __lower_expr(st, ctx, node.r);
+    return __emit_temp(ctx,
+                       string.format("{}({}, {})",
+                                     [__binary_c(node.op), __c_of(left),
+                                      __c_of(right)]),
+                       string.format("{} {} {}",
+                                     [__binary_ir(node.op), __ir_of(left),
+                                      __ir_of(right)]))
+  };
+  if k == "Compare" {
+    return __lower_compare(st, ctx, node)
+  };
+  if k == "Logical" {
+    return __lower_logical(st, ctx, node)
+  };
+  if k == "Call" {
+    return __lower_call(st, ctx, node)
+  };
+  if k == "Index" {
+    let recv = __lower_expr(st, ctx, node.recv);
+    let index = __lower_expr(st, ctx, node.index);
+    return __emit_temp(ctx,
+                       string.format("nb_at({}, {})",
+                                     [__c_of(recv), __c_of(index)]),
+                       string.format("at {} {}",
+                                     [__ir_of(recv), __ir_of(index)]))
+  };
+  if k == "Field" {
+    let recv = __lower_expr(st, ctx, node.recv);
+    return __emit_temp(ctx,
+                       string.format("nb_field({}, {}, {})",
+                                     [__c_of(recv), __cstr(node.name),
+                                      array.len(node.name)]),
+                       string.format("field {} {}",
+                                     [__ir_of(recv), node.name]))
+  };
+  if k == "Block" {
+    return __lower_block(st, ctx, node)
+  };
+  if k == "If" {
+    return __lower_if(st, ctx, node)
+  };
+  if k == "While" {
+    return __lower_while(st, ctx, node)
+  };
+  if k == "For" {
+    return __lower_for(st, ctx, node)
+  };
+  if k == "Match" {
+    return __lower_match(st, ctx, node)
+  };
+  if k == "Lambda" {
+    return __lower_lambda(st, ctx, node)
+  };
+  if k == "Record" {
+    return __lower_record(st, ctx, node)
+  };
+  if k == "Array" {
+    return __lower_array(st, ctx, node)
+  };
+  ;; 六种带 <idx> 的绑定形式（stage0: isinstance(node, _BIND_TYPES)）。
+  if __is_bind_kind(k) == 1 {
+    return __lower_bind_func(st, ctx, node)
+  };
+  if k == "BindValue" {
+    ;; 匿名 c_bind_value：getter 名带 _tmpN 后缀，N 是本模块内的出现序。
+    let key = string.format("{}_tmp{}",
+                            [mangle(st.module.name), st.next_value]);
+    st.next_value = st.next_value + 1;
+    let getter = __value_getter(st, key, node.symbol, node.ret);
+    let temp = __new_temp(ctx);
+    __emit(ctx, string.format("{} = {}();", [temp, getter]),
+           string.format("{} = {}", [temp, getter]));
+    return __temp_value(temp)
+  };
+  if k == "Import" {
+    ;; import("m") 降级成对静态模块记录 nb_mod_<mangled> 的引用（09 §7）。
+    let mangled = mangle(node.module);
+    return __atom(string.format("nb_mod_{}", [mangled]),
+                  string.format("mod {}", [mangled]))
+  };
+  diag.panic("unknown expression")
+};
+
+;; 分配一个临时变量并写 `t = <expr>;`（stage0 emit_temp）。
+let __emit_temp = lmb (let ctx, let c_expr, let ir_expr) {
+  let temp = __new_temp(ctx);
+  __emit(ctx, string.format("{} = {};", [temp, c_expr]),
+         string.format("{} = {}", [temp, ir_expr]));
+  __temp_value(temp)
+};
+
+;; 比较（stage0 lower_compare）。`not in` / `is not` 是两个节点：先算内层
+;; 谓词到临时变量，再套 nb_not——临时变量编号因此比"直接取反"多一个。
+let __lower_compare = lmb (let st, let ctx, let node) {
+  let left = __lower_expr(st, ctx, node.l);
+  let right = __lower_expr(st, ctx, node.r);
+  if node.op == "not in" {
+    let inner = __emit_temp(ctx,
+                            string.format("nb_in({}, {})",
+                                          [__c_of(left), __c_of(right)]),
+                            string.format("in {} {}",
+                                          [__ir_of(left), __ir_of(right)]));
+    return __emit_temp(ctx, string.format("nb_not({})", [__c_of(inner)]),
+                       string.format("not {}", [__ir_of(inner)]))
+  };
+  if node.op == "is not" {
+    let inner = __emit_temp(ctx,
+                            string.format("nb_is({}, {})",
+                                          [__c_of(left), __c_of(right)]),
+                            string.format("is {} {}",
+                                          [__ir_of(left), __ir_of(right)]));
+    return __emit_temp(ctx, string.format("nb_not({})", [__c_of(inner)]),
+                       string.format("not {}", [__ir_of(inner)]))
+  };
+  __emit_temp(ctx,
+              string.format("{}({}, {})",
+                            [__compare_c(node.op), __c_of(left),
+                             __c_of(right)]),
+              string.format("{} {} {}",
+                            [__compare_ir(node.op), __ir_of(left),
+                             __ir_of(right)]))
+};
+
+;; 短路逻辑（stage0 lower_logical）。形状见 09 §5.5：
+;;   and: result = left; if (!truth) goto end; <right>; result = right;
+;;        result = nb_int(truth(result)); end:;
+;;   or : result = left; if (!truth) goto false_label; result = int 1;
+;;        goto end; false_label:; <right>; result = right; result = norm; end:;
+;; 右侧必须 capture：它的语句不能出现在"跳转之后才该执行"的位置之前。
+;; 注意 result/end 的取号在右侧降级**之后**（stage0 就是这样，别提前）。
+let __lower_logical = lmb (let st, let ctx, let node) {
+  let left = __lower_expr(st, ctx, node.l);
+  let right_cap = __capture(ctx);
+  let right = __lower_expr(st, ctx, node.r);
+  __capture_end(ctx, right_cap);
+  let result = __new_temp(ctx);
+  let end = __new_label(ctx);
+  __emit(ctx, string.format("{} = {};", [result, __c_of(left)]),
+         string.format("{} = {}", [result, __ir_of(left)]));
+  if node.op == "and" {
+    __emit(ctx,
+           string.format("if (!nb_truth({})) goto {};", [result, end]),
+           string.format("br_false {} {}", [result, end]));
+    __replay(ctx, right_cap);
+    __emit(ctx, string.format("{} = {};", [result, __c_of(right)]),
+           string.format("{} = {}", [result, __ir_of(right)]));
+    __emit(ctx, string.format("{} = nb_int(nb_truth({}));", [result, result]),
+           string.format("{} = norm {}", [result, result]));
+    __emit(ctx, string.format("{}:;", [end]), string.format("{}:", [end]))
+  } else {
+    let false_label = __new_label(ctx);
+    __emit(ctx,
+           string.format("if (!nb_truth({})) goto {};", [result, false_label]),
+           string.format("br_false {} {}", [result, false_label]));
+    __emit(ctx, string.format("{} = nb_int(1);", [result]),
+           string.format("{} = int 1", [result]));
+    __emit(ctx, string.format("goto {};", [end]),
+           string.format("goto {}", [end]));
+    __emit(ctx, string.format("{}:;", [false_label]),
+           string.format("{}:", [false_label]));
+    __replay(ctx, right_cap);
+    __emit(ctx, string.format("{} = {};", [result, __c_of(right)]),
+           string.format("{} = {}", [result, __ir_of(right)]));
+    __emit(ctx, string.format("{} = nb_int(nb_truth({}));", [result, result]),
+           string.format("{} = norm {}", [result, result]));
+    __emit(ctx, string.format("{}:;", [end]), string.format("{}:", [end]))
+  };
+  __temp_value(result)
+};
+
+;; 调用（stage0 lower_call / 09 §5.11）：
+;;   callee 先降级，再从左到右降级实参；每次调用一个新实参数组 a<n>。
+;;   无实参时 C 传 NULL 而不是 a<n>（09 §5.11 的模板）。
+let __lower_call = lmb (let st, let ctx, let node) {
+  let callee = __lower_expr(st, ctx, node.callee);
+  let args = vec.new();
+  var i = 0;
+  while i < array.len(node.args) {
+    vec.push(args, __lower_expr(st, ctx, array.at(node.args, i)));
+    i = i + 1
+  };
+  let result = __new_temp(ctx);
+  if array.len(node.args) > 0 {
+    let array_name = __new_argv_slot(ctx, array.len(node.args));
+    i = 0;
+    while i < array.len(node.args) {
+      let value = vec.get(args, i);
+      __emit(ctx,
+             string.format("{}[{}] = {};",
+                           [array_name, i, __c_of(value)]),
+             string.format("{}[{}] = {}",
+                           [array_name, i, __ir_of(value)]));
+      i = i + 1
+    };
+    __emit(ctx,
+           string.format("{} = nb_call({}, {}, {});",
+                         [result, __c_of(callee), array_name,
+                          array.len(node.args)]),
+           string.format("{} = call {} {} {}",
+                         [result, __ir_of(callee), array_name,
+                          array.len(node.args)]))
+  } else {
+    __emit(ctx,
+           string.format("{} = nb_call({}, NULL, 0);",
+                         [result, __c_of(callee)]),
+           string.format("{} = call {} NULL 0",
+                         [result, __ir_of(callee)]))
+  };
+  __temp_value(result)
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 复杂表达式：块 / if / while / for / match / lmb / record / array
+;; （stage0 lower_block … lower_array）
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; 块尾判断：最后一条是**不带分号**的 ExprStmt 时，它的值就是块的值；否则
+;; 块值是 null（00 §4）。stage0 的 body_prefix / block_tail 就按这一条分。
+let __is_block_tail = lmb (let block) {
+  let body = block.body;
+  if array.len(body) == 0 { return 0 };
+  let last = array.at(body, array.len(body) - 1);
+  if last.k != "ExprStmt" { return 0 };
+  if last.semi == 1 { return 0 };
+  1
+};
+
+;; 除尾表达式之外的语句条数（stage0 body_prefix 的切片长度）。
+let __prefix_len = lmb (let block) {
+  if __is_block_tail(block) == 1 {
+    array.len(block.body) - 1
+  } else {
+    array.len(block.body)
+  }
+};
+
+;; 块尾表达式的降级（stage0 block_tail）。没有尾表达式时给原子 null。
+;; 注意：有尾表达式时**先写这里的位置**再降级表达式——stage0 在 block_tail
+;; 里重设 self.here 并 emit_here，这是快照里尾表达式那行 here 的来源。
+let __block_tail = lmb (let st, let ctx, let block) {
+  if __is_block_tail(block) == 0 {
+    return __atom("nb_null()", "null")
+  };
+  let stmt = array.at(block.body, array.len(block.body) - 1);
+  st.here_line = stmt.line;
+  st.here_col = stmt.col;
+  __emit_here(st, ctx);
+  __lower_expr(st, ctx, stmt.expr)
+};
+
+;; 块表达式（stage0 lower_block / 09 §5.2）：
+;;   NScope *saveN = cur;
+;;   cur = nb_scope_new(saveN, 本块槽位数);
+;;   <slot_def 全部>
+;;   <语句...>
+;;   t = <尾表达式>;
+;;   cur = saveN;
+;; 结果必须在恢复 cur 之前写进 t：尾表达式可能是 nb_slot_get(cur, …)。
+let __lower_block = lmb (let st, let ctx, let node) {
+  let frame = __frame_new();
+  let body = node.body;
+  var i = 0;
+  while i < array.len(body) {
+    let stmt = array.at(body, i);
+    if stmt.k == "Let" or stmt.k == "Var" {
+      __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value)
+    };
+    i = i + 1
+  };
+  let save = __new_save(ctx);
+  __emit(ctx, string.format("NScope *{} = cur;", [save]),
+         string.format("{} = cur", [save]));
+  __emit(ctx, string.format("cur = nb_scope_new({}, {});", [save, frame.count]),
+         string.format("scope_new {} {}", [save, frame.count]));
+  vec.push(ctx.scopes, frame);
+  vec.push(ctx.saves_active, save);
+  __emit_defs(st, ctx, frame);
+  let prefix = __prefix_len(node);
+  i = 0;
+  while i < prefix {
+    __lower_stmt(st, ctx, array.at(body, i));
+    i = i + 1
+  };
+  let value = __block_tail(st, ctx, node);
+  let result = __new_temp(ctx);
+  __emit(ctx, string.format("{} = {};", [result, __c_of(value)]),
+         string.format("{} = {}", [result, __ir_of(value)]));
+  vec.pop(ctx.saves_active);
+  vec.pop(ctx.scopes);
+  __emit(ctx, string.format("cur = {};", [save]),
+         string.format("cur = {}", [save]));
+  __temp_value(result)
+};
+
+;; if 表达式（stage0 lower_if / 09 §5.6）。then/else 两支都先 capture，
+;; 等骨架（条件跳转、两个标签）写完再依次插回。
+;; 无 else 时：`t = nb_null();` 直接填在 else 位置（09 §5.6 的模板）。
+;; 取号顺序：cond → then/else 内部 → result → l_else → l_end（照抄 stage0）。
+let __lower_if = lmb (let st, let ctx, let node) {
+  let cond = __lower_expr(st, ctx, node.cond);
+  let then_cap = __capture(ctx);
+  let then_value = __lower_expr(st, ctx, node.then);
+  __capture_end(ctx, then_cap);
+  var else_cap = null;
+  var else_value = null;
+  if node.els is not null {
+    else_cap = __capture(ctx);
+    else_value = __lower_expr(st, ctx, node.els);
+    __capture_end(ctx, else_cap)
+  };
+  let result = __new_temp(ctx);
+  let l_else = __new_label(ctx);
+  let l_end = __new_label(ctx);
+  __emit(ctx,
+         string.format("if (!nb_truth({})) goto {};",
+                       [__c_of(cond), l_else]),
+         string.format("br_false {} {}", [__ir_of(cond), l_else]));
+  __replay(ctx, then_cap);
+  __emit(ctx, string.format("{} = {};", [result, __c_of(then_value)]),
+         string.format("{} = {}", [result, __ir_of(then_value)]));
+  __emit(ctx, string.format("goto {};", [l_end]),
+         string.format("goto {}", [l_end]));
+  __emit(ctx, string.format("{}:;", [l_else]),
+         string.format("{}:", [l_else]));
+  if else_cap is null {
+    __emit(ctx, string.format("{} = nb_null();", [result]),
+           string.format("{} = null", [result]))
+  } else {
+    __replay(ctx, else_cap);
+    __emit(ctx, string.format("{} = {};", [result, __c_of(else_value)]),
+           string.format("{} = {}", [result, __ir_of(else_value)]))
+  };
+  __emit(ctx, string.format("{}:;", [l_end]),
+         string.format("{}:", [l_end]));
+  __temp_value(result)
+};
+
+;; while（stage0 lower_while / 09 §5.7）。要点：
+;;   * 结果 t 必须在循环**之前**初始化：break 直接跳出口标签，会绕过出口处
+;;     的赋值，否则 t 是未初始化的 C 局部变量；
+;;   * 循环标签必须在降级循环体**之前**入栈，body 里的 break/continue 才
+;;     看得到；
+;;   * 标签取号顺序：l_start、l_end、l_break（注意 l_break 是第三个，
+;;     continue 复用 l_start）。
+let __lower_while = lmb (let st, let ctx, let node) {
+  let l_start = __new_label(ctx);
+  let l_end = __new_label(ctx);
+  let l_break = __new_label(ctx);
+  vec.push(ctx.loops, record[ brk: l_break, cont: l_start,
+                              save_depth: vec.len(ctx.saves_active) ]);
+  let cond_cap = __capture(ctx);
+  let cond = __lower_expr(st, ctx, node.cond);
+  __capture_end(ctx, cond_cap);
+  let body_cap = __capture(ctx);
+  let body_value = __lower_expr(st, ctx, node.body);
+  __capture_end(ctx, body_cap);
+  vec.pop(ctx.loops);
+  let result = __new_temp(ctx);
+  __emit(ctx, string.format("{} = nb_null();", [result]),
+         string.format("{} = null", [result]));
+  __emit(ctx, string.format("{}:;", [l_start]),
+         string.format("{}:", [l_start]));
+  __replay(ctx, cond_cap);
+  __emit(ctx,
+         string.format("if (!nb_truth({})) goto {};", [__c_of(cond), l_end]),
+         string.format("br_false {} {}", [__ir_of(cond), l_end]));
+  __replay(ctx, body_cap);
+  if __is_temp(body_value) == 1 {
+    __emit(ctx, string.format("(void){};", [body_value.c]),
+           string.format("drop {}", [body_value.ir]))
+  };
+  __emit(ctx, string.format("goto {};", [l_start]),
+         string.format("goto {}", [l_start]));
+  __emit(ctx, string.format("{}:;", [l_end]),
+         string.format("{}:", [l_end]));
+  __emit(ctx, string.format("{}:;", [l_break]),
+         string.format("{}:", [l_break]));
+  __temp_value(result)
+};
+
+;; for（stage0 lower_for / 09 §5.8）。最复杂的一处，顺序逐行照抄：
+;;   1. iter 表达式、len/index/item 三个临时变量；
+;;   2. 循环变量与循环体局部名**共用一个块**（frame），循环变量槽位 0；
+;;   3. 四个标签：start、cont、end、break；
+;;   4. body 整段 capture（含 save/scope 进出、slot_set、尾表达式 drop）；
+;;   5. 骨架：len = iter_len; index = 0; result = null;
+;;      start:; if (index >= len) goto end; item = iter_at(iter,index);
+;;      <body>; cont:; index = index + 1; goto start; end:; break:;
+;; 注意 continue 跳 cont（推进迭代变量）而不是 start，否则死循环。
+let __lower_for = lmb (let st, let ctx, let node) {
+  let iter_value = __lower_expr(st, ctx, node.iter);
+  let length = __new_temp(ctx);
+  let index = __new_temp(ctx);
+  let item = __new_temp(ctx);
+
+  let frame = __frame_new();
+  let loop_entry = __frame_declare(frame, node.name, node.mode == "let", null);
+  let body = node.body.body;
+  var i = 0;
+  while i < array.len(body) {
+    let stmt = array.at(body, i);
+    if stmt.k == "Let" or stmt.k == "Var" {
+      __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value)
+    };
+    i = i + 1
+  };
+
+  let l_start = __new_label(ctx);
+  let l_cont = __new_label(ctx);
+  let l_end = __new_label(ctx);
+  let l_break = __new_label(ctx);
+  vec.push(ctx.loops, record[ brk: l_break, cont: l_cont,
+                              save_depth: vec.len(ctx.saves_active) ]);
+  let body_cap = __capture(ctx);
+  let save = __new_save(ctx);
+  __emit(ctx, string.format("NScope *{} = cur;", [save]),
+         string.format("{} = cur", [save]));
+  __emit(ctx, string.format("cur = nb_scope_new({}, {});", [save, frame.count]),
+         string.format("scope_new {} {}", [save, frame.count]));
+  vec.push(ctx.scopes, frame);
+  vec.push(ctx.saves_active, save);
+  __emit_defs(st, ctx, frame);
+  ;; 循环变量在每轮开头写进槽位 0（09 §5.8 模板）。
+  __emit(ctx,
+         string.format("nb_slot_set(cur, 0, {}, {});",
+                       [loop_entry.idx, item]),
+         string.format("slot_set 0 {} {}", [loop_entry.idx, item]));
+  let prefix = __prefix_len(node.body);
+  i = 0;
+  while i < prefix {
+    __lower_stmt(st, ctx, array.at(body, i));
+    i = i + 1
+  };
+  let body_value = __block_tail(st, ctx, node.body);
+  vec.pop(ctx.saves_active);
+  vec.pop(ctx.scopes);
+  __emit(ctx, string.format("cur = {};", [save]),
+         string.format("cur = {}", [save]));
+  if __is_temp(body_value) == 1 {
+    __emit(ctx, string.format("(void){};", [body_value.c]),
+           string.format("drop {}", [body_value.ir]))
+  };
+  __capture_end(ctx, body_cap);
+  vec.pop(ctx.loops);
+
+  let result = __new_temp(ctx);
+  __emit(ctx,
+         string.format("{} = nb_iter_len({});", [length, __c_of(iter_value)]),
+         string.format("{} = iter_len {}", [length, __ir_of(iter_value)]));
+  __emit(ctx, string.format("{} = nb_int(0);", [index]),
+         string.format("{} = int 0", [index]));
+  __emit(ctx, string.format("{} = nb_null();", [result]),
+         string.format("{} = null", [result]));
+  __emit(ctx, string.format("{}:;", [l_start]),
+         string.format("{}:", [l_start]));
+  __emit(ctx,
+         string.format("if ({}.u.i >= {}.u.i) goto {};",
+                       [index, length, l_end]),
+         string.format("br_ge {} {} {}", [index, length, l_end]));
+  __emit(ctx,
+         string.format("{} = nb_iter_at({}, {});",
+                       [item, __c_of(iter_value), index]),
+         string.format("{} = iter_at {} {}",
+                       [item, __ir_of(iter_value), index]));
+  __replay(ctx, body_cap);
+  __emit(ctx, string.format("{}:;", [l_cont]),
+         string.format("{}:", [l_cont]));
+  __emit(ctx, string.format("{} = nb_add({}, nb_int(1));", [index, index]),
+         string.format("{} = add {} int 1", [index, index]));
+  __emit(ctx, string.format("goto {};", [l_start]),
+         string.format("goto {}", [l_start]));
+  __emit(ctx, string.format("{}:;", [l_end]),
+         string.format("{}:", [l_end]));
+  __emit(ctx, string.format("{}:;", [l_break]),
+         string.format("{}:", [l_break]));
+  __temp_value(result)
+};
+
+;; match 模式 → C 判定表达式（stage0 match_condition）；`_` 返回 null
+;; 表示永远命中。判定不走 nb_eq：先比类型再比值（01 §4.3、09 §5.9）。
+let __match_condition = lmb (let pattern, let subject_c) {
+  let k = pattern.k;
+  if k == "Wild" { return null };
+  if k == "Int" {
+    return string.format("nb_match_int({}, {})",
+                         [subject_c, __c_int(pattern.val)])
+  };
+  if k == "Float" {
+    return string.format("nb_match_float({}, {})",
+                         [subject_c, __c_float(pattern.val)])
+  };
+  if k == "Str" {
+    return string.format("nb_match_str({}, {}, {})",
+                         [subject_c, __cstr(pattern.val),
+                          array.len(pattern.val)])
+  };
+  if k == "Null" {
+    return string.format("nb_match_null({})", [subject_c])
+  };
+  diag.panic("bad match pattern")
+};
+
+;; match（stage0 lower_match / 09 §5.9）：降级成 if 链。
+;; 要点：
+;;   * 所有 branch 的 guard/body 先全部降级（capture），再统一生成骨架；
+;;   * `_` 模式没有判定行，直接进 body；没有 `_` 时链尾是 t = null；
+;;   * guard 的跳转 IR 行 stage0 用的是 **C 文本**（c_of 而不是 ir_of），
+;;     照抄——这里不是笔误，改了快照就对不上。
+let __lower_match = lmb (let st, let ctx, let node) {
+  let subject = __lower_expr(st, ctx, node.subject);
+  let arms = vec.new();
+  var i = 0;
+  while i < array.len(node.arms) {
+    let arm = array.at(node.arms, i);
+    var guard = null;
+    var guard_cap = null;
+    if arm.guard is not null {
+      guard_cap = __capture(ctx);
+      guard = __lower_expr(st, ctx, arm.guard);
+      __capture_end(ctx, guard_cap)
+    };
+    let body_cap = __capture(ctx);
+    let body_value = __lower_expr(st, ctx, arm.body);
+    __capture_end(ctx, body_cap);
+    vec.push(arms, record[ pattern: arm.pattern, guard_cap: guard_cap,
+                           guard: guard, body_cap: body_cap,
+                           body_value: body_value ]);
+    i = i + 1
+  };
+  let result = __new_temp(ctx);
+  let l_end = __new_label(ctx);
+  let arm_list = vec.to_array(arms);
+  i = 0;
+  while i < array.len(arm_list) {
+    let arm = array.at(arm_list, i);
+    let next_label = __new_label(ctx);
+    let condition = __match_condition(arm.pattern, __c_of(subject));
+    if condition != null {
+      __emit(ctx,
+             string.format("if (!{}) goto {};", [condition, next_label]),
+             string.format("br_false {} {}", [condition, next_label]))
+    };
+    if arm.guard_cap is not null {
+      __replay(ctx, arm.guard_cap);
+      __emit(ctx,
+             string.format("if (!nb_truth({})) goto {};",
+                           [__c_of(arm.guard), next_label]),
+             string.format("br_false {} {}", [__c_of(arm.guard), next_label]))
+    };
+    __replay(ctx, arm.body_cap);
+    __emit(ctx,
+           string.format("{} = {};", [result, __c_of(arm.body_value)]),
+           string.format("{} = {}", [result, __ir_of(arm.body_value)]));
+    __emit(ctx, string.format("goto {};", [l_end]),
+           string.format("goto {}", [l_end]));
+    __emit(ctx, string.format("{}:;", [next_label]),
+           string.format("{}:", [next_label]));
+    i = i + 1
+  };
+  __emit(ctx, string.format("{} = nb_null();", [result]),
+         string.format("{} = null", [result]));
+  __emit(ctx, string.format("{}:;", [l_end]),
+         string.format("{}:", [l_end]));
+  __temp_value(result)
+};
+
+;; lmb（stage0 lower_lambda / 09 §5.10）。函数体单独降级成 fn_<k>（新 FnCtx），
+;; 然后在外层 ctx 里建闭包：
+;;   * fn id 按**遇到该 lmb 的顺序**分配（深度优先，所以外层先编号）；
+;;   * 内层作用域链 = 外层的 scopes + 自己的块，depth 就从链尾算（闭包捕获
+;;     的块在 parent 链上，09 §2）；
+;;   * 实参在块入口先 def 后 set（值来自 argv[i]）；
+;;   * 没有形参时补一行 (void)argv; 消 warning。
+let __lower_lambda = lmb (let st, let ctx, let node) {
+  let fn_id = st.next_fn;
+  st.next_fn = st.next_fn + 1;
+  let fn_ctx = __ctx_new(string.format("fn_{}", [fn_id]));
+
+  let frame = __frame_new();
+  let param_entries = vec.new();
+  var i = 0;
+  while i < array.len(node.params) {
+    let param = array.at(node.params, i);
+    vec.push(param_entries,
+             __frame_declare(frame, param.name, param.mode == "let", null));
+    i = i + 1
+  };
+  let body = node.body.body;
+  i = 0;
+  while i < array.len(body) {
+    let stmt = array.at(body, i);
+    if stmt.k == "Let" or stmt.k == "Var" {
+      __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value)
+    };
+    i = i + 1
+  };
+
+  ;; 作用域链：外层 + 自己的块。fn_ctx.scopes 是独立 vec（stage0 用
+  ;; list(outer.scopes) 复制），这样 fn_ctx 里 push/pop 不会动外层的栈。
+  let outer_scopes = vec.to_array(ctx.scopes);
+  i = 0;
+  while i < array.len(outer_scopes) {
+    vec.push(fn_ctx.scopes, array.at(outer_scopes, i));
+    i = i + 1
+  };
+  vec.push(fn_ctx.scopes, frame);
+
+  __emit(fn_ctx,
+         string.format("NScope *cur = nb_scope_new(env, {});", [frame.count]),
+         string.format("scope_new env {}", [frame.count]));
+  __emit(fn_ctx, "(void)cur;", "(void)cur");
+  if array.len(node.params) == 0 {
+    __emit(fn_ctx, "(void)argv;", "(void)argv")
+  };
+  __emit(fn_ctx,
+         string.format("nb_arity(argc, {});", [array.len(node.params)]),
+         string.format("arity {}", [array.len(node.params)]));
+  __emit_defs(st, fn_ctx, frame);
+  let entries = vec.to_array(param_entries);
+  i = 0;
+  while i < array.len(entries) {
+    let entry = array.at(entries, i);
+    __emit(fn_ctx,
+           string.format("nb_slot_set(cur, 0, {}, argv[{}]);", [entry.idx, i]),
+           string.format("slot_set 0 {} argv {}", [entry.idx, i]));
+    i = i + 1
+  };
+
+  let prefix = __prefix_len(node.body);
+  i = 0;
+  while i < prefix {
+    __lower_stmt(st, fn_ctx, array.at(body, i));
+    i = i + 1
+  };
+  let value = __block_tail(st, fn_ctx, node.body);
+  let result = __new_temp(fn_ctx);
+  __emit(fn_ctx, string.format("{} = {};", [result, __c_of(value)]),
+         string.format("{} = {}", [result, __ir_of(value)]));
+  __emit(fn_ctx, string.format("return {};", [result]),
+         string.format("ret {}", [result]));
+  vec.pop(fn_ctx.scopes);
+
+  let base = __finish(fn_ctx);
+  vec.push(st.fns, __fn_record(base, fn_id, st.module.file_id, node.line,
+                               node.col, array.len(node.params)));
+
+  ;; 闭包值本身算在外层函数里（stage0: outer.temp / outer.emit）。
+  let closure = __new_temp(ctx);
+  __emit(ctx,
+         string.format("{} = nb_closure_new((void *)fn_{}, cur, {});",
+                       [closure, fn_id, array.len(node.params)]),
+         string.format("{} = closure fn_{} {}",
+                       [closure, fn_id, array.len(node.params)]));
+  __temp_value(closure)
+};
+
+;; record 字面量（stage0 lower_record / 09 §5.12）：先降级所有字段值，再
+;; new，再 key，再 put。注意顺序：值在前（临时变量编号决定于此），new 在后。
+let __lower_record = lmb (let st, let ctx, let node) {
+  let values = vec.new();
+  var i = 0;
+  while i < array.len(node.fields) {
+    vec.push(values,
+             __lower_expr(st, ctx, array.at(node.fields, i).value));
+    i = i + 1
+  };
+  let result = __new_temp(ctx);
+  __emit(ctx,
+         string.format("{} = nb_rec_new({});",
+                       [result, array.len(node.fields)]),
+         string.format("{} = rec_new {}", [result, array.len(node.fields)]));
+  i = 0;
+  while i < array.len(node.fields) {
+    let field = array.at(node.fields, i);
+    __emit(ctx,
+           string.format("nb_rec_key({}, {}, {}, {});",
+                         [result, i, __cstr(field.name),
+                          array.len(field.name)]),
+           string.format("{} rec_key {} {}", [result, i, field.name]));
+    i = i + 1
+  };
+  let value_list = vec.to_array(values);
+  i = 0;
+  while i < array.len(value_list) {
+    let value = array.at(value_list, i);
+    __emit(ctx,
+           string.format("nb_rec_put({}, {}, {});",
+                         [result, i, __c_of(value)]),
+           string.format("{} rec_put {} {}", [result, i, __ir_of(value)]));
+    i = i + 1
+  };
+  __temp_value(result)
+};
+
+;; 数组字面量（stage0 lower_array / 09 §5.12）：值先降级（保证左到右求值），
+;; 再 nb_arr_new + 逐个 nb_arr_put。
+let __lower_array = lmb (let st, let ctx, let node) {
+  let values = vec.new();
+  var i = 0;
+  while i < array.len(node.elements) {
+    vec.push(values,
+             __lower_expr(st, ctx, array.at(node.elements, i)));
+    i = i + 1
+  };
+  let result = __new_temp(ctx);
+  __emit(ctx,
+         string.format("{} = nb_arr_new({});",
+                       [result, array.len(node.elements)]),
+         string.format("{} = arr_new {}", [result, array.len(node.elements)]));
+  let value_list = vec.to_array(values);
+  i = 0;
+  while i < array.len(value_list) {
+    let value = array.at(value_list, i);
+    __emit(ctx,
+           string.format("nb_arr_put({}, {}, {});",
+                         [result, i, __c_of(value)]),
+           string.format("{} arr_put {} {}", [result, i, __ir_of(value)]));
+    i = i + 1
+  };
+  __temp_value(result)
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; FFI glue 生成（stage0 lower.py 的 _glue_c_args / _return_conversion /
+;; _bind_func_glue / _bind_op_glue / _value_conversion / _emit_glue /
+;; _bind_arity / _bind_who / _glue_arity / _is_close_like / value_getter）
+;;
+;; 07 §8 的规定：
+;;   * 每个绑定生成两个静态 C 函数：nb_c_<mangled>_g<idx>（做角色转换并调 C
+;;     符号）与 nb_wrap_<mangled>_g<idx>（三行闭包 ABI 适配器）；
+;;   * <idx> 是"模块内全部带编号绑定按源码位置升序"的编号，见 __index_bindings；
+;;   * c_bind_value 不占 <idx>，单独生成 nb_v_<sanitized> 零参 getter。
+;; 这些文本会原样进产物（emit_c 只是拼接），所以模板一个字符都不能差。
+;; ═══════════════════════════════════════════════════════════════════════
+
+;; vec 追加（把 src 的全部元素 push 到 dst）。glue 生成里到处是"拼一段"。
+let __append_vec = lmb (let dst, let src) {
+  let arr = vec.to_array(src);
+  var i = 0;
+  while i < array.len(arr) {
+    vec.push(dst, array.at(arr, i));
+    i = i + 1
+  }
+};
+
+;; 降级一个绑定表达式（stage0 lower_bind_func）：先生成 glue，再在当前位置
+;; 建闭包。注意 glue 的生成是**副作用**（写 st.glue），返回的闭包只是引用
+;; wrap 函数。
+let __lower_bind_func = lmb (let st, let ctx, let node) {
+  let made = __make_glue(st, node);
+  let closure = __new_temp(ctx);
+  __emit(ctx,
+         string.format("{} = nb_closure_new((void *){}, cur, {});",
+                       [closure, made.wrap, made.arity]),
+         string.format("{} = closure {} {}",
+                       [closure, made.wrap, made.arity]));
+  __temp_value(closure)
+};
+
+;; 生成一个绑定的 glue 与 wrap（stage0 Lowerer.make_glue）。
+;; 名字里的 <idx> 从 glue_indices 取：stage0 用 id(node) 做键，这里用
+;; (line,col)——见 __index_bindings 的说明。
+let __make_glue = lmb (let st, let node) {
+  let marker = map.get(st.glue_indices, __pos_key(node));
+  if marker == null {
+    diag.panic("binding node missing from <idx> table")
+  };
+  let mangled = mangle(st.module.name);
+  let glue_name = string.format("nb_c_{}_g{}", [mangled, marker]);
+  let wrap_name = string.format("nb_wrap_{}_g{}", [mangled, marker]);
+  __emit_glue(st.glue, glue_name, wrap_name, node);
+  let arity = __bind_arity(node);
+  record[ glue: glue_name, wrap: wrap_name, arity: arity ]
+};
+
+;; c_bind_value 的零参 getter（stage0 Lowerer.value_getter）。
+;; 同名绑定只生成一份；同名但 (symbol,ret) 不同时加 _v1/_v2 确定性后缀
+;; （07 §8：同一模块内同名 binding 只生成一份）。
+let __value_getter = lmb (let st, let binding_key, let symbol, let ret) {
+  let base = string.format("nb_v_{}", [__sanitize(binding_key)]);
+  var name = base;
+  var suffix = 1;
+  while map.has(st.value_symbols, name) == 1 {
+    let old = map.get(st.value_symbols, name);
+    if old.symbol == symbol and old.ret == ret {
+      return name
+    };
+    name = string.format("{}_v{}", [base, suffix]);
+    suffix = suffix + 1
+  };
+  map.put(st.value_symbols, name, record[ symbol: symbol, ret: ret ]);
+
+  let lines = vec.new();
+  vec.push(lines, string.format("static NbVal {}(void) {{", [name]));
+  ;; getter 体内就是"调一次 C 符号 + 按返回角色转换"，与 c_bind_func 的
+  ;; 返回段共用同一个 __return_conversion（buffer = null：c_bind_value 不允许
+  ;; bytes 角色，parser 已挡）。
+  __append_vec(lines, __return_conversion("    ", symbol, ret, symbol, null));
+  vec.push(lines, "}");
+  vec.push(lines, "");
+  __append_vec(st.glue, lines);
+  name
+};
+
+;; 语言侧元数（stage0 _bind_arity）：只有 BindField/Deref 是 1，写形式是 2，
+;; c_bind_func 固定元数或 -1（含 rest），c_bind_alloc 是 0。
+let __bind_arity = lmb (let node) {
+  let k = node.k;
+  if k == "BindFunc" { return __glue_arity(node) };
+  if k == "BindField" or k == "BindDeref" { return 1 };
+  if k == "BindFieldSet" or k == "BindDerefSet" { return 2 };
+  0
+};
+
+;; glue 里角色错误消息的 <who>（stage0 _bind_who）：有 C 符号用符号，字段类
+;; 用 "Type.field"，其余用 C 类型名。都转成 C 字符串字面量。
+let __bind_who = lmb (let node) {
+  let k = node.k;
+  if k == "BindFunc" { return __cstr(node.symbol) };
+  if k == "BindField" or k == "BindFieldSet" {
+    return __cstr(string.format("{}.{}", [node.ctype, node.field]))
+  };
+  __cstr(node.ctype)
+};
+
+;; c_bind_func 的语言侧固定元数（stage0 _glue_arity）：有 rest 返回 -1，
+;; 否则是"非 rest 参数"的个数（rest 本身不占语言侧形参）。
+let __glue_arity = lmb (let node) {
+  var fixed = 0;
+  var has_rest = 0;
+  var i = 0;
+  while i < array.len(node.params) {
+    if array.at(node.params, i) == "rest" {
+      has_rest = 1
+    } else {
+      fixed = fixed + 1
+    };
+    i = i + 1
+  };
+  if has_rest == 1 { -1 } else { fixed }
+};
+
+;; 关闭类 C 函数（stage0 _CLOSE_LIKE）：调用成功后把实参 handle 的内部指针
+;; 置 NULL，避免语言侧拿着悬垂指针二次 close（07 §6）。
+;; 判定是"符号最后一个 '_' 之后的部分"是否命中名单。
+let __is_close_like = lmb (let symbol) {
+  let n = array.len(symbol);
+  var tail_start = 0;
+  var i = 0;
+  while i < n {
+    if array.at(symbol, i) == 95 { tail_start = i + 1 };   ;; '_'
+    i = i + 1
+  };
+  let tail = string.slice(symbol, tail_start, n);
+  if tail == "close" { return 1 };
+  if tail == "fclose" { return 1 };
+  if tail == "pclose" { return 1 };
+  if tail == "closedir" { return 1 };
+  if tail == "free" { return 1 };
+  if tail == "munmap" { return 1 };
+  if tail == "destroy" { return 1 };
+  if tail == "release" { return 1 };
+  0
+};
+
+;; 角色表 → C 实参提取代码 + 调用实参列表（stage0 _glue_c_args）。
+;; 返回 record[ lines, args, handles, buffer ]：
+;;   lines   —— nb_c_* 函数体开头的局部变量声明/取值（带 4 空格缩进）；
+;;   args    —— 调 C 符号时按顺序拼的实参文本；
+;;   handles —— handle 角色的变量名（关闭类要置空它们）；
+;;   buffer  —— out_bytes/out_buf 的 record[kind, buf, extra]，给返回转换用。
+;;
+;; 角色语义见 07 §2。几个容易写错的点：
+;;   * str 角色给 C 的是 (const void *, size_t) 两个实参；cstr 只给指针；
+;;   * handle 角色传 `(h ? h->p : NULL)`，语言 null 就是 C 的 NULL；
+;;   * out_bytes 的长度是 C 通过 size_t* 写回的；out_buf 的长度取 C 返回值；
+;;   * rest 展开成 (av + n, n - n)，且**不消耗** lang（语言侧实参下标）。
+let __glue_c_args = lmb (let node) {
+  let lines = vec.new();
+  let args = vec.new();
+  let handles = vec.new();
+  var buffer = null;
+  var lang = 0;
+  var position = 0;
+  while position < array.len(node.params) {
+    let role = array.at(node.params, position);
+    if role == "rest" {
+      vec.push(args, string.format("av + {}", [lang]));
+      vec.push(args, string.format("n - {}", [lang]))
+    } else if role == "int" {
+      let vname = string.format("x{}", [position]);
+      vec.push(lines,
+               string.format("    int64_t {} = nb_arg_int(av[{}], {});",
+                             [vname, lang, __cstr(node.symbol)]));
+      vec.push(args, vname);
+      lang = lang + 1
+    } else if role == "float" {
+      let vname = string.format("x{}", [position]);
+      vec.push(lines,
+               string.format("    double {} = nb_arg_float(av[{}], {});",
+                             [vname, lang, __cstr(node.symbol)]));
+      vec.push(args, vname);
+      lang = lang + 1
+    } else if role == "str" {
+      ;; Bytef* / uLongf* 这类外部原型先转 void*，长度单独传（07 §2）。
+      let ptr = string.format("p{}", [position]);
+      let length = string.format("l{}", [position]);
+      vec.push(lines, string.format("    size_t {} = 0;", [length]));
+      vec.push(lines,
+               string.format("    const char *{} = nb_arg_str(av[{}], {}, &{});",
+                             [ptr, lang, __cstr(node.symbol), length]));
+      vec.push(args, string.format("(const void *){}", [ptr]));
+      vec.push(args, length);
+      lang = lang + 1
+    } else if role == "cstr" {
+      ;; 只认 NUL 的 API：只要指针，不要长度（07 §2）。length 仍要声明，
+      ;; 因为 nb_arg_str 的接口就是三参。
+      let ptr = string.format("p{}", [position]);
+      let length = string.format("l{}", [position]);
+      vec.push(lines, string.format("    size_t {} = 0;", [length]));
+      vec.push(lines,
+               string.format("    const char *{} = nb_arg_str(av[{}], {}, &{});",
+                             [ptr, lang, __cstr(node.symbol), length]));
+      vec.push(args, ptr);
+      lang = lang + 1
+    } else if role == "value" {
+      let vname = string.format("x{}", [position]);
+      vec.push(lines, string.format("    NbVal {} = av[{}];", [vname, lang]));
+      vec.push(args, vname);
+      lang = lang + 1
+    } else if role == "handle" {
+      let vname = string.format("h{}", [position]);
+      vec.push(lines,
+               string.format("    NbHandle *{} = nb_arg_handle(av[{}], {});",
+                             [vname, lang, __cstr(node.symbol)]));
+      vec.push(args, string.format("({} ? {}->p : NULL)", [vname, vname]));
+      vec.push(handles, vname);
+      lang = lang + 1
+    } else if role == "out_bytes" {
+      let cap = string.format("cap{}", [position]);
+      let buf = string.format("buf{}", [position]);
+      let length = string.format("clen{}", [position]);
+      vec.push(lines,
+               string.format("    int64_t {} = nb_arg_int(av[{}], {});",
+                             [cap, lang, __cstr(node.symbol)]));
+      vec.push(lines, string.format("    char *{} = nb_bytes_alloc({});",
+                                    [buf, cap]));
+      vec.push(lines, string.format("    size_t {} = (size_t){};",
+                                    [length, cap]));
+      vec.push(args, string.format("(void *){}", [buf]));
+      vec.push(args, string.format("(void *)&{}", [length]));
+      buffer = record[ kind: "out_bytes", buf: buf, extra: length ];
+      lang = lang + 1
+    } else if role == "out_buf" {
+      ;; 容量是值，长度由 C 的返回值报（07 §2、§3）。
+      let cap = string.format("cap{}", [position]);
+      let buf = string.format("buf{}", [position]);
+      vec.push(lines,
+               string.format("    int64_t {} = nb_arg_int(av[{}], {});",
+                             [cap, lang, __cstr(node.symbol)]));
+      vec.push(lines, string.format("    char *{} = nb_bytes_alloc({});",
+                                    [buf, cap]));
+      vec.push(args, string.format("(void *){}", [buf]));
+      vec.push(args, string.format("(size_t){}", [cap]));
+      buffer = record[ kind: "out_buf", buf: buf, extra: cap ];
+      lang = lang + 1
+    } else if role == "int_ptr" {
+      let vname = string.format("ptr{}", [position]);
+      vec.push(lines,
+               string.format("    int64_t *{} = (int64_t *)nb_arena_zero((int64_t)sizeof(int64_t));",
+                             [vname]));
+      vec.push(lines, string.format("    *{} = nb_arg_int(av[{}], {});",
+                                    [vname, lang, __cstr(node.symbol)]));
+      vec.push(args, vname);
+      lang = lang + 1
+    } else if role == "float_ptr" {
+      let vname = string.format("ptr{}", [position]);
+      vec.push(lines,
+               string.format("    double *{} = (double *)nb_arena_zero((int64_t)sizeof(double));",
+                             [vname]));
+      vec.push(lines, string.format("    *{} = nb_arg_float(av[{}], {});",
+                                    [vname, lang, __cstr(node.symbol)]));
+      vec.push(args, vname);
+      lang = lang + 1
+    } else {
+      diag.panic(string.format("bad parameter role '{}'", [role]))
+    };
+    position = position + 1
+  };
+  record[ lines: lines, args: args, handles: handles, buffer: buffer ]
+};
+
+;; 返回角色 → 一段 C 代码（含 return）（stage0 _return_conversion）。
+;; indent 目前只有 "    "（getter 与 glue 都是 4 空格），但保留参数与 stage0
+;; 一致，未来 emit 想换缩进只改调用点。
+;; buffer 只在 ret == "bytes" 时非 null（out_bytes / out_buf）。
+let __return_conversion = lmb (let indent, let call, let ret, let symbol,
+                               let buffer) {
+  let binding = __cstr(symbol);
+  let lines = vec.new();
+  if ret == "value" {
+    vec.push(lines, string.format("{}NbVal rv = {};", [indent, call]));
+    vec.push(lines, string.format("{}return rv;", [indent]))
+  } else if ret == "int" {
+    vec.push(lines,
+             string.format("{}return nb_scalar_int((int64_t)({}));",
+                           [indent, call]))
+  } else if ret == "float" {
+    vec.push(lines,
+             string.format("{}return nb_scalar_float((double)({}));",
+                           [indent, call]))
+  } else if ret == "str" {
+    vec.push(lines,
+             string.format("{}const char *rv = (const char *)({});",
+                           [indent, call]));
+    vec.push(lines, string.format("{}return nb_scalar_str(rv);", [indent]))
+  } else if ret == "handle" or ret == "handle!" {
+    vec.push(lines, string.format("{}void *rv = (void *)({});",
+                                  [indent, call]));
+    if ret == "handle!" {
+      vec.push(lines,
+               string.format("{}return nb_handle_require(rv, {});",
+                             [indent, binding]))
+    } else {
+      vec.push(lines,
+               string.format("{}return nb_handle_or_null(rv);", [indent]))
+    }
+  } else if ret == "status" {
+    vec.push(lines, string.format("{}int64_t rv = (int64_t)({});",
+                                  [indent, call]));
+    vec.push(lines,
+             string.format("{}if (rv != 0) nb_panic_status({}, rv);",
+                           [indent, binding]));
+    vec.push(lines, string.format("{}return nb_null();", [indent]))
+  } else if ret == "bytes" {
+    if buffer is null {
+      diag.panic("return role bytes without buffer");
+      return lines
+    };
+    if buffer.kind == "out_bytes" {
+      ;; 长度是 C 通过 size_t* 写回的。
+      vec.push(lines, string.format("{}(void)({});", [indent, call]));
+      vec.push(lines,
+               string.format("{}return nb_str_take({}, {});",
+                             [indent, buffer.buf, buffer.extra]))
+    } else {
+      ;; 长度取 C 的返回值：<0 当 0，>容量按容量截断（07 §3）。
+      vec.push(lines, string.format("{}int64_t rv = (int64_t)({});",
+                                    [indent, call]));
+      vec.push(lines, string.format("{}if (rv < 0) rv = 0;", [indent]));
+      vec.push(lines,
+               string.format("{}if (rv > {}) rv = {};",
+                             [indent, buffer.extra, buffer.extra]));
+      vec.push(lines,
+               string.format("{}return nb_str_take({}, rv);",
+                             [indent, buffer.buf]))
+    }
+  } else if ret == "none" {
+    vec.push(lines, string.format("{}(void)({});", [indent, call]));
+    vec.push(lines, string.format("{}return nb_null();", [indent]))
+  } else {
+    diag.panic(string.format("bad return role '{}'", [ret]))
+  };
+  lines
+};
+
+;; c_bind_field / c_bind_deref 的读角色 → return 行（stage0 _value_conversion，
+;; 07 §8.2）。
+let __value_conversion = lmb (let indent, let expr, let role) {
+  let lines = vec.new();
+  if role == "int" {
+    vec.push(lines,
+             string.format("{}return nb_scalar_int((int64_t)({}));",
+                           [indent, expr]))
+  } else if role == "float" {
+    vec.push(lines,
+             string.format("{}return nb_scalar_float((double)({}));",
+                           [indent, expr]))
+  } else if role == "handle" {
+    vec.push(lines,
+             string.format("{}return nb_handle_or_null((void *)({}));",
+                           [indent, expr]))
+  } else if role == "str" {
+    vec.push(lines,
+             string.format("{}return nb_scalar_str((const char *)({}));",
+                           [indent, expr]))
+  } else {
+    diag.panic(string.format("bad field role '{}'", [role]))
+  };
+  lines
+};
+
+;; c_bind_func 的 glue：参数转换 + 调用 + 返回转换 + 关闭类置空
+;; （stage0 _bind_func_glue）。
+;; 关闭类的置空行插在 return 行**之前**（conversion.insert(len-1, …)）：
+;; 顺序是"先取返回值/判断，再把 handle 置空"，多个 handle 依次插在同一位置。
+let __bind_func_glue = lmb (let glue_name, let node) {
+  let info = __glue_c_args(node);
+  let fixed = __glue_arity(node);
+  var check = "";
+  if fixed < 0 {
+    ;; 含 rest：下限是"非 rest 参数"个数，n 可以更大（07 §8）。
+    var minimum = 0;
+    var i = 0;
+    while i < array.len(node.params) {
+      if array.at(node.params, i) != "rest" {
+        minimum = minimum + 1
+      };
+      i = i + 1
+    };
+    check = string.format("    if (n < {}) nb_panic_arity({}, n);",
+                          [minimum, minimum])
+  } else {
+    check = string.format("    if (n != {}) nb_panic_arity({}, n);",
+                          [fixed, fixed])
+  };
+  let c_args = vec.to_array(info.args);
+  var call = "";
+  if array.len(c_args) == 0 {
+    call = string.format("{}()", [node.symbol])
+  } else {
+    call = string.format("{}({})",
+                         [node.symbol, string.join(c_args, ", ")])
+  };
+
+  let body = vec.new();
+  __append_vec(body, info.lines);
+  let conversion = __return_conversion("    ", call, node.ret, node.symbol,
+                                       info.buffer);
+  let handle_list = vec.to_array(info.handles);
+  if array.len(handle_list) > 0 and __is_close_like(node.symbol) == 1 {
+    let conv = vec.to_array(conversion);
+    var i = 0;
+    while i < array.len(conv) - 1 {
+      vec.push(body, array.at(conv, i));
+      i = i + 1
+    };
+    i = 0;
+    while i < array.len(handle_list) {
+      let vname = array.at(handle_list, i);
+      vec.push(body,
+               string.format("    if ({} != NULL) {}->p = NULL;", [vname, vname]));
+      i = i + 1
+    };
+    vec.push(body, array.at(conv, array.len(conv) - 1))
+  } else {
+    __append_vec(body, conversion)
+  };
+
+  let lines = vec.new();
+  vec.push(lines,
+           string.format("static NbVal {}(NbVal *av, int64_t n) {{",
+                         [glue_name]));
+  vec.push(lines, check);
+  if array.len(node.params) == 0 {
+    vec.push(lines, "    (void)av;")
+  };
+  __append_vec(lines, body);
+  vec.push(lines, "}");
+  lines
+};
+
+;; 字段 / 解引用 / 分配 的固定 glue 形状（stage0 _bind_op_glue，07 §8.2）。
+let __bind_op_glue = lmb (let glue_name, let node) {
+  let arity = __bind_arity(node);
+  let who = __bind_who(node);
+  let lines = vec.new();
+  vec.push(lines,
+           string.format("static NbVal {}(NbVal *av, int64_t n) {{",
+                         [glue_name]));
+  vec.push(lines,
+           string.format("    if (n != {}) nb_panic_arity({}, n);",
+                         [arity, arity]));
+  let k = node.k;
+  if k == "BindAlloc" {
+    ;; 裸指针 → handle，**不检查 NULL**（07 §8.1 的 nb_handle_from）。
+    vec.push(lines, "    (void)av;");
+    vec.push(lines,
+             string.format("    return nb_handle_from(nb_arena_zero((int64_t)sizeof({})));",
+                           [node.ctype]));
+    vec.push(lines, "}");
+    return lines
+  };
+  vec.push(lines,
+           string.format("    NbHandle *h0 = nb_arg_handle(av[0], {});",
+                         [who]));
+  if k == "BindField" {
+    let expr = string.format("(({} *)h0->p)->{}", [node.ctype, node.field]);
+    __append_vec(lines, __value_conversion("    ", expr, node.role))
+  } else if k == "BindDeref" {
+    let expr = string.format("*({} *)h0->p", [node.ctype]);
+    __append_vec(lines, __value_conversion("    ", expr, node.role))
+  } else if k == "BindFieldSet" {
+    var right = "";
+    if node.role == "int" {
+      right = string.format("nb_arg_int(av[1], {})", [who])
+    } else {
+      right = string.format("nb_arg_float(av[1], {})", [who])
+    };
+    vec.push(lines,
+             string.format("    (({} *)h0->p)->{} = {};",
+                           [node.ctype, node.field, right]));
+    vec.push(lines, "    return nb_null();")
+  } else if k == "BindDerefSet" {
+    var right = "";
+    if node.role == "int" {
+      right = string.format("nb_arg_int(av[1], {})", [who])
+    } else {
+      right = string.format("nb_arg_float(av[1], {})", [who])
+    };
+    vec.push(lines, string.format("    *({} *)h0->p = {};",
+                                  [node.ctype, right]));
+    vec.push(lines, "    return nb_null();")
+  } else {
+    diag.panic("bad bind node")
+  };
+  vec.push(lines, "}");
+  lines
+};
+
+;; 生成 glue + wrap 两个函数并追加到本模块的 glue 行（stage0 _emit_glue）。
+;; wrap 只是三行适配器：nb_call 只认 (NScope*, NbVal*, int64_t) 这一种 ABI。
+let __emit_glue = lmb (let out, let glue_name, let wrap_name, let node) {
+  var lines = null;
+  if node.k == "BindFunc" {
+    lines = __bind_func_glue(glue_name, node)
+  } else {
+    lines = __bind_op_glue(glue_name, node)
+  };
+  __append_vec(out, lines);
+  vec.push(out, "");
+  vec.push(out,
+           string.format("static NbVal {}(NScope *env, NbVal *av, int64_t n) {{",
+                         [wrap_name]));
+  vec.push(out, "    (void)env;");
+  vec.push(out, string.format("    return {}(av, n);", [glue_name]));
+  vec.push(out, "}");
+  vec.push(out, "")
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 运算符表（stage0 lower.py 末尾的 _UNARY_C / _UNARY_IR / _BINARY_C /
+;; _BINARY_IR / _COMPARE_C / _COMPARE_IR）
+;; ═══════════════════════════════════════════════════════════════════════
+;; nblang 没有 dict，改成一串 if；op 是解析器写进 AST 的原文（"-"、"<<"、
+;; "not in" 等），不需要重新归一化。表里没有的 op 属于编译器不变量破坏，
+;; 用 panic（正常语料不会到）。
+
+let __unary_c = lmb (let op) {
+  if op == "-" { return "nb_negate" };
+  if op == "~" { return "nb_not_bits" };
+  if op == "not" { return "nb_not" };
+  diag.panic(string.format("bad unary op '{}'", [op]))
+};
+
+let __unary_ir = lmb (let op) {
+  if op == "-" { return "negate" };
+  if op == "~" { return "not_bits" };
+  if op == "not" { return "not" };
+  diag.panic(string.format("bad unary op '{}'", [op]))
+};
+
+let __binary_c = lmb (let op) {
+  if op == "+" { return "nb_add" };
+  if op == "-" { return "nb_sub" };
+  if op == "*" { return "nb_mul" };
+  if op == "/" { return "nb_div" };
+  if op == "%" { return "nb_mod" };
+  if op == "&" { return "nb_and" };
+  if op == "|" { return "nb_or" };
+  if op == "^" { return "nb_xor" };
+  if op == "<<" { return "nb_shl" };
+  if op == ">>" { return "nb_shr" };
+  diag.panic(string.format("bad binary op '{}'", [op]))
+};
+
+let __binary_ir = lmb (let op) {
+  if op == "+" { return "add" };
+  if op == "-" { return "sub" };
+  if op == "*" { return "mul" };
+  if op == "/" { return "div" };
+  if op == "%" { return "mod" };
+  if op == "&" { return "and" };
+  if op == "|" { return "or" };
+  if op == "^" { return "xor" };
+  if op == "<<" { return "shl" };
+  if op == ">>" { return "shr" };
+  diag.panic(string.format("bad binary op '{}'", [op]))
+};
+
+let __compare_c = lmb (let op) {
+  if op == "<" { return "nb_lt" };
+  if op == "<=" { return "nb_le" };
+  if op == ">" { return "nb_gt" };
+  if op == ">=" { return "nb_ge" };
+  if op == "==" { return "nb_eq" };
+  if op == "!=" { return "nb_ne" };
+  if op == "is" { return "nb_is" };
+  if op == "in" { return "nb_in" };
+  diag.panic(string.format("bad compare op '{}'", [op]))
+};
+
+let __compare_ir = lmb (let op) {
+  if op == "<" { return "lt" };
+  if op == "<=" { return "le" };
+  if op == ">" { return "gt" };
+  if op == ">=" { return "ge" };
+  if op == "==" { return "eq" };
+  if op == "!=" { return "ne" };
+  if op == "is" { return "is" };
+  if op == "in" { return "in" };
+  diag.panic(string.format("bad compare op '{}'", [op]))
+};
+
+;; ═══════════════════════════════════════════════════════════════════════
+;; 对外入口（04 §3：lower(order) → 降级后的模块数组）
+;; ═══════════════════════════════════════════════════════════════════════
+;; order 是 modules.resolve 排好的模块数组（依赖在前、入口在后）。函数编号
+;; 跨模块连续（09 §3）：一个模块降级完把 next_fn 传给下一个模块。
+;; 每个模块的 ast 字段已由 parser.parse 填好；这里只读不写 AST。
+let lower = lmb (let order) {
+  let result = vec.new();
+  var next_fn = 0;
+  var i = 0;
+  while i < array.len(order) {
+    let info = array.at(order, i);
+    let st = __lowerer(info, next_fn);
+    let module = __lower_module(st);
+    next_fn = st.next_fn;
+    vec.push(result, module);
+    i = i + 1
+  };
+  vec.to_array(result)
+};
+
+;; mangle 也要导出：spec 09 §3 的单射变换是产物确定性的一部分，
+;; tests/run.py 的 static/names 检查直接 import stage0 的 lower.mangle。
+;; stage1 目前自己只在下游用，但保持同名同语义导出，方便差分脚本互相对照。
+export lower, mangle;
