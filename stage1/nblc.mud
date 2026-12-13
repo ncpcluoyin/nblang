@@ -128,7 +128,60 @@ let print_version = lmb () {
   io.exit(0)
 };
 
-;; 解析命令行；用法错误直接退 2（04 §8）。返回 options 记录。
+;; s 是否以 prefix 开头。
+let has_prefix = lmb (let s, let prefix) {
+  let m = array.len(prefix);
+  if array.len(s) < m { return 0 };
+  if string.slice(s, 0, m) == prefix { 1 } else { 0 }
+};
+
+;; argparse 出错时的固定形状（04 §8）：
+;;   <三行 usage>
+;;   nblc: error: <msg>
+;; 写完退 2。注意它**不**打汇总行（那是 messages.error 的形状，usage 参数
+;; 解析错误由 argparse 直接退，走不到 nblc 的 main）。
+let __usage_block = lmb () {
+  io.write(io.stderr, string.format("{}\n{}\n{}\n",
+                                    [array.at(USAGE_LINES, 0),
+                                     array.at(USAGE_LINES, 1),
+                                     array.at(USAGE_LINES, 2)]))
+};
+
+let __argparse_fail = lmb (let msg) {
+  __usage_block();
+  io.write(io.stderr, string.format("nblc: error: {}\n", [msg]));
+  io.exit(2)
+};
+
+;; 取一个选项的值（-I/-o 后面那个）。缺失或"看起来还是选项"都按 argparse
+;; 报 `argument <opt>: expected one argument`。
+let __option_value = lmb (let argv, let index, let opt) {
+  let next = index + 1;
+  if next >= array.len(argv) {
+    __argparse_fail(string.format("argument {}: expected one argument", [opt]))
+  };
+  let value = argv[next];
+  if is_flag(value) == 1 {
+    __argparse_fail(string.format("argument {}: expected one argument", [opt]))
+  };
+  value
+};
+
+;; 解析命令行（04 §8）。正常返回 options 记录；用法错误按 argparse 的形状
+;; 写 stderr 后退 2。
+;;
+;; 这里刻意模仿 argparse 的几条行为（tests 不覆盖，但 "命令行一致" 是 S1
+;; 的契约）：
+;;   * -h/--help 一出现就打印帮助并退 0，后面的参数不再校验；
+;;   * -tokens/-ast/-ir/-S/-c 互斥：第二个报
+;;     `argument <新>: not allowed with argument <旧>`；
+;;   * -I/-o 缺值报 `expected one argument`；
+;;   * 不认识的选项与多余的 positional 收集起来，最后一次性报
+;;     `unrecognized arguments: …`（按出现顺序，空格分隔）；
+;;   * `--` 之后一律当 positional；单独一个 "-" 也是 positional；
+;;   * -Ifoo / -ofoo / --output=PATH 这类连写形式也认。
+;; 不支持 argparse 的长选项前缀缩写（--vers），那是 argparse 的小彩蛋，
+;; 不值得为它复制一套前缀匹配。
 let parse_args = lmb (let argv) {
   var mode = null;
   var deps = 0;
@@ -138,43 +191,67 @@ let parse_args = lmb (let argv) {
   var output = null;
   var source = null;
   let includes = vec.new();
+  let extras = vec.new();          ;; unrecognized arguments
+  var end_options = 0;
   var i = 0;
   while i < array.len(argv) {
     let a = argv[i];
-    if a == "-h" or a == "--help" {
-      help = 1
+    if end_options == 1 {
+      if source == null { source = a } else { vec.push(extras, a) };
+      i = i + 1
+    } else if a == "--" {
+      end_options = 1;
+      i = i + 1
+    } else if a == "-h" or a == "--help" {
+      help = 1;
+      print_usage()                ;; 直接退 0，后面的参数不再看
     } else if a == "-v" or a == "--version" {
-      version = 1
+      version = 1;
+      i = i + 1
     } else if a == "-V" or a == "--verbose" {
-      verbose = 1
+      verbose = 1;
+      i = i + 1
     } else if a == "-deps" {
-      deps = 1
+      deps = 1;
+      i = i + 1
+    } else if a == "-tokens" or a == "-ast" or a == "-ir" or a == "-S"
+              or a == "-c" {
+      ;; 同一个 flag 重复给是合法的（argparse 的互斥组只挡**不同**的 flag）。
+      if mode != null and mode != a {
+        __argparse_fail(string.format(
+          "argument {}: not allowed with argument {}", [a, mode]))
+      };
+      mode = a;
+      i = i + 1
     } else if a == "-I" {
-      i = i + 1;
-      if i >= array.len(argv) {
-        diag.usage_error("missing argument after -I")
-      };
-      vec.push(includes, argv[i])
-    } else if a == "-o" {
-      i = i + 1;
-      if i >= array.len(argv) {
-        diag.usage_error("missing argument after -o")
-      };
-      output = argv[i]
-    } else if a == "-tokens" or a == "-ast" or a == "-ir" or a == "-S" or a == "-c" {
-      if mode != null {
-        diag.usage_error("only one of -tokens/-ast/-ir/-S/-c is allowed")
-      };
-      mode = a
+      vec.push(includes, __option_value(argv, i, "-I"));
+      i = i + 2
+    } else if has_prefix(a, "-I") == 1 and array.len(a) > 2 {
+      ;; 连写：-Ifoo
+      vec.push(includes, string.slice(a, 2, array.len(a)));
+      i = i + 1
+    } else if a == "-o" or a == "--output" {
+      output = __option_value(argv, i, "-o/--output");
+      i = i + 2
+    } else if has_prefix(a, "--output=") == 1 {
+      output = string.slice(a, 9, array.len(a));
+      i = i + 1
+    } else if has_prefix(a, "-o") == 1 and array.len(a) > 2 {
+      ;; 连写：-ofoo
+      output = string.slice(a, 2, array.len(a));
+      i = i + 1
     } else if is_flag(a) == 1 {
-      diag.usage_error(string.format("unknown option: {}", [a]))
+      ;; 不认识的选项（argparse 会继续解析，最后统一报）
+      vec.push(extras, a);
+      i = i + 1
     } else {
-      if source != null {
-        diag.usage_error("only one source file is allowed")
-      };
-      source = a
-    };
-    i = i + 1
+      if source == null { source = a } else { vec.push(extras, a) };
+      i = i + 1
+    }
+  };
+  if vec.len(extras) > 0 {
+    __argparse_fail(string.format("unrecognized arguments: {}",
+                                  [string.join(vec.to_array(extras), " ")]))
   };
   options(mode, deps, verbose, version, help, output, source,
           vec.to_array(includes))
