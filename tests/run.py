@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.30）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.31）。
 
 用法：
 
@@ -32,6 +32,7 @@ nbrt.o 一起链接。
 
 import argparse
 import glob
+import itertools
 import os
 import re
 import shlex
@@ -408,10 +409,23 @@ def check_names(results):
         got = lower.mangle(name)
         if got != want:
             bad.append("mangle(%r) = %r, want %r" % (name, got, want))
-    colliding = ["a/b", "a__b", "a_b", "a_S_b", "a_U_b"]
-    mangled = [lower.mangle(name) for name in colliding]
-    if len(set(mangled)) != len(mangled):
-        bad.append("mangle is not injective on %r" % (colliding,))
+    # 单射性：`_U_`/`_S_` 是三字符 token，'_' 只作为 token 的首字符出现，
+    # 所以这套编码是**前缀码**（任意两个 token 互不为前缀），唯一可解码 ⇒
+    # 单射。这里用穷举把长度 ≤ 4 的样本全查一遍，防止有人改规则时改坏。
+    alphabet = ("a", "_", "/", "U", "S", "0")
+    samples = []
+    for length in range(1, 5):
+        samples.extend("".join(chars)
+                       for chars in itertools.product(alphabet,
+                                                      repeat=length))
+    seen = {}
+    for name in samples:
+        encoded = lower.mangle(name)
+        other = seen.setdefault(encoded, name)
+        if other != name:
+            bad.append("mangle collision: %r and %r -> %r"
+                       % (other, name, encoded))
+            break
 
     for name in ("123", "a/1b", "", "a//b", "a/"):
         if not modules._invalid_module_name(name):
