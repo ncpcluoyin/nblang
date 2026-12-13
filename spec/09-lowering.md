@@ -320,6 +320,8 @@ t1 = nb_field(t0, "x", 1);          /* 读 */
 nb_set_field(t0, "x", 1, t1);       /* 写，键不存在即 panic */
 ```
 
+**键永远是编译期常量，以 `(const char*, int64_t)` 直接传**——不构造 `NbVal`。这条决定了 runtime 的字段类签名，也决定了 `std/core/record` 的三个绑定必须用 `str` 角色（`02` §3 有说明）。
+
 注意：语法里的 `a[i]` / `p.x` **直接**降级成 `nb_at` / `nb_field`，与 `std/core/array` 导出的 `at`、`field` 是同一个符号的两条入口。数据结构的访问不该经过模块记录绕一圈。
 
 ## 6. panic 位置插桩

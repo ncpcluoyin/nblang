@@ -1,0 +1,1 @@
+panic: panic_record_has_field.mud:6:3: nb_has_field: want str, got int

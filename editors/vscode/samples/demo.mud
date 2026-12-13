@@ -1,4 +1,4 @@
-;; demo.mud — 普通模块：把 nblang v3.27 的常见词法形状摆在一起，用来看高亮。
+;; demo.mud — 普通模块：把 nblang v3.28 的常见词法形状摆在一起，用来看高亮。
 ;; 注释是 `;;` 到行尾；单个 `;` 是语句结束符，不是注释。
 let io = import("std/core/io");
 let string = import("std/core/string");

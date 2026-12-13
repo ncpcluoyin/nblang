@@ -1,4 +1,4 @@
-;; toy.mud — nblang stage0 的玩具程序（规范 v3.27）
+;; toy.mud — nblang stage0 的玩具程序（规范 v3.28）
 ;;
 ;; 一个文件里放三个小把戏，顺便把语言的常用能力过一遍：
 ;;   1. 汉诺塔（递归 + 字符串参数）
@@ -96,7 +96,7 @@ let pascal = lmb (let rows) {
 
 let main = lmb () {
   say(bar);
-  say("  |            nblang toy box (v3.27)           |");
+  say("  |            nblang toy box (v3.28)           |");
   say(bar);
 
   ;; ---------------------------------------------------------------- 1

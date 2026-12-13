@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.27）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.28）。
 
 用法：
 
@@ -339,12 +339,17 @@ def check_panic_text(results):
     """01 §9.5：消息里的名字一律是语言层的，不能出现 nb_ 前缀。
 
     扫所有用例的 .err（panic 文本与编译错误文本），出现 nb_ 就算违规——
-    那是 runtime 私有符号，用户从没见过。std/c 的 <who> 是 C 符号，不叫 nb_*。
+    那是 runtime 私有符号，用户从没见过。两处例外：std/c 的 <who> 是 C 符号
+    （不是 nb_*）；record 的 field / set_field / has_field 明文保留 str 角色，
+    消息里允许这三个 nb_ 名字（01 §9.5 / 02 §3）。
     """
+    allowed = ("nb_field", "nb_set_field", "nb_has_field")
     bad = []
     for directory in (CASES, COMPILE_ERRORS):
         for path in glob.glob(os.path.join(directory, "*.err")):
             text = read_bytes(path).decode("utf-8", "replace")
+            for name in allowed:
+                text = text.replace(name, "")
             if "nb_" in text:
                 bad.append(os.path.basename(path))
     if bad:
