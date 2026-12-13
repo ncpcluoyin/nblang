@@ -626,36 +626,38 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 v3.26（`00`–`10`）。v3.15–v3.26 已把 stage0 的反馈逐条吸收：09 的
-六处模板错误、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是 `int64_t`）、
-glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.0 的“唯一约束
-导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` / `float_ptr` /
-`cstr` / `out_buf`、`c_bind_*` 不限位置、`<idx>` 按源码位置编号、`bytes` 的
-两种长度来源、`array.grow`、vec 分块布局与 `reserve`、赋值目标的三条规则。
-下面仍是实现与规范之间的真实差异；**任何一条都可能在 S1 fixpoint 上暴露**，
-所以写得比较细。
+规范冻结在 **v3.31**（`00`–`08`、`10` 标 v3.30，`09` 标 v3.31；v3.31 只改
+`09`）。v3.15–v3.31 已把 stage0 的反馈逐条吸收：09 的模板、`format` 的数组
+形式、FFI 返回角色的标量语义（`int` 是 `int64_t`）、glue 的两函数形状、关闭类
+符号表、`std/core/record`、02 §3.0 的“唯一约束导出”、`std/c` 的接口清单
+（`10`）、九种绑定形式与 `int_ptr` / `float_ptr` / `cstr` / `out_buf`、
+`c_bind_*` 不限位置、`<idx>` 按源码位置编号、`bytes` 的两种长度来源、
+`array.grow`、vec 分块布局与 `reserve`、赋值目标规则、`map` 行为、模块名进
+文件表、调试输出的转义与浮点格式、`main` 元数、十六进制值域、`.libs` /
+`-deps` 格式、入口名清洗、`<mangled>` 单射、模块名段首规则。
+
+**下面只剩两条真正没对齐的语义缺口**；其余是规范没写清、实现自选的取舍
+（见下一节）。这两条都可能在 S1 fixpoint 上暴露。
 
 ### 必须记录的语义缺口
 
-- **`unbound` 是编译错误**（v3.13 起）：名字在 lower 阶段查不到就报错退 1，
-  不是运行期 panic。旧用例已改成 `tests/compile_errors/err_unbound.mud`。
-- **块值在恢复 `cur` 之前写出**：09 §5.2 的模板先 `cur = save` 再取块值，
-  但块尾可能是 `nb_slot_get(cur, …)`，先恢复会读错作用域。实现先写块结果，
-  再恢复 cur。
 - **`c_bind_value` 不占槽位**：01 说“名字就是槽位”，但 07 §4 要求每次读取都
   重新读 C 符号，槽位模型表达不了“动态读取”。lower 把这种绑定解析成对
   `nb_v_<mangled>_<binding>()` 的调用，不分配槽；导出时也调一次 getter。
-- **`==` 与比较的类型混合**：01 §6 允许数值提升，02 §3 比较表写“混合即错”。
-  实现按 01（数值提升；`==` 对引用类型 panic `use is`）。
-- **路径原语已删除**（02 §3 路径一节）：模块名字符集受限后不需要 normalize；
-  仓库里也没有 path 模块。
-- **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
-  438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
-  `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
+- **`==` / `<` 的数值混搭**：01 §6 允许 int 与 float 互相数值提升；02 §3 的
+  比较表写“同 int、同 float 或同 str；混合即错”，字面可读成 int 对 float
+  也错。实现按 01（数值提升；`==` 对引用类型 panic `use is`）。
+
 ### 实现取舍（规范没写清或只给了示例的）
 
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
   （`04 §8`）。
+- **判重键**：用 `abspath` + `normcase` 后的路径，而不是字面拼接的
+  “搜索目录 + 模块名 + `.mud`”字符串（08 §1）。效果是同一文件经不同相对
+  写法仍只扫一次；Windows 上大小写不敏感（与文件系统一致）。
+- **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
+  438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
+  `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
 - **文件表**：`nb_file_names` 的定义由生成的 C 提供，值是模块名；runtime
   只 `extern`，`nb_file_count` 同理。
 - **`<mangled>` 的单射性**：`_U_` / `_S_` 都是三字符 token，`_` 只作为 token
