@@ -10,9 +10,9 @@ B = A( stage1 源码 )           # nblang 版编译自己
 assert A 的产物 == B 的产物     # C 文本逐字节相同
 ```
 
-## 当前状态：前端完成，降级/生成进行中
+## 当前状态：S1 完成（fixpoint 通过）
 
-已经能用的部分（全部与 stage0 **逐字节一致**，见下面「怎么验证」）：
+已经能用的部分（全部与 stage0 **逐字节一致**）：
 
 - **命令行**（`spec/04-interfaces.md` §8）：`-h` 全文帮助、`-v`、`-S`、
   `-tokens`/`-ast`/`-deps`/`-c`/`-ir`/`-o`/`-I`/`-deps`/`-V` 的解析与
@@ -31,13 +31,25 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
   `has no export`；`-deps` 与 `-c` 一致；
 - **语法** `parser.mud`：11 级优先级、全部表达式/语句、`c_bind_*` 七种
   绑定、`export`/`c_header`/`c_link` 消费、重复绑定、整数越界检查、
-  `format_ast`；`-ast` 一致，另有 1300 组随机/结构化语料的差分；
-- **C 文本装配** `emit_c.mud`：09 §8 的顶层布局、`-ir` 打印、
-  `runtime/nbrt.h` 定位与原样嵌入、`.libs` 顺序；
-- **降级** `lower.mud`：进行中（`-ir` 与默认编译的产物还在对齐）。
+  `format_ast`；`-ast` 一致，另有 500 组随机 token 流与 800 组
+  结构化程序的差分；
+- **降级** `lower.mud`：`stage0/lower.py` 的逐函数移植（名字解析
+  `(depth, idx)`、块入口 `nb_slot_def`、临时变量/标签/实参数组编号、
+  09 §5 全部模板、未使用标签清理、`c_bind_*` 编号、07 §8 的 FFI glue）；
+  `-ir` 一致；
+- **C 文本装配** `emit_c.mud`：09 §8 的顶层布局、`runtime/nbrt.h` 定位与
+  原样嵌入、`.libs` 顺序；默认 C 产物一致。
 
-`-tokens` / `-ast` / `-deps` / `-c` 四个前端模式已经完整可用；
-`-ir` 与默认（产出 C）要等 `lower.mud` 落地。
+验收数据：
+
+| 检查 | 结果 |
+|---|---|
+| `compare.py`（157 语料 × 6 种 flag） | 942 项全 OK，0 FAIL |
+| `fixpoint.py --skip-three-way` | c0 = c1 = c2 = **1,326,292 字节**逐字节相同 |
+| `fixpoint.py`（三方差分） | 1570 次比较一致（参考 / A / B） |
+| `python tests/run.py`（stage0 回归） | 129 passed, 0 skipped, 0 failed |
+| `-o` + `.libs` 对比 | C 与 `.libs` 均与 stage0 相同 |
+| stage1 产出的 C 编译运行 | hello / fib / math_demo / arith 均正确 |
 
 ## 怎么验证（差分对比）
 
@@ -95,14 +107,14 @@ nblc → modules → lexer → diag
   `build.py` 会自动加 `-I <仓库根>`。
 - `stage1/` 里的模块互相用短名 import（如 `import("diag")`），因为入口文件
   所在目录就是搜索路径的第一站。
-- 没有 `ast.mud`：节点形状就是 `04` §2 的两张表，等 parser 落地时一起写
-  构造函数，避免先发明一层中间表示。
+- 没有 `ast.mud`：节点形状就是 `04` §2 的两张表；构造函数放在 parser.mud
+  里，避免先发明一层中间表示。
 - 没有单独的 linker：`modules.resolve` 就是 `04` §3 的 linker 职责。
 
 ## 构建与运行
 
 ```sh
-# 编译 stage1 骨架（stage0 编译它）
+# 用 stage0 编译 stage1 自己
 python build.py stage1/nblc.mud -o build/stage1-nblc.exe
 
 # 已经能用的检查
@@ -126,11 +138,11 @@ python stage0/nblc.py stage1/nblc.mud -I . -o build/stage1-nblc.c
 2. ✅ **语法**：`parser.parse` + `format_ast` → `-ast` 一致。
 3. ✅ **模块**：`modules.scan` / `resolve` / `require_entry` / `validate`
    → `-deps` 与 `-c`（含 `no entry` / `ambiguous entry` / 环检测）一致。
-4. ⏳ **降级**：`lower.lower`，按 `09` §5–§7；用 `-ir` 文本对照。
-5. ⏳ **生成**：`emit_c.generate_c`，按 `09` §8 的固定格式。
+4. ✅ **降级**：`lower.lower`，按 `09` §5–§7；用 `-ir` 文本对照。
+5. ✅ **生成**：`emit_c.generate_c`，按 `09` §8 的固定格式。
 6. ✅ **命令行收尾**：argparse 形状的用法错误、完整 `-h`、`.libs`、
    `-o` 非 `.c` 警告、stdout 模式的 c_link note。
-7. ⏳ **验收**：`stage1/tests/fixpoint.py`（c0 == c1 == c2 + 三方差分）。
+7. ✅ **验收**：`stage1/tests/fixpoint.py`（c0 == c1 == c2 + 三方差分）。
 
 每完成一步，跑一次 `python tests/run.py` 确认 stage0 没被碰坏。
 
@@ -179,11 +191,18 @@ python stage0/nblc.py stage1/nblc.mud -I . -o build/stage1-nblc.c
 - **`.libs` 清理路径**：stage0 在 links 为空时删旧 `.libs`，语言层没有删
   文件的原语；links 恒含 `nbrt`（非空），所以永远走不到。
 
-## TODO
+## 已知差异（都不影响 fixpoint 与现有测试）
 
-- 读文件失败时的诊断文本（语言层拿不到 `errno`，要对齐 stage0 的
-  `cannot read 'x': <原因>`）；
-- stderr 着色（`NO_COLOR` / isatty，见 `messages.py` 的 `paint`）；
-- 非法 UTF-8 模块名的诊断文本（stage0 用 `decode(utf-8, replace)`）；
-- `NBLANG_PATH` 分隔符是平台相关的（语料未设置该变量）；
-- `lower.mud` 落地后：`-ir` / 默认编译 / `.libs` 的逐字节对齐与 fixpoint。
+这些是 S1 里"语言层确实拿不到"的信息，或只影响病态输入；登记在这里，不当
+成偷偷放的例外：
+
+- **读文件失败的原因**：stage0 有 `strerror(errno)`，nblang 没有 errno，
+  `cannot read 'x': <原因>` 只剩主干；
+- **stderr 着色**：stage0 在 stderr 是终端且未设 `NO_COLOR` 时给级别上色，
+  stage1 还没实现（快照都重定向，不影响比对）；
+- **非法 UTF-8 的模块名**：stage0 用 `decode(utf-8, replace)` 打替换字符，
+  stage1 按原始字节走；
+- **`NBLANG_PATH` 分隔符**：规范要求 `:` 分隔，Windows 同时认 `;`；
+  stage0 在 Windows 上只按 `;` 切（POSIX 上两者一致）；
+- **panic 里的 `%r`**：stage0 用 Python repr 打印节点/参数，nblang 没有
+  repr，只保留消息主干。这些分支都是编译器自身不变量，正常语料走不到。

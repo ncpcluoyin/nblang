@@ -19,11 +19,14 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
-- 自举骨架 [`stage1/`](stage1/)（S1：命令行与模块边界已就位，编译阶段待实现）；
+- 自举实现 [`stage1/`](stage1/)（S1：用 nblang 重写的 nblc，与 stage0 逐字节
+  相同的 C 产物，fixpoint 已通过）；
 - 129 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
-当前状态：**S0 完成；S1（用 nblang 重写编译器并做 fixpoint）已搭好骨架**
-（[`stage1/`](stage1/)，命令行与模块划分可用，词法/语法/降级/生成待实现）。
+当前状态：**S0 完成；S1 完成** —— [`stage1/`](stage1/) 是用 nblang 重写的
+nblc，命令行、词法、语法、模块扫描、降级、C 生成全部就位，与 stage0 的
+`-tokens`/`-ast`/`-deps`/`-ir`/`-c`/C 产物逐字节相同，fixpoint（c0 = c1 = c2）
+通过（详见 [`stage1/README.md`](stage1/README.md)）。
 下文如实记录实现与规范之间的全部偏差，见[已知偏差与规范缺口](#已知偏差与规范缺口)。
 
 ---
@@ -643,6 +646,10 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 原语表的“参数类型”列、浮点字面量越界、判重键的字符串规则、
 `duplicate module name`。
 
+S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节相同；它自己那几处
+"语言层拿不到"的差异（着色、errno 文本、panic 的 `%r` 等）单独登记在
+[`stage1/README.md`](stage1/README.md) 的「已知差异」一节，不影响产出的 C。
+
 ### 当前没有语义缺口
 
 早期版本登记过的差异（`unbound` 是编译错误、块值在恢复 `cur` 之前写出、
@@ -706,12 +713,11 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 | 阶段 | 目标 | 状态 |
 |---|---|---|
 | **S0** | Python 写的编译器 + C 运行时 + std + 测试 | ✅ 本文档描述的版本 |
-| **S1** | 用 nblang 重写编译器（stage1），与 stage0 做 fixpoint：同一份源码产出逐字节相同的 C | 骨架已搭（[`stage1/`](stage1/)），编译阶段未实现 |
+| **S1** | 用 nblang 重写编译器（stage1），与 stage0 做 fixpoint：同一份源码产出逐字节相同的 C | ✅ 完成：c0 = c1 = c2（1,326,292 字节），三方差分一致（[`stage1/`](stage1/)） |
 | **S5** | `nblc -S`：直接产汇编 | 未实现（`-S` 报用法错误） |
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
-S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.32 一致的降级形状（`nb_set_here`、
+S1 与 stage0 共用 v3.32 的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。
