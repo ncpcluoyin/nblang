@@ -9,21 +9,8 @@
 ;;   * mktime 会写回收到的 struct tm，所以配 tm_alloc 用，别配 localtime。
 ;;   * CLOCKS_PER_SEC 是宏，c_bind_value 每次读都重新展开。
 ;;
-;; ── strftime 为什么没绑（规范 10 §2 的那条与本文件不同）────────────────
-;; C 原型是：
-;;
-;;     size_t strftime(char *s, size_t max, const char *format,
-;;                     const struct tm *tm);
-;;
-;; 现有角色表（07 §2）表达不了它：
-;;   * 容量是**值** size_t，而 out_bytes 展开成 (char *, size_t *)（写回长度
-;;     用），多一个指针；
-;;   * format 是**单个** const char *，而 str 展开成 (const char *, size_t)，
-;;     多一个长度实参。
-;; 按 10 §2 写的 [out_bytes, str, handle] 会生成 5 个 C 实参，strftime 只要
-;; 4 个，cc 直接报错（too many arguments）。07 §9 又禁止手写 C shim，所以
-;; stage0 先不导出 strftime；等规范补出 "char*, size_t 值 + 裸 const char*"
-;; 的角色（或 bytes 用 C 返回长度）再绑。
+;; strftime 用 [out_buf, cstr, handle]（v3.22）：容量是值、格式串只认 NUL，
+;; 长度取 C 的返回值（返回 0 表示装不下，给空串）。
 
 c_header "time.h";
 
@@ -56,7 +43,11 @@ let tm_set_mon   = c_bind_field_set("struct tm", "tm_mon",   int);
 let tm_set_year  = c_bind_field_set("struct tm", "tm_year",  int);
 let tm_set_isdst = c_bind_field_set("struct tm", "tm_isdst", int);
 
+;; 格式化：容量是值，长度取 C 返回值（out_buf + bytes）
+let strftime = c_bind_func("strftime", [out_buf, cstr, handle], bytes);
+
 export time, clock, difftime, mktime, clocks_per_sec,
        localtime, gmtime, tm_alloc,
        tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst,
-       tm_set_sec, tm_set_min, tm_set_hour, tm_set_mday, tm_set_mon, tm_set_year, tm_set_isdst;
+       tm_set_sec, tm_set_min, tm_set_hour, tm_set_mday, tm_set_mon, tm_set_year, tm_set_isdst,
+       strftime;

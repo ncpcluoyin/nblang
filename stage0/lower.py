@@ -938,7 +938,7 @@ def _glue_c_args(node):
     lines = []
     args = []
     handles = []
-    out_bytes = None
+    buffer = None                          # ("out_bytes"|"out_buf", buf, extra)
     lang = 0
     for position, role in enumerate(node.params):
         if role == "rest":
@@ -964,6 +964,14 @@ def _glue_c_args(node):
             # 外部 C 的原型可能是 Bytef* / uLongf* 之类，先转 void*。
             args.append("(const void *)" + ptr)
             args.append(length)
+        elif role == "cstr":
+            # 只认 NUL 的 API：只要指针，不要长度（07 §2）。
+            ptr = "p%d" % position
+            length = "l%d" % position
+            lines.append("    size_t %s = 0;" % length)
+            lines.append("    const char *%s = nb_arg_str(av[%d], %s, &%s);"
+                         % (ptr, lang, cstr(node.symbol), length))
+            args.append(ptr)
         elif role == "value":
             var = "x%d" % position
             lines.append("    NbVal %s = av[%d];" % (var, lang))
@@ -985,7 +993,17 @@ def _glue_c_args(node):
             lines.append("    size_t %s = (size_t)%s;" % (length, cap))
             args.append("(void *)" + buf)
             args.append("(void *)&" + length)
-            out_bytes = (buf, length)
+            buffer = ("out_bytes", buf, length)
+        elif role == "out_buf":
+            # 容量是值，长度由 C 的返回值报（07 §2、§3）。
+            cap = "cap%d" % position
+            buf = "buf%d" % position
+            lines.append("    int64_t %s = nb_arg_int(av[%d], %s);"
+                         % (cap, lang, cstr(node.symbol)))
+            lines.append("    char *%s = nb_bytes_alloc(%s);" % (buf, cap))
+            args.append("(void *)" + buf)
+            args.append("(size_t)%s" % cap)
+            buffer = ("out_buf", buf, cap)
         elif role == "int_ptr":
             var = "ptr%d" % position
             lines.append("    int64_t *%s = (int64_t *)nb_arena_zero("
@@ -1003,10 +1021,10 @@ def _glue_c_args(node):
         else:
             messages.panic("bad parameter role %r" % (role,))
         lang += 1
-    return lines, args, handles, out_bytes
+    return lines, args, handles, buffer
 
 
-def _return_conversion(indent, call, ret, symbol, out_bytes=None):
+def _return_conversion(indent, call, ret, symbol, buffer=None):
     """返回角色 → 一段 C 代码（含 return）。"""
     binding = cstr(symbol)
     lines = []
@@ -1034,9 +1052,17 @@ def _return_conversion(indent, call, ret, symbol, out_bytes=None):
                      % (pad, binding))
         lines.append("%sreturn nb_null();" % pad)
     elif ret == "bytes":
-        buf, length = out_bytes
-        lines.append("%s(void)(%s);" % (pad, call))
-        lines.append("%sreturn nb_str_take(%s, %s);" % (pad, buf, length))
+        kind, buf, extra = buffer
+        if kind == "out_bytes":
+            # 长度是 C 通过 size_t* 写回的。
+            lines.append("%s(void)(%s);" % (pad, call))
+            lines.append("%sreturn nb_str_take(%s, %s);" % (pad, buf, extra))
+        else:
+            # 长度取 C 的返回值：<0 当 0，>容量按容量截断（07 §3）。
+            lines.append("%sint64_t rv = (int64_t)(%s);" % (pad, call))
+            lines.append("%sif (rv < 0) rv = 0;" % pad)
+            lines.append("%sif (rv > %s) rv = %s;" % (pad, extra, extra))
+            lines.append("%sreturn nb_str_take(%s, rv);" % (pad, buf))
     elif ret == "none":
         lines.append("%s(void)(%s);" % (pad, call))
         lines.append("%sreturn nb_null();" % pad)

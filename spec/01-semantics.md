@@ -1,4 +1,4 @@
-# nblang 语义规范（冻结 v3.21）
+# nblang 语义规范（冻结 v3.22）
 
 ## 1. 执行模型
 
@@ -244,6 +244,8 @@ panic: <file>:<line>:<col>: <msg>
 | 比较类型混合 | `cannot compare <type> and <type>` |
 | `in` 右操作数 | `in: want arr, got <type>` |
 | 下标 | `at: want int, got <type>` / `at: want str or arr, got <type>` |
+| 越界 | `index out of range`（数组下标、字符串下标、`c_bind` 的槽位号都不会出现这条，用户可见的只有容器访问） |
+| `slice` 越界 | `slice: out of range`；实参类型不符另有 `slice: want int, got <type>` / `slice: want str or arr, got <type>` |
 | 下标赋值 | `set_at: want arr, got <type>` |
 | 取字段 | `<who>: want rec, got <type>` |
 | 字段不存在 | `no such field: <键>` |

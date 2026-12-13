@@ -42,8 +42,9 @@ KEYWORDS = frozenset((
 ))
 
 # 参数角色（07 §2）与返回角色（07 §3）的封闭集合。
-PARAM_ROLES = frozenset(("int", "float", "str", "value", "handle",
-                         "out_bytes", "int_ptr", "float_ptr", "rest"))
+PARAM_ROLES = frozenset(("int", "float", "str", "cstr", "value", "handle",
+                         "out_bytes", "out_buf", "int_ptr", "float_ptr",
+                         "rest"))
 RETURN_ROLES = frozenset(("value", "int", "float", "str", "handle",
                           "handle!", "status", "bytes", "none"))
 
@@ -1123,13 +1124,18 @@ class Parser:
         self._check_c_symbol(symbol_tok)
         if params.count("out_bytes") > 1:
             self._error("at most one out_bytes parameter", symbol_tok)
+        if params.count("out_buf") > 1:
+            self._error("at most one out_buf parameter", symbol_tok)
+        if "out_bytes" in params and "out_buf" in params:
+            self._error("out_bytes and out_buf cannot be combined", symbol_tok)
         if "rest" in params and params[-1] != "rest":
             self._error("rest must be the last parameter", symbol_tok)
         if params.count("rest") > 1:
             self._error("at most one rest parameter", symbol_tok)
-        if ret == "bytes" and "out_bytes" not in params:
-            self._error("return role bytes needs an out_bytes parameter",
-                        symbol_tok)
+        if ret == "bytes" and "out_bytes" not in params \
+                and "out_buf" not in params:
+            self._error("return role bytes needs an out_bytes or out_buf "
+                        "parameter", symbol_tok)
 
     def _check_c_symbol(self, symbol_tok):
         """C 符号必须是普通 C 标识符，生成 glue 时直接当函数名用。"""

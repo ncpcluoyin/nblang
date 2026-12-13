@@ -1,4 +1,4 @@
-;; demo.mud — 普通模块：把 nblang v3.21 的常见词法形状摆在一起，用来看高亮。
+;; demo.mud — 普通模块：把 nblang v3.22 的常见词法形状摆在一起，用来看高亮。
 ;; 注释是 `;;` 到行尾；单个 `;` 是语句结束符，不是注释。
 let io = import("std/core/io");
 let string = import("std/core/string");
@@ -50,6 +50,8 @@ let tm_alloc  = c_bind_alloc("struct tm");
 let tm_year   = c_bind_field("struct tm", "tm_year", int);
 let set_year  = c_bind_field_set("struct tm", "tm_year", int);
 let deref_i64 = c_bind_deref("int64_t", int);
+let strlen    = c_bind_func("strlen", [cstr], int);
+let strftime  = c_bind_func("strftime", [out_buf, cstr, handle], bytes);
 
 ;; v3.15 的 format 收数组：format(tpl, [args...])
 let main = lmb () {

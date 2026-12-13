@@ -1,4 +1,4 @@
-# C 库绑定标准（冻结 v3.21）
+# C 库绑定标准（冻结 v3.22）
 
 ## 0. 目标与边界
 
@@ -71,12 +71,26 @@ io.say(array.len(packed));
 | `int` | `int64_t` | 1（int） |
 | `float` | `double` | 1（float） |
 | `str` | `const char*, size_t` | 1（str） |
+| `cstr` | `const char*` | 1（str） |
 | `value` | `NbVal` | 1（任意值，不检查） |
 | `handle` | `void*`（`null` 传 `NULL`） | 1（handle） |
 | `out_bytes` | `char*, size_t*` | 1（int，作容量） |
+| `out_buf` | `char*, size_t` | 1（int，作容量） |
 | `int_ptr` | `int64_t*`，指向 arena 里的临时 | 1（int） |
 | `float_ptr` | `double*`，同上 | 1（float） |
 | `rest` | `NbVal*, int64_t` | 剩余全部，装成 arr；**必须最后** |
+
+**`str` 与 `cstr` 的区别只有一个：要不要顺带一个长度。**
+
+- `str` → `(const char*, size_t)`，给 buffer-aware 的 API：`write(2)`、`compress2`、`memcpy` 一类。
+- `cstr` → `const char*`，给只认 NUL 终止的 API：`fopen` 的路径、`strftime` 的格式串、`stat` 的路径。
+
+两者都要求 C 看到的是一份 **NUL 终止副本**，都按 `embedded nul` 规则在 str 内含 `\0` 时 panic（§4）。选错角色的后果是 `cc` 报 `too many arguments` 或 `too few`——编译期就暴露。
+
+**`out_bytes` 与 `out_buf` 的区别是容量怎么传。**
+
+- `out_bytes` → `(char*, size_t*)`：容量走指针，C 通过它**写回**实际长度（`compress2`）。
+- `out_buf` → `(char*, size_t)`：容量是**值**，C 自己清楚写了多少，通过**返回值**报出来（`strftime`、`snprintf`）。
 
 `int_ptr` / `float_ptr` 的语义：取一个标量实参，在 arena 里放一份，把它的地址交给 C。
 
@@ -105,7 +119,7 @@ io.say(array.len(packed));
 | `handle` | `void*` | `NULL` → `null`，其余造 handle |
 | `handle!` | `void*` | `NULL` → panic `null handle` |
 | `status` | `int64_t`：0 成功 | 0 → `null`；非 0 → panic `c function <符号> failed: <码>` |
-| `bytes` | 必须有 `out_bytes` | 缓冲区里写回长度的字节 |
+| `bytes` | 缓冲区里的有效字节 | 长度来源按参数角色定：有 `out_bytes` 就取它写回的 `size_t`；只有 `out_buf` 就取 **C 的返回值**（<0 当 0，>容量按容量截断）；两者都没有是**绑定期编译错误** |
 | `none` | `void` | `null` |
 | `value` | `NbVal` | 原样交给语言，不检查 |
 
@@ -158,7 +172,7 @@ let set_year  = c_bind_field_set("struct tm", "tm_year", int);
 let mktime    = c_bind_func("mktime", [handle], int);
 
 let stat_buf  = c_bind_alloc("struct stat");                  ;; arena 分配的 sizeof(struct stat)
-let stat_call = c_bind_func("stat", [str, handle], status);
+let stat_call = c_bind_func("stat", [cstr, handle], status);   ;; 路径只认 NUL，用 cstr
 let st_size   = c_bind_field("struct stat", "st_size", int);
 ```
 
@@ -238,14 +252,14 @@ export sqrt, pow, floor;
 
 ```nblang
 ;; std/core/io.mud — runtime 原语绑定（节选）
-;; runtime 符号不是 C 库，不写 c_link
-c_header "nbrt.h";
-
+;; runtime 符号不是 C 库：不写 c_link，也不写 c_header
 let read_fd  = c_bind_func("nb_read_fd",  [int, int], str);
 let write_fd = c_bind_func("nb_write_fd", [int, str], none);
 
 export read_fd, write_fd;
 ```
+
+**绑 runtime 符号既不需要 `c_link` 也不需要 `c_header`。** 编译器无条件链接 `nbrt`，并且把 `runtime/nbrt.h` 的声明块原样嵌进产物（`09` §8），所以写 `c_header "nbrt.h"` 只会额外要求 `cc -I runtime`。`c_header` 留给真正的外部头文件。
 
 ## 8. 生成的中间层
 
@@ -282,7 +296,7 @@ glue **不直接摸 `NbVal` 布局**，只用下列 runtime 接口（都在 `run
 | `nb_arg_int(NbVal, const char *who)` | 取 int 实参；类型不符 panic `<who>: want int, got <type>` |
 | `nb_arg_float(NbVal, const char *who)` | 取 float 实参 |
 | `nb_arg_str(NbVal, const char *who, size_t *len)` | 取 str 实参，字节与长度分开给 C |
-| `nb_arg_handle(NbVal, const char *who)` | 取 handle；`null` 或已关闭 → panic |
+| `nb_arg_handle(NbVal, const char *who)` | 取 handle；`null` 给内部指针为 `NULL` 的 handle（**不 panic**，`time(null)` 靠它）；已关闭 → panic `closed handle` |
 | `nb_handle_or_null(void *)` | `void*` → handle 值，`NULL` 给 `null` |
 | `nb_handle_require(void *, const char *who)` | 同上，但 `NULL` → panic `null handle` |
 | `nb_handle_from(void *)` | 裸指针 → handle 值，**不检查 NULL**（`c_bind_alloc` 用） |

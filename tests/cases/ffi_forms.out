@@ -1,4 +1,5 @@
 deref 42
 field 126
 sqrt 3
+strlen 5
 ffi forms ok

@@ -26,6 +26,8 @@ let main = lmb () {
   say(format("date {} {} {}", [time.tm_year(t) + 1900, time.tm_mon(t) + 1,
                                time.tm_mday(t)]));
   say(format("wday {} yday {}", [time.tm_wday(t), time.tm_yday(t)]));
+  ;; strftime 走 out_buf + cstr + bytes：容量是值，长度取 C 返回值。
+  say(time.strftime(64, "%Y-%m-%d", t));
 
   ;; 壁钟：time(null) -> localtime / gmtime -> 读字段
   let now = time.time(null);

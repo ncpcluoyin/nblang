@@ -15,11 +15,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.21**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.22**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
-- 96 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 97 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成，S1（用 nblang 重写编译器并做 fixpoint）尚未开始**。
 下文如实记录实现与规范之间的全部偏差，见[已知偏差与规范缺口](#已知偏差与规范缺口)。
@@ -289,13 +289,18 @@ export compress2, seek_set;
 ```
 
 参数角色是**标量转换**：`int`（C `int64_t`）、`float`（C `double`）、`str`
-（C `const char*, size_t`，展开成一个语言实参）、`value`（`NbVal`，不检查）、
-`handle`（`void*`，语言 `null` 传 `NULL`）、`out_bytes`（`char*, size_t*`，
-语言侧一个容量实参）、`int_ptr` / `float_ptr`（在 arena 放一份标量，传地址给
-C，只读）。返回角色：`int`（`int64_t`）、`float`（`double`）、`str`
-（`const char*`，`NULL` → panic `null str`）、`handle` / `handle!`（`void*`）、
-`status`（`int64_t`，0 成功）、`bytes`、`none`。只有 `value` 走 `NbVal` 通道，
-只用于绑 nbrt 自己的函数。
+（C `const char*, size_t`，buffer-aware 的 API）、`cstr`（C `const char*`，
+只认 NUL 的 API）、`value`（`NbVal`，不检查）、`handle`（`void*`，语言 `null`
+传 `NULL`）、`out_bytes`（`char*, size_t*`，容量走指针、C 写回长度）、
+`out_buf`（`char*, size_t`，容量是值、长度取 C 返回值）、`int_ptr` /
+`float_ptr`（在 arena 放一份标量，传地址给 C，只读）。返回角色：`int`
+（`int64_t`）、`float`（`double`）、`str`（`const char*`，`NULL` → panic
+`null str`）、`handle` / `handle!`（`void*`）、`status`（`int64_t`，0 成功）、
+`bytes`、`none`。只有 `value` 走 `NbVal` 通道，只用于绑 nbrt 自己的函数。
+
+`bytes` 的长度来源：有 `out_bytes` 就取它写回的 `size_t`；只有 `out_buf` 就取
+**C 的返回值**（<0 当 0，>容量按容量截断）；两者都没有是绑定期编译错误，
+两者同时出现也报错。
 
 **聚合类型不经编译器**：`c_bind_field` / `c_bind_field_set` 读写结构体字段，
 `c_bind_deref` / `c_bind_deref_set` 读写 `*(T *)p`，`c_bind_alloc(T)` 在 arena
@@ -480,19 +485,18 @@ nblang 写在 `std/core` 里。**`len` 只有 `std/core/array` 一个来源**（
 
 `std/c` 的六个模块（`math` `ctype` `stdio` `stdlib` `time` `zlib`）的导出名
 与角色由 [`spec/10-std-c.md`](spec/10-std-c.md) 规定，属于规范而不是实现自定；
-`std/core` 的绑定模块不写 `c_link "nbrt"`（runtime 无条件链接）。`std/c/time`
-覆盖 `time` / `clock` / `difftime` / `mktime` / `localtime` / `gmtime` /
-`CLOCKS_PER_SEC` / `struct tm` 九个字段的读写 / `tm_alloc`；**没有 `strftime`**：
-它的 C 原型 `(char *, size_t, const char *, const struct tm *)` 与现有角色不
-匹配（`out_bytes` 的第二个 C 实参是 `size_t*`、`str` 会多带一个长度），详见
-[已知偏差](#已知偏差与规范缺口)。
+`std/core` 的绑定模块既不写 `c_link "nbrt"` 也不写 `c_header "nbrt.h"`（runtime
+无条件链接、声明块无条件嵌入）。`std/c/time` 覆盖 `time` / `clock` /
+`difftime` / `mktime` / `localtime` / `gmtime` / `CLOCKS_PER_SEC` /
+`struct tm` 九个字段的读写 / `tm_alloc` / `strftime`（`[out_buf, cstr,
+handle]`，长度取 C 返回值）。
 
 ---
 
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 96 项）
+python tests/run.py              # 全部回归（当前 97 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -581,12 +585,13 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 v3.21（`00`–`10`）。v3.15–v3.21 已把 stage0 的反馈逐条吸收：09 的
+规范冻结在 v3.22（`00`–`10`）。v3.15–v3.22 已把 stage0 的反馈逐条吸收：09 的
 六处模板错误、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是 `int64_t`）、
 glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.0 的“唯一约束
-导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` / `float_ptr`、
-`c_bind_*` 不限位置、`<idx>` 按源码位置编号。下面仍是实现与规范之间的真实
-差异；**任何一条都可能在 S1 fixpoint 上暴露**，所以写得比较细。
+导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` / `float_ptr` /
+`cstr` / `out_buf`、`c_bind_*` 不限位置、`<idx>` 按源码位置编号、`bytes` 的
+两种长度来源。下面仍是实现与规范之间的真实差异；**任何一条都可能在 S1
+fixpoint 上暴露**，所以写得比较细。
 
 ### 必须记录的语义缺口
 
@@ -608,30 +613,6 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 - **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
   438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
   `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
-- **`str` 角色只匹配 `(const char*, size_t)` 的 C 函数**。真正只收单个
-  `const char*` 的函数（`stat`、`fopen`、`puts`、`strftime` 的格式串）绑不了：
-  07 §9 明确不支持手写 C shim，所以这类 API 目前完全不可绑。更麻烦的是
-  **07 §4.1 的 `stat` 示例本身就踩了这个坑**：`c_bind_func("stat", [str, handle],
-  status)` 会展开成 3 个 C 实参，而 `stat` 只收 2 个，`cc` 直接报错。
-- **`std/c/time` 没有 `strftime`**：C 原型是
-  `size_t strftime(char *, size_t, const char *, const struct tm *)`。
-  容量是**值** `size_t`，而 `out_bytes` 展开成 `(char *, size_t *)`（第二个是
-  写回长度用的指针）；格式串又撞上上一条的 `str` 问题。按 10 §2 写的
-  `[out_bytes, str, handle]` 会生成 5 个实参、`cc` 报 too many arguments。
-  要修得给角色表加 `cstr`（裸 `const char *`）与 `out_buf`（`char *, size_t` 值）
-  之类的角色，属于规范级改动。
-- **`nb_arg_handle` 的 `null` 语义规范内部冲突**：07 §2 说 `handle` 参数收到
-  语言 `null` 时传 `NULL`，07 §8.1 又写 `null` → panic。实现取 §2：glue 生成
-  `(h ? h->p : NULL)`，`time(null)` 依赖它。§8.1 那句应改成"已关闭 → panic"。
-- **规范自身的遗留：`02 §1` 的返回角色表还是旧写法**（`(int)` 返回 `NbVal`
-  并断言、`(status)` 返回 `long`），与 v3.17 重写的 07 §3 矛盾。实现以 07 §3
-  为准；这张表应随 07 一起改。
-- **`c_header "nbrt.h"` 是示例里的写法**：02 §4 / 07 §7 的 `std/core` 绑定示例
-  带这一行，但实现里 runtime 声明块总是由编译器原样嵌入生成的 C（09 §8），
-  所以 `std/core` 模块不写它；写了反而要求 `cc -I runtime`。
-- **`01 §9.5` 的 panic 文本表漏了 `index out of range` / `slice: out of range`**，
-  而它们是用户可见的（`panic_index`、`panic_slice` 用例锁着）。
-
 ### 实现取舍（规范没写清或只给了示例的）
 
 - **搜索顺序**：`-I` 目录在前，然后入口目录、`<入口目录>/lib`、`NBLANG_PATH`
@@ -670,7 +651,7 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.21 一致的降级形状（`nb_set_here`、
+`static/deterministic`）。S1 必须采用与 v3.22 一致的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。

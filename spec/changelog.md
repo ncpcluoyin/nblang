@@ -1,3 +1,31 @@
+## v3.22 — 2026-12-13
+
+补两个参数角色，修掉"只收单个 `const char*` 的 C 函数无法绑定"这个洞，另修四处内部不一致。**内容变更：`01` `02` `07` `10`。**
+
+### 新增 `cstr` 与 `out_buf`（来自 `strftime` / `stat` 的实测）
+
+`strftime` 的 C 原型是 `size_t strftime(char *s, size_t max, const char *format, const struct tm *tm)`，4 个实参；而 `[out_bytes, str, handle]` 会展开成 5 个——`out_bytes` 变成 `(char*, size_t*)`、`str` 变成 `(const char*, size_t)`，两个都不对。同一个根因让 `stat(path, &st)` 也不可绑。
+
+| 新角色 | C 侧 | 用于 |
+|---|---|---|
+| `cstr` | `const char*` | 只认 NUL 的 API：路径、格式串、`fopen` |
+| `out_buf` | `char*, size_t` | 容量是**值**、长度靠**返回值**报的 API：`strftime`、`snprintf` |
+
+`str`/`cstr` 的分界是"要不要顺带长度"；`out_bytes`/`out_buf` 的分界是"容量走指针还是走值"。选错角色，`cc` 报 `too many arguments`，编译期就暴露。
+
+`bytes` 返回角色的长度来源因此变成两条：有 `out_bytes` 取它写回的 `size_t`，只有 `out_buf` 取 C 返回值（<0 当 0，>容量按容量截断）。两者都没有是绑定期编译错误。
+
+`10` 的 `strftime` 加回来了，角色写 `[out_buf, cstr, handle]`。
+
+### 修掉的四处不一致
+
+| 位置 | 问题 | 处理 |
+|---|---|---|
+| `07` §8.1 | 说 `nb_arg_handle` 遇 `null` 就 panic，与 §2"`null` 传 `NULL`"冲突 | 改为：`null` 给内部指针为 `NULL` 的 handle，不 panic；**已关闭**才 panic `closed handle` |
+| `02` §1 | 角色表还是旧写法（`(int)` 断言 `NbVal`、`(status)` 返回 `long`） | **整张表删掉**，只留摘要与指向 `07` §2/§3 的引用。重复过一次，结果是两边都过期 |
+| `01` §9.5 | 漏了 `index out of range` 与 `slice: out of range`（有用例锁着） | 补两行 |
+| `02` §4、`07` §7 | `std/core` 示例写着 `c_header "nbrt.h"` | 删掉。声明块无条件嵌入，写它只会额外要求 `cc -I runtime` |
+
 ## v3.21 — 2026-12-13
 
 撤掉"`c_bind_*` 只能在绑定模块里用"的限制。**内容变更：`07` `09`，`03` 的注释随之改。**

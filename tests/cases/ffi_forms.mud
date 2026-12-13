@@ -7,6 +7,7 @@ let format = std.format;
 
 c_header "stdint.h";
 c_header "math.h";
+c_header "string.h";
 c_header "time.h";
 
 let main = lmb () {
@@ -29,6 +30,10 @@ let main = lmb () {
   ;; 函数值绑定也不限位置
   let sqrt = c_bind_func("sqrt", [float], float);
   say(format("sqrt {}", [sqrt(9.0)]));
+
+  ;; cstr：只认 NUL 的 C 函数，只要指针、不带长度
+  let strlen = c_bind_func("strlen", [cstr], int);
+  say(format("strlen {}", [strlen("hello")]));
 
   say("ffi forms ok")
 };

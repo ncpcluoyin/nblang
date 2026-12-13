@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.21）
+# std 与 runtime 契约（冻结 v3.22）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -30,29 +30,17 @@ let say    = lmb (let x) { write(1, string.format("{}\n", [x])) };  ;; 纯 nblan
 
 ## 1. 参数角色与返回角色
 
-参数角色（封闭集合）：
+**角色表的唯一出处是 `07-ffi.md` §2 与 §3**，本文件不再重复一份——重复过一次，结果是两边都过期。
 
-| 角色 | C 侧 | 语言侧 |
-|---|---|---|
-| `int` | `long` | int，1 个实参 |
-| `float` | `double` | float，1 个实参 |
-| `str` | `const char*, size_t` | str，1 个实参 |
-| `value` | `NbVal` | 任意值，不做检查 |
-| `handle` | `void*` | handle |
-| `out_bytes` | `char*, size_t*` | 1 个 int 作容量；生成两块 C 实参，见 `07-ffi.md` §2 |
-| `rest` | `NbVal*, long n` | 从该位置起的全部实参，装成 arr；必须最后 |
+摘要（不完整，以 `07` 为准）：
 
-`value` 是让 runtime 自己分派的通道：`len` 要同时接受 str、arr 与 rec，靠它。`rest` 是变长通道：`format`、`split`、`record` 靠它。
+- 参数：`int` `float` `str` `cstr` `value` `handle` `out_bytes` `out_buf` `int_ptr` `float_ptr` `rest`
+- 返回：`int` `float` `str` `handle` `handle!` `status` `bytes` `none` `value`
 
-返回角色：
+两条用得最多的说明：
 
-| 角色 | 含义 |
-|---|---|
-| `(value)` | 返回 `NbVal`，不检查 |
-| `(int)` `(float)` `(str)` `(handle)` | 返回 `NbVal` 并**断言**类型，不符即 panic |
-| `(status)` | 返回 `long`，0 成功给 `null`，非 0 panic `c function 名字 failed: 码` |
-| `(bytes)` | 必须有 `buf` 组，返回缓冲区里 `out_len` 长度的字节 |
-| `(none)` | 丢弃返回值 |
+- **`value` 是让 runtime 自己分派的通道**：`len` 要同时接受 str、arr 与 rec，靠它。只有绑定 nbrt 自己的函数时才用它，绑 C 库一律用标量角色。
+- **`rest` 是变长通道**：`format`、`split`、`record` 靠它。它只用于 runtime 原语，外部 C 库的变参函数不支持（`07` §9）。
 
 ## 2. 三层，不是一层
 
@@ -275,7 +263,7 @@ let one  = io.read_byte(io.stdin);       ;; 一个字节的码位
 
 ```nblang
 ;; std/core/io.mud
-c_header "nbrt.h";                  ;; runtime 符号来自 nbrt，不是 C 库，不写 c_link
+;; runtime 符号不是 C 库：不写 c_link，也不写 c_header（声明块已无条件嵌入）
 
 let write_fd  = c_bind_func("nb_write_fd",  [int, str], none);
 let to_string = c_bind_func("nb_to_string_float", [float], str);
@@ -283,7 +271,7 @@ let to_string = c_bind_func("nb_to_string_float", [float], str);
 export write_fd, to_string;
 ```
 
-**runtime 的符号不是 C 库。** 编译器无条件链接 `nbrt`（并把 `-lnbrt` 写进 `.libs`），所以 `std/core` 的绑定模块**不写 `c_link "nbrt"`** ——写了就等于宣称"用户可以自己决定要不要 runtime"。`c_link` 只用于第三方库。
+**runtime 的符号不是 C 库。** 编译器无条件链接 `nbrt`（并把 `-lnbrt` 写进 `.libs`），把 `runtime/nbrt.h` 的声明块原样嵌进产物，所以 `std/core` 的绑定模块**既不写 `c_link "nbrt"`，也不写 `c_header "nbrt.h"`**。写了 `c_link` 等于宣称"用户可以自己决定要不要 runtime"；写了 `c_header` 则会额外要求 `cc -I runtime`。
 
 ```nblang
 ;; std/core/io.mud（节选，完整形态见 08-modules.md §8）

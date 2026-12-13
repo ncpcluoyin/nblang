@@ -1,4 +1,4 @@
-# `std/c`：外部 C 库绑定（冻结 v3.21）
+# `std/c`：外部 C 库绑定（冻结 v3.22）
 
 ## 1. 定位
 
@@ -117,8 +117,8 @@ let tm_set_mon   = c_bind_field_set("struct tm", "tm_mon",   int);
 let tm_set_year  = c_bind_field_set("struct tm", "tm_year",  int);
 let tm_set_isdst = c_bind_field_set("struct tm", "tm_isdst", int);
 
-;; 格式化：缓冲区、格式串、struct tm、目标缓冲区
-let strftime = c_bind_func("strftime", [out_bytes, str, handle], bytes);
+;; 格式化：容量是值，长度取 C 返回值（out_buf + bytes）
+let strftime = c_bind_func("strftime", [out_buf, cstr, handle], bytes);
 
 export time, clock, difftime, mktime, clocks_per_sec,
        localtime, gmtime, tm_alloc,
@@ -147,7 +147,13 @@ io.write(io.stdout, strftime(64, "%Y-%m-%d", gmtime(stamp)));
 - **`time_t` 一律当 `int`**。`time(null)` 就够拿壁钟时间，不需要 `out_int`——`time` 的返回值就是它。
 - **`localtime` / `gmtime` 用 `int_ptr`**：把一个 `int64_t` 放进 arena 再把地址交给 C，C 只读。返回的 `struct tm*` 指向 libc 的静态区，**下一次调用会被覆盖**——要留住就立刻把字段读出来，或者用 `tm_alloc` + `tm_set_*` 自己拼一份。
 - **`mktime` 收的是 `struct tm*` 且会写回**（归一化 `tm_wday` / `tm_yday`）。所以它配 `tm_alloc` 用，而不是配 `localtime` 的返回值——那个是 libc 的静态区，`mktime` 会改它。
-- **`strftime` 返回 `bytes`**：第一个实参是容量，写回的长度才是有效串（`strftime` 遇 0 表示装不下）。
+- **`strftime` 用 `out_buf` + `bytes`**：`strftime(char*, size_t, const char*, const struct tm*)` 的容量是**值**（不是指针），格式串只认 NUL——所以是 `[out_buf, cstr, handle]`，三个语言实参对四个 C 实参（`out_buf` 展开成两个）。长度取 C 返回值；返回 0 表示装不下，给出的就是空串。
+
+  ```nblang
+  io.write(io.stdout, strftime(64, "%Y-%m-%d", gmtime(stamp)));
+  ```
+
+  用 `[out_bytes, str, handle]` 会展开成 5 个 C 实参，`cc` 直接报 `too many arguments`。
 - `CLOCKS_PER_SEC` 是宏，`c_bind_value` 每次读都重新展开（`07` §4）；数值依实现而定（UCRT 是 `1000`，glibc 是 `1000000`），语言侧不假设具体值。
 - `difftime` 的两个实参是 `time_t`（`double` 版本的差），角色 `int`、返回 `float`。
 
