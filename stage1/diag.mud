@@ -140,6 +140,14 @@ let panic = lmb (let msg) {
   io.exit(2)
 };
 
+;; 编译器自身不完整（例如找不到 runtime/nbrt.h）：退 2，不打印汇总。
+;; 与 panic 的区别只在文本：stage0 的 runtime_h.py 用 "internal error"，
+;; 它更准确地说明"环境缺文件"而不是"代码里有 bug"。
+let internal_error = lmb (let msg) {
+  io.write(io.stderr, string.format("{}: internal error: {}\n", [PROG, msg]));
+  io.exit(2)
+};
+
 ;; 警告：记账并打印，不退出（例如 -o 不以 .c 结尾时的提示）。
 let warning = lmb (let msg) {
   __warnings = __warnings + 1;
@@ -161,5 +169,6 @@ let note = lmb (let msg) {
 };
 
 export set_debug, debugging, debug, error, error_at, report, report_at,
-       usage_error, not_implemented, panic, warning, warning_at, note,
+       usage_error, not_implemented, panic, internal_error,
+       warning, warning_at, note,
        summary, finish;

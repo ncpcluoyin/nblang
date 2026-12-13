@@ -775,7 +775,7 @@ let __parse_for = lmb (let st) {
 let __parse_match = lmb (let st) {
   let tok = __advance(st);
   let subject = __parse_expr(st);
-  __expect_text(st, "{");
+  __expect_text_as(st, "{", "'{' after match subject");
   let arms = vec.new();
   var unreachable_after_wild = 0;
   while __at_text(st, "}") == 0 {

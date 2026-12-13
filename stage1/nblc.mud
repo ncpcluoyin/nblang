@@ -8,15 +8,15 @@
 ;; 阶段顺序（04 §3 固定）：
 ;;     scan →（逐模块）read / tokenize / parse → resolve → lower → emit → 写输出
 ;;
-;; 当前是骨架：
-;;   * 命令行解析、-h/-v/用法错误已经能用，退出码与 stage0 一致（04 §8）：
-;;     成功 0、源码错误 1、用法错误与尚未实现 2；
-;;   * 词法/语法/模块扫描/降级/生成五个阶段是各模块里的 stub，走到就报
-;;     "nblc: error: <what> is not implemented yet" 并退 2；
-;;   * 因此 -c / -tokens / -ast / -deps / 默认编译都会停在第一个未实现阶段。
-;;
 ;; 依赖：std/core/{io,string,fs,vec,array}，stage1/{diag,lexer,modules,parser,
 ;;       lower,emit_c}。依赖方向自上而下（03 §5）：本文件在最上层。
+;;
+;; 与 stage0 的对照点（README 有完整表）：
+;;   命令行/退出码 -> stage0/nblc.py
+;;   -tokens/-ast  -> _dump_tokens / _dump_ast
+;;   -deps         -> _dump_deps
+;;   -ir           -> compile_file(mode="ir")
+;;   默认编译      -> compile_file(mode="c") + _write_c
 
 let io     = import("std/core/io");
 let string = import("std/core/string");
@@ -30,15 +30,42 @@ let modules = import("modules");
 let parser  = import("parser");
 let lower   = import("lower");
 let emit_c  = import("emit_c");
-let util = import("util");
+let util    = import("util");
 
 ;; 与 stage0 共用版本号（04 §8 的 -v 输出必须能对上），源头是 stage0/util.py
 ;; 的 VERSION；stage0 升版本时这里跟着改。
 let VERSION = util.VERSION;
 
-;; 用法行（04 §8）。stage0 用 argparse 打印完整帮助；stage1 先给一行用法，
-;; S1 收尾时再补齐（见 README 的 TODO）。
-let USAGE = "usage: nblc [-tokens|-ast|-ir|-S|-c] [-I DIR] [-deps] [-o PATH] file.mud";
+;; -h 的完整帮助文本（04 §8）。stage0 用 argparse 生成；stage1 没有 argparse，
+;; 这里把 stage0 的**原文**逐行抄下来（连 "stage0" 这个词也保留），目的是让
+;; 两个实现的 `-h` 输出逐字节相同。到 S2 删掉 stage0 时再把文案里的 stage0
+;; 改成中性的说法——那时它才是产品。
+;; 行宽是 argparse 在 80 列下的折行结果，改动任何一行都会让 diff 出现噪声。
+let USAGE_LINES = [
+  "usage: nblc [-h] [-tokens | -ast | -ir | -S | -c] [-I DIR] [-deps] [-o PATH]",
+  "            [-v] [-V]",
+  "            [file.mud]",
+  "",
+  "nblang stage0 compiler: .mud -> C source. nblc never invokes a C compiler.",
+  "",
+  "positional arguments:",
+  "  file.mud           entry file: the starting point for module scanning (the",
+  "                     entry module itself is the one exporting main)",
+  "",
+  "options:",
+  "  -h, --help         show this help message and exit",
+  "  -tokens            print the token stream and exit",
+  "  -ast               print the AST in compact form and exit",
+  "  -ir                print the lowered IR (09-lowering.md §9) and exit",
+  "  -S                 emit assembly (not implemented until S5)",
+  "  -c                 front-end only: scan/parse/validate, emit nothing",
+  "  -I DIR             add a module search directory (repeatable)",
+  "  -deps              print the module dependency graph and exit",
+  "  -o, --output PATH  write the generated C to PATH (nblc never produces an",
+  "                     executable; use build.py or cc for that)",
+  "  -v, --version      print version and exit",
+  "  -V, --verbose      enable debug messages on stderr"
+];
 
 ;; 命令行解析结果（04 §8）：
 ;;   mode    五种前端模式之一（"-tokens"/"-ast"/"-ir"/"-S"/"-c"）或 null；
@@ -62,6 +89,23 @@ let has_suffix = lmb (let s, let tail) {
   if n < m { 0 } else { if array.slice(s, n - m, n) == tail { 1 } else { 0 } }
 };
 
+;; 同上，但大小写不敏感（stage0 对 -o 的后缀检查用 lower().endswith(".c")）。
+let has_suffix_ci = lmb (let s, let tail) {
+  let n = array.len(s);
+  let m = array.len(tail);
+  if n < m { return 0 };
+  var i = 0;
+  while i < m {
+    var a = array.at(s, n - m + i);
+    var b = array.at(tail, i);
+    if a >= 65 and a <= 90 { a = a + 32 };      ;; ASCII 小写化
+    if b >= 65 and b <= 90 { b = b + 32 };
+    if a != b { return 0 };
+    i = i + 1
+  };
+  1
+};
+
 ;; 是不是选项：以 '-' 开头且不是单独的 "-"（单个 "-" 按位置参数处理，
 ;; 与 argparse 的行为一致）。
 let is_flag = lmb (let a) {
@@ -72,10 +116,9 @@ let is_flag = lmb (let a) {
   }
 };
 
-;; -h：用法写到 stdout，退 0（04 §8）。
+;; -h：完整帮助写到 stdout，退 0（04 §8）。
 let print_usage = lmb () {
-  io.write(io.stdout, USAGE);
-  io.write(io.stdout, "\n");
+  io.write(io.stdout, string.format("{}\n", [string.join(USAGE_LINES, "\n")]));
   io.exit(0)
 };
 
@@ -141,7 +184,8 @@ let parse_args = lmb (let argv) {
 ;; 这里只说"读不了"（TODO：S1 时与 stage0 的诊断文本对齐）。
 let read_source = lmb (let path) {
   if fs.file_exists(path) == 0 {
-    diag.error(string.format("cannot read '{}'", [path]))
+    diag.error(string.format("cannot read '{}'",
+                             [modules.entry_module_name(path)]))
   };
   fs.read_file(path)
 };
@@ -153,6 +197,7 @@ let dump_tokens = lmb (let source) {
   let text = read_source(source);
   let display = modules.entry_module_name(source);
   let tokens = lexer.tokenize(text, display, 0);
+  diag.debug(string.format("tokens: {} (including EOF)", [array.len(tokens)]));
   var i = 0;
   while i < array.len(tokens) {
     io.say(lexer.format_token(array.at(tokens, i)));
@@ -166,45 +211,100 @@ let dump_ast = lmb (let source) {
   let display = modules.entry_module_name(source);
   let tokens = lexer.tokenize(text, display, 0);
   let module_ast = parser.parse(tokens, display);
+  diag.debug(string.format("ast: {} top-level statements",
+                           [array.len(module_ast.statements)]));
   io.write(io.stdout, parser.format_ast(module_ast))
 };
 
-;; -deps：每行 `<路径>: <依赖>...`，依赖按出现顺序；没有依赖写 "-"（08 §6）。
+;; -deps：每行 `<模块名>: <依赖>...`，依赖按出现顺序；没有依赖写 "-"（08 §6）。
+;; 注意 -deps **不要求 main**：入口为 null 也照样打印全部可达模块。
 let dump_deps = lmb (let source, let includes) {
   let graph = modules.scan(source, includes);
   let order = modules.resolve(graph);
+  diag.debug(string.format("deps: {} module(s)", [array.len(order)]));
   var i = 0;
   while i < array.len(order) {
     let m = array.at(order, i);
     let deps = if array.len(m.deps) == 0 { "-" } else { string.join(m.deps, ", ") };
     io.say(string.format("{}: {}", [m.display, deps]));
     i = i + 1
-  }
+  };
+  ;; stage0 的 _dump_deps 在打印后调用 messages.summary()：成功时一般没有
+  ;; 输出，但一旦有 warning（比如将来扫描期加警告）汇总行必须出现。
+  diag.summary()
 };
 
-;; 前端：scan → resolve → 逐模块 parse。返回 record[order, entry]；
-;; 失败即中止（01 §9），不累积错误。
+;; 前端：scan → resolve → 入口判定 → 逐模块 parse → validate。
+;; 返回 record[order, entry]；失败即中止（01 §9），不累积错误。
 let run_frontend = lmb (let source, let includes) {
   let graph = modules.scan(source, includes);
   let order = modules.resolve(graph);
+  let entry = modules.require_entry(graph);
+  diag.debug(string.format("scan: {} reachable module(s), entry={}",
+                           [array.len(order), entry.display]));
   var i = 0;
   while i < array.len(order) {
     let m = array.at(order, i);
     m.ast = parser.parse(m.tokens, m.display);
-    diag.debug(string.format("parse: {}: ok", [m.display]));
+    diag.debug(string.format("parse: {} -> {} top-level statements",
+                             [m.display, array.len(m.ast.statements)]));
     i = i + 1
   };
-  record[ order: order, entry: graph.entry ]
+  modules.validate(graph, order, entry);
+  diag.debug("validate: ok");
+  record[ order: order, entry: entry ]
 };
 
-;; 写 C 输出：给了 -o 写文件，否则写 stdout（04 §8）。
-;; TODO：stage0 还会把 c_link 的 -l 列表写进 <输出>.libs，并在 -o 不以 .c
-;;       结尾时给一条 warning；S1 收尾时补。
-let write_c = lmb (let text, let output) {
+;; 写 C 输出：给了 -o 写文件（并写 `<输出>.libs`），否则写 stdout（04 §8）。
+;;
+;; links 是 c_link 的并集，nbrt 在第 0 位（09 §8）。两条路径的差别是
+;; stage0 _write_c 的两个分支：
+;;   * -o：写 C 到文件，把 "-l<名>" 逐行写进 <输出>.libs；
+;;   * stdout：没有"输出旁边的文件"，只在 stderr 用 note 提示第三方库
+;;     （nbrt 是运行时本身，构建脚本总会单独链它，不刷存在感）。
+let write_c = lmb (let text, let output, let links) {
   if output == null {
-    io.write(io.stdout, text)
+    io.write(io.stdout, text);
+    diag.debug(string.format("wrote C to stdout ({} chars)", [array.len(text)]));
+    let external = vec.new();
+    var i = 0;
+    while i < array.len(links) {
+      let link = array.at(links, i);
+      if link != "nbrt" { vec.push(external, link) };
+      i = i + 1
+    };
+    if vec.len(external) > 0 {
+      let flags = array.filled(vec.len(external), "");
+      var j = 0;
+      while j < vec.len(external) {
+        array.set_at(flags, j, string.format("-l{}", [vec.get(external, j)]));
+        j = j + 1
+      };
+      diag.note(string.format(
+        "c_link libraries are not written when output is stdout: {}",
+        [string.join(flags, ", ")]))
+    }
   } else {
-    fs.write_file(output, text)
+    ;; nblc 从不调 cc（04 §3）：把 -o 写成 .exe 是最常见的误会，提前警告。
+    if has_suffix_ci(output, ".c") == 0 {
+      diag.warning(string.format(
+        "nblc only emits C source: '{}' will be a C file, not an executable; use build.py or cc", [output]))
+    };
+    fs.write_file(output, text);
+    diag.debug(string.format("wrote C to {}", [output]));
+    ;; .libs：每行一个 -l<名字>，顺序与 links 相同（nbrt 在最前）。
+    ;; 空 links 时 stage0 会删掉旧的 .libs；语言层没有删文件的原语，
+    ;; 而 links 恒含 nbrt（非空），所以这条清理路径不会走到（README 已记）。
+    if array.len(links) > 0 {
+      let lines = array.filled(array.len(links), "");
+      var k = 0;
+      while k < array.len(links) {
+        array.set_at(lines, k, string.format("-l{}", [array.at(links, k)]));
+        k = k + 1
+      };
+      fs.write_file(output + ".libs",
+                    string.format("{}\n", [string.join(lines, "\n")]))
+    }
   }
 };
 
@@ -213,22 +313,38 @@ let run_check = lmb (let source, let includes) {
   let front = run_frontend(source, includes);
   diag.debug(string.format("front-end check: ok, {} module(s)",
                            [array.len(front.order)]));
+  diag.summary();
   io.exit(0)
 };
 
-;; 默认：完整流水线 scan → parse → resolve → lower → emit → 写输出。
-let run_compile = lmb (let source, let includes, let output) {
+;; -ir：前端 + 降级，然后打印 09 §9 的文本（不产出 C）。（S3 之前也用它
+;; 做降级快照；04 §8 的 -ir 就是"供快照测试"。）
+let run_ir = lmb (let source, let includes) {
   let front = run_frontend(source, includes);
   let lowered = lower.lower(front.order);
-  let text = emit_c.emit(front.order, lowered);
-  write_c(text, output)
+  let text = emit_c.generate_ir(front.order, lowered);
+  io.write(io.stdout, text);
+  diag.debug(string.format("ir: {} chars", [array.len(text)]));
+  diag.summary()
+};
+
+;; 默认：完整流水线 scan → parse → resolve → lower → emit → 写输出。
+;; search_paths 既给模块扫描用，也给 emit 找 runtime/nbrt.h 用（见 emit_c.mud）。
+let run_compile = lmb (let source, let includes, let output) {
+  let search_paths = modules.build_search_path(source, includes);
+  let front = run_frontend(source, includes);
+  diag.debug(string.format("lower: {} module(s)", [array.len(front.order)]));
+  let lowered = lower.lower(front.order);
+  let emitted = emit_c.generate_c(front.order, lowered, search_paths);
+  write_c(emitted.text, output, emitted.links);
+  diag.summary()
 };
 
 ;; 入口（08 §2.1：可达模块里唯一导出 main 的那个）。
 let main = lmb () {
   let opts = parse_args(io.arguments());
   diag.set_debug(opts.verbose);
-  diag.debug(string.format("nblc {} (stage1 skeleton)", [VERSION]));
+  diag.debug(string.format("nblc {} (stage1)", [VERSION]));
 
   if opts.help == 1 { print_usage() };
   if opts.version == 1 { print_version() };
@@ -255,7 +371,7 @@ let main = lmb () {
   } else if opts.deps == 1 {
     dump_deps(opts.source, opts.includes)
   } else if opts.mode == "-ir" {
-    diag.not_implemented("-ir (S3)")
+    run_ir(opts.source, opts.includes)
   } else if opts.mode == "-c" {
     run_check(opts.source, opts.includes)
   } else {
