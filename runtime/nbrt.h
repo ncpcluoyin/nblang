@@ -128,6 +128,8 @@ const char *nb_arg_str(NbVal v, const char *who, size_t *len);
 NbHandle *nb_arg_handle(NbVal v, const char *who);
 NbVal nb_handle_or_null(void *p);
 NbVal nb_handle_require(void *p, const char *who);
+NbVal nb_handle_from(void *p);
+void *nb_arena_zero(int64_t n);
 NbVal nb_scalar_int(int64_t v);
 NbVal nb_scalar_float(double v);
 NbVal nb_scalar_str(const char *s);

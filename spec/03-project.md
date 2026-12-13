@@ -20,7 +20,7 @@ proj/
 │   │   ├── string.mud
 │   │   └── vec.mud
 │   └── c/
-│       └── zlib.mud         FFI 绑定，唯一用 c_header / c_link 的地方
+│       └── zlib.mud         例：FFI 绑定（不是语言要求这么做，只是好找）
 ├── test/
 │   ├── lexer_test.mud
 │   └── parser_test.mud

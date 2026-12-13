@@ -1466,14 +1466,38 @@ const char *nb_arg_str(NbVal v, const char *who, size_t *len) {
     return buf;
 }
 
-/* 角色 handle：tag 错 panic；h->p == NULL panic "closed handle"。 */
+/* 角色 handle 的实参：语言 null 直接给 NULL（07 §2），已关闭 panic。
+ * 返回 NULL 表示"传 NULL"；glue 用 h ? h->p : NULL 取值。 */
 NbHandle *nb_arg_handle(NbVal v, const char *who) {
     NbHandle *h;
 
+    if (v.tag == NB_TAG_NULL) return NULL;
     if (v.tag != NB_TAG_HANDLE) nbx_want_tag(v, "handle", who);
     h = (NbHandle *)v.u.p;
     if (h == NULL || h->p == NULL) nb_panic_msg("closed handle");
     return h;
+}
+
+/* 裸指针 -> handle，不检查 NULL（c_bind_alloc 用；07 §8.1）。 */
+NbVal nb_handle_from(void *p) {
+    NbHandle *h;
+    NbVal v;
+
+    h = (NbHandle *)nbx_arena_alloc(sizeof(NbHandle));
+    h->p = p;
+    v.tag = NB_TAG_HANDLE;
+    v.u.p = h;
+    return v;
+}
+
+/* arena 分配 n 字节并清零（c_bind_alloc 的 sizeof(T) 走这里；07 §8.1）。 */
+void *nb_arena_zero(int64_t n) {
+    void *mem;
+
+    if (n < 0) nb_panic_fmt("arena: negative size: %lld", (long long)n);
+    mem = nbx_alloc_mul(n > 0 ? n : 1, 1);
+    memset(mem, 0, (size_t)(n > 0 ? n : 1));
+    return mem;
 }
 
 /* NULL -> null，否则造 handle。 */

@@ -15,11 +15,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.19**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.21**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.{h,c}`；
-- 93 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 96 项回归测试、VS Code 语法高亮扩展、若干示例程序。
 
 当前状态：**S0 完成，S1（用 nblang 重写编译器并做 fixpoint）尚未开始**。
 下文如实记录实现与规范之间的全部偏差，见[已知偏差与规范缺口](#已知偏差与规范缺口)。
@@ -274,7 +274,8 @@ export main;                        ;; 导出决定模块记录里有哪些字�
 
 ### FFI
 
-四个关键字（`spec/07-ffi.md`）：
+`c_header` / `c_link` 是顶层语句，`c_bind_*` 是**普通表达式**——任何模块、
+任何位置（包括 `lmb` 函数体里）都能写（07 §1，v3.21）：
 
 ```nblang
 c_header "zlib.h";                                     ;; 往生成的 C 里加 #include
@@ -289,14 +290,27 @@ export compress2, seek_set;
 
 参数角色是**标量转换**：`int`（C `int64_t`）、`float`（C `double`）、`str`
 （C `const char*, size_t`，展开成一个语言实参）、`value`（`NbVal`，不检查）、
-`handle`（`void*`）、`out_bytes`（`char*, size_t*`，语言侧一个容量实参）。
-返回角色描述 C 实际返回什么：`int`（`int64_t`）、`float`（`double`）、`str`
+`handle`（`void*`，语言 `null` 传 `NULL`）、`out_bytes`（`char*, size_t*`，
+语言侧一个容量实参）、`int_ptr` / `float_ptr`（在 arena 放一份标量，传地址给
+C，只读）。返回角色：`int`（`int64_t`）、`float`（`double`）、`str`
 （`const char*`，`NULL` → panic `null str`）、`handle` / `handle!`（`void*`）、
 `status`（`int64_t`，0 成功）、`bytes`、`none`。只有 `value` 走 `NbVal` 通道，
 只用于绑 nbrt 自己的函数。
 
-`c_bind_*` 必须直接作顶层 `let`/`var` 的初始化式（放进函数里是编译错误）。
-绑定层没有逻辑：角色转换、panic 全在 runtime 的 glue 辅助里完成。
+**聚合类型不经编译器**：`c_bind_field` / `c_bind_field_set` 读写结构体字段，
+`c_bind_deref` / `c_bind_deref_set` 读写 `*(T *)p`，`c_bind_alloc(T)` 在 arena
+里分配 `sizeof(T)` 并清零。类型名与字段名**原样拼进生成的 C**，偏移由 `cc`
+算；编译器不认识 `struct tm`，类型名拼错就是 `cc` 的编译错误（07 §4.1）：
+
+```nblang
+c_header "time.h";
+let tm_year = c_bind_field("struct tm", "tm_year", int);   ;; handle -> int
+let tm_alloc = c_bind_alloc("struct tm");                  ;; -> handle
+let localtime = c_bind_func("localtime", [int_ptr], handle);
+```
+
+绑定层没有逻辑：角色转换、panic 全在 runtime 的 glue 辅助里完成；glue 的
+形状与 `<idx>` 编号见 07 §8（`<idx>` 按模块内源码位置升序，两份实现必须一致）。
 
 ### 错误与 panic
 
@@ -357,7 +371,7 @@ scan(入口)                          modules.py
   ├─ 判重（模块名不含 . / ..，直接比路径字符串）、环检测、file_id 分配
   └─ 入口 = 可达模块中唯一导出 main 的那个
 逐模块 parse（各出独立 AST）         parser.py
-validate（main 形态、import 位置、跨模块字段、c_bind_* 位置）
+validate（main 形态、import 位置、跨模块字段；c_bind_* 从 v3.21 起不再限制位置）
 lower（编译期名字解析 + 09 的降级模板）  lower.py
 emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 ```
@@ -419,12 +433,17 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 
 ### FFI 路径
 
-每个 `c_bind_func` 在生成的 C 里展开成两个函数（07 §8）：
+每个带 `<idx>` 的绑定（`c_bind_func` / `c_bind_field` / `c_bind_field_set` /
+`c_bind_deref` / `c_bind_deref_set` / `c_bind_alloc`）在生成的 C 里展开成两个
+函数（07 §8）：
 
-- `nb_c_<mangled>_g<idx>`：做角色转换并调用 C 符号；`<idx>` 是模块内
-  `c_bind_func` 的出现顺序；
+- `nb_c_<mangled>_g<idx>`：做角色转换并调用 C（或读写字段/指针）；`<idx>` 是
+  模块内六种绑定按**源码位置**（行、列）升序的编号；
 - `nb_wrap_<mangled>_g<idx>`：套成 `(NScope*, NbVal*, int64_t)` 闭包 ABI，
   三行适配器；
+- 字段/解引用/分配走 07 §8.2 的固定形状：字段表达式是
+  `((T *)h->p)->f`、`*(T *)h->p`、`nb_arena_zero(sizeof(T))`，`T` 与 `f`
+  原样拼进 C，偏移由 `cc` 算；
 - `c_bind_value` 生成 `nb_v_<mangled>_<binding>` 零参 getter；
 - 角色校验、返回转换、`status`/`handle!`/`null str`/`null handle` 的 panic
   由 runtime 的 `nb_arg_*` / `nb_scalar_*` / `nb_str_take` / `nb_panic_*` 完成；
@@ -462,16 +481,18 @@ nblang 写在 `std/core` 里。**`len` 只有 `std/core/array` 一个来源**（
 `std/c` 的六个模块（`math` `ctype` `stdio` `stdlib` `time` `zlib`）的导出名
 与角色由 [`spec/10-std-c.md`](spec/10-std-c.md) 规定，属于规范而不是实现自定；
 `std/core` 的绑定模块不写 `c_link "nbrt"`（runtime 无条件链接）。`std/c/time`
-只包了 `clock` / `difftime` / `clocks_per_sec`：`time()` / `localtime()` /
-`strftime()` 需要可写指针或 `struct tm*`，参数角色是封闭集合（07 §2、§9），
-要壁钟时间得先加 `out_int` 之类的角色，那是语法级改动。
+覆盖 `time` / `clock` / `difftime` / `mktime` / `localtime` / `gmtime` /
+`CLOCKS_PER_SEC` / `struct tm` 九个字段的读写 / `tm_alloc`；**没有 `strftime`**：
+它的 C 原型 `(char *, size_t, const char *, const struct tm *)` 与现有角色不
+匹配（`out_bytes` 的第二个 C 实参是 `size_t*`、`str` 会多带一个长度），详见
+[已知偏差](#已知偏差与规范缺口)。
 
 ---
 
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 93 项）
+python tests/run.py              # 全部回归（当前 96 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 ```
@@ -499,10 +520,12 @@ python tests/run.py --update     # 用当前输出重写期望文件
 3. 每个运行用例的 C 都用 `-Wall -Wextra` 编译。
 
 覆盖范围：整数/浮点语义、字符串/数组/记录、闭包与递归、控制流与 match、
-`vec`/`map`、模块、FFI（math/ctype/stdlib malloc/rand/time/zlib）、stdin 的
+`vec`/`map`、模块、FFI（math/ctype/stdlib malloc/rand/time/zlib，以及
+`c_bind_alloc` / `c_bind_deref` / `c_bind_field` 全家的读写）、stdin 的
 `read_line/read_byte/read_all/EOF`、文件读写、各类 panic、编译期错误、CLI/IR
-快照。zlib 是可选依赖，缺的时候相关用例自动 SKIP。`time` 用例只断言性质
-（常量 > 0、clock 不回退、difftime 的差），不断言具体时钟值。
+快照。zlib 是可选依赖，缺的时候相关用例自动 SKIP。`time` / `time_tm` 只断言
+确定性部分（常量 > 0、clock 不回退、difftime 的差、2026-12-13 的 wday/yday），
+不断言具体时钟值。
 
 ### 加一个用例
 
@@ -558,11 +581,12 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 v3.19（`00`–`10`）。v3.15–v3.18 已把 stage0 的反馈逐条吸收：09 的
+规范冻结在 v3.21（`00`–`10`）。v3.15–v3.21 已把 stage0 的反馈逐条吸收：09 的
 六处模板错误、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是 `int64_t`）、
 glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.0 的“唯一约束
-导出”、`std/c` 的接口清单（`10`）。下面仍是实现与规范之间的真实差异；**任何
-一条都可能在 S1 fixpoint 上暴露**，所以写得比较细。
+导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` / `float_ptr`、
+`c_bind_*` 不限位置、`<idx>` 按源码位置编号。下面仍是实现与规范之间的真实
+差异；**任何一条都可能在 S1 fixpoint 上暴露**，所以写得比较细。
 
 ### 必须记录的语义缺口
 
@@ -584,15 +608,29 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 - **`open(2)` 的 flags 跨平台**：`std/core/fs` 写 POSIX flags（0 / 577 /
   438）。runtime 在 Windows 上把 POSIX flags 翻译成 CRT `_O_*` 并强制
   `_O_BINARY`，所以同一份 `.mud` 两边都能用；这是 runtime 的适配，不改语言。
-- **`str` 参数角色展开成两个 C 形参** `(const char*, size_t)`。07 §9 已把“单
-  `const char*` 的函数”列为不支持（puts/strlen/fopen 不能直接绑），这里记的是
-  它的实际边界：绑不了就写 shim 或在语言侧用原语。
+- **`str` 角色只匹配 `(const char*, size_t)` 的 C 函数**。真正只收单个
+  `const char*` 的函数（`stat`、`fopen`、`puts`、`strftime` 的格式串）绑不了：
+  07 §9 明确不支持手写 C shim，所以这类 API 目前完全不可绑。更麻烦的是
+  **07 §4.1 的 `stat` 示例本身就踩了这个坑**：`c_bind_func("stat", [str, handle],
+  status)` 会展开成 3 个 C 实参，而 `stat` 只收 2 个，`cc` 直接报错。
+- **`std/c/time` 没有 `strftime`**：C 原型是
+  `size_t strftime(char *, size_t, const char *, const struct tm *)`。
+  容量是**值** `size_t`，而 `out_bytes` 展开成 `(char *, size_t *)`（第二个是
+  写回长度用的指针）；格式串又撞上上一条的 `str` 问题。按 10 §2 写的
+  `[out_bytes, str, handle]` 会生成 5 个实参、`cc` 报 too many arguments。
+  要修得给角色表加 `cstr`（裸 `const char *`）与 `out_buf`（`char *, size_t` 值）
+  之类的角色，属于规范级改动。
+- **`nb_arg_handle` 的 `null` 语义规范内部冲突**：07 §2 说 `handle` 参数收到
+  语言 `null` 时传 `NULL`，07 §8.1 又写 `null` → panic。实现取 §2：glue 生成
+  `(h ? h->p : NULL)`，`time(null)` 依赖它。§8.1 那句应改成"已关闭 → panic"。
 - **规范自身的遗留：`02 §1` 的返回角色表还是旧写法**（`(int)` 返回 `NbVal`
   并断言、`(status)` 返回 `long`），与 v3.17 重写的 07 §3 矛盾。实现以 07 §3
   为准；这张表应随 07 一起改。
 - **`c_header "nbrt.h"` 是示例里的写法**：02 §4 / 07 §7 的 `std/core` 绑定示例
   带这一行，但实现里 runtime 声明块总是由编译器原样嵌入生成的 C（09 §8），
   所以 `std/core` 模块不写它；写了反而要求 `cc -I runtime`。
+- **`01 §9.5` 的 panic 文本表漏了 `index out of range` / `slice: out of range`**，
+  而它们是用户可见的（`panic_index`、`panic_slice` 用例锁着）。
 
 ### 实现取舍（规范没写清或只给了示例的）
 
@@ -607,7 +645,13 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 - **`for` 的推进**：`tidx = nb_add(tidx, nb_int(1))`；`continue` 跳到推进前
   的标签，`break` 跳到循环后。
 - **`c_link` 的顺序**：`nbrt` 固定排第一（v3.17 起 `std/core` 不写
-  `c_link "nbrt"`，编译器无条件链接），其余按模块扫描顺序去重追加。
+  `c_link "nbrt"`，编译器无条件链接），其余按模块初始化顺序/源码顺序取并集、
+  去重保留首次（09 §8）。`#include` 同一条规则。
+- **`<idx>` 的赋号**：lower 先按源码位置（行、列）给模块内全部六种 `c_bind_*`
+  排序编号，再降级；写在 `lmb` 体里的绑定因此不随降级时机变化（07 §8）。
+- **匿名 `c_bind_value` 的 getter 名**：规范只规定具名绑定的
+  `nb_v_<mangled>_<binding>`；写在函数体里的匿名 getter 用 `_tmp<序号>`，
+  同名不同符号再加确定性后缀。
 - **Windows 的 `-lm`**：`std/c/math` 仍写 `c_link "m"`；构建脚本
   （`build.py` / `tests/run.py`）在 Windows 上丢弃 `-lm`，符号由 CRT 提供
   （10 §2）。
@@ -626,10 +670,10 @@ glue 的实际两函数形状、关闭类符号表、`std/core/record`、02 §3.
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 的启动条件是 09 §10 的确定性检查单全部通过——目前 S0 自己满足（测试
-`static/deterministic`）。S1 必须采用与 v3.19 一致的降级形状（`nb_set_here`、
+`static/deterministic`）。S1 必须采用与 v3.21 一致的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
-的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`），
-否则 fixpoint 会以很难定位的方式失败。
+的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
+`<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。
 
 ## 开发约定
 

@@ -1,4 +1,4 @@
-;; demo.mud — 普通模块：把 nblang v3.19 的常见词法形状摆在一起，用来看高亮。
+;; demo.mud — 普通模块：把 nblang v3.21 的常见词法形状摆在一起，用来看高亮。
 ;; 注释是 `;;` 到行尾；单个 `;` 是语句结束符，不是注释。
 let io = import("std/core/io");
 let string = import("std/core/string");
@@ -40,6 +40,16 @@ let describe = lmb (let v) {
 ;; 运算符：符号与词化两种；is / in 只收引用类型与数组
 let ok = 1 < 2 and not 0 or 3 in [1, 2, 3];
 let same = point is not null;
+
+;; FFI：c_header / c_link 是顶层语句；c_bind_* 是普通表达式（v3.21 起不限位置）
+c_header "time.h";
+let clock     = c_bind_func("clock", [], int);
+let localtime = c_bind_func("localtime", [int_ptr], handle);
+let now_time  = c_bind_func("time", [handle], int);
+let tm_alloc  = c_bind_alloc("struct tm");
+let tm_year   = c_bind_field("struct tm", "tm_year", int);
+let set_year  = c_bind_field_set("struct tm", "tm_year", int);
+let deref_i64 = c_bind_deref("int64_t", int);
 
 ;; v3.15 的 format 收数组：format(tpl, [args...])
 let main = lmb () {

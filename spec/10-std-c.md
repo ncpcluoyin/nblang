@@ -1,4 +1,4 @@
-# `std/c`：外部 C 库绑定（冻结 v3.19）
+# `std/c`：外部 C 库绑定（冻结 v3.21）
 
 ## 1. 定位
 
@@ -83,22 +83,73 @@ export malloc, free, rand, srand;
 - `free` 命中 `07` §5.1 的关闭类后缀表，调用后该 handle 的内部指针置空，再用即 `closed handle`。
 - `rand` 的区间由 C 实现决定（通常 `[0, RAND_MAX]`），语言侧不归一。
 
-### `std/c/time` — time.h 的标量通道
+### `std/c/time` — time.h
 
 ```nblang
 c_header "time.h";
 
-let clock = c_bind_func("clock", [], int);
-let difftime = c_bind_func("difftime", [int, int], float);
+;; 标量通道
+let time           = c_bind_func("time",           [handle], int);     ;; time(null) 取当前时间
+let clock          = c_bind_func("clock",          [], int);
+let difftime       = c_bind_func("difftime",       [int, int], float);
+let mktime         = c_bind_func("mktime",         [handle], int);
 let clocks_per_sec = c_bind_value("CLOCKS_PER_SEC", int);
 
-export clock, difftime, clocks_per_sec;
+;; struct tm 的通道
+let localtime  = c_bind_func("localtime", [int_ptr], handle);   ;; const time_t*
+let gmtime     = c_bind_func("gmtime",    [int_ptr], handle);
+let tm_alloc   = c_bind_alloc("struct tm");
+
+let tm_sec     = c_bind_field("struct tm", "tm_sec",     int);
+let tm_min     = c_bind_field("struct tm", "tm_min",     int);
+let tm_hour    = c_bind_field("struct tm", "tm_hour",    int);
+let tm_mday    = c_bind_field("struct tm", "tm_mday",    int);
+let tm_mon     = c_bind_field("struct tm", "tm_mon",     int);
+let tm_year    = c_bind_field("struct tm", "tm_year",    int);
+let tm_wday    = c_bind_field("struct tm", "tm_wday",    int);
+let tm_yday    = c_bind_field("struct tm", "tm_yday",    int);
+let tm_isdst   = c_bind_field("struct tm", "tm_isdst",   int);
+let tm_set_sec   = c_bind_field_set("struct tm", "tm_sec",   int);
+let tm_set_min   = c_bind_field_set("struct tm", "tm_min",   int);
+let tm_set_hour  = c_bind_field_set("struct tm", "tm_hour",  int);
+let tm_set_mday  = c_bind_field_set("struct tm", "tm_mday",  int);
+let tm_set_mon   = c_bind_field_set("struct tm", "tm_mon",   int);
+let tm_set_year  = c_bind_field_set("struct tm", "tm_year",  int);
+let tm_set_isdst = c_bind_field_set("struct tm", "tm_isdst", int);
+
+;; 格式化：缓冲区、格式串、struct tm、目标缓冲区
+let strftime = c_bind_func("strftime", [out_bytes, str, handle], bytes);
+
+export time, clock, difftime, mktime, clocks_per_sec,
+       localtime, gmtime, tm_alloc,
+       tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst,
+       tm_set_sec, tm_set_min, tm_set_hour, tm_set_mday, tm_set_mon, tm_set_year, tm_set_isdst,
+       strftime;
 ```
 
-- `clock()` 返回 `clock_t`，角色 `int`：glue 做标量转换。`clock_t` 在 32 位平台可能是 32 位，但值域远小于 2^63，转换不会丢有效值。
-- `difftime(time_t, time_t)` 返回 `double`：两个实参都是 `time_t`（整数），角色 `int`；返回角色 `float`。
+```nblang
+let tm = localtime(time(null));
+io.say(tm_year(tm) + 1900);
+
+;; 造一个"2026-12-13"，mktime 会归一化并返回 time_t
+let t = tm_alloc();
+tm_set_year(t, 126);        ;; 年份从 1900 起
+tm_set_mon(t, 11);          ;; 月份从 0 起
+tm_set_mday(t, 13);
+let stamp = mktime(t);
+
+;; 格式化到 out_bytes 给的缓冲区
+io.write(io.stdout, strftime(64, "%Y-%m-%d", gmtime(stamp)));
+```
+
+几条要点：
+
+- **`time_t` 一律当 `int`**。`time(null)` 就够拿壁钟时间，不需要 `out_int`——`time` 的返回值就是它。
+- **`localtime` / `gmtime` 用 `int_ptr`**：把一个 `int64_t` 放进 arena 再把地址交给 C，C 只读。返回的 `struct tm*` 指向 libc 的静态区，**下一次调用会被覆盖**——要留住就立刻把字段读出来，或者用 `tm_alloc` + `tm_set_*` 自己拼一份。
+- **`mktime` 收的是 `struct tm*` 且会写回**（归一化 `tm_wday` / `tm_yday`）。所以它配 `tm_alloc` 用，而不是配 `localtime` 的返回值——那个是 libc 的静态区，`mktime` 会改它。
+- **`strftime` 返回 `bytes`**：第一个实参是容量，写回的长度才是有效串（`strftime` 遇 0 表示装不下）。
 - `CLOCKS_PER_SEC` 是宏，`c_bind_value` 每次读都重新展开（`07` §4）；数值依实现而定（UCRT 是 `1000`，glibc 是 `1000000`），语言侧不假设具体值。
-- **不绑定 `time()` / `localtime()` / `strftime()`**：它们需要一个可写指针（`time_t*`）或 `struct tm*`，而参数角色是封闭集合（`07` §2、§9）。要壁钟时间得先给角色加 `out_int`（或结构体描述），属于语法级改动，不是加绑定能解决的。
+- `difftime` 的两个实参是 `time_t`（`double` 版本的差），角色 `int`、返回 `float`。
 
 ### `std/c/zlib` — 压缩与校验
 

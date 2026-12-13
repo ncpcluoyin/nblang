@@ -53,7 +53,7 @@ class ModuleInfo:
     links: list = field(default_factory=list)
     top_bindings: list = field(default_factory=list)  # 顶层绑定名（源码序）
 
-    has_c_forms: bool = False             # 是否出现 c_* 形式（决定是否绑定模块）
+    exports: list = field(default_factory=list)  # 导出名（源码序）
     stmts: list = field(default_factory=list)         # 解析期的顶层语句
     import_bindings: dict = field(default_factory=dict)  # 本地名 -> 模块名
     dep_infos: dict = field(default_factory=dict)     # 依赖名 -> ModuleInfo
@@ -208,10 +208,6 @@ def scan_top_level(info, source):
             continue
 
         text = _tok_text(tok)
-
-        # 记录"这个模块用了 c_* 形式"，决定它是不是绑定模块。
-        if text in (b"c_header", b"c_link", b"c_bind_func", b"c_bind_value"):
-            info.has_c_forms = True
 
         if depth == 0 and at_statement_start:
             if text == b"export":
@@ -464,9 +460,11 @@ def validate(graph, order, entry):
     检查项（01 §8、08 §5、07 §1）：
 
     * main 必须是 0 参数函数；
-    * 绑定模块只能有 c_bind 声明；
     * import 必须是顶层 let 的整个右侧；
     * 跨模块字段必须是对方 export 过的名字。
+
+    `c_bind_*` 从 v3.21 起是普通表达式，任何模块、任何位置都能写（07 §1），
+    所以这里不再做"绑定模块"检查。
     """
     ok = True
 
@@ -482,7 +480,6 @@ def validate(graph, order, entry):
 
     for info in order:
         _validate_imports(info)
-        _validate_binding_module(info)
         if not _validate_cross_module(info, name_to_info):
             ok = False
 
@@ -525,28 +522,6 @@ def _validate_imports(info):
                 if isinstance(node, Import):
                     messages.error("import is only allowed in a top-level "
                                    "let", (node.file, node.line, node.col))
-
-
-def _validate_binding_module(info):
-    """c_bind_* 只能作为顶层 let/var 的整个右侧（07 §1、08 §7）。
-
-    规范允许一个模块同时有绑定与 nblang 实现（08 §7 的 string/io 就是
-    "薄绑定 + 组合层"），所以不再限制"绑定模块只能有 c_bind 声明"；
-    但绑定本身仍然只能出现在顶层初始化的位置，不能藏进函数体。
-    """
-    allowed = set()
-    for position, stmt in enumerate(info.stmts):
-        if isinstance(stmt, (Let, Var)) and isinstance(
-                stmt.value, (BindFunc, BindValue)):
-            allowed.add(position)
-    for position, stmt in enumerate(info.stmts):
-        if position in allowed:
-            continue
-        for node in _walk(stmt):
-            if isinstance(node, (BindFunc, BindValue)):
-                messages.error("c_bind_* is only allowed as the initializer "
-                               "of a top-level let",
-                               (node.file, node.line, node.col))
 
 
 def _validate_cross_module(info, name_to_info):

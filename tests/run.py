@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run.py - nblang stage0 的回归测试运行器（spec v3.19）。
+"""run.py - nblang stage0 的回归测试运行器（spec v3.21）。
 
 用法：
 

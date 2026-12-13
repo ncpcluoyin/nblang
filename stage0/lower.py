@@ -16,14 +16,40 @@
 """
 
 import re
+from dataclasses import fields as dataclass_fields, is_dataclass
 
 import messages
 from parser import (Int, Float, Str, Null, Sym, Wild, Call, Index, Field,
                     Unary, Binary, Logical, Compare, Block, If, While, For,
                     Match, Lambda, Record, Array, BindFunc, BindValue,
+                    BindField, BindFieldSet, BindDeref, BindDerefSet,
+                    BindAlloc, BIND_FORMS,
                     Import, Let, Var, Assign, Return, Break, Continue,
                     ExprStmt)
 from util import INT_MIN
+
+
+# 带 <idx> 编号的绑定形式（07 §8：c_bind_value 不占号）。
+_BIND_TYPES = BIND_FORMS
+
+
+def _walk_nodes(value):
+    """递归遍历 AST（dataclass/list），逐个产出节点。"""
+    if is_dataclass(value):
+        yield value
+        for field_info in dataclass_fields(value):
+            yield from _walk_nodes(getattr(value, field_info.name))
+    elif isinstance(value, list):
+        for item in value:
+            yield from _walk_nodes(item)
+
+
+def _index_bindings(stmts):
+    """给模块内全部 c_bind_* 赋 <idx>：按源码位置（行、列）升序（07 §8）。"""
+    nodes = [node for stmt in stmts for node in _walk_nodes(stmt)
+             if isinstance(node, _BIND_TYPES)]
+    nodes.sort(key=lambda node: (node.line, node.col))
+    return {id(node): position for position, node in enumerate(nodes)}
 
 
 class LowerError(Exception):
@@ -204,14 +230,16 @@ class Lowerer:
         self.glue = []
         self.fns = []
         self.next_fn = fn_start
-        self.next_glue = 0
-        self.value_getters = set()
+        self.next_value = 0          # 匿名 c_bind_value 的 getter 编号
+        self.glue_indices = {}       # id(node) -> <idx>（源码位置序）
+        self.value_symbols = {}      # getter 名 -> (symbol, ret)
         self.ctx = None
         self.here = (1, 1)
 
     # ---------------------------------------------------------------- 模块
 
     def lower_module(self):
+        self.glue_indices = _index_bindings(self.module.stmts)
         frame = Frame()
         for stmt in self.module.stmts:
             if isinstance(stmt, (Let, Var)):
@@ -459,13 +487,12 @@ class Lowerer:
             return self.lower_record(node)
         if isinstance(node, Array):
             return self.lower_array(node)
-        if isinstance(node, BindFunc):
+        if isinstance(node, _BIND_TYPES):
             return self.lower_bind_func(node)
         if isinstance(node, BindValue):
-            getter = self.value_getter("%s_tmp%d"
-                                       % (mangle(self.module.name),
-                                          self.next_glue), node.symbol,
-                                       node.ret)
+            key = "%s_tmp%d" % (mangle(self.module.name), self.next_value)
+            self.next_value += 1
+            getter = self.value_getter(key, node.symbol, node.ret)
             temp = ctx.temp()
             ctx.emit("%s = %s();" % (temp, getter),
                      "%s = %s" % (temp, getter))
@@ -869,19 +896,27 @@ class Lowerer:
         return Temp(closure)
 
     def make_glue(self, node):
-        marker = self.next_glue
-        self.next_glue += 1
+        marker = self.glue_indices.get(id(node))
+        if marker is None:
+            messages.panic("binding node missing from <idx> table")
         glue_name = "nb_c_%s_g%d" % (mangle(self.module.name), marker)
         wrap_name = "nb_wrap_%s_g%d" % (mangle(self.module.name), marker)
         _emit_glue(self.glue, glue_name, wrap_name, node)
-        arity = _glue_arity(node)
+        arity = _bind_arity(node)
         return glue_name, wrap_name, arity
 
     def value_getter(self, binding_key, symbol, ret):
-        name = "nb_v_%s" % _sanitize(binding_key)
-        if name in self.value_getters:
+        """c_bind_value 的零参 getter；同名不同符号时加确定性后缀。"""
+        base = "nb_v_%s" % _sanitize(binding_key)
+        name = base
+        suffix = 1
+        while name in self.value_symbols \
+                and self.value_symbols[name] != (symbol, ret):
+            name = "%s_v%d" % (base, suffix)
+            suffix += 1
+        if name in self.value_symbols:
             return name
-        self.value_getters.add(name)
+        self.value_symbols[name] = (symbol, ret)
         lines = ["static NbVal %s(void) {" % name]
         lines.extend(_return_conversion("    ", symbol.decode("ascii"), ret,
                                         symbol))
@@ -937,7 +972,8 @@ def _glue_c_args(node):
             var = "h%d" % position
             lines.append("    NbHandle *%s = nb_arg_handle(av[%d], %s);"
                          % (var, lang, cstr(node.symbol)))
-            args.append("%s->p" % var)
+            # 语言 null 传 NULL（07 §2）：h 为 NULL 时实参就是空指针。
+            args.append("(%s ? %s->p : NULL)" % (var, var))
             handles.append(var)
         elif role == "out_bytes":
             cap = "cap%d" % position
@@ -950,6 +986,20 @@ def _glue_c_args(node):
             args.append("(void *)" + buf)
             args.append("(void *)&" + length)
             out_bytes = (buf, length)
+        elif role == "int_ptr":
+            var = "ptr%d" % position
+            lines.append("    int64_t *%s = (int64_t *)nb_arena_zero("
+                         "(int64_t)sizeof(int64_t));" % var)
+            lines.append("    *%s = nb_arg_int(av[%d], %s);"
+                         % (var, lang, cstr(node.symbol)))
+            args.append(var)
+        elif role == "float_ptr":
+            var = "ptr%d" % position
+            lines.append("    double *%s = (double *)nb_arena_zero("
+                         "(int64_t)sizeof(double));" % var)
+            lines.append("    *%s = nb_arg_float(av[%d], %s);"
+                         % (var, lang, cstr(node.symbol)))
+            args.append(var)
         else:
             messages.panic("bad parameter role %r" % (role,))
         lang += 1
@@ -1004,9 +1054,94 @@ def _is_close_like(symbol):
     return name.rsplit("_", 1)[-1] in _CLOSE_LIKE
 
 
+def _bind_arity(node):
+    """绑定的语言侧元数；只有 c_bind_func 可能是变参（rest）。"""
+    if isinstance(node, BindFunc):
+        return _glue_arity(node)
+    if isinstance(node, (BindField, BindDeref)):
+        return 1
+    if isinstance(node, (BindFieldSet, BindDerefSet)):
+        return 2
+    return 0                                    # BindAlloc
+
+
+def _bind_who(node):
+    """glue 的角色错误里用的 <who>：有 C 符号用符号，其余用类型/字段名。"""
+    if isinstance(node, BindFunc):
+        return cstr(node.symbol)
+    if isinstance(node, (BindField, BindFieldSet)):
+        return cstr(("%s.%s" % (node.ctype, node.field)).encode("ascii"))
+    return cstr(node.ctype.encode("ascii"))
+
+
+def _bind_op_glue(glue_name, node):
+    """c_bind_field / _set / _deref / _set / _alloc 的固定生成形状（07 §8.2）。"""
+    arity = _bind_arity(node)
+    who = _bind_who(node)
+    lines = ["static NbVal %s(NbVal *av, int64_t n) {" % glue_name,
+             "    if (n != %d) nb_panic_arity(%d, n);" % (arity, arity)]
+    if isinstance(node, BindAlloc):
+        lines.append("    (void)av;")
+        lines.append("    return nb_handle_from(nb_arena_zero("
+                     "(int64_t)sizeof(%s)));" % node.ctype)
+        lines.append("}")
+        return lines
+
+    lines.append("    NbHandle *h0 = nb_arg_handle(av[0], %s);" % who)
+    if isinstance(node, BindField):
+        expr = "((%s *)h0->p)->%s" % (node.ctype, node.field)
+        lines.extend(_value_conversion("    ", expr, node.role))
+    elif isinstance(node, BindDeref):
+        expr = "*(%s *)h0->p" % node.ctype
+        lines.extend(_value_conversion("    ", expr, node.role))
+    elif isinstance(node, BindFieldSet):
+        right = ("nb_arg_int(av[1], %s)" if node.role == "int"
+                 else "nb_arg_float(av[1], %s)") % who
+        lines.append("    ((%s *)h0->p)->%s = %s;"
+                     % (node.ctype, node.field, right))
+        lines.append("    return nb_null();")
+    elif isinstance(node, BindDerefSet):
+        right = ("nb_arg_int(av[1], %s)" if node.role == "int"
+                 else "nb_arg_float(av[1], %s)") % who
+        lines.append("    *(%s *)h0->p = %s;" % (node.ctype, right))
+        lines.append("    return nb_null();")
+    else:
+        messages.panic("bad bind node %r" % (node,))
+    lines.append("}")
+    return lines
+
+
+def _value_conversion(indent, expr, role):
+    """c_bind_field / c_bind_deref 的读角色 → return 行（07 §8.2）。"""
+    if role == "int":
+        return ["%sreturn nb_scalar_int((int64_t)(%s));" % (indent, expr)]
+    if role == "float":
+        return ["%sreturn nb_scalar_float((double)(%s));" % (indent, expr)]
+    if role == "handle":
+        return ["%sreturn nb_handle_or_null((void *)(%s));" % (indent, expr)]
+    if role == "str":
+        return ["%sreturn nb_scalar_str((const char *)(%s));" % (indent, expr)]
+    messages.panic("bad field role %r" % (role,))
+
+
 def _emit_glue(out_lines, glue_name, wrap_name, node):
-    """生成一个 c_bind_func 的 glue 与闭包适配函数。"""
-    lines = []
+    """生成一个绑定表达式对应的 glue 与闭包适配函数。"""
+    if isinstance(node, BindFunc):
+        lines = _bind_func_glue(glue_name, node)
+    else:
+        lines = _bind_op_glue(glue_name, node)
+    lines.append("")
+    lines.append("static NbVal %s(NScope *env, NbVal *av, int64_t n) {"
+                 % wrap_name)
+    lines.append("    (void)env;")
+    lines.append("    return %s(av, n);" % glue_name)
+    lines.append("}")
+    lines.append("")
+    out_lines.extend(lines)
+
+
+def _bind_func_glue(glue_name, node):
+    """c_bind_func：角色转换 + 调用 + 关闭类置空。"""
     args_lines, c_args, handles, out_bytes = _glue_c_args(node)
     fixed = _glue_arity(node)
     if fixed < 0:
@@ -1023,23 +1158,16 @@ def _emit_glue(out_lines, glue_name, wrap_name, node):
     if handles and _is_close_like(node.symbol):
         for var in handles:
             conversion.insert(len(conversion) - 1,
-                              "    %s->p = NULL;" % var)
+                              "    if (%s != NULL) %s->p = NULL;"
+                              % (var, var))
     body.extend(conversion)
 
-    lines.append("static NbVal %s(NbVal *av, int64_t n) {" % glue_name)
-    lines.append(check)
+    lines = ["static NbVal %s(NbVal *av, int64_t n) {" % glue_name, check]
     if not node.params:
         lines.append("    (void)av;")
     lines.extend(body)
     lines.append("}")
-    lines.append("")
-    lines.append("static NbVal %s(NScope *env, NbVal *av, int64_t n) {"
-                 % wrap_name)
-    lines.append("    (void)env;")
-    lines.append("    return %s(av, n);" % glue_name)
-    lines.append("}")
-    lines.append("")
-    out_lines.extend(lines)
+    return lines
 
 
 # ---------------------------------------------------------------------------

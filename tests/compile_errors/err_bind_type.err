@@ -1,0 +1,2 @@
+err_bind_type.mud:2:24: error: C type name must be letters, digits, '_' or space: 'struct tm *'
+nblc: 1 error

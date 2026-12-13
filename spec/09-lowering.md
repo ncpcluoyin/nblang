@@ -1,4 +1,4 @@
-# 降级规范（AST → C）（冻结 v3.17）
+# 降级规范（AST → C）（冻结 v3.21）
 
 ## 0. 为什么这份文件必须存在
 
@@ -369,6 +369,8 @@ int main(int argc, char **argv) {
 | 行宽 | 不折行，多长都一行 |
 | 空行 | 顶层声明之间一个空行；函数体内不空行 |
 | 顶层声明顺序 | 先 `#include`，再**原样嵌入** runtime 声明块（来源 `runtime/nbrt.h`，编译器逐字节读取），再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
+| `#include` 顺序 | 所有可达模块的 `c_header` 取并集：按**模块初始化顺序**（§7）遍历，模块内按源码出现顺序，去重保留首次出现 |
+| `.libs` 顺序 | 同上规则，对 `c_link` 取并集 |
 | 局部声明 | 函数开口处**一次性**声明本次用到的所有 `t*`、`a*`（标签不需要声明），顺序按编号 |
 | 注释 | 产物里不写注释 |
 | 版本串 | **产物里不出现编译器版本** |
@@ -426,4 +428,4 @@ S1 开工前逐条过。任何一条不满足，fixpoint 会以"很难看出原�
 | 匹配 | `nb_match_int` `nb_match_float` `nb_match_str` `nb_match_null` |
 | 位置 | `nb_here` `nb_set_here` `nb_panic` `nb_panic_msg` `nb_panic_fmt` |
 | 启动 | `nb_startup` |
-| FFI glue | `nb_arg_int` `nb_arg_float` `nb_arg_str` `nb_arg_handle` `nb_handle_or_null` `nb_handle_require` `nb_scalar_int` `nb_scalar_float` `nb_scalar_str` `nb_bytes_alloc` `nb_str_take` `nb_panic_arity` `nb_panic_status`（见 `07` §8.1） |
+| FFI glue | `nb_arg_int` `nb_arg_float` `nb_arg_str` `nb_arg_handle` `nb_handle_or_null` `nb_handle_require` `nb_handle_from` `nb_scalar_int` `nb_scalar_float` `nb_scalar_str` `nb_bytes_alloc` `nb_arena_zero` `nb_str_take` `nb_panic_arity` `nb_panic_status`（见 `07` §8.1） |

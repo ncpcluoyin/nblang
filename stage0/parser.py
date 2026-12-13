@@ -43,9 +43,14 @@ KEYWORDS = frozenset((
 
 # 参数角色（07 §2）与返回角色（07 §3）的封闭集合。
 PARAM_ROLES = frozenset(("int", "float", "str", "value", "handle",
-                         "out_bytes", "rest"))
+                         "out_bytes", "int_ptr", "float_ptr", "rest"))
 RETURN_ROLES = frozenset(("value", "int", "float", "str", "handle",
                           "handle!", "status", "bytes", "none"))
+
+# c_bind_field 的读角色：标量字段 int/float，指针字段 handle，char[N] 字段 str。
+FIELD_ROLES = frozenset(("int", "float", "handle", "str"))
+# 写字段 / 写解引用目标只收标量：C 隐式转换到字段类型，不做宽度校验（07 §8.2）。
+SCALAR_SET_ROLES = frozenset(("int", "float"))
 
 
 # ---------------------------------------------------------------------------
@@ -226,6 +231,47 @@ class BindValue(Node):
 
 
 @dataclass
+class BindField(Node):
+    """c_bind_field(T, f, role)：1 参函数值，handle -> 字段值。"""
+    ctype: str
+    field: str
+    role: str
+
+
+@dataclass
+class BindFieldSet(Node):
+    """c_bind_field_set(T, f, role)：2 参函数值，(handle, 值) -> null。"""
+    ctype: str
+    field: str
+    role: str
+
+
+@dataclass
+class BindDeref(Node):
+    """c_bind_deref(T, role)：1 参函数值，handle -> *(T *)p。"""
+    ctype: str
+    role: str
+
+
+@dataclass
+class BindDerefSet(Node):
+    """c_bind_deref_set(T, role)：2 参函数值，(handle, 值) -> null。"""
+    ctype: str
+    role: str
+
+
+@dataclass
+class BindAlloc(Node):
+    """c_bind_alloc(T)：0 参函数值，arena 里分配 sizeof(T) 并清零。"""
+    ctype: str
+
+
+# 所有"带 <idx> 编号"的绑定形式（c_bind_value 除外，见 07 §8）。
+BIND_FORMS = (BindFunc, BindField, BindFieldSet, BindDeref, BindDerefSet,
+              BindAlloc)
+
+
+@dataclass
 class Import(Node):
     module: str      # 模块名（不含 .mud）
 
@@ -283,6 +329,14 @@ class ParseError(Exception):
 def _mk(cls, tok, **kwargs):
     """用 token 的位置信息构造节点。"""
     return cls(file=tok.filename, line=tok.line, col=tok.col, **kwargs)
+
+
+def _decode_ascii(parser, tok, what):
+    """把 STR token 解成 ascii 文本；非 ascii 属于语法错误。"""
+    try:
+        return tok.value.decode("ascii")
+    except UnicodeDecodeError:
+        parser._error("%s must be ascii" % what, tok)
 
 
 def _describe(tok):
@@ -715,6 +769,18 @@ class Parser:
                 return self._parse_c_bind_func()
             if text == b"c_bind_value":
                 return self._parse_c_bind_value()
+            if text == b"c_bind_field":
+                return self._parse_c_bind_field(BindField, "c_bind_field")
+            if text == b"c_bind_field_set":
+                return self._parse_c_bind_field(BindFieldSet,
+                                                "c_bind_field_set")
+            if text == b"c_bind_deref":
+                return self._parse_c_bind_deref(BindDeref, "c_bind_deref")
+            if text == b"c_bind_deref_set":
+                return self._parse_c_bind_deref(BindDerefSet,
+                                                "c_bind_deref_set")
+            if text == b"c_bind_alloc":
+                return self._parse_c_bind_alloc()
 
             # import 表达式（位置受限）
             if text == b"import":
@@ -980,6 +1046,65 @@ class Parser:
         self._check_c_symbol(symbol_tok)
         return _mk(BindValue, tok, symbol=symbol_tok.value, ret=ret)
 
+    def _parse_c_bind_field(self, node_class, what):
+        """`c_bind_field(T, f, role)` / `c_bind_field_set(T, f, role)`。"""
+        tok = self._advance()
+        self._expect_text(b"(")
+        type_tok = self._expect_kind("STR", "a C type name string")
+        self._expect_text(b",")
+        field_tok = self._expect_kind("STR", "a C field name string")
+        self._expect_text(b",")
+        role_tok = self._expect_kind("IDENT", "a field role")
+        role = role_tok.text.decode("utf-8", "replace")
+        allowed = FIELD_ROLES if node_class is BindField else SCALAR_SET_ROLES
+        if role not in allowed:
+            self._error("unknown %s role '%s'" % (what, role), role_tok)
+        self._expect_text(b")")
+        ctype = self._check_c_type(type_tok)
+        field = self._check_c_field(field_tok)
+        return _mk(node_class, tok, ctype=ctype, field=field, role=role)
+
+    def _parse_c_bind_deref(self, node_class, what):
+        """`c_bind_deref(T, role)` / `c_bind_deref_set(T, role)`。"""
+        tok = self._advance()
+        self._expect_text(b"(")
+        type_tok = self._expect_kind("STR", "a C type name string")
+        self._expect_text(b",")
+        role_tok = self._expect_kind("IDENT", "a deref role")
+        role = role_tok.text.decode("utf-8", "replace")
+        if role not in SCALAR_SET_ROLES:
+            self._error("unknown %s role '%s'" % (what, role), role_tok)
+        self._expect_text(b")")
+        ctype = self._check_c_type(type_tok)
+        return _mk(node_class, tok, ctype=ctype, role=role)
+
+    def _parse_c_bind_alloc(self):
+        """`c_bind_alloc(T)`：0 参函数值。"""
+        tok = self._advance()
+        self._expect_text(b"(")
+        type_tok = self._expect_kind("STR", "a C type name string")
+        self._expect_text(b")")
+        ctype = self._check_c_type(type_tok)
+        return _mk(BindAlloc, tok, ctype=ctype)
+
+    def _check_c_type(self, type_tok):
+        """类型名原样拼进生成的 C（07 §4.1），只允许字母/数字/下划线/空格。"""
+        text = _decode_ascii(self, type_tok, "C type name")
+        if not text or not (text[0].isalpha() or text[0] == "_") \
+                or not all(ch.isalnum() or ch in "_ " for ch in text):
+            self._error("C type name must be letters, digits, '_' or space: %r"
+                        % text, type_tok)
+        return text
+
+    def _check_c_field(self, field_tok):
+        """字段名必须是 C 标识符（07 §8.2 原样拼进去）。"""
+        text = _decode_ascii(self, field_tok, "C field name")
+        if not text or not (text[0].isalpha() or text[0] == "_") \
+                or not all(ch.isalnum() or ch == "_" for ch in text):
+            self._error("C field name is not a valid identifier: %r" % text,
+                        field_tok)
+        return text
+
     def _parse_return_role(self, after_value):
         """返回角色：value/int/float/str/handle/handle!/(status/bytes/none)。"""
         tok = self._expect_kind("IDENT", "a return role")
@@ -1220,6 +1345,20 @@ def _fmt(node, parent_prec=0):
     if isinstance(node, BindValue):
         return 'c_bind_value("%s", %s)' % (
             node.symbol.decode("utf-8", "replace"), node.ret), _PREC_PRIMARY
+    if isinstance(node, BindField):
+        return 'c_bind_field("%s", "%s", %s)' % (
+            node.ctype, node.field, node.role), _PREC_PRIMARY
+    if isinstance(node, BindFieldSet):
+        return 'c_bind_field_set("%s", "%s", %s)' % (
+            node.ctype, node.field, node.role), _PREC_PRIMARY
+    if isinstance(node, BindDeref):
+        return 'c_bind_deref("%s", %s)' % (node.ctype, node.role), \
+            _PREC_PRIMARY
+    if isinstance(node, BindDerefSet):
+        return 'c_bind_deref_set("%s", %s)' % (node.ctype, node.role), \
+            _PREC_PRIMARY
+    if isinstance(node, BindAlloc):
+        return 'c_bind_alloc("%s")' % node.ctype, _PREC_PRIMARY
     if isinstance(node, Import):
         return 'import("%s")' % node.module, _PREC_PRIMARY
     raise TypeError("cannot format AST node %r" % (node,))
