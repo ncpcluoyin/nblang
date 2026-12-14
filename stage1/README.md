@@ -56,6 +56,7 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
 | stage1 产出的 C 编译运行 | hello / fib / math_demo / arith 均正确 |
 | `release.py --full` | 文本/行为/release 自举全过（release C = debug 去插桩行） |
 | `fixpoint.py --release` | release 链：A --release 与 A_rel --release 产物一致 |
+| `bootstrap.py` | stage0→stage1→stage1（release）自举；B2 fixpoint、模式无关性、性能对比 |
 
 ## 怎么验证（差分对比）
 
@@ -142,6 +143,23 @@ python build.py stage1/nblc.mud -o build/stage1-nblc.exe --run -- -h
 python build.py stage1/nblc.mud -o build/stage1-nblc.exe --run -- -S   # 退 2
 python build.py stage1/nblc.mud -o build/stage1-nblc.exe --run -- -x   # 退 2
 ```
+
+### 自举版（`bootstrap.py`，v3.33 起）
+
+`build.py` 用 stage0 编 stage1，产物一定是 debug（stage0 不认识 `--release`）。
+要"用 stage1 编出更好的 stage1"，走 `bootstrap.py`：
+
+```sh
+python bootstrap.py                      # 默认：B1 为最终自举版（release）
+python bootstrap.py -o build/nblc.exe    # 指定最终产物
+python bootstrap.py --iterations 3       # 多自举一轮
+python bootstrap.py --debug              # 自举版也用 debug 构建
+```
+
+脚本执行 `stage0 → stage1 → stage1`：B0 是引导编译器，B1/B2 是自举版；逐轮
+比 C 文本（release 链 fixpoint）、检查默认模式产物与 stage0 一致（构建模式
+不影响生成结果），最后打印 B0 与自举版的耗时/体积。自举版默认落在
+`build/bootstrap/nblc(.exe)`。
 
 不经过 `build.py`、只看 stage0 产出的 C：
 

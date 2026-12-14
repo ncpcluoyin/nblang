@@ -1,99 +1,229 @@
-;; std/core/map.mud — 动态键映射（spec/02-builtins.md §3.2、§4）
+;; std/core/map.mud — 字符串键映射（spec/02-builtins.md §3.2.2、§4）
 ;;
-;; 职责：两个定长数组（keys / vals）+ size + 线性查找，提供 new/put/get/
-;;       has/remove/keys/len。全部是 nblang 代码，插入序保持稳定。
-;; 依赖：std/core/array、runtime 的 nb_panic（本地私有绑定，见 vec.mud 同款
-;;       理由：map 不 import io，避免成环）。
-;; 对应规范：02 §3.2 的 std/core/map 行 + §3.2.2 的行为表（v3.29 写死）。
+;; 职责：new/put/get/has/remove/keys/len，**查找均摊 O(1)**（v3.34 硬规定）。
+;; 依赖：std/core/{array,type}、runtime 的 nb_panic（本地私有绑定，不 import
+;;       io，避免 io -> map 成环；理由见 vec.mud 同款）。
 ;;
-;; 为什么是库不是原语：哈希表是 C++ 的 std::unordered_map，C 没有对应物，
-;; 02 §4 规定必须写成库。这里用线性查找而不是哈希：编译器规模的符号表足够，
-;; 且先把语言表达能力压一遍（02 §4 的自我检验）。
+;; ── 为什么必须 O(1)（02 §4 的另一面）──────────────────────────────────
+;; 编译器自己的符号表就建在 map 上（§4 的自我检验）。线性查找在小表上没
+;; 问题，但表一大就是平方级：n=5000 时 n²/2 次字符串比较就是几百毫秒，
+;; 直接让编译器"比 CPython 还慢"。v3.34 因此把"线性查找够用"那句撤回，
+;; 改成审计复杂度：**查找必须均摊 O(1)**。
 ;;
-;; 键的类型：约定为 str（== 对 str 按字节比较，合法）；传 arr/rec 作键会
-;; 在 == 处按 01 §6 panic "use is"，这是使用错误而不是库的隐含语义。
+;; ── 实现形状（02 §3.2.2 允许实现自由，这里选一种）────────────────────
+;;     record[ keys: arr, vals: arr, slots: arr, size: int ]
+;;
+;; * keys / vals：**定长数组 + 容量翻倍**（不是 vec）。语义上它们按插入序
+;;   存前 size 项，`keys()` 返回 `slice(keys, 0, size)`——正好是规范要的
+;;   "新数组、插入序、长度 = len"。用 arr 而不是 vec 是为了让热路径全走
+;;   `array.at` / `array.set_at`：这两个已经是 nbrt.h 里的 static inline
+;;   （09 §8 v3.33），而 vec 的 get 还要多一层块指针间接 + 自己的越界检查；
+;; * slots：容量为 2 的幂的定长数组，每格存"该键在 keys 里的下标"，-1 表示
+;;   空槽。开放寻址 + 线性探测，负载因子 ≤ 1/2，所以查找失败时遇到空槽就能
+;;   停（**不设墓碑**：remove 直接整表重建，见下）；
+;; * size：元素个数。
+;;
+;; **小表快路径**（性能，不改变复杂度）：size <= 8 时直接线性比键——常数个
+;; 比较比"算哈希 + 探测 + 一次比较"更快，而 8 是常数，所以渐近仍是 O(1)；
+;; size 一旦超过 8 就走哈希表，**大表永远不会退化成线性**（02 §3.2.2 要防的
+;; 是几千条目时的平方级，不是小表的常数因子）。slots 只在 size > 8 时维护，
+;; 第 9 个键插入时整表建一次。
+;;
+;; 哈希是 FNV-1a 的 32 位常数版（offset 2166136261、prime 16777619），在
+;; int64 上自然回绕；取槽位时 `h & (cap - 1)`——cap 是 2 的幂，这就是取模，
+;; 且负数按二补数取低位后非负（01 §7.1）。
+;;
+;; ── 语义里两条容易写错的 ──────────────────────────────────────────────
+;; 1. **插入序与哈希无关**（02 §3.2.2）：哈希只决定查找路径，`keys()` 永远
+;;    走 keys 数组的前 size 项；覆盖已有键只换值、不动位置。
+;; 2. **remove 不能交换删除**：其余键的相对顺序必须不变，所以做"左移覆盖 +
+;;    size 减一 + 重建 slots"（O(n)，但 remove 不是热路径；get 的 O(1) 不受
+;;    影响）。不重建的话，被删位置之后的下标全错一位。
+;;
+;; ── 键类型 ────────────────────────────────────────────────────────────
+;; 规范只收 str（02 §3.2.2），且"传别的类型时库不做额外检查"——== 会按
+;; 01 §6 决定（引用类型 panic、混搭给 0）。但哈希需要读字节，所以这里保留
+;; 一个 type_of 判断：非 str 键走**线性比较**的慢路径，语义仍由 == 决定，
+;; 只是不参与哈希表。正常用法（str 键）全部走 O(1)，这条判断的开销是每个
+;; 操作一次 C 调用，相对一次字符串比较可以忽略。
 
 let array = import("std/core/array");
+let type  = import("std/core/type");
 
-;; 私有 panic：理由同 vec.mud。
+;; 私有 panic：理由同 vec.mud（map 不 import io，避免 io -> map 成环）。
 let panic = c_bind_func("nb_panic", [value], none);
 
-;; 空映射：keys/vals 是容量 0 的定长数组，size 是已用长度。
-let new = lmb () {
-  record[ keys: [], vals: [], size: 0 ]
+;; 初始槽数（2 的幂）与初始键容量。
+let __initial_slots = 8;
+let __initial_keys  = 8;
+
+;; 小表阈值：size <= 这个值走线性比较（见文件头"小表快路径"）。
+let __small = 8;
+
+;; FNV-1a 的 32 位常数；用 int64 累积、自然回绕。
+let __fnv_offset = 2166136261;
+let __fnv_prime  = 16777619;
+
+;; 空槽标记。
+let __empty = 0 - 1;
+
+;; 新建空槽数组：cap 格、全是 -1。
+let __make_slots = lmb (let cap) {
+  array.filled(cap, __empty)
 };
 
-;; 扩容：容量 2*旧容量+1，两列同步搬。
-let __grow = lmb (let m) {
-  let old_cap = array.len(m.keys);
-  let bigger_keys = array.filled((old_cap * 2) + 1, null);
-  let bigger_vals = array.filled((old_cap * 2) + 1, null);
+;; str 的哈希值。遍历字节（array.at 对 str 给 0..255），int64 回绕。
+let __hash_str = lmb (let s) {
+  var h = __fnv_offset;
   var i = 0;
-  while i < old_cap {
-    array.set_at(bigger_keys, i, array.at(m.keys, i));
-    array.set_at(bigger_vals, i, array.at(m.vals, i));
+  while i < array.len(s) {
+    h = h ^ array.at(s, i);
+    h = h * __fnv_prime;
     i = i + 1
   };
-  m.keys = bigger_keys;
-  m.vals = bigger_vals
+  h
 };
 
-;; 线性查找：命中给下标，未命中给 -1。插入序 = 下标序。
-let __find = lmb (let m, let k) {
-  var i = 0;
-  while i < m.size {
-    if array.at(m.keys, i) == k { return i };
-    i = i + 1
+;; 键是否走哈希路径（只有 str 才算；见文件头"键类型"）。
+let __hashed = lmb (let k) {
+  if type.type_of(k) == "str" { 1 } else { 0 }
+};
+
+;; 空映射：三个定长数组 + size。keys/vals 先给 0 长度，第一次 put 再扩。
+let new = lmb () {
+  record[ keys: array.filled(0, null), vals: array.filled(0, null),
+          slots: __make_slots(__initial_slots), size: 0 ]
+};
+
+;; 把 keys[pos] 放进它的哈希槽（调用前该键必须还没有位置）。
+;; 非 str 键不进哈希表（慢路径按线性扫，见 __find）；这只会让表"装得比
+;; size 松"，不影响 str 键的探测终止条件。
+let __insert_pos = lmb (let m, let pos) {
+  let key = array.at(m.keys, pos);
+  if __hashed(key) == 0 { return null };
+  let cap = array.len(m.slots);
+  let mask = cap - 1;
+  var i = __hash_str(key) & mask;
+  while array.at(m.slots, i) >= 0 {
+    i = (i + 1) & mask
+  };
+  array.set_at(m.slots, i, pos)
+};
+
+;; 槽扩容：容量翻倍、重建（只重排哈希，不动 keys 顺序）。
+let __grow_slots = lmb (let m) {
+  let cap = array.len(m.slots) * 2;
+  m.slots = __make_slots(cap);
+  var pos = 0;
+  while pos < m.size {
+    __insert_pos(m, pos);
+    pos = pos + 1
+  }
+};
+
+;; 键/值数组扩容：容量翻倍（array.grow 语义是纯函数，前缀照抄、其余 null）。
+let __grow_keys = lmb (let m) {
+  let cap = array.len(m.keys);
+  let next = if cap == 0 { __initial_keys } else { cap * 2 };
+  m.keys = array.grow(m.keys, next);
+  m.vals = array.grow(m.vals, next)
+};
+
+;; 按当前 keys 重建 slots（remove 用；顺序不变，只修下标）。
+let __rebuild = lmb (let m) {
+  m.slots = __make_slots(array.len(m.slots));
+  var pos = 0;
+  while pos < m.size {
+    __insert_pos(m, pos);
+    pos = pos + 1
+  }
+};
+
+;; 找键：命中给 keys 里的下标，未命中给 -1。
+;;   * str：哈希探测，遇到空槽即停（没有墓碑，见文件头）；
+;;   * 其它：线性扫（规范不检查键类型，语义交给 ==）。
+;; 线性比较（小表快路径 / 非 str 键的慢路径）。
+let __find_linear = lmb (let m, let k) {
+  var pos = 0;
+  while pos < m.size {
+    if array.at(m.keys, pos) == k { return pos };
+    pos = pos + 1
   };
   -1
 };
 
-;; 取：不存在给 null（02 §3.2 的语义；与"存在但值为 null"不做区分）。
-let get = lmb (let m, let k) {
-  let i = __find(m, k);
-  if i < 0 { null } else { array.at(m.vals, i) }
+let __find = lmb (let m, let k) {
+  if m.size <= __small { return __find_linear(m, k) };
+  if __hashed(k) == 0 { return __find_linear(m, k) };
+  let cap = array.len(m.slots);
+  let mask = cap - 1;
+  var i = __hash_str(k) & mask;
+  var steps = 0;
+  while steps < cap {
+    let pos = array.at(m.slots, i);
+    if pos < 0 { return -1 };
+    if array.at(m.keys, pos) == k { return pos };
+    i = (i + 1) & mask;
+    steps = steps + 1
+  };
+  -1
 };
 
-;; 放：键已存在就覆盖，否则追加到尾部（满时先扩容）。
+;; 取：不存在给 null（02 §3.2.2：与"存在但值是 null"不区分）。
+let get = lmb (let m, let k) {
+  let pos = __find(m, k);
+  if pos < 0 { return null };
+  array.at(m.vals, pos)
+};
+
+;; 放：键已存在只换值、位置不变；不存在则追加到插入序尾部（必要时先扩容）。
 let put = lmb (let m, let k, let v) {
-  let i = __find(m, k);
-  if i >= 0 {
-    array.set_at(m.vals, i, v)
-  } else {
-    if m.size == array.len(m.keys) { __grow(m) };
-    array.set_at(m.keys, m.size, k);
-    array.set_at(m.vals, m.size, v);
-    m.size = m.size + 1
+  let pos = __find(m, k);
+  if pos >= 0 {
+    return array.set_at(m.vals, pos, v)
+  };
+  if m.size == array.len(m.keys) { __grow_keys(m) };
+  array.set_at(m.keys, m.size, k);
+  array.set_at(m.vals, m.size, v);
+  m.size = m.size + 1;
+  if m.size > __small {
+    ;; 进入/维持哈希表。第 9 个键（或 remove 后又涨回来）必须整表重建，
+    ;; 因为小表阶段 slots 是空的/过期的。
+    if m.size == __small + 1 or m.size * 2 > array.len(m.slots) {
+      __grow_slots(m)
+    } else {
+      __insert_pos(m, m.size - 1)
+    }
   }
 };
 
-;; 有没有这个键：0/1。
+;; 有没有这个键：0/1（存在但值是 null 也要给 1，所以不能用 get）。
 let has = lmb (let m, let k) {
-  __find(m, k) >= 0
+  if __find(m, k) >= 0 { 1 } else { 0 }
 };
 
-;; 删：找到后左移覆盖，size 减一，尾格清成 null（避免留下引用）。
-;; 返回 null；02 §3.2 没有规定 remove 的返回值，这里不做额外语义。
+;; 删：存在则删除且**其余键相对顺序不变**；不存在什么都不做。
+;; 做法：keys/vals 从被删位置左移覆盖，size 减一，重建 slots。
 let remove = lmb (let m, let k) {
-  let i = __find(m, k);
-  if i < 0 { return null };
-  var j = i;
-  while j < m.size - 1 {
-    array.set_at(m.keys, j, array.at(m.keys, j + 1));
-    array.set_at(m.vals, j, array.at(m.vals, j + 1));
-    j = j + 1
+  let pos = __find(m, k);
+  if pos < 0 { return null };
+  var i = pos;
+  while i < m.size - 1 {
+    array.set_at(m.keys, i, array.at(m.keys, i + 1));
+    array.set_at(m.vals, i, array.at(m.vals, i + 1));
+    i = i + 1
   };
   m.size = m.size - 1;
-  array.set_at(m.keys, m.size, null);
-  array.set_at(m.vals, m.size, null);
+  if m.size > __small { __rebuild(m) };
   null
 };
 
-;; 键数组：已用部分的前缀切片，插入序（新数组，不暴露内部容量）。
+;; 键数组：当前插入序的新数组（长度 = len；改它不影响 map 自己）。
 let keys = lmb (let m) {
   array.slice(m.keys, 0, m.size)
 };
 
+;; 元素个数。
 let len = lmb (let m) {
   m.size
 };

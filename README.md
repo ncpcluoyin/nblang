@@ -15,7 +15,8 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，冻结在 **v3.33**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10` 冻结在 **v3.33**；`02` 随 **v3.34**
+  单独更新：`std/core/map` 查找要求均摊 O(1)）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.h` + `runtime/nbrt_*.c`（五个编译单元，编成静态库
@@ -185,6 +186,39 @@ build.py file.mud [-o PATH] [--nblc PATH] [--cc CC] [--cflags FLAGS]
 
 `build.py` 的退出码：0 成功；1 `nblc`/`cc` 失败；`--run` 时返回被运行程序的
 退出码。
+
+### 自举版编译器（`bootstrap.py`）
+
+`build.py` 用 **stage0**（Python）编译 stage1，所以得到的 stage1 是"stage0
+的产物"，一定是 debug 构建（stage0 冻结、不认识 `--release`）。想要性能更好
+的自举版，走 `bootstrap.py`：
+
+```
+python bootstrap.py                      # B0 = stage0(stage1)
+                                         # B1 = B0 --release(stage1)  <- 最终产物
+                                         # B2 = B1 --release(stage1)  验 fixpoint
+```
+
+产物默认在 `build/bootstrap/nblc`（Windows 加 `.exe`），它是**用 nblang 版
+编译器生成、且以 release 模式构建**的 nblc：没有 `nb_set_here` 插桩，体积更
+小、执行更快。脚本会逐轮比较生成的 C 文本（release 链的 fixpoint）、检查
+"编译器自身用哪种模式构建不影响它生成什么"（默认模式产物 == stage0 产物），
+最后打印 B0 与自举版的编译耗时/体积对比。
+
+| 选项 | 行为 |
+|---|---|
+| `-o PATH` | 最终产物路径（默认 `build/bootstrap/nblc`） |
+| `--iterations N` | 自举轮数，至少 2（默认 2，最后一轮验 fixpoint） |
+| `--debug` | 自举版也用 debug 模式构建 |
+| `--keep-c` | 保留各轮生成的 C |
+| `--no-bench` | 跳过性能对比 |
+| `--cc` / `--cflags` | 透传给 C 编译器 |
+
+本机实测（Windows / gcc 16，编 stage1 自己）：B0（stage0→stage1，debug）
+1.62 s、1.42 MB；自举版（stage1→stage1，release）1.53 s、1.29 MB——约 6%
+更快、9% 更小。**默认模式**下两者产物逐字节相同（自举脚本会验），所以这
+份收益纯粹来自 release 构建；`--release` 是 stage0 冻结后 stage1 自己的
+能力，这也是"自举版比 stage0 产物更好"的唯一来源。
 
 ---
 
@@ -517,7 +551,7 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 | `std/core/type` | `type_of to_float to_int` |
 | `std/core/record` | `field set_field has_field keys` |
 | `std/core/vec` | `new push pop get set len reserve to_array`（分块布局，02 §3.2.1） |
-| `std/core/map` | `new put get has remove keys len` |
+| `std/core/map` | `new put get has remove keys len`（哈希 + 插入序，查找均摊 O(1)，02 §3.2.2 v3.34） |
 | `std/c/*` | `math` `ctype` `stdio` `stdlib` `time` `zlib`（接口由 `spec/10-std-c.md` 规定） |
 
 分层的目标（`spec/02-builtins.md §3`、`08-modules.md`）：runtime 只留
@@ -645,7 +679,8 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 **v3.33**（`00`–`10` 统一）。v3.15–v3.33 已把 stage0 / S1 的反馈逐条
+冻结版本：`00`–`10` 为 **v3.33**，`02-builtins.md` 随 **v3.34** 单独更新
+（map 的 O(1) 要求）。v3.15–v3.34 已把 stage0 / S1 的反馈逐条
 吸收：09 的模板、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是
 `int64_t`）、glue 的两函数形状、关闭类符号表、`std/core/record`、02 §3.0
 的“唯一约束导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` /
@@ -677,6 +712,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 - 2026-12-13 v3.32：A3 惰性绑定、A2 比较混搭、A4 角色列进规范后，
   “已知语义缺口”归零；实现侧补了浮点字面量越界、字符串判重键、
   `duplicate module name` 检查。
+- 2026-12-14 v3.34：`std/core/map` 从线性查找改成**均摊 O(1)**（哈希桶 +
+  插入序数组；小表仍走常数次线性比较）。原来"线性查找够用"那句与
+  "编译器必须用 map 建符号表"合起来会把编译器逼成平方级，撤回。实测
+  5000 次 put + 5000 次 get：线性 5.6 s → 哈希 1.0 s（同机同用例）。
 - 2026-12-14 v3.33：S1 自举完成后放开四处性能相关的东西——
   `--release`（不生成 panic 位置插桩，`09` §6.1 / `04` §8）、runtime 物理
   组织自由（`02` §3 / `07` §1，实现拆成五个 `.c` + `libnbrt.a`）、热路径

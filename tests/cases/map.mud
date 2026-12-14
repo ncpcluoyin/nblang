@@ -1,4 +1,5 @@
-;; map.mud — std/core/map：字符串键映射库（两个定长数组 + 线性查找）。
+;; map.mud — std/core/map：字符串键映射库（哈希 + 插入序，查找均摊 O(1)；
+;; 02 §3.2.2 v3.34）。
 let std = import("prelude");
 let map = import("std/core/map");
 let say = std.say;
