@@ -225,8 +225,13 @@ let __is_temp = lmb (let value) { value.kind == "temp" };
 ;; 读取时调 getter、赋值时是编译错误（07 §8）。
 ;; imp = 该绑定直接绑到哪个 import(...)（否则 null）。模块字段定址要用它，
 ;; 见 __lower_expr 的 Field 分支。
-let __entry = lmb (let name, let frozen, let idx, let getter, let imp) {
-  record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp ]
+;; direct = 该绑定直接绑到哪个 c_bind_func 的 glue（否则 null）。调用点可以
+;; 直接调 glue，省掉"读记录字段 → 取闭包 → 间接跳转"。只对 `let` 成立：
+;; `var` 可能被改写，闭包也可能被传出去，所以那种情况仍走 nb_call。
+let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
+                   let direct) {
+  record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
+          direct: direct ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -238,16 +243,17 @@ let __frame_new = lmb () {
 
 ;; 登记一个绑定并返回 Entry（stage0 Frame.declare）。
 ;; getter 非 null 时：c_bind_value 的动态读取项，frozen 恒 1、不占槽。
-let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp) {
+let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp,
+                            let direct) {
   ;; getter 是 str 或 null（不是引用值），所以用 == / != 判空；用 is 会 panic
   ;; `is needs reference values`。
   if getter != null {
-    let entry = __entry(name, 1, -1, getter, imp);
+    let entry = __entry(name, 1, -1, getter, imp, null);
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
     entry
   } else {
-    let entry = __entry(name, frozen, frame.count, null, imp);
+    let entry = __entry(name, frozen, frame.count, null, imp, null);
     frame.count = frame.count + 1;
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
@@ -508,7 +514,7 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports) {
           ;; v3.39 模块字段定址（09 §5.5）：module_refs 记"哪些绑定是
           ;; import(...) 的结果"；export_index 是跨模块共享的
           ;; 模块名 → exports 数组（依赖在前，所以总能查到）。
-          export_index: exports,
+          export_index: exports, last_glue: null,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
 
@@ -533,9 +539,9 @@ let __declare = lmb (let st, let frame, let name, let frozen, let value_node) {
   if value_node.k == "BindValue" {
     let key = string.format("{}_{}", [mangle(st.module.name), name]);
     let getter = __value_getter(st, key, value_node.symbol, value_node.ret);
-    return __frame_declare(frame, name, 1, getter, imp)
+    return __frame_declare(frame, name, 1, getter, imp, null)
   };
-  __frame_declare(frame, name, frozen, null, imp)
+  __frame_declare(frame, name, frozen, null, imp, null)
 };
 
 ;; ── 09 §2（v3.36）的帧优化 ────────────────────────────────────────────
@@ -930,7 +936,13 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
              string.format("nbx_sset(cur, 0, {}, {});",
                            [entry.idx, __c_of(value)]),
              string.format("slot_set 0 {} {}",
-                           [entry.idx, __ir_of(value)]))
+                           [entry.idx, __ir_of(value)]));
+      ;; `let f = c_bind_func(...)`：记下 glue 名，调用点可以直调（v3.42）。
+      if stmt.k == "Let" and stmt.value.k == "BindFunc" {
+        map.put(frame.table, stmt.name,
+                __entry(entry.name, entry.frozen, entry.idx, entry.getter,
+                        entry.imp, st.last_glue))
+      }
     };
     return null
   };
@@ -1270,6 +1282,16 @@ let __lower_logical = lmb (let st, let ctx, let node) {
 ;; 调用（stage0 lower_call / 09 §5.11）：
 ;;   callee 先降级，再从左到右降级实参；每次调用一个新实参数组 a<n>。
 ;;   无实参时 C 传 NULL 而不是 a<n>（09 §5.11 的模板）。
+;; 直接绑定的 c_bind_func：`let f = c_bind_func("nb_x", …); f(a, b)` 的调用点
+;; 不需要走 nb_call —— 闭包的目标是编译期已知的静态 glue，而 `let` 又不可能
+;; 被改写。（`var` 与跨模块取字段都不满足条件，仍走 nb_call。）
+let __direct_glue = lmb (let ctx, let callee) {
+  if callee.k != "Sym" { return null };
+  let found = __lookup(ctx, callee.name);
+  if found.entry is null { return null };
+  found.entry.direct
+};
+
 let __lower_call = lmb (let st, let ctx, let node) {
   let callee = __lower_expr(st, ctx, node.callee);
   let args = vec.new();
@@ -1278,6 +1300,7 @@ let __lower_call = lmb (let st, let ctx, let node) {
     vec.push(args, __lower_expr(st, ctx, array.at(node.args, i)));
     i = i + 1
   };
+  let target = __direct_glue(ctx, node.callee);
   let result = __new_temp(ctx);
   if array.len(node.args) > 0 {
     let array_name = __new_argv_slot(ctx, array.len(node.args));
@@ -1291,19 +1314,33 @@ let __lower_call = lmb (let st, let ctx, let node) {
                            [array_name, i, __ir_of(value)]));
       i = i + 1
     };
-    __emit(ctx,
-           string.format("{} = nb_call({}, {}, {});",
-                         [result, __c_of(callee), array_name,
-                          array.len(node.args)]),
-           string.format("{} = call {} {} {}",
-                         [result, __ir_of(callee), array_name,
-                          array.len(node.args)]))
+    if target != null {
+      __emit(ctx,
+             string.format("{} = {}(NULL, {}, {});",
+                           [result, target, array_name, array.len(node.args)]),
+             string.format("{} = dcall {} {} {}",
+                           [result, target, array_name, array.len(node.args)]))
+    } else {
+      __emit(ctx,
+             string.format("{} = nb_call({}, {}, {});",
+                           [result, __c_of(callee), array_name,
+                            array.len(node.args)]),
+             string.format("{} = call {} {} {}",
+                           [result, __ir_of(callee), array_name,
+                            array.len(node.args)]))
+    }
   } else {
-    __emit(ctx,
-           string.format("{} = nb_call({}, NULL, 0);",
-                         [result, __c_of(callee)]),
-           string.format("{} = call {} NULL 0",
-                         [result, __ir_of(callee)]))
+    if target != null {
+      __emit(ctx,
+             string.format("{} = {}(NULL, NULL, 0);", [result, target]),
+             string.format("{} = dcall {} NULL 0", [result, target]))
+    } else {
+      __emit(ctx,
+             string.format("{} = nb_call({}, NULL, 0);",
+                           [result, __c_of(callee)]),
+             string.format("{} = call {} NULL 0",
+                           [result, __ir_of(callee)]))
+    }
   };
   __temp_value(result)
 };
@@ -1515,7 +1552,7 @@ let __lower_for = lmb (let st, let ctx, let node) {
 
   let frame = __frame_new();
   let loop_entry = __frame_declare(frame, node.name, node.mode == "let", null,
-                                   null);
+                                   null, null);
   let body = node.body.body;
   var i = 0;
   while i < array.len(body) {
@@ -1726,7 +1763,7 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
     let param = array.at(node.params, i);
     vec.push(param_entries,
              __frame_declare(frame, param.name, param.mode == "let", null,
-                             null));
+                             null, null));
     i = i + 1
   };
   let body = node.body.body;
@@ -1899,6 +1936,8 @@ let __append_vec = lmb (let dst, let src) {
 ;; wrap 函数。
 let __lower_bind_func = lmb (let st, let ctx, let node) {
   let made = __make_glue(st, node);
+  ;; 记下来给 __lower_stmt 用：`let f = c_bind_func(...)` 的调用点可以直调。
+  st.last_glue = made.glue;
   let closure = __new_temp(ctx);
   __emit(ctx,
          string.format("{} = nb_closure_new((void *){}, cur, {});",

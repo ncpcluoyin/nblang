@@ -99,7 +99,7 @@ def build_instrumented(nblc, source, out_exe, cflags, release):
         obj = os.path.join(build, name + ".o")
         src = os.path.join(ROOT, "runtime", name + ".c")
         if not os.path.isfile(obj) or os.path.getmtime(obj) < os.path.getmtime(src):
-            run([CC] + cflags + ["-c", src, "-o", obj])
+            run([CC] + cflags + ["-g", "-c", src, "-o", obj])
     c_path = os.path.join(build, "prof_stage1.c")
     argv = ([sys.executable, nblc] if nblc.endswith(".py") else [nblc])
     run(argv + [source, "-I", ROOT] + (["--release"] if release else [])
@@ -182,7 +182,7 @@ def build_instrumented_win(nblc, source, out_exe, cflags, release):
         obj = os.path.join(build, name + ".o")
         src = os.path.join(ROOT, "runtime", name + ".c")
         if not os.path.isfile(obj) or os.path.getmtime(obj) < os.path.getmtime(src):
-            run([CC] + cflags + ["-c", src, "-o", obj])
+            run([CC] + cflags + ["-g", "-c", src, "-o", obj])
         objs.append(obj)
     c_path = os.path.join(build, "prof_stage1_win.c")
     argv = ([sys.executable, nblc] if nblc.endswith(".py") else [nblc])

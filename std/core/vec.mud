@@ -19,6 +19,14 @@ let array = import("std/core/array");
 ;; 不导出的 nb_panic。与 string.mud 同一处理，理由见该文件头。
 let panic = c_bind_func("nb_panic", [value], none);
 
+;; 私有不导出的数据原语（v3.42，理由同 string.mud）：push/get/set 的内层
+;; 循环每次都要读一块、写一个元素，绕道 array.at 就是每元素多两趟闭包调用。
+let __at      = c_bind_func("nb_at",      [value, value], value);
+let __set_at  = c_bind_func("nb_set_at",  [value, value, value], none);
+let __len     = c_bind_func("nb_len",     [value], value);
+let __filled  = c_bind_func("nb_filled",  [value, value], value);
+let __grow    = c_bind_func("nb_arr_grow", [value, value], value);
+
 ;; 块大小固定 32（02 §3.2.1）。
 let __block = 32;
 
@@ -29,16 +37,16 @@ let new = lmb () {
 
 ;; 追加一块（高水位 +1）；新块用 32 个 null 填满。
 let __grow_blocks = lmb (let v) {
-  let n = array.len(v.blocks);
-  let bigger = array.grow(v.blocks, n + 1);
-  array.set_at(bigger, n, array.filled(__block, null));
+  let n = __len(v.blocks);
+  let bigger = __grow(v.blocks, n + 1);
+  __set_at(bigger, n, __filled(__block, null));
   v.blocks = bigger
 };
 
 ;; 追加：只在跨块时追加一块，然后写 size 位置并递增。
 let push = lmb (let v, let x) {
-  if v.size / __block + 1 > array.len(v.blocks) { __grow_blocks(v) };
-  array.set_at(array.at(v.blocks, v.size / __block), v.size % __block, x);
+  if v.size / __block + 1 > __len(v.blocks) { __grow_blocks(v) };
+  __set_at(__at(v.blocks, v.size / __block), v.size % __block, x);
   v.size = v.size + 1
 };
 
@@ -46,19 +54,19 @@ let push = lmb (let v, let x) {
 let pop = lmb (let v) {
   if v.size == 0 { panic("vec: pop from empty") };
   v.size = v.size - 1;
-  array.at(array.at(v.blocks, v.size / __block), v.size % __block)
+  __at(__at(v.blocks, v.size / __block), v.size % __block)
 };
 
 ;; 读：自己查 [0, size)。不能指望 array.at：块内越界处是 null，会静默返回。
 let get = lmb (let v, let i) {
   if i < 0 or i >= v.size { panic("vec: index out of range") };
-  array.at(array.at(v.blocks, i / __block), i % __block)
+  __at(__at(v.blocks, i / __block), i % __block)
 };
 
 ;; 写：同样只允许 [0, size)。
 let set = lmb (let v, let i, let x) {
   if i < 0 or i >= v.size { panic("vec: index out of range") };
-  array.set_at(array.at(v.blocks, i / __block), i % __block, x)
+  __set_at(__at(v.blocks, i / __block), i % __block, x)
 };
 
 let len = lmb (let v) {
@@ -68,12 +76,12 @@ let len = lmb (let v) {
 ;; 保证后续 n 次 push 不分配；容量已经够时什么都不做（02 §3.2.1）。
 let reserve = lmb (let v, let n) {
   let need = (v.size + n + (__block - 1)) / __block;
-  var have = array.len(v.blocks);
+  var have = __len(v.blocks);
   if have < need {
-    let blocks = array.grow(v.blocks, need);
+    let blocks = __grow(v.blocks, need);
     var i = have;
     while i < need {
-      array.set_at(blocks, i, array.filled(__block, null));
+      __set_at(blocks, i, __filled(__block, null));
       i = i + 1
     };
     v.blocks = blocks
@@ -82,11 +90,11 @@ let reserve = lmb (let v, let n) {
 
 ;; 截到 size 的新数组：string.join(vec.to_array(v), "") 靠它。
 let to_array = lmb (let v) {
-  let out = array.filled(v.size, null);
+  let out = __filled(v.size, null);
   var i = 0;
   while i < v.size {
-    array.set_at(out, i,
-                 array.at(array.at(v.blocks, i / __block), i % __block));
+    __set_at(out, i,
+                 __at(__at(v.blocks, i / __block), i % __block));
     i = i + 1
   };
   out

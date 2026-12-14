@@ -711,8 +711,8 @@ gcc -std=c11 -O2 -I runtime tools/microbench.c build/nbrt_*.o -lm -o build/micro
 python tools/bench.py --reps 12 --mode default   # 自编译耗时（交错测量，抗机器漂移）
 ```
 
-现状与下一步的取舍写在 [`docs/perf-plan.md`](docs/perf-plan.md)：槽位访问占了
-将近一半的自编译时间（一次 129 M 次），扁帧是唯一还剩的数量级动作。
+现状与下一步的取舍写在 [`docs/perf-plan.md`](docs/perf-plan.md)：stage1 自编译
+0.183 s，是冻结的 stage0（CPython，0.357 s）的 51%（v3.39 之前是 150%）。
 
 ### 加一个用例
 

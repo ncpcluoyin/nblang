@@ -917,7 +917,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     a4[0] = nb_int(4LL);
     t19 = nb_call(nbx_sget(cur, 1, 7), a4, 1);
     a5[0] = nb_float(9);
-    t20 = nb_call(nbx_sget(cur, 1, 3), a5, 1);
+    t20 = nb_c_shapes_g0(NULL, a5, 1);
     t21 = nb_rec_new(9);
     nb_rec_key(t21, 0, "a", 1);
     nb_rec_key(t21, 1, "b", 1);

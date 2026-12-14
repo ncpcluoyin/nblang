@@ -26,7 +26,7 @@ let type  = import("std/core/type");
 ;; join 是唯一的技术性例外：字符串唯一的高效构建手段，必须一次分配一次 memcpy。
 let join      = c_bind_func("nb_join",      [value, value], value);
 let character = c_bind_func("nb_character", [value], value);
-;; from_bytes 是 at(str, i) 的逆运算（v3.35，02 §3.3）：把数组里 [from, to)
+;; from_bytes 是 __at(str, i) 的逆运算（v3.35，02 §3.3）：把数组里 [from, to)
 ;; 的字节拷成一个新 str。它是 02 §3.3.1 成本模型的关键——"先写模块级数组、
 ;; 再一次成串"，于是 to_string / format 的分配次数与输出长度无关。
 let from_bytes = c_bind_func("nb_from_bytes", [value, value, value], value);
@@ -38,12 +38,19 @@ let to_string_float  = c_bind_func("nb_to_string_float",  [value], value);
 ;; 私有不导出的 panic：见文件头"私有再绑定"。
 let panic = c_bind_func("nb_panic", [value], none);
 
+;; 私有不导出的取字节/长度（v3.42）：内部的逐字节循环（find / parse_int /
+;; format）原来每读一个字节都要经过一层 nblang 闭包 → array.at → glue，
+;; 一次自举里这条路径被走几百万次。这里直接绑原语，导出的 `at`/`len`
+;; 仍然是唯一的对外名字（02 §3.0 允许私有再绑定，理由同 panic）。
+let __at  = c_bind_func("nb_at",  [value, value], value);
+let __len = c_bind_func("nb_len", [value], value);
+
 ;; ── 转发 / 极薄层（02 §3.3）──────────────────────────────────────────────
 
-;; 字节长度：内部转发 array.len（nb_len 同时接受 str/arr/rec），**不导出**。
+;; 字节长度：内部转发 nb_len（同时接受 str/arr/rec），**不导出**。
 ;; 02 §3.3：len 只有 std/core/array 一个来源，同一功能两个名字就是两种写法。
 let len = lmb (let s) {
-  array.len(s)
+  __len(s)
 };
 
 ;; 子串：转发 array.slice（半开区间，str 与 arr 都支持）。
@@ -51,22 +58,23 @@ let slice = lmb (let s, let from, let to) {
   array.slice(s, from, to)
 };
 
-;; 内部用的取字节：02 的 string 分组表没有 at，所以不导出。
+;; 内部用的取字节：02 的 string 分组表没有 at，所以不导出。内部循环直接
+;; 走 __at（私有原语绑定），这一层只留给"名字"用。
 let at = lmb (let s, let i) {
-  array.at(s, i)
+  __at(s, i)
 };
 
 ;; 首字节码位：02 §3.3 规定就是 at(s, 0)；空串由 nb_at 越界 panic。
 let character_code = lmb (let s) {
-  at(s, 0)
+  __at(s, 0)
 };
 
 ;; ── find：逐字节比较（02 §3.3）───────────────────────────────────────────
 ;; 从 from 起找 sub 首次出现的字节下标；找不到给 -1。
-;; from 的合法范围是 [0, len(s)]，越界 panic。空 sub 直接命中 from。
+;; from 的合法范围是 [0, __len(s)]，越界 panic。空 sub 直接命中 from。
 let find = lmb (let s, let sub, let from) {
-  let n = len(s);
-  let m = len(sub);
+  let n = __len(s);
+  let m = __len(sub);
   if from < 0 or from > n { panic("find: from out of range") };
   if m == 0 { return from };
   if m > n - from { return -1 };
@@ -75,7 +83,7 @@ let find = lmb (let s, let sub, let from) {
   while i + m <= n and found < 0 {
     var j = 0;
     while j < m {
-      if at(s, i + j) != at(sub, j) { break };
+      if __at(s, i + j) != __at(sub, j) { break };
       j = j + 1
     };
     if j == m { found = i } else { i = i + 1 }
@@ -91,8 +99,8 @@ let find = lmb (let s, let sub, let from) {
 ;; 先用 __split_count 数段数，再填定长数组 —— 这样 string 不必 import vec，
 ;; 也符合 02 §3.3"split 需要 find + slice"的原语清单。
 let __split_count = lmb (let s, let sep) {
-  let n = len(s);
-  let m = len(sep);
+  let n = __len(s);
+  let m = __len(sep);
   var start = 0;
   var count = 0;
   while start <= n {
@@ -109,8 +117,8 @@ let __split_count = lmb (let s, let sep) {
 };
 
 let split = lmb (let s, let sep) {
-  let n = len(s);
-  let m = len(sep);
+  let n = __len(s);
+  let m = __len(sep);
   if m == 0 { panic("split: empty separator") };
   let count = __split_count(s, sep);
   let parts = array.filled(count, "");
@@ -146,21 +154,21 @@ let __is_space = lmb (let c) {
 };
 
 let parse_int = lmb (let s) {
-  let n = len(s);
+  let n = __len(s);
   var i = 0;
-  while i < n and __is_space(at(s, i)) { i = i + 1 };
+  while i < n and __is_space(__at(s, i)) { i = i + 1 };
   var end = n;
-  while end > i and __is_space(at(s, end - 1)) { end = end - 1 };
+  while end > i and __is_space(__at(s, end - 1)) { end = end - 1 };
   if i >= end { panic("parse_int: invalid integer") };
   var negative = 0;
-  if at(s, i) == 45 {        ;; '-'
+  if __at(s, i) == 45 {        ;; '-'
     negative = 1;
     i = i + 1
   };
   if i >= end { panic("parse_int: invalid integer") };
   var val = 0;               ;; 负向累积，见上面 INT64_MIN 的说明
   while i < end {
-    let c = at(s, i);
+    let c = __at(s, i);
     if c < 48 or c > 57 { panic("parse_int: invalid integer") };
     let digit = c - 48;
     let magnitude = 0 - val;
@@ -264,7 +272,7 @@ let to_string = lmb (let x) {
 var __fmt_parts = array.filled(0, "");
 
 let format = lmb (let tpl, let args) {
-  let n = len(tpl);
+  let n = __len(tpl);
   let argc = array.len(args);
   ;; 每个字符最多贡献一个片段、每个占位符再一个，再加 1：n + argc + 1 一定够。
   let cap = n + argc + 1;
@@ -273,13 +281,13 @@ let format = lmb (let tpl, let args) {
   var count = 0;
   var argi = 0;
   while i < n {
-    let c = at(tpl, i);
+    let c = __at(tpl, i);
     if c == 123 {                                  ;; '{'
-      if i + 1 < n and at(tpl, i + 1) == 123 {     ;; "{{" -> 字面 '{'
+      if i + 1 < n and __at(tpl, i + 1) == 123 {     ;; "{{" -> 字面 '{'
         array.set_at(__fmt_parts, count, "{");
         count = count + 1;
         i = i + 2
-      } else if i + 1 < n and at(tpl, i + 1) == 125 {   ;; "{}" -> 实参
+      } else if i + 1 < n and __at(tpl, i + 1) == 125 {   ;; "{}" -> 实参
         if argi >= argc { panic("format: not enough arguments") };
         array.set_at(__fmt_parts, count, to_string(array.at(args, argi)));
         count = count + 1;
@@ -289,7 +297,7 @@ let format = lmb (let tpl, let args) {
         panic("format: unbalanced braces")
       }
     } else if c == 125 {                           ;; '}'
-      if i + 1 < n and at(tpl, i + 1) == 125 {     ;; "}}" -> 字面 '}'
+      if i + 1 < n and __at(tpl, i + 1) == 125 {     ;; "}}" -> 字面 '}'
         array.set_at(__fmt_parts, count, "}");
         count = count + 1;
         i = i + 2
@@ -299,7 +307,7 @@ let format = lmb (let tpl, let args) {
     } else {
       ;; 一整段不含花括号的字面片段，一次 slice（引用模板字节，不拷贝）。
       var j = i;
-      while j < n and at(tpl, j) != 123 and at(tpl, j) != 125 { j = j + 1 };
+      while j < n and __at(tpl, j) != 123 and __at(tpl, j) != 125 { j = j + 1 };
       array.set_at(__fmt_parts, count, slice(tpl, i, j));
       count = count + 1;
       i = j
