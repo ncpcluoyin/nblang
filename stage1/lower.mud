@@ -282,7 +282,13 @@ let __emit = lmb (let ctx, let c_line, let ir_line) {
 ;; 09 §6：每条语句前一行 nb_set_here(file_id, line, col)（stage0 emit_here）。
 ;; 位置放在 lowerer（st）而不是 ctx 上：嵌套 lmb 降级时左右两侧共用同一个
 ;; "当前语句位置"，stage0 的 self.here 也正是放在 Lowerer 上的。
+;;
+;; 09 §6.1（v3.33）：--release 下**完全不生成**这一行（C 与 -ir 都不生成），
+;; nb_here 保持初值 line=0，panic 自动落到 01 §9.1 的 `panic: <msg>` 形式。
+;; 所以这里不是"生成后再删"，而是生成阶段就跳过——两种模式的产物本就不该
+;; 逐字节相同（04 §8 明文：不同模式的产物不可比）。
 let __emit_here = lmb (let st, let ctx) {
+  if st.release == 1 { return null };
   __emit(ctx,
          string.format("nb_set_here({}, {}, {});",
                        [st.module.file_id, st.here_line, st.here_col]),
@@ -486,12 +492,13 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; next_value    —— 匿名 c_bind_value 的 getter 编号（_tmp0, _tmp1, …）；
 ;; glue_indices  —— (line,col) → <idx>，07 §8 的"按源码位置编号"；
 ;; value_symbols —— getter 名 → record[symbol, ret]，同名不同符号要加后缀；
-;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）。
-let __lowerer = lmb (let module, let fn_start) {
+;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）；
+;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
+let __lowerer = lmb (let module, let fn_start, let release) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           glue_indices: map.new(), value_symbols: map.new(),
-          here_line: 1, here_col: 1 ]
+          here_line: 1, here_col: 1, release: release ]
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -2277,13 +2284,16 @@ let __compare_ir = lmb (let op) {
 ;; order 是 modules.resolve 排好的模块数组（依赖在前、入口在后）。函数编号
 ;; 跨模块连续（09 §3）：一个模块降级完把 next_fn 传给下一个模块。
 ;; 每个模块的 ast 字段已由 parser.parse 填好；这里只读不写 AST。
-let lower = lmb (let order) {
+;;
+;; release = 1 时走 09 §6.1 的 release 模式：不生成 nb_set_here 插桩。默认为 0，
+;; 也就是与 stage0 完全一致的 debug 产物（fixpoint 只在同一模式内比较）。
+let lower = lmb (let order, let release) {
   let result = vec.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
-    let st = __lowerer(info, next_fn);
+    let st = __lowerer(info, next_fn, release);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);

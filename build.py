@@ -63,6 +63,9 @@ def build_arg_parser():
     ap.add_argument("-V", "--verbose", action="store_true",
                     help="pass -V to nblc: print scan/parse/lower/emit "
                          "debug messages to stderr")
+    ap.add_argument("--release", action="store_true",
+                    help="pass --release to nblc: omit panic location "
+                         "instrumentation (09 §6.1)")
     ap.add_argument("--emit-only", action="store_true",
                     help="only generate C source, do not compile")
     ap.add_argument("--run", action="store_true",
@@ -140,6 +143,8 @@ def main(argv=None):
     nblc_cmd = [sys.executable, NBLC, source, "-I", STD_DIR, "-o", c_path]
     if opts.verbose:
         nblc_cmd.append("-V")
+    if opts.release:
+        nblc_cmd.append("--release")
     rc = run_command(nblc_cmd)
     if rc != 0:
         return rc if rc else 1

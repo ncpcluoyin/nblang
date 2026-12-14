@@ -42,8 +42,8 @@ let VERSION = util.VERSION;
 ;; 改成中性的说法——那时它才是产品。
 ;; 行宽是 argparse 在 80 列下的折行结果，改动任何一行都会让 diff 出现噪声。
 let USAGE_LINES = [
-  "usage: nblc [-h] [-tokens | -ast | -ir | -S | -c] [-I DIR] [-deps] [-o PATH]",
-  "            [-v] [-V]",
+  "usage: nblc [-h] [-tokens | -ast | -ir | -S | -c] [-I DIR] [-deps]",
+  "            [--release] [-o PATH] [-v] [-V]",
   "            [file.mud]",
   "",
   "nblang stage0 compiler: .mud -> C source. nblc never invokes a C compiler.",
@@ -61,6 +61,7 @@ let USAGE_LINES = [
   "  -c                 front-end only: scan/parse/validate, emit nothing",
   "  -I DIR             add a module search directory (repeatable)",
   "  -deps              print the module dependency graph and exit",
+  "  --release          omit panic location instrumentation (09 §6.1)",
   "  -o, --output PATH  write the generated C to PATH (nblc never produces an",
   "                     executable; use build.py or cc for that)",
   "  -v, --version      print version and exit",
@@ -75,10 +76,11 @@ let USAGE_LINES = [
 ;;   output  -o 的路径，没给是 null（写 stdout）；
 ;;   source  唯一的源文件；
 ;;   includes -I 的目录，按出现顺序。
-let options = lmb (let mode, let deps, let verbose, let version, let help,
-                   let output, let source, let includes) {
-  record[ mode: mode, deps: deps, verbose: verbose, version: version,
-          help: help, output: output, source: source, includes: includes ]
+let options = lmb (let mode, let deps, let release, let verbose, let version,
+                   let help, let output, let source, let includes) {
+  record[ mode: mode, deps: deps, release: release, verbose: verbose,
+          version: version, help: help, output: output, source: source,
+          includes: includes ]
 };
 
 ;; s 是否以 tail 结尾（04 §8：源文件必须以 .mud 结尾）。str 与 arr 都能用
@@ -185,6 +187,7 @@ let __option_value = lmb (let argv, let index, let opt) {
 let parse_args = lmb (let argv) {
   var mode = null;
   var deps = 0;
+  var release = 0;
   var verbose = 0;
   var version = 0;
   var help = 0;
@@ -213,6 +216,10 @@ let parse_args = lmb (let argv) {
       i = i + 1
     } else if a == "-deps" {
       deps = 1;
+      i = i + 1
+    } else if a == "--release" {
+      ;; 09 §6.1 / 04 §8：不生成 panic 位置插桩。默认（无此开关）与 stage0 相同。
+      release = 1;
       i = i + 1
     } else if a == "-tokens" or a == "-ast" or a == "-ir" or a == "-S"
               or a == "-c" {
@@ -253,7 +260,7 @@ let parse_args = lmb (let argv) {
     __argparse_fail(string.format("unrecognized arguments: {}",
                                   [string.join(vec.to_array(extras), " ")]))
   };
-  options(mode, deps, verbose, version, help, output, source,
+  options(mode, deps, release, verbose, version, help, output, source,
           vec.to_array(includes))
 };
 
@@ -396,9 +403,9 @@ let run_check = lmb (let source, let includes) {
 
 ;; -ir：前端 + 降级，然后打印 09 §9 的文本（不产出 C）。（S3 之前也用它
 ;; 做降级快照；04 §8 的 -ir 就是"供快照测试"。）
-let run_ir = lmb (let source, let includes) {
+let run_ir = lmb (let source, let includes, let release) {
   let front = run_frontend(source, includes);
-  let lowered = lower.lower(front.order);
+  let lowered = lower.lower(front.order, release);
   let text = emit_c.generate_ir(front.order, lowered);
   io.write(io.stdout, text);
   diag.debug(string.format("ir: {} chars", [array.len(text)]));
@@ -407,11 +414,12 @@ let run_ir = lmb (let source, let includes) {
 
 ;; 默认：完整流水线 scan → parse → resolve → lower → emit → 写输出。
 ;; search_paths 既给模块扫描用，也给 emit 找 runtime/nbrt.h 用（见 emit_c.mud）。
-let run_compile = lmb (let source, let includes, let output) {
+let run_compile = lmb (let source, let includes, let output, let release) {
   let search_paths = modules.build_search_path(source, includes);
   let front = run_frontend(source, includes);
-  diag.debug(string.format("lower: {} module(s)", [array.len(front.order)]));
-  let lowered = lower.lower(front.order);
+  diag.debug(string.format("lower: {} module(s), release={}",
+                           [array.len(front.order), release]));
+  let lowered = lower.lower(front.order, release);
   let emitted = emit_c.generate_c(front.order, lowered, search_paths);
   write_c(emitted.text, output, emitted.links);
   diag.summary()
@@ -448,11 +456,11 @@ let main = lmb () {
   } else if opts.deps == 1 {
     dump_deps(opts.source, opts.includes)
   } else if opts.mode == "-ir" {
-    run_ir(opts.source, opts.includes)
+    run_ir(opts.source, opts.includes, opts.release)
   } else if opts.mode == "-c" {
     run_check(opts.source, opts.includes)
   } else {
-    run_compile(opts.source, opts.includes, opts.output)
+    run_compile(opts.source, opts.includes, opts.output, opts.release)
   }
 };
 

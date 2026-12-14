@@ -118,9 +118,10 @@ def compile_with_stage0(out_c):
         return f.read()
 
 
-def compile_with(exe, out_c):
+def compile_with(exe, out_c, release=False):
     """用给定编译器编译 stage1 自己；返回 C 文本（失败给 None）。"""
-    rc, _out, err = run([exe, STAGE1_ENTRY, "-I", ROOT, "-o", out_c])
+    extra = ["--release"] if release else []
+    rc, _out, err = run([exe, STAGE1_ENTRY, "-I", ROOT] + extra + ["-o", out_c])
     if rc != 0:
         print("fixpoint: %s failed on stage1 sources: %s"
               % (os.path.basename(exe), err.decode("utf-8", "replace")[:600]))
@@ -168,24 +169,41 @@ def run_one(compiler, source, extra):
     return run(argv, cwd=os.path.dirname(source))
 
 
-def three_way(pattern):
-    """三方差分：同一份源码，参考 / A / B 三条路径输出逐字节相同。"""
+def three_way(pattern, release=False):
+    """三方差分：同一份源码，参考 / A / B 三条路径输出逐字节相同。
+
+    debug 模式下参考是 stage0；release 模式下 stage0 没有这个开关，参考换成
+    "A --release"，B 换成 "A_rel --release"（09 §6.1：不同模式不可比，
+    release 链单独验）。
+    """
     print()
-    print("== 三方差分（参考 stage0 / A nblang 版 / B 自举后的 nblang 版）==")
+    if release:
+        print("== release 三方差分（A --release / A_rel --release）==")
+    else:
+        print("== 三方差分（参考 stage0 / A nblang 版 / B 自举后的 nblang 版）==")
     corpus = collect_corpus(pattern)
     if not corpus:
         print("fixpoint: no corpus files matched")
         return False
-    compilers = [("stage0", "stage0"),
-                 ("A", os.path.join(BUILD, "stage1_a.exe" if os.name == "nt"
-                                    else "stage1_a")),
-                 ("B", os.path.join(BUILD, "stage1_b.exe" if os.name == "nt"
-                                    else "stage1_b"))]
+    if release:
+        base_extra = ["--release"]
+        compilers = [("A", os.path.join(BUILD, "stage1_a.exe" if os.name == "nt"
+                                        else "stage1_a")),
+                     ("A_rel", os.path.join(BUILD, "stage1_a_rel.exe"
+                                            if os.name == "nt"
+                                            else "stage1_a_rel"))]
+    else:
+        base_extra = []
+        compilers = [("stage0", "stage0"),
+                     ("A", os.path.join(BUILD, "stage1_a.exe" if os.name == "nt"
+                                        else "stage1_a")),
+                     ("B", os.path.join(BUILD, "stage1_b.exe" if os.name == "nt"
+                                        else "stage1_b"))]
     mismatches = 0
     checks = 0
     for source in corpus:
         for flag in FLAGS:
-            extra = [flag] if flag else []
+            extra = base_extra + ([flag] if flag else [])
             results = []
             for label, exe in compilers:
                 results.append((label, run_one(exe, source, extra)))
@@ -228,6 +246,9 @@ def main(argv=None):
                     help="三方差分只跑路径含 SUBSTR 的语料")
     ap.add_argument("--skip-three-way", action="store_true",
                     help="只验 fixpoint 本身，不做三方差分")
+    ap.add_argument("--release", action="store_true",
+                    help="验 release 链（09 §6.1）：A --release 自举，"
+                         "参考链是 stage1 自己，不是 stage0")
     opts = ap.parse_args(argv)
 
     if not build_runtime():
@@ -235,48 +256,81 @@ def main(argv=None):
 
     ok = True
 
-    # ── 1. 参考：stage0 编译 stage1 → c0 ──────────────────────────────
+    # ── 参考：stage0 编译 stage1（两种模式都要这份 C 来造 A）──────────
     c0_path = os.path.join(BUILD, "stage1_by_stage0.c")
     c0 = compile_with_stage0(c0_path)
     if c0 is None:
         return 2
     print("c0 = stage0(stage1) : %d bytes" % len(c0))
-
-    # ── 2. 用 c0 编出 A，再用 A 编译 stage1 → c1 ──────────────────────
     exe_a = os.path.join(BUILD, "stage1_a.exe" if os.name == "nt" else "stage1_a")
     if not link(c0_path, exe_a):
         return 2
-    c1_path = os.path.join(BUILD, "stage1_by_a.c")
-    c1 = compile_with(exe_a, c1_path)
-    if c1 is None:
-        return 2
-    print("c1 = A(stage1)      : %d bytes" % len(c1))
 
-    diff = diff_bytes(c0, c1)
-    if diff:
-        ok = fail("fixpoint", diff)
+    if opts.release:
+        # release 链（09 §6.1）：stage0 没有 --release，参考链只能是 stage1
+        # 自己——用 A（stage0 编出来的 nblang 版）--release 生成 c1，再用
+        # c1 编出 A_rel，A_rel --release 应复现 c1。默认模式产物另做一次
+        # "构建模式不影响生成结果"的检查（A_rel 默认 == stage0 默认）。
+        c1_path = os.path.join(BUILD, "stage1_by_a_rel.c")
+        c1 = compile_with(exe_a, c1_path, release=True)
+        if c1 is None:
+            return 2
+        print("c1 = A --release    : %d bytes" % len(c1))
+        exe_ar = os.path.join(BUILD,
+                              "stage1_a_rel.exe" if os.name == "nt" else "stage1_a_rel")
+        if not link(c1_path, exe_ar):
+            return 2
+        c2_path = os.path.join(BUILD, "stage1_by_a_rel2.c")
+        c2 = compile_with(exe_ar, c2_path, release=True)
+        if c2 is None:
+            return 1
+        print("c2 = A_rel --release: %d bytes" % len(c2))
+        diff = diff_bytes(c1, c2)
+        if diff:
+            ok = fail("release-fixpoint", diff)
+        else:
+            print("PASS release-fixpoint：c1 与 c2 逐字节相同")
+        c3_path = os.path.join(BUILD, "stage1_default_by_a_rel.c")
+        c3 = compile_with(exe_ar, c3_path, release=False)
+        if c3 is None:
+            return 1
+        diff = diff_bytes(c0, c3)
+        if diff:
+            ok = fail("mode-independence", diff)
+        else:
+            print("PASS mode-independence：release 版编译器默认模式产物 == stage0 产物")
+        if not opts.skip_three_way:
+            if not three_way(opts.filter, release=True):
+                ok = False
     else:
-        print("PASS fixpoint：c0 与 c1 逐字节相同")
-
-    # ── 3. 用 c1 编出 B，再编译一次，确认已经稳定（c1 == c2）─────────
-    exe_b = os.path.join(BUILD, "stage1_b.exe" if os.name == "nt" else "stage1_b")
-    if not link(c1_path, exe_b):
-        return 2
-    c2_path = os.path.join(BUILD, "stage1_by_b.c")
-    c2 = compile_with(exe_b, c2_path)
-    if c2 is None:
-        return 1
-    print("c2 = B(stage1)      : %d bytes" % len(c2))
-    diff = diff_bytes(c1, c2)
-    if diff:
-        ok = fail("stability", diff)
-    else:
-        print("PASS stability：c1 与 c2 逐字节相同（自举已稳定）")
-
-    # ── 4. 三方差分 ──────────────────────────────────────────────────
-    if not opts.skip_three_way:
-        if not three_way(opts.filter):
-            ok = False
+        # ── debug 链：stage0 → A → c1，再用 c1 编 B → c2 ──────────────
+        c1_path = os.path.join(BUILD, "stage1_by_a.c")
+        c1 = compile_with(exe_a, c1_path)
+        if c1 is None:
+            return 2
+        print("c1 = A(stage1)      : %d bytes" % len(c1))
+        diff = diff_bytes(c0, c1)
+        if diff:
+            ok = fail("fixpoint", diff)
+        else:
+            print("PASS fixpoint：c0 与 c1 逐字节相同")
+        exe_b = os.path.join(BUILD,
+                             "stage1_b.exe" if os.name == "nt" else "stage1_b")
+        if not link(c1_path, exe_b):
+            return 2
+        c2_path = os.path.join(BUILD, "stage1_by_b.c")
+        c2 = compile_with(exe_b, c2_path)
+        if c2 is None:
+            return 1
+        print("c2 = B(stage1)      : %d bytes" % len(c2))
+        diff = diff_bytes(c1, c2)
+        if diff:
+            ok = fail("stability", diff)
+        else:
+            print("PASS stability：c1 与 c2 逐字节相同（自举已稳定）")
+        if not opts.skip_three_way:
+            if not three_way(opts.filter):
+                ok = False
 
     print()
     if ok:
