@@ -96,9 +96,43 @@ def run_command(cmd):
         return 1
 
 
+def _runtime_stamp(cc, cflags):
+    """runtime 的"内容指纹"：源文件字节 + 编译器 + 编译参数。
+
+    每次 build.py 都重编 6 个 runtime 单元要 ~0.7 s，而它们在一份仓库里
+    99% 的时间是不变的。指纹相同且 libnbrt.a 还在就跳过（改 runtime 或改
+    cflags 会自动失效，不需要 --clean）。
+    """
+    import hashlib
+    digest = hashlib.sha256()
+    digest.update(cc.encode("utf-8", "replace"))
+    digest.update(b"\0")
+    digest.update(cflags.encode("utf-8", "replace"))
+    for src in NBRT_SRCS:
+        digest.update(b"\0")
+        digest.update(os.path.basename(src).encode("utf-8"))
+        with open(src, "rb") as f:
+            digest.update(f.read())
+    return digest.hexdigest()
+
+
 def build_runtime(cc, cflags):
-    """把 runtime/nbrt_*.c 编成 build/libnbrt.a；返回 0 或失败码。"""
+    """把 runtime/nbrt_*.c 编成 build/libnbrt.a；返回 0 或失败码。
+
+    带内容指纹缓存：指纹命中且库文件在就不重编（09 §10 只要求产物确定，
+    不要求每次重编；库本身与编译参数一一对应）。
+    """
     os.makedirs(BUILD_DIR, exist_ok=True)
+    stamp_path = os.path.join(BUILD_DIR, "libnbrt.stamp")
+    stamp = _runtime_stamp(cc, cflags)
+    try:
+        with open(stamp_path, "r", encoding="utf-8") as f:
+            cached = f.read().strip()
+    except OSError:
+        cached = None
+    if cached == stamp and os.path.isfile(NBRT_LIB):
+        return 0
+
     objs = []
     for src in NBRT_SRCS:
         obj = os.path.join(BUILD_DIR,
@@ -109,7 +143,14 @@ def build_runtime(cc, cflags):
         objs.append(obj)
     if os.path.isfile(NBRT_LIB):
         os.remove(NBRT_LIB)
-    return run_command([AR, "rcs", NBRT_LIB] + objs)
+    rc = run_command([AR, "rcs", NBRT_LIB] + objs)
+    if rc == 0:
+        try:
+            with open(stamp_path, "w", encoding="utf-8") as f:
+                f.write(stamp + "\n")
+        except OSError:
+            pass
+    return rc
 
 
 def main(argv=None):

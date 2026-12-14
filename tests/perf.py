@@ -12,11 +12,15 @@
 判定分两档（防 flaky）：目标 `target` 内是 PASS；超过 target 但仍在回归线
 `alarm` 内算 PASS（打印 note）；超过 alarm 算 FAIL（数量级退化）。
 
-覆盖清单（v3.35 的验收 §五）：
-    24  10 万次 to_string(12345)        target 0.3 s   alarm 1 s
-    25  10 万次 format("{}: {}", [1,2]) target 0.5 s   alarm 2 s
+覆盖清单（v3.36 重新标定；v3.36 的帧优化把这三项与自举都拉快了 ~2x）：
+    24  10 万次 to_string(12345)        target 0.15 s  alarm 0.5 s
+    25  10 万次 format("{}: {}", [1,2]) target 0.25 s  alarm 0.8 s
     26  join 10 万段（每段 10 字节）    target 0.1 s   alarm 0.5 s（防 O(n^2)）
-    27  bootstrap 自举（stage1 -> stage1，--release）target 1.2 s  alarm 2 s
+    27  bootstrap 自举（stage1 -> stage1，--release）target 0.7 s  alarm 1.4 s
+
+阈值哲学没变：target 是"正常机器"的实测值附近，alarm 只抓数量级退化。
+v3.36 实测（aarch64/Android/clang 21）：to_string 0.036 s、format 0.065 s、
+join 0.001 s、自举 0.47 s——留了 2~3 倍余量给更慢的机器。
 """
 
 import argparse
@@ -35,8 +39,8 @@ PERF_SRC = os.path.join(TESTS, "perf", "strings.mud")
 
 # (键, 说明, target 秒, alarm 秒)
 STRING_CHECKS = [
-    ("to_string_us", "to_string(int) x 100k", 0.3, 1.0),
-    ("format_us", 'format("{}: {}", [1,2]) x 100k', 0.5, 2.0),
+    ("to_string_us", "to_string(int) x 100k", 0.15, 0.5),
+    ("format_us", 'format("{}: {}", [1,2]) x 100k', 0.25, 0.8),
     ("join_us", "join(100k 段 x 10 字节)", 0.1, 0.5),
 ]
 
@@ -94,7 +98,7 @@ def report(results, name, got_us, target_s, alarm_s, unit="s"):
 
 def check_bootstrap(results, repeats):
     """跑 bootstrap.py 的 bench（--bench-repeats 1），取自举版编译 stage1 的耗时。"""
-    print("\nbootstrap: 自举版编译 stage1（占位符 27，target 1.2 s / alarm 2 s）")
+    print("\nbootstrap: 自举版编译 stage1（占位符 27，target 0.7 s / alarm 1.4 s）")
     script = os.path.join(ROOT, "bootstrap.py")
     proc = subprocess.run([sys.executable, script, "--bench-repeats",
                            str(repeats)], cwd=ROOT,
@@ -112,7 +116,7 @@ def check_bootstrap(results, repeats):
                           "bootstrap.py bench output has no release timing")
         return
     got_s = float(match.group(1))
-    report(results, "bootstrap 自举版 --release", int(got_s * 1e6), 1.2, 2.0)
+    report(results, "bootstrap 自举版 --release", int(got_s * 1e6), 0.7, 1.4)
 
 
 def main(argv=None):

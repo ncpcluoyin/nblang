@@ -190,6 +190,11 @@ build.py file.mud [-o PATH] [--nblc PATH] [--cc CC] [--cflags FLAGS]
 | `-V` | 把 `-V` 转给 `nblc`，打印各阶段摘要 |
 | `--run` | 构建成功后运行；`--` 之后的参数原样传给程序 |
 
+`build.py` 会按 **runtime 源码 + `--cc` + `--cflags` 的内容指纹**缓存
+`build/libnbrt.a`：改 `runtime/` 或换编译参数自动失效，否则跳过重编
+（省 ~0.7 s）。迭代时可以配合 `--cflags "-std=c11 -O0"`：产物慢一些，
+但 C 侧的编译时间从 ~1 s 掉到 ~0.2 s（生成 C 本身只要 0.15 s）。
+
 `build.py` 的退出码：0 成功；1 `nblc`/`cc` 失败；`--run` 时返回被运行程序的
 退出码。
 
