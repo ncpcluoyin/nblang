@@ -36,8 +36,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 STAGE0 = os.path.join(ROOT, "stage0")
 NBLC0 = os.path.join(STAGE0, "nblc.py")
 BUILD = os.path.join(ROOT, "build", "fixpoint")
-NBRT_SRC = os.path.join(ROOT, "runtime", "nbrt.c")
-NBRT_O = os.path.join(BUILD, "nbrt.o")
+RUNTIME_DIR = os.path.join(ROOT, "runtime")
+NBRT_SRCS = sorted(glob.glob(os.path.join(RUNTIME_DIR, "nbrt_*.c")))
+NBRT_LIB = os.path.join(BUILD, "libnbrt.a")
+AR = os.environ.get("AR", "ar")
 STAGE1_ENTRY = os.path.join(ROOT, "stage1", "nblc.mud")
 
 CC = os.environ.get("CC", "gcc")
@@ -61,10 +63,24 @@ def fail(step, detail):
 
 
 def build_runtime():
+    """把 runtime/nbrt_*.c 编成 build/libnbrt.a（02 §3 v3.33 的物理划分）。"""
     os.makedirs(BUILD, exist_ok=True)
-    rc, _out, err = run([CC] + CFLAGS + ["-c", NBRT_SRC, "-o", NBRT_O])
+    objs = []
+    for src in NBRT_SRCS:
+        obj = os.path.join(BUILD,
+                           os.path.splitext(os.path.basename(src))[0] + ".o")
+        rc, _out, err = run([CC] + CFLAGS + ["-c", src, "-o", obj])
+        if rc != 0:
+            print("fixpoint: building runtime failed (%s): %s"
+                  % (os.path.basename(src),
+                     err.decode("utf-8", "replace")[:400]))
+            return False
+        objs.append(obj)
+    if os.path.isfile(NBRT_LIB):
+        os.remove(NBRT_LIB)
+    rc, _out, err = run([AR, "rcs", NBRT_LIB] + objs)
     if rc != 0:
-        print("fixpoint: building runtime failed: %s"
+        print("fixpoint: ar failed: %s"
               % err.decode("utf-8", "replace")[:400])
         return False
     return True
@@ -80,7 +96,7 @@ def link(c_path, exe_path):
     flags = [f for f in flags if f != "-lnbrt"]
     if os.name == "nt":
         flags = [f for f in flags if f != "-lm"]
-    rc, _out, err = run([CC] + CFLAGS + [c_path, NBRT_O] + flags
+    rc, _out, err = run([CC] + CFLAGS + [c_path, NBRT_LIB] + flags
                         + ["-o", exe_path])
     if rc != 0:
         print("fixpoint: linking %s failed: %s"

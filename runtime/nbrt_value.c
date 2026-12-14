@@ -1,0 +1,391 @@
+/* ==================================================================
+ * nbrt_value.c - 值与原语：构造器、运算符、字符串/数字、type_of、match
+ * ==================================================================
+ *
+ * 这些函数大多是 generate 代码直接调用的热路径入口；真正最热的那些
+ * （nb_add / nb_lt / nb_eq / nb_at / nb_field / nb_int …）已经写成
+ * runtime/nbrt.h 里的 static inline（09 §8 v3.33），本文件只剩没内联的
+ * 部分与它们的共享辅助函数。
+ *
+ * 共享辅助（arena 分配、实参取值）由 nbrt_internal.h 声明、别处定义；
+ * 本文件自己也定义了一组（nbx_str_copy / nbx_int_arg / …）供 io/ffi/data
+ * 使用。
+ * ================================================================== */
+
+#include "nbrt_internal.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+/* -------------------------------------------------------------- *
+ * 5. 类型名、构造器与内部小工具
+ * -------------------------------------------------------------- */
+
+/* 要求 int；op 是消息里的运算符/函数名。 */
+static void nbx_want_int(NbVal v, const char *op) {
+    if (v.tag != NB_TAG_INT)
+        nb_panic_fmt("%s: want int, got %s", op, nbx_tag_name(v.tag));
+}
+
+/* <who>: want <want>, got <type>；who 为 NULL 时用 "value"。
+ * 只在 tag 已确认不符时调用。 */
+void nbx_want_tag(NbVal v, const char *want, const char *who) {
+    nb_panic_fmt("%s: want %s, got %s",
+                 who != NULL ? who : "value", want, nbx_tag_name(v.tag));
+}
+
+/* 语言 str：**借用**传入字节（codegen 传静态字面量），不拷贝。 */
+NbVal nb_str(const char *bytes, int64_t len) {
+    NbStr *s;
+    NbVal v;
+
+    if (len < 0) nb_panic_msg("str: negative length");
+    if (len > 0 && bytes == NULL) nb_panic_msg("str: null data");
+    s = (NbStr *)nbx_arena_alloc(sizeof(NbStr));
+    s->bytes = (char *)bytes;
+    s->len = len;
+    v.tag = NB_TAG_STR;
+    v.u.p = s;
+    return v;
+}
+
+/* 把一段字节拷进 arena 再造成 str（用于栈上缓冲/外部内存）。 */
+NbVal nbx_str_copy(const char *bytes, int64_t len) {
+    char *buf;
+    int64_t i;
+
+    if (len < 0) nb_panic_msg("str: negative length");
+    if (len > 0 && bytes == NULL) nb_panic_msg("str: null data");
+    buf = (char *)nbx_alloc_mul(len > 0 ? len : 1, 1);
+    for (i = 0; i < len; i++) buf[i] = bytes[i];
+    return nb_str(buf, len);
+}
+
+/* 把一段字节拷进 arena 并补 NUL（路径/环境变量/FFI str 用）。 */
+char *nbx_cstr_copy(const char *p, int64_t len, const char *who) {
+    char *buf;
+    int64_t i;
+
+    if (len < 0) nb_panic_fmt("%s: negative length", who);
+    if (len > 0 && p == NULL) nb_panic_fmt("%s: null data", who);
+    if (len >= INT64_MAX) nbx_oom();
+    buf = (char *)nbx_alloc_mul(len + 1, 1);
+    for (i = 0; i < len; i++) buf[i] = p[i];
+    buf[len] = '\0';
+    return buf;
+}
+
+/* 原语绑定用 value 角色（02 §3）：类型检查在这里做，消息用语言层名字
+ * （01 §9.5：不出现 nb_ 前缀）。 */
+int64_t nbx_int_arg(NbVal v, const char *who) {
+    if (v.tag != NB_TAG_INT)
+        nb_panic_fmt("%s: want int, got %s", who, nbx_tag_name(v.tag));
+    return v.u.i;
+}
+
+double nbx_float_arg(NbVal v, const char *who) {
+    if (v.tag != NB_TAG_FLOAT)
+        nb_panic_fmt("%s: want float, got %s", who, nbx_tag_name(v.tag));
+    return v.u.f;
+}
+
+/* str 实参：返回 NbStr*。原语不经过 C 边界，允许含 NUL。 */
+NbStr *nbx_str_arg(NbVal v, const char *who) {
+    if (v.tag != NB_TAG_STR)
+        nb_panic_fmt("%s: want str, got %s", who, nbx_tag_name(v.tag));
+    return (NbStr *)v.u.p;
+}
+
+/* 需要 C 字符串（路径/环境变量）的 str 实参：含 NUL 会截断，panic
+ * "embedded nul"（07 §4 的规则对 syscall 路径同样适用）。 */
+char *nbx_cstr_arg(NbVal v, const char *who) {
+    NbStr *s = nbx_str_arg(v, who);
+    int64_t i;
+
+    for (i = 0; i < s->len; i++) {
+        if (s->bytes[i] == '\0') nb_panic_msg("embedded nul");
+    }
+    return nbx_cstr_copy(s->bytes, s->len, who);
+}
+
+/* ASCII 空白（parse_float 的 trim 用）。 */
+static int nbx_is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\n'
+        || c == '\v' || c == '\f' || c == '\r';
+}
+
+/* -------------------------------------------------------------- *
+ * 6. 运算符
+ * -------------------------------------------------------------- */
+
+/* 除法：int/int 向零截断，除零 panic，INT64_MIN/-1 回绕为 INT64_MIN；
+ * 任一 float 则 IEEE double 除法（除零给 ±inf/NaN，不 panic）。 */
+NbVal nb_div(NbVal a, NbVal b) {
+    nbx_want_num(a, "div");
+    nbx_want_num(b, "div");
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) {
+        int64_t x = a.u.i;
+        int64_t y = b.u.i;
+        if (y == 0) nb_panic_msg("div by zero");
+        if (x == INT64_MIN && y == -1) return nb_int(INT64_MIN);
+        return nb_int(x / y);
+    }
+    return nb_float(nbx_as_double(a) / nbx_as_double(b));
+}
+
+/* 取余：仅 int；除零 panic；余数符号随被除数；INT64_MIN % -1 == 0。 */
+NbVal nb_mod(NbVal a, NbVal b) {
+    nbx_want_int(a, "mod");
+    nbx_want_int(b, "mod");
+    if (b.u.i == 0) nb_panic_msg("div by zero");
+    if (a.u.i == INT64_MIN && b.u.i == -1) return nb_int(0);
+    return nb_int(a.u.i % b.u.i);
+}
+
+/* 按位与：仅 int。 */
+NbVal nb_and(NbVal a, NbVal b) {
+    nbx_want_int(a, "and");
+    nbx_want_int(b, "and");
+    return nb_int(a.u.i & b.u.i);
+}
+
+/* 按位或：仅 int。 */
+NbVal nb_or(NbVal a, NbVal b) {
+    nbx_want_int(a, "or");
+    nbx_want_int(b, "or");
+    return nb_int(a.u.i | b.u.i);
+}
+
+/* 按位异或：仅 int。 */
+NbVal nb_xor(NbVal a, NbVal b) {
+    nbx_want_int(a, "xor");
+    nbx_want_int(b, "xor");
+    return nb_int(a.u.i ^ b.u.i);
+}
+
+/* 按位取反：仅 int。 */
+NbVal nb_not_bits(NbVal a) {
+    nbx_want_int(a, "not_bits");
+    return nb_int(~a.u.i);
+}
+
+/* 左移：仅 int，移位量取 & 63，结果按无符号算再回绕。 */
+NbVal nb_shl(NbVal a, NbVal b) {
+    nbx_want_int(a, "shl");
+    nbx_want_int(b, "shl");
+    return nb_int((int64_t)((uint64_t)a.u.i << (unsigned)(b.u.i & 63)));
+}
+
+/* 右移：仅 int，移位量取 & 63，算术右移（负数补 1）。 */
+NbVal nb_shr(NbVal a, NbVal b) {
+    nbx_want_int(a, "shr");
+    nbx_want_int(b, "shr");
+    return nb_int(a.u.i >> (int)(b.u.i & 63));
+}
+
+/* 逻辑非：仅 int；0 -> 1，非 0 -> 0。 */
+NbVal nb_not(NbVal a) {
+    nbx_want_int(a, "not");
+    return nb_int(a.u.i == 0 ? 1 : 0);
+}
+
+/* is：只接受 arr/rec/function/handle/null；值类型出现即 panic
+ * "is needs reference values"。null 只与 null 同一。 */
+NbVal nb_is(NbVal a, NbVal b) {
+    if (!nbx_is_ref(a.tag) && a.tag != NB_TAG_NULL)
+        nb_panic_msg("is needs reference values");
+    if (!nbx_is_ref(b.tag) && b.tag != NB_TAG_NULL)
+        nb_panic_msg("is needs reference values");
+    if (a.tag == NB_TAG_NULL || b.tag == NB_TAG_NULL)
+        return nb_int(a.tag == b.tag);
+    return nb_int(a.u.p == b.u.p);
+}
+
+/* in：右侧必须是 arr，用 == 语义逐个比；否则 panic。 */
+NbVal nb_in(NbVal a, NbVal b) {
+    NbArr *arr;
+    int64_t i;
+
+    if (b.tag != NB_TAG_ARR)
+        nb_panic_fmt("in: want arr, got %s", nbx_tag_name(b.tag));
+    arr = (NbArr *)b.u.p;
+    for (i = 0; i < arr->len; i++) {
+        NbVal eq = nb_eq(arr->items[i], a);
+        if (eq.u.i != 0) return nb_int(1);
+    }
+    return nb_int(0);
+}
+
+
+/* -------------------------------------------------------------- *
+ * 11. 字符串/数字原语
+ * -------------------------------------------------------------- */
+
+/* join：元素必须都是 str；一次分配拼完。sep 走 value 角色，由这里查类型。 */
+NbVal nb_join(NbVal arr, NbVal sepv) {
+    NbArr *a;
+    NbStr *seps;
+    const char *sep;
+    int64_t seplen;
+    int64_t total = 0;
+    int64_t i;
+    char *buf;
+    char *p;
+
+    if (arr.tag != NB_TAG_ARR)
+        nb_panic_fmt("join: want arr, got %s", nbx_tag_name(arr.tag));
+    seps = nbx_str_arg(sepv, "join");
+    sep = seps->bytes;
+    seplen = seps->len;
+
+    a = (NbArr *)arr.u.p;
+    for (i = 0; i < a->len; i++) {
+        NbStr *s;
+        if (a->items[i].tag != NB_TAG_STR)
+            nb_panic_fmt("join: want str element, got %s",
+                         nbx_tag_name(a->items[i].tag));
+        s = (NbStr *)a->items[i].u.p;
+        if (s->len > INT64_MAX - total) nbx_oom();
+        total += s->len;
+        if (i + 1 < a->len) {
+            if (seplen > INT64_MAX - total) nbx_oom();
+            total += seplen;
+        }
+    }
+
+    buf = (char *)nbx_alloc_mul(total > 0 ? total : 1, 1);
+    p = buf;
+    for (i = 0; i < a->len; i++) {
+        NbStr *s = (NbStr *)a->items[i].u.p;
+        if (s->len > 0) {
+            memcpy(p, s->bytes, (size_t)s->len);
+            p += s->len;
+        }
+        if (i + 1 < a->len && seplen > 0) {
+            memcpy(p, sep, (size_t)seplen);
+            p += seplen;
+        }
+    }
+    return nb_str(buf, total);
+}
+
+/* character：0..255 的一个字节。 */
+NbVal nb_character(NbVal nv) {
+    char *buf;
+    int64_t n = nbx_int_arg(nv, "character");
+
+    if (n < 0 || n > 255) nb_panic_msg("character: want int in 0..255");
+    buf = (char *)nbx_arena_alloc(1);
+    buf[0] = (char)(unsigned char)n;
+    return nb_str(buf, 1);
+}
+
+/* parse_float：首尾 trim ASCII 空白后交给 strtod，必须整串消费；
+ * 格式不符 panic。临时副本可以 malloc（不是 panic 路径）。 */
+NbVal nb_parse_float(NbVal sv) {
+    NbStr *str = nbx_str_arg(sv, "parse_float");
+    const char *s = str->bytes;
+    int64_t len = str->len;
+    int64_t begin = 0;
+    int64_t end;
+    int64_t i;
+    char *buf;
+    char *stop = NULL;
+    double value;
+
+    end = len;
+    while (begin < end && nbx_is_space(s[begin])) begin++;
+    while (end > begin && nbx_is_space(s[end - 1])) end--;
+    if (begin >= end) nb_panic_msg("parse_float: invalid float");
+
+    buf = (char *)malloc((size_t)(end - begin) + 1);
+    if (buf == NULL) nbx_oom();
+    for (i = begin; i < end; i++) buf[i - begin] = s[i];
+    buf[end - begin] = '\0';
+    value = strtod(buf, &stop);
+    if (stop == buf || stop != buf + (end - begin)) {
+        free(buf);
+        nb_panic_msg("parse_float: invalid float");
+    }
+    free(buf);
+    return nb_float(value);
+}
+
+/* to_string_float：snprintf "%.17g"。 */
+NbVal nb_to_string_float(NbVal fv) {
+    char buf[64];
+    double f = nbx_float_arg(fv, "to_string_float");
+    int n = snprintf(buf, sizeof buf, "%.17g", f);
+
+    if (n < 0 || (size_t)n >= sizeof buf)
+        nb_panic_msg("to_string_float: format failed");
+    return nbx_str_copy(buf, (int64_t)n);
+}
+
+/* to_float：int -> double，float 原样；其它类型 panic。 */
+NbVal nb_to_float(NbVal v) {
+    if (v.tag == NB_TAG_FLOAT) return v;
+    if (v.tag == NB_TAG_INT) return nb_float((double)v.u.i);
+    nb_panic_fmt("to_float: want int or float, got %s", nbx_tag_name(v.tag));
+    return nb_null();
+}
+
+/* to_int：float 向零截断；NaN / ±inf / 越界 panic；int 原样。 */
+NbVal nb_to_int(NbVal v) {
+    double x;
+
+    if (v.tag == NB_TAG_INT) return v;
+    if (v.tag != NB_TAG_FLOAT)
+        nb_panic_fmt("to_int: want int or float, got %s", nbx_tag_name(v.tag));
+    x = v.u.f;
+    if (!(x >= -9223372036854775808.0 && x < 9223372036854775808.0))
+        nb_panic_msg("to_int: float out of int range");
+    return nb_int((int64_t)x);
+}
+
+
+/* type_of：类型名。 */
+NbVal nb_type_of(NbVal v) {
+    const char *name = "value";
+
+    switch (v.tag) {
+    case NB_TAG_INT: name = "int"; break;
+    case NB_TAG_STR: name = "str"; break;
+    case NB_TAG_ARR: name = "arr"; break;
+    case NB_TAG_REC: name = "rec"; break;
+    case NB_TAG_FUNCTION: name = "function"; break;
+    case NB_TAG_NULL: name = "null"; break;
+    case NB_TAG_HANDLE: name = "handle"; break;
+    case NB_TAG_FLOAT: name = "float"; break;
+    default: name = "value"; break;
+    }
+    return nb_str(name, (int64_t)strlen(name));
+}
+
+/* match：类型 + 值，先比 tag 再比内容（01 §4.3）。 */
+/* match INT：先比 tag 再比 int。 */
+int64_t nb_match_int(NbVal v, int64_t lit) {
+    return (v.tag == NB_TAG_INT && v.u.i == lit) ? 1 : 0;
+}
+
+/* match FLOAT：IEEE 相等；-0.0 命中 0.0，NaN 永不命中。 */
+int64_t nb_match_float(NbVal v, double lit) {
+    return (v.tag == NB_TAG_FLOAT && v.u.f == lit) ? 1 : 0;
+}
+
+/* match STR：先比 tag，再比长度与字节。 */
+int64_t nb_match_str(NbVal v, const char *bytes, int64_t len) {
+    NbStr *s;
+
+    if (v.tag != NB_TAG_STR) return 0;
+    s = (NbStr *)v.u.p;
+    if (s->len != len) return 0;
+    if (len <= 0) return 1;
+    if (bytes == NULL || s->bytes == NULL) return 0;
+    return memcmp(s->bytes, bytes, (size_t)len) == 0 ? 1 : 0;
+}
+
+/* match null。 */
+int64_t nb_match_null(NbVal v) {
+    return v.tag == NB_TAG_NULL ? 1 : 0;
+}

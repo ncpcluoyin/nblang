@@ -5,11 +5,12 @@
 
     nblc      只把 .mud 变成 C 源码，绝不调用外部程序；
     build.py   负责两件事：
-               1. 把 runtime/nbrt.c 编成 build/nbrt.o（运行时库）；
+               1. 把 runtime/nbrt_*.c 编成 build/libnbrt.a（运行时库，02 §3 v3.33）；
                2. 调 cc 把生成的 C 与 nbrt.o 链接成可执行文件。
 
 nblc 与 runtime 是两个编译单元：nblc 在编译期只读 runtime/nbrt.h（公共
-声明，原样嵌进生成的 C，09 §8）；runtime/nbrt.c 由本脚本单独编。
+声明，原样嵌进生成的 C，09 §8）；runtime/nbrt_*.c 由本脚本单独编成
+                静态库。
 
 用法示例：
 
@@ -22,6 +23,7 @@ nblc 与 runtime 是两个编译单元：nblc 在编译期只读 runtime/nbrt.h�
 """
 
 import argparse
+import glob
 import os
 import shlex
 import subprocess
@@ -33,8 +35,12 @@ STAGE0 = os.path.join(ROOT, "stage0")
 NBLC = os.path.join(STAGE0, "nblc.py")
 BUILD_DIR = os.path.join(ROOT, "build")
 STD_DIR = ROOT                      # std/ 在仓库根目录下
-NBRT_SRC = os.path.join(ROOT, "runtime", "nbrt.c")
-NBRT_O = os.path.join(BUILD_DIR, "nbrt.o")
+# runtime 的物理划分（02 §3 v3.33）：多个 .c 编译成 build/libnbrt.a，
+# 链接时只拉真正用到的成员。编译器只按符号名引用，划分不影响产物。
+RUNTIME_DIR = os.path.join(ROOT, "runtime")
+NBRT_SRCS = sorted(glob.glob(os.path.join(RUNTIME_DIR, "nbrt_*.c")))
+NBRT_LIB = os.path.join(BUILD_DIR, "libnbrt.a")
+AR = os.environ.get("AR", "ar")
 
 
 def build_arg_parser():
@@ -84,10 +90,19 @@ def run_command(cmd):
 
 
 def build_runtime(cc, cflags):
-    """把 runtime/nbrt.c 编成 build/nbrt.o；返回 0 或失败码。"""
+    """把 runtime/nbrt_*.c 编成 build/libnbrt.a；返回 0 或失败码。"""
     os.makedirs(BUILD_DIR, exist_ok=True)
-    return run_command([cc] + shlex.split(cflags)
-                       + ["-c", NBRT_SRC, "-o", NBRT_O])
+    objs = []
+    for src in NBRT_SRCS:
+        obj = os.path.join(BUILD_DIR,
+                           os.path.splitext(os.path.basename(src))[0] + ".o")
+        rc = run_command([cc] + shlex.split(cflags) + ["-c", src, "-o", obj])
+        if rc != 0:
+            return rc
+        objs.append(obj)
+    if os.path.isfile(NBRT_LIB):
+        os.remove(NBRT_LIB)
+    return run_command([AR, "rcs", NBRT_LIB] + objs)
 
 
 def main(argv=None):
@@ -133,7 +148,7 @@ def main(argv=None):
         sys.stderr.write("build.py: wrote %s\n" % c_path)
         return 0
 
-    # 2. 运行时库（nbrt）：每次构建都重编，保证与 runtime/nbrt.c 同步。
+    # 2. 运行时库（nbrt）：每次构建都重编，保证与 runtime/nbrt_*.c 同步。
     rc = build_runtime(opts.cc, opts.cflags)
     if rc != 0:
         return 1
@@ -152,7 +167,7 @@ def main(argv=None):
         link_flags = [flag for flag in link_flags if flag != "-lm"]
 
     cc_cmd = ([opts.cc] + shlex.split(opts.cflags)
-              + [c_path, NBRT_O] + link_flags + ["-o", output])
+              + [c_path, NBRT_LIB] + link_flags + ["-o", output])
     rc = run_command(cc_cmd)
     if rc != 0:
         return 1

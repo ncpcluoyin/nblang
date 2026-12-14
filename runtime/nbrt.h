@@ -43,6 +43,7 @@ typedef struct {
 typedef struct {
     int64_t n;
     NbField *f;
+    int64_t hint;
 } NbRec;
 
 typedef struct {
@@ -226,6 +227,18 @@ static inline void nbx_panic_no_field(const char *key, int64_t klen) {
 
     if (key != NULL && n > 0) nb_panic_fmt("no such field: %.*s", (int)n, key);
     nb_panic_msg("no such field:");
+}
+
+static inline int64_t nbx_field_slot(NbRec *r, const char *key, int64_t klen) {
+    int64_t i = r->hint;
+
+    if (i >= 0 && i < r->n && r->f[i].klen == klen
+        && (klen == 0 || memcmp(r->f[i].key, key, (size_t)klen) == 0))
+        return i;
+    i = nbx_field_index(r, key, klen);
+    if (i < 0) nbx_panic_no_field(key, klen);
+    r->hint = i;
+    return i;
 }
 
 static inline NbStr **nbx_names(NScope *s) {
@@ -420,8 +433,7 @@ static inline NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
 
     if (klen < 0) nb_panic_fmt("field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
-    i = nbx_field_index(r, key, klen);
-    if (i < 0) nbx_panic_no_field(key, klen);
+    i = nbx_field_slot(r, key, klen);
     return r->f[i].v;
 }
 
@@ -431,8 +443,7 @@ static inline void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal 
 
     if (klen < 0) nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
-    i = nbx_field_index(r, key, klen);
-    if (i < 0) nbx_panic_no_field(key, klen);
+    i = nbx_field_slot(r, key, klen);
     r->f[i].v = v;
 }
 

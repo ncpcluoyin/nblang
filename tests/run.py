@@ -52,9 +52,12 @@ BUILD = os.path.join(ROOT, "build", "tests")
 CC = os.environ.get("CC", "gcc")
 CFLAGS = ["-std=c11", "-O2", "-Wall", "-Wextra"]
 
-NBRT_SRC = os.path.join(ROOT, "runtime", "nbrt.c")
+# runtime 的物理划分（02 §3 v3.33）：多个 .c -> build/libnbrt.a。
+RUNTIME_DIR = os.path.join(ROOT, "runtime")
+NBRT_SRCS = sorted(glob.glob(os.path.join(RUNTIME_DIR, "nbrt_*.c")))
 NBRT_H = os.path.join(ROOT, "runtime", "nbrt.h")
-NBRT_O = os.path.join(BUILD, "nbrt.o")
+NBRT_LIB = os.path.join(BUILD, "libnbrt.a")
+AR = os.environ.get("AR", "ar")
 
 
 class Results:
@@ -121,13 +124,26 @@ def check_bytes(results, name, label, expected, actual, path=None,
 
 
 def build_runtime(results):
-    """把 runtime/nbrt.c 编成 nbrt.o（运行时库）。"""
+    """把 runtime/nbrt_*.c 编成 build/libnbrt.a（运行时库）。"""
     os.makedirs(BUILD, exist_ok=True)
-    rc, out, err = run_command([CC] + CFLAGS + ["-c", NBRT_SRC,
-                                                "-o", NBRT_O])
+    objs = []
+    for src in NBRT_SRCS:
+        obj = os.path.join(BUILD,
+                           os.path.splitext(os.path.basename(src))[0] + ".o")
+        rc, _out, err = run_command([CC] + CFLAGS + ["-c", src, "-o", obj])
+        if rc != 0:
+            results.fail_case("build/runtime",
+                              "cc failed (%d) on %s: %s"
+                              % (rc, os.path.basename(src),
+                                 err.decode("utf-8", "replace").strip()))
+            return False
+        objs.append(obj)
+    if os.path.isfile(NBRT_LIB):
+        os.remove(NBRT_LIB)
+    rc, _out, err = run_command([AR, "rcs", NBRT_LIB] + objs)
     if rc != 0:
         results.fail_case("build/runtime",
-                          "cc failed (%d): %s"
+                          "ar failed (%d): %s"
                           % (rc, err.decode("utf-8", "replace").strip()))
         return False
     return True
@@ -166,7 +182,7 @@ def compile_to_executable(source, name):
     if os.name == "nt":
         # 10-std-c §2：Windows 没有 -lm（数学符号在 CRT 里），链接时跳过。
         link_flags = [flag for flag in link_flags if flag != "-lm"]
-    rc, out, err = run_command([CC] + CFLAGS + [c_path, NBRT_O]
+    rc, out, err = run_command([CC] + CFLAGS + [c_path, NBRT_LIB]
                                + link_flags + ["-o", exe_path])
     if rc != 0:
         return None, "cc failed (%d): %s" % (
@@ -309,11 +325,11 @@ def check_contract(results):
     """静态检查：runtime 声明/实现/标准库绑定三者一致。
 
     runtime 是仓库里的真 C 文件：runtime/nbrt.h（声明，会原样嵌进生成的
-    C）与 runtime/nbrt.c（实现，编成 nbrt.o）。这里直接读文件，不经
+    C）与 runtime/nbrt_*.c（实现，编成 libnbrt.a）。这里直接读文件，不经
     stage0 的 Python 包装，避免"两份真相"。
     """
     header = read_text(NBRT_H)
-    impl = read_text(NBRT_SRC)
+    impl = "".join(read_text(src) for src in NBRT_SRCS)
 
     # nbrt.h 会被原样嵌进生成的 C，09 §8 要求产物里没有注释。
     if "/*" in header or "//" in header:
