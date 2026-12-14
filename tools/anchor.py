@@ -175,23 +175,34 @@ def cmd_verify(opts):
 
 
 def cmd_chain(opts):
-    """种子 → mainline → fixpoint。整条链不碰 stage0，也不碰 Python。"""
+    """种子 → mainline → fixpoint。整条链不碰 stage0，也不碰 Python。
+
+    种子是**旧版** codegen 的快照，所以它编出来的 C 与今天的 mainline 不同
+    （只要还能编出可用的编译器就够——这正是种子的作用）。真正要验的是：
+      * 种子能编当前仓库的 stage1 源码（否则说明源码用了种子不认识的东西，
+        链子断了）；
+      * 编出来的 mainline 再走一轮，C 逐字节相同（新 codegen 自己幂等）。
+    """
     genesis = os.path.join(BUILD, exe("nblc"))
     if build_from_seed(genesis) is None:
         return 1
     print("anchor: seed compiler = %s" % os.path.relpath(genesis, ROOT))
     first = os.path.join(BUILD, "mainline.c")
     second = os.path.join(BUILD, "mainline2.c")
+    third = os.path.join(BUILD, "mainline3.c")
     run([genesis, SOURCE, "-I", ROOT, "--release", "-o", first])
     mainline = os.path.join(BUILD, exe("mainline"))
     run([CC] + CFLAGS + [first] + build_runtime() + ["-lm", "-o", mainline])
     run([mainline, SOURCE, "-I", ROOT, "--release", "-o", second])
-    a = open(first, "rb").read()
-    b = open(second, "rb").read()
+    mainline2 = os.path.join(BUILD, exe("mainline2"))
+    run([CC] + CFLAGS + [second] + build_runtime() + ["-lm", "-o", mainline2])
+    run([mainline2, SOURCE, "-I", ROOT, "--release", "-o", third])
+    a = open(second, "rb").read()
+    b = open(third, "rb").read()
     if a != b:
-        sys.stderr.write("anchor: FAIL fixpoint (seed 编出的 mainline 不是幂等的)\n")
+        sys.stderr.write("anchor: FAIL fixpoint（mainline -> mainline' 的 C 不同）\n")
         return 1
-    print("anchor: chain OK（种子 -> mainline -> mainline'，C 逐字节相同）")
+    print("anchor: chain OK（种子 -> mainline -> mainline'，mainline 这一级逐字节幂等）")
     return 0
 
 

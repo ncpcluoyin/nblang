@@ -217,14 +217,27 @@ nb_slot_set(cur, <depth>, 0, tN);
 
 | 符号 | 签名 | 说明 |
 |---|---|---|
-| `nb_slot_get` | `NbVal (NScope *from, int64_t depth, int64_t idx)` | `depth` 是跨越的块数，捕获链也走同一条 `parent` 链 |
-| `nb_slot_set` | `void (NScope *from, int64_t depth, int64_t idx, NbVal v)` | 同上；frozen 时 panic `immutable: x` |
+| `nb_slot_get` | `NbVal (NScope *from, int64_t depth, int64_t idx)` | 全检查版：下标越界与 `uninitialized` 都 panic |
+| `nb_slot_set` | `void (NScope *from, int64_t depth, int64_t idx, NbVal v)` | 全检查版：下标越界、frozen（`immutable: x`）都 panic |
+| `nbx_sget` | `NbVal (NScope *from, int64_t depth, int64_t idx)` | **读**：下标由降级器保证，省掉越界检查；`uninitialized` 仍检查 |
+| `nbx_sset` | `void (NScope *from, int64_t depth, int64_t idx, NbVal v)` | **写**：下标与 frozen 都省掉（只用于 `var` 槽与槽位首次建立） |
+
+`depth` 是跨越的块数，捕获链也走同一条 `parent` 链。
+
+为什么要分成两套（v3.39）：`let`/`var` 的种类和槽位个数在**编译期**就已知，运行期
+再查一遍是纯浪费——一次自举有 1.29 亿次槽位读、0.37 亿次写，越界与 frozen 检查
+在这条路径上都是死分支。但两套都必须存在：
+
+- 给 `let` 赋值是**运行期** panic（`01` §9 的 `immutable` 用例），那种位置仍走
+  `nb_slot_set`，否则错误会从"运行期 panic"变成"静默写成功"；
+- `uninitialized` 是语言语义（同块内先引用后声明），读的检查不能省。
 
 赋值语句：
 
 ```c
 <e 的降级>
-nb_slot_set(cur, <depth>, <idx>, tN);
+nbx_sset(cur, <depth>, <idx>, tN);   /* 目标是 var 槽 */
+nb_slot_set(cur, <depth>, <idx>, tN); /* 目标是 let 槽：运行期 panic */
 ```
 
 目标不是名字时（`p.f = e` / `a[i] = e`）走 `nb_set_field` / `nb_set_at`，见 §5.13。
@@ -382,6 +395,27 @@ nb_set_field(t0, "x", 1, t1);       /* 写，键不存在即 panic */
 
 注意：语法里的 `a[i]` / `p.x` **直接**降级成 `nb_at` / `nb_field`，与 `std/core/array` 导出的 `at`、`field` 是同一个符号的两条入口。数据结构的访问不该经过模块记录绕一圈。
 
+**模块字段定址（v3.39）**：`recv` 若是"某个模块的记录"，字段下标在编译期就是常量——
+模块记录由 `init` 按 `export` 的顺序逐个 `nb_rec_key` / `nb_rec_put` 建立，所以第 `k` 个
+export 就是第 `k` 个字段。降级器因此发射：
+
+```c
+t1 = nbx_rec_at(t0, 3);   /* 而不是 nb_field(t0, "at", 2) + 线性查找 */
+```
+
+判定条件（`lower` 的 `__module_of`）：
+
+- `import("m").f` —— 接收者就是 `Import`；
+- `let m = import("m"); … m.f` —— 绑定项记着 `imp`，且必须是 `let`（`var` 可能被改写，
+  那样下标就不再成立）；`imp` 只记**直接**绑定 `import(...)` 的情况，别名链不再传播。
+
+`exports` 顺序由 `lower(order, …)` 跨模块共享的 `export_index` 提供（依赖在前，所以
+被导入模块一定已经降级过）。找不到（理论上不可能）就走 `diag.panic`，不静默退回。
+
+`nbx_rec_at` 仍然检查 tag 与下标上界（越界 panic `no such field:`，与按名查找一致），
+因为模块记录的字段个数是**另一个模块**的决定，不该由使用者假设。剩下的开销只有一次
+tag 比较和一次 load，而按名查找要比较 `klen`、指针、必要时 `memcmp` 整串。
+
 ## 6. panic 位置插桩
 
 `01` §9 要求 panic 带 `文件:行:列`。做法：位置变量由 runtime 持有，每条语句一行写它。
@@ -462,6 +496,12 @@ int main(int argc, char **argv) {
 | 版本串 | **产物里不出现编译器版本** |
 
 那份 runtime 声明块由编译器**原样嵌入**：读 `runtime/nbrt.h`，逐字节拷进产物，不手写任何原型。理由：原型的形参类型一旦和 runtime 实际定义漂移，要等到链接期或运行期才会炸，而两份实现各写一份必然漂移。**声明只有一处真相，就是 `runtime/nbrt.h`。**
+
+**`nb_panic_msg` / `nb_panic_fmt` 必须声明 `noreturn` + `cold`**（v3.39）：少了它，
+编译器必须假设 panic 之后还继续执行，`nbx_want_num` / `nbx_rec` / `nb_slot_get`
+这些带 panic 分支的小函数就永远内联不进去（v3.38 的 profile 里 1.29 亿次
+`nb_slot_get` 全是真函数调用）。头文件里只用 `NBX_NORETURN` / `NBX_COLD` /
+`NBX_ALWAYS_INLINE` / `NBX_LIKELY` 这组宏，非 GCC/clang 退化成空。
 
 **热路径的函数可以在这个头文件里写成 `static inline` 定义**（`nb_add` `nb_sub` `nb_lt` `nb_eq` `nb_truth` `nb_at` `nb_set_at` `nb_field` `nb_set_field` `nb_slot_get` `nb_slot_set` `nb_int` 之类）。生成代码仍然只写符号名调用，**产物文本一个字都不变**，所以 fixpoint 不受影响；而不内联时每次运算都要跨目标文件调用一次。
 

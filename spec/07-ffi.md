@@ -269,17 +269,17 @@ export read_fd, write_fd;
 
 ## 8. 生成的中间层
 
-每个 `c_bind_func` 生成**两个**静态 C 函数：
+每个 `c_bind_func` 生成**一个**静态 C 函数，签名直接就是闭包 ABI：
 
 ```c
-/* 做角色转换并调用 C 符号 */
-static NbVal nb_c_<mangled>_g<idx>(NbVal *av, int64_t n);
-
-/* 套成闭包 ABI，值 = nb_closure_new(nb_wrap_…, cur, arity) */
-static NbVal nb_wrap_<mangled>_g<idx>(NScope *env, NbVal *av, int64_t n);
+/* 做角色转换并调用 C 符号；值是 nb_closure_new(nb_c_…, cur, arity) */
+static NbVal nb_c_<mangled>_g<idx>(NScope *env, NbVal *av, int64_t n) {
+    (void)env;
+    ...
+}
 ```
 
-- 必须是两个：`nb_call` 只认 `(NScope*, NbVal*, int64_t)` 这一种 ABI（`09` §3），而 C 符号的实参是散开的。`wrap` 只是个三行适配器，`(void)env; return nb_c_…(av, n);`
+- v3.39 之前是两个函数：`nb_c_…(NbVal *av, int64_t n)` 做角色转换，外面再套一个 `(void)env; return nb_c_…(av, n);` 的三行 `nb_wrap_…`。适配层唯一的作用是凑 `(NScope*, NbVal*, int64_t)` 这个 ABI（`09` §3），代价是**每次调 std 原语多一趟调用**（v3.38 的 profile：`nb_wrap_*` 合计 8%）。现在 glue 自己就带 `NScope *env` 形参（用不上，`(void)env` 掉），wrap 层删除。
 - `<mangled>` 同 `09` §3 的单射规则（`_`→`_U`，`/`→`_S`）；`<idx>` = **该模块内全部 `c_bind_func` / `c_bind_field` / `c_bind_field_set` / `c_bind_deref` / `c_bind_deref_set` / `c_bind_alloc` 按源码位置升序（行、列）编号**，从 0 起，共用一个计数器。两个名字共用同一个 `<idx>`。
 - 用**源码位置**而不是"降级顺序"定编号：写在 `lmb` 函数体里的绑定，降级时机与写出位置不一致，按位置排才与实现策略无关。
 - `n` 是语言侧实参个数。固定元数不符 → `nb_panic_arity(want, n)`；含 `rest` 时检查下限。

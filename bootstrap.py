@@ -160,6 +160,9 @@ def main(argv=None):
     seed = opts.seed or STAGE0_NBLC
     if not os.path.isabs(seed):
         seed = os.path.join(ROOT, seed)
+    # 允许 `--from build/old/nblc` 这种省略 .exe 的写法。
+    if not os.path.isfile(seed) and exe_name("") and os.path.isfile(seed + exe_name("")):
+        seed += exe_name("")
     if not os.path.isfile(seed):
         sys.stderr.write("bootstrap: no such seed compiler: %s\n" % seed)
         return 2
@@ -171,6 +174,11 @@ def main(argv=None):
     output = opts.output or os.path.join(BOOT, exe_name("nblc"))
     if not os.path.isabs(output):
         output = os.path.join(ROOT, output)
+    # Windows 上要把 .exe 补上：否则产出是"没有扩展名"的同名文件，
+    # 而 shell 里敲 build/mainline/nblc 跑的是早就存在的 nblc.exe（旧产物），
+    # 看着像"bootstrap 没生效"。--from 同理（见下）。
+    if exe_name("") and not output.endswith(exe_name("")):
+        output += exe_name("")
 
     seed_label = "stage0" if seed_is_py else os.path.basename(seed)
     print("bootstrap: %s -> stage1 -> stage1" % seed_label)
@@ -210,18 +218,23 @@ def main(argv=None):
                             cflags)
         print("    B%d: %s" % (k, previous_exe))
 
-    # ── 模式无关性：自举版在默认模式下应与种子的产物一致 ────────────────
-    #    （编译器自身用哪种模式构建，不应影响它生成什么）
+    # ── 模式无关性：编译器自己是哪种模式编出来的，不应影响它生成什么 ────
+    #    v3.38 之前这条比的是"种子的默认模式产物"，因为那时种子（stage0）
+    #    与 stage1 必须逐字节一致。stage0 冻结之后 codegen 会持续演进，种子的
+    #    产物与新编译器**应该**不同（种子只要求"能编、能自举"，见
+    #    tools/anchor.py 的 chain），所以改成：同一个编译器的 C 源码，分别用
+    #    release 与默认模式编出来，两者的产物必须一致。
     default_c = os.path.join(BOOT, "default_by_final.c")
-    print("\n[*] 模式无关性：自举版默认模式产物 vs %s 默认模式产物" % seed_label)
+    print("\n[*] 模式无关性：默认模式构建的自举版 vs release 模式构建的自举版")
+    alt_exe = link(out_c, os.path.join(BOOT, exe_name("stage1_default")),
+                   [f for f in cflags if f != "--release"])
     final_c = compile_stage1(previous_exe, default_c, release=False)
-    stage0_c_path = os.path.join(BOOT, "default_by_seed.c")
-    stage0_c = compile_stage1(seed, stage0_c_path, release=False)
-    diff = first_diff(stage0_c, final_c)
+    alt_c = compile_stage1(alt_exe, default_c + ".alt", release=False)
+    diff = first_diff(alt_c, final_c)
     if diff:
         sys.stderr.write("bootstrap: FAIL mode-independence: %s\n" % diff)
         return 1
-    print("    ok：两种编译器默认模式的 C 逐字节相同")
+    print("    ok：两种构建模式的 C 逐字节相同")
 
     # ── 产出最终自举版 ────────────────────────────────────────────────
     os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)

@@ -175,3 +175,40 @@ python tools/prof.py --mode trace --runs 1    # 精确的调用次数（时间�
 # 单点成本
 gcc -std=c11 -O2 -I runtime tools/microbench.c build/nbrt_*.o -lm -o build/microbench
 ```
+
+## 7. 实施记录
+
+### v3.39（E + B + C）：0.598 s → 0.39~0.41 s（约为 CPython 的 93%）
+
+Windows 11 / gcc 16.2 / CPython 3.14，交错各跑 12 次取 median：
+
+| 版本 | stage1 --release | 与 stage0 比 |
+|---|---|---|
+| v3.38 基线 | 0.598 s | 150% |
+| v3.39 + E（noreturn / 免检槽位 / 分支提示） | 0.446 s | 116% |
+| v3.39 + B（删 std wrap 层） | 同上（同一轮） | |
+| v3.39 + C（模块字段定址） | **0.410 s** | **93%** |
+
+**E 是这一轮最划算的一刀，而且原因很意外**：`nb_panic_msg` / `nb_panic_fmt` 没有
+`noreturn` 属性。编译器因此必须假设"panic 之后还继续执行"，`nbx_want_num` /
+`nbx_rec` / `nb_slot_get` 这些带 panic 分支的小函数永远内联不进去（v3.38 的
+profile：`nb_slot_get` 1.29 亿次全是真函数调用）。加上
+`__attribute__((noreturn, cold))` 之后它们变成三条指令的 leaf，被整体内联，
+`nb_slot_get` 从 1.5 ns 掉到 0.4 ns 量级。
+
+其余两刀：
+
+- 槽位访问分两套（`nbx_sget` / `nbx_sset` 免掉越界与 frozen 检查）。两套都必须
+  存在：给 `let` 赋值是**运行期** panic，那种位置仍走全检查版。
+- std glue 直接就是闭包 ABI，删掉 `nb_wrap_*` 那层纯转发（每次调原语少一趟调用）。
+- 模块字段：`nbx_rec_at(rec, k)`，下标来自被导入模块的 export 顺序。
+
+profile 前后的变化（自采样占比）：`nb_slot_get + nbx_scope_at` 12.4% → 6~7%，
+`nb_wrap_*` 8% → 0，`nb_field_c` 14.6% → 4% 上下。
+
+### 下一步（A 扁帧）
+
+剩下的热点是 `nbx_sget` / `nbx_sset`（约 10%）与 `nb_call`（约 7.5%）：
+槽位访问仍然是"沿 parent 链找作用域 + 一次 load"，扁帧能把它压成一次
+`frame[k]`。按当前的基数估算，A 之后 stage1 会落在 0.30 s 上下
+（CPython 的 65~70%），要到 50% 还需要 D（块内 CSE）与一些常数级微调。

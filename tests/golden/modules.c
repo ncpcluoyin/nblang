@@ -71,10 +71,20 @@ struct NScope {
     const uint8_t *frozen;
 };
 
-#if defined(__GNUC__)
+#if defined(__GNUC__) || defined(__clang__)
 #define NBX_UNUSED __attribute__((unused))
+#define NBX_NORETURN __attribute__((noreturn))
+#define NBX_COLD __attribute__((cold))
+#define NBX_ALWAYS_INLINE inline __attribute__((always_inline))
+#define NBX_LIKELY(x) __builtin_expect(!!(x), 1)
+#define NBX_UNLIKELY(x) __builtin_expect(!!(x), 0)
 #else
 #define NBX_UNUSED
+#define NBX_NORETURN
+#define NBX_COLD
+#define NBX_ALWAYS_INLINE inline
+#define NBX_LIKELY(x) (x)
+#define NBX_UNLIKELY(x) (x)
 #endif
 
 extern NbHere nb_here;
@@ -118,8 +128,8 @@ int64_t nb_match_float(NbVal v, double lit);
 int64_t nb_match_str(NbVal v, const char *bytes, int64_t len);
 int64_t nb_match_null(NbVal v);
 
-void nb_panic_msg(const char *msg);
-void nb_panic_fmt(const char *fmt, ...);
+void nb_panic_msg(const char *msg) NBX_NORETURN NBX_COLD;
+void nb_panic_fmt(const char *fmt, ...) NBX_NORETURN NBX_COLD;
 void nb_set_here(int64_t file, int64_t line, int64_t col);
 void nb_startup(int argc, char **argv);
 
@@ -190,7 +200,7 @@ static inline NBX_UNUSED double nbx_as_double(NbVal v) {
 }
 
 static inline NBX_UNUSED void nbx_want_num(NbVal v, const char *op) {
-    if (!nbx_is_num(v))
+    if (NBX_UNLIKELY(!nbx_is_num(v)))
         nb_panic_fmt("%s: want int or float, got %s", op, nbx_tag_name(v.tag));
 }
 
@@ -207,7 +217,7 @@ static inline NBX_UNUSED int nbx_str_cmp(NbStr *a, NbStr *b) {
 }
 
 static inline NBX_UNUSED NbRec *nbx_rec(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_REC)
+    if (NBX_UNLIKELY(v.tag != NB_TAG_REC))
         nb_panic_fmt("%s: want rec, got %s", who, nbx_tag_name(v.tag));
     return (NbRec *)v.u.p;
 }
@@ -240,7 +250,7 @@ static inline NBX_UNUSED void nbx_panic_no_field(const char *key, int64_t klen) 
 static inline NBX_UNUSED int64_t nbx_field_slot(NbRec *r, const char *key, int64_t klen) {
     int64_t i = r->hint;
 
-    if (i >= 0 && i < r->n && r->f[i].klen == klen
+    if (NBX_LIKELY(i >= 0 && i < r->n) && r->f[i].klen == klen
         && (klen == 0 || memcmp(r->f[i].key, key, (size_t)klen) == 0))
         return i;
     i = nbx_field_index(r, key, klen);
@@ -332,7 +342,7 @@ static inline NBX_UNUSED NbVal nb_null(void) {
 static inline NBX_UNUSED NbVal nb_add(NbVal a, NbVal b) {
     nbx_want_num(a, "add");
     nbx_want_num(b, "add");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
+    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i + (uint64_t)b.u.i));
     return nb_float(nbx_as_double(a) + nbx_as_double(b));
 }
@@ -340,7 +350,7 @@ static inline NBX_UNUSED NbVal nb_add(NbVal a, NbVal b) {
 static inline NBX_UNUSED NbVal nb_sub(NbVal a, NbVal b) {
     nbx_want_num(a, "sub");
     nbx_want_num(b, "sub");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
+    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i - (uint64_t)b.u.i));
     return nb_float(nbx_as_double(a) - nbx_as_double(b));
 }
@@ -348,7 +358,7 @@ static inline NBX_UNUSED NbVal nb_sub(NbVal a, NbVal b) {
 static inline NBX_UNUSED NbVal nb_mul(NbVal a, NbVal b) {
     nbx_want_num(a, "mul");
     nbx_want_num(b, "mul");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
+    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i * (uint64_t)b.u.i));
     return nb_float(nbx_as_double(a) * nbx_as_double(b));
 }
@@ -361,7 +371,7 @@ static inline NBX_UNUSED NbVal nb_negate(NbVal a) {
 }
 
 static inline NBX_UNUSED NbVal nb_lt(NbVal a, NbVal b) {
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i < b.u.i);
+    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) return nb_int(a.u.i < b.u.i);
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) < nbx_as_double(b));
     if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
@@ -401,8 +411,8 @@ static inline NBX_UNUSED NbVal nb_ge(NbVal a, NbVal b) {
 }
 
 static inline NBX_UNUSED NbVal nb_eq(NbVal a, NbVal b) {
-    if (nbx_is_ref(a.tag) || nbx_is_ref(b.tag)) nb_panic_msg("use is");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i == b.u.i);
+    if (NBX_UNLIKELY(nbx_is_ref(a.tag) || nbx_is_ref(b.tag))) nb_panic_msg("use is");
+    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) return nb_int(a.u.i == b.u.i);
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) == nbx_as_double(b));
     if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR) {
@@ -422,7 +432,7 @@ static inline NBX_UNUSED NbVal nb_ne(NbVal a, NbVal b) {
 }
 
 static inline NBX_UNUSED int64_t nb_truth(NbVal a) {
-    if (a.tag != NB_TAG_INT) nb_panic_msg("condition must be int");
+    if (NBX_UNLIKELY(a.tag != NB_TAG_INT)) nb_panic_msg("condition must be int");
     return a.u.i != 0;
 }
 
@@ -460,7 +470,7 @@ static inline NBX_UNUSED void nb_set_at(NbVal v, NbVal idx, NbVal x) {
     a->items[i] = x;
 }
 
-static inline NBX_UNUSED int nbx_key_eq(const NbField *f, const char *key,
+static NBX_UNUSED NBX_ALWAYS_INLINE int nbx_key_eq(const NbField *f, const char *key,
                                         int64_t klen) {
     if (f->klen != klen) return 0;
     if (klen == 0) return 1;
@@ -477,7 +487,8 @@ static inline NBX_UNUSED NbVal nb_field_c(NbVal rec, const char *key,
         nb_panic_fmt("field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
     i = *cache;
-    if (i >= 0 && i < r->n && nbx_key_eq(&r->f[i], key, klen)) return r->f[i].v;
+    if (NBX_LIKELY(i >= 0 && i < r->n) && nbx_key_eq(&r->f[i], key, klen))
+        return r->f[i].v;
     i = nbx_field_index(r, key, klen);
     if (i < 0) nbx_panic_no_field(key, klen);
     *cache = i;
@@ -494,13 +505,24 @@ static inline NBX_UNUSED void nb_set_field_c(NbVal rec, const char *key,
         nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
     i = *cache;
-    if (i >= 0 && i < r->n && nbx_key_eq(&r->f[i], key, klen)) {
+    if (NBX_LIKELY(i >= 0 && i < r->n) && nbx_key_eq(&r->f[i], key, klen)) {
         r->f[i].v = v;
         return;
     }
     i = nbx_field_slot(r, key, klen);
     *cache = i;
     r->f[i].v = v;
+}
+
+static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
+    NbRec *r;
+
+    if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
+        nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
+    r = (NbRec *)rec.u.p;
+    if (NBX_UNLIKELY(k < 0 || k >= r->n))
+        nb_panic_msg("no such field:");
+    return r->f[k].v;
 }
 
 static inline NBX_UNUSED NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
@@ -529,7 +551,7 @@ static inline NBX_UNUSED NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx
     s = nbx_scope_at(s, depth);
     nbx_slot_index(s, idx);
     slot = s->slots[idx];
-    if (slot.tag == NB_TAG_UNINIT)
+    if (NBX_UNLIKELY(slot.tag == NB_TAG_UNINIT))
         nbx_panic_slot_name("uninitialized", nbx_slot_name(s, idx));
     return slot;
 }
@@ -537,8 +559,23 @@ static inline NBX_UNUSED NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx
 static inline NBX_UNUSED void nb_slot_set(NScope *s, int64_t depth, int64_t idx, NbVal v) {
     s = nbx_scope_at(s, depth);
     nbx_slot_index(s, idx);
-    if (s->slots[idx].tag != NB_TAG_UNINIT && s->frozen[idx] != 0)
+    if (NBX_UNLIKELY(s->slots[idx].tag != NB_TAG_UNINIT && s->frozen[idx] != 0))
         nbx_panic_slot_name("immutable", nbx_slot_name(s, idx));
+    s->slots[idx] = v;
+}
+
+static inline NBX_UNUSED NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
+    NbVal slot;
+
+    if (NBX_UNLIKELY(depth != 0)) s = nbx_scope_at(s, depth);
+    slot = s->slots[idx];
+    if (NBX_UNLIKELY(slot.tag == NB_TAG_UNINIT))
+        nbx_panic_slot_name("uninitialized", nbx_slot_name(s, idx));
+    return slot;
+}
+
+static inline NBX_UNUSED void nbx_sset(NScope *s, int64_t depth, int64_t idx, NbVal v) {
+    if (NBX_UNLIKELY(depth != 0)) s = nbx_scope_at(s, depth);
     s->slots[idx] = v;
 }
 
@@ -562,14 +599,14 @@ static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
     NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 2, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_arity(argc, 2);
-    nb_slot_set(cur, 0, 0, argv[0]);
-    nb_slot_set(cur, 0, 1, argv[1]);
+    nbx_sset(cur, 0, 0, argv[0]);
+    nbx_sset(cur, 0, 1, argv[1]);
     nb_set_here(1, 3, 3);
     t1 = nb_rec_new(2);
     nb_rec_key(t1, 0, "first", 5);
     nb_rec_key(t1, 1, "second", 6);
-    nb_rec_put(t1, 0, nb_slot_get(cur, 0, 0));
-    nb_rec_put(t1, 1, nb_slot_get(cur, 0, 1));
+    nb_rec_put(t1, 0, nbx_sget(cur, 0, 0));
+    nb_rec_put(t1, 1, nbx_sget(cur, 0, 1));
     t0 = t1;
     return t0;
 }
@@ -585,10 +622,10 @@ static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
     NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 1, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_arity(argc, 1);
-    nb_slot_set(cur, 0, 0, argv[0]);
+    nbx_sset(cur, 0, 0, argv[0]);
     nb_set_here(1, 7, 3);
-    t1 = nb_field_c(nb_slot_get(cur, 0, 0), "second", 6, &nbx_fc_0);
-    t2 = nb_field_c(nb_slot_get(cur, 0, 0), "first", 5, &nbx_fc_1);
+    t1 = nb_field_c(nbx_sget(cur, 0, 0), "second", 6, &nbx_fc_0);
+    t2 = nb_field_c(nbx_sget(cur, 0, 0), "first", 5, &nbx_fc_1);
     t3 = nb_rec_new(2);
     nb_rec_key(t3, 0, "first", 5);
     nb_rec_key(t3, 1, "second", 6);
@@ -607,19 +644,19 @@ static NbVal init_lib_S_pair(void) {
     (void)cur;
     nb_set_here(1, 2, 1);
     t0 = nb_closure_new((void *)fn_0, cur, 2);
-    nb_slot_set(cur, 0, 0, t0);
+    nbx_sset(cur, 0, 0, t0);
     nb_set_here(1, 6, 1);
     t1 = nb_closure_new((void *)fn_1, cur, 1);
-    nb_slot_set(cur, 0, 1, t1);
+    nbx_sset(cur, 0, 1, t1);
     nb_set_here(1, 10, 1);
-    nb_slot_set(cur, 0, 2, nb_str_ref(&nbx_lit_0));
+    nbx_sset(cur, 0, 2, nb_str_ref(&nbx_lit_0));
     t2 = nb_rec_new(3);
     nb_rec_key(t2, 0, "make", 4);
-    nb_rec_put(t2, 0, nb_slot_get(cur, 0, 0));
+    nb_rec_put(t2, 0, nbx_sget(cur, 0, 0));
     nb_rec_key(t2, 1, "swap", 4);
-    nb_rec_put(t2, 1, nb_slot_get(cur, 0, 1));
+    nb_rec_put(t2, 1, nbx_sget(cur, 0, 1));
     nb_rec_key(t2, 2, "tag", 3);
-    nb_rec_put(t2, 2, nb_slot_get(cur, 0, 2));
+    nb_rec_put(t2, 2, nbx_sget(cur, 0, 2));
     nb_mod_lib_S_pair = t2;
     return t2;
 }
@@ -635,10 +672,10 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
     NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 1, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_arity(argc, 1);
-    nb_slot_set(cur, 0, 0, argv[0]);
+    nbx_sset(cur, 0, 0, argv[0]);
     nb_set_here(0, 8, 3);
-    t1 = nb_field_c(nb_slot_get(cur, 0, 0), "first", 5, &nbx_fc_0);
-    t2 = nb_field_c(nb_slot_get(cur, 0, 0), "second", 6, &nbx_fc_1);
+    t1 = nb_field_c(nbx_sget(cur, 0, 0), "first", 5, &nbx_fc_0);
+    t2 = nb_field_c(nbx_sget(cur, 0, 0), "second", 6, &nbx_fc_1);
     t3 = nb_rec_new(2);
     nb_rec_key(t3, 0, "first", 5);
     nb_rec_key(t3, 1, "second", 6);
@@ -649,13 +686,10 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
 }
 
 static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
-    NbVal t0, t1, t2, t3, t4, t5, t6, t7;
+    NbVal t0, t1, t2, t3, t4;
     NbVal a0[2];
     NbVal a1[1];
     NbVal a2[1];
-    static int64_t nbx_fc_0 = -1;
-    static int64_t nbx_fc_1 = -1;
-    static int64_t nbx_fc_2 = -1;
     static const char *const nbx_nm_0[] = {"a", "b"};
     static const uint8_t nbx_fr_0[] = {1, 1};
     NScope nbx_sc_0;
@@ -665,28 +699,25 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     (void)argv;
     nb_arity(argc, 0);
     nb_set_here(0, 12, 3);
-    t1 = nb_field_c(nb_slot_get(cur, 1, 0), "make", 4, &nbx_fc_0);
     a0[0] = nb_int(1LL);
     a0[1] = nb_int(2LL);
-    t2 = nb_call(t1, a0, 2);
-    nb_slot_set(cur, 0, 0, t2);
+    t1 = nb_call(nbx_rec_at(nbx_sget(cur, 1, 0), 0), a0, 2);
+    nbx_sset(cur, 0, 0, t1);
     nb_set_here(0, 13, 3);
-    t3 = nb_field_c(nb_slot_get(cur, 1, 0), "swap", 4, &nbx_fc_1);
-    a1[0] = nb_slot_get(cur, 0, 0);
-    t4 = nb_call(t3, a1, 1);
-    nb_slot_set(cur, 0, 1, t4);
+    a1[0] = nbx_sget(cur, 0, 0);
+    t2 = nb_call(nbx_rec_at(nbx_sget(cur, 1, 0), 1), a1, 1);
+    nbx_sset(cur, 0, 1, t2);
     nb_set_here(0, 14, 3);
-    t5 = nb_field_c(nb_slot_get(cur, 1, 0), "tag", 3, &nbx_fc_2);
-    a2[0] = nb_slot_get(cur, 0, 0);
-    t6 = nb_call(nb_slot_get(cur, 1, 1), a2, 1);
-    t7 = nb_rec_new(3);
-    nb_rec_key(t7, 0, "swapped", 7);
-    nb_rec_key(t7, 1, "tag", 3);
-    nb_rec_key(t7, 2, "original", 8);
-    nb_rec_put(t7, 0, nb_slot_get(cur, 0, 1));
-    nb_rec_put(t7, 1, t5);
-    nb_rec_put(t7, 2, t6);
-    t0 = t7;
+    a2[0] = nbx_sget(cur, 0, 0);
+    t3 = nb_call(nbx_sget(cur, 1, 1), a2, 1);
+    t4 = nb_rec_new(3);
+    nb_rec_key(t4, 0, "swapped", 7);
+    nb_rec_key(t4, 1, "tag", 3);
+    nb_rec_key(t4, 2, "original", 8);
+    nb_rec_put(t4, 0, nbx_sget(cur, 0, 1));
+    nb_rec_put(t4, 1, nbx_rec_at(nbx_sget(cur, 1, 0), 2));
+    nb_rec_put(t4, 2, t3);
+    t0 = t4;
     return t0;
 }
 
@@ -697,18 +728,18 @@ static NbVal init_modules(void) {
     NScope *cur = nb_scope_new(NULL, 3, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_set_here(0, 4, 1);
-    nb_slot_set(cur, 0, 0, nb_mod_lib_S_pair);
+    nbx_sset(cur, 0, 0, nb_mod_lib_S_pair);
     nb_set_here(0, 7, 1);
     t0 = nb_closure_new((void *)fn_2, cur, 1);
-    nb_slot_set(cur, 0, 1, t0);
+    nbx_sset(cur, 0, 1, t0);
     nb_set_here(0, 11, 1);
     t1 = nb_closure_new((void *)fn_3, cur, 0);
-    nb_slot_set(cur, 0, 2, t1);
+    nbx_sset(cur, 0, 2, t1);
     t2 = nb_rec_new(2);
     nb_rec_key(t2, 0, "main", 4);
-    nb_rec_put(t2, 0, nb_slot_get(cur, 0, 2));
+    nb_rec_put(t2, 0, nbx_sget(cur, 0, 2));
     nb_rec_key(t2, 1, "describe", 8);
-    nb_rec_put(t2, 1, nb_slot_get(cur, 0, 1));
+    nb_rec_put(t2, 1, nbx_sget(cur, 0, 1));
     nb_mod_modules = t2;
     return t2;
 }

@@ -173,6 +173,9 @@ def main(argv=None):
     global STAGE1_EXE, REF_CMD, REF_LABEL
     if opts.ref:
         ref = os.path.abspath(opts.ref)
+        if not os.path.isfile(ref) and os.name == "nt" \
+                and os.path.isfile(ref + ".exe"):
+            ref += ".exe"
         if not os.path.isfile(ref):
             sys.stderr.write("compare: no such reference compiler: %s\n" % ref)
             return 2

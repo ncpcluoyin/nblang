@@ -242,7 +242,7 @@ static void nbx_panic_cstr(const char *p) {
 
 /* 唯一的 panic 出口：拼 "panic: [file:line:col: ]msg\n"，写 fd 2，退出 2。
  * 超过缓冲截断（连换行一起丢）。 */
-static void nbx_panic_emit(const char *msg, size_t len) {
+NBX_NORETURN NBX_COLD static void nbx_panic_emit(const char *msg, size_t len) {
     nbx_panic_len = 0;
     nbx_panic_mem("panic: ", 7);
 
@@ -271,13 +271,13 @@ static void nbx_panic_emit(const char *msg, size_t len) {
 }
 
 /* 以 C 字符串为消息 panic（runtime 自身的错误消息）。 */
-void nb_panic_msg(const char *msg) {
+NBX_NORETURN NBX_COLD void nb_panic_msg(const char *msg) {
     if (msg == NULL) msg = "";
     nbx_panic_emit(msg, strlen(msg));
 }
 
 /* 以 printf 格式为消息 panic；超长截断。 */
-void nb_panic_fmt(const char *fmt, ...) {
+NBX_NORETURN NBX_COLD void nb_panic_fmt(const char *fmt, ...) {
     va_list ap;
     int n;
     size_t len;

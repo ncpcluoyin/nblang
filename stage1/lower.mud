@@ -223,8 +223,10 @@ let __is_temp = lmb (let value) { value.kind == "temp" };
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; Entry.idx = -1 是哨兵，等价于 stage0 的 idx=None：c_bind_value 不占槽位，
 ;; 读取时调 getter、赋值时是编译错误（07 §8）。
-let __entry = lmb (let name, let frozen, let idx, let getter) {
-  record[ name: name, frozen: frozen, idx: idx, getter: getter ]
+;; imp = 该绑定直接绑到哪个 import(...)（否则 null）。模块字段定址要用它，
+;; 见 __lower_expr 的 Field 分支。
+let __entry = lmb (let name, let frozen, let idx, let getter, let imp) {
+  record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -236,16 +238,16 @@ let __frame_new = lmb () {
 
 ;; 登记一个绑定并返回 Entry（stage0 Frame.declare）。
 ;; getter 非 null 时：c_bind_value 的动态读取项，frozen 恒 1、不占槽。
-let __frame_declare = lmb (let frame, let name, let frozen, let getter) {
+let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp) {
   ;; getter 是 str 或 null（不是引用值），所以用 == / != 判空；用 is 会 panic
   ;; `is needs reference values`。
   if getter != null {
-    let entry = __entry(name, 1, -1, getter);
+    let entry = __entry(name, 1, -1, getter, imp);
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
     entry
   } else {
-    let entry = __entry(name, frozen, frame.count, null);
+    let entry = __entry(name, frozen, frame.count, null, imp);
     frame.count = frame.count + 1;
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
@@ -499,10 +501,14 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; value_symbols —— getter 名 → record[symbol, ret]，同名不同符号要加后缀；
 ;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）；
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
-let __lowerer = lmb (let module, let fn_start, let release) {
+let __lowerer = lmb (let module, let fn_start, let release, let exports) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           glue_indices: map.new(), value_symbols: map.new(),
+          ;; v3.39 模块字段定址（09 §5.5）：module_refs 记"哪些绑定是
+          ;; import(...) 的结果"；export_index 是跨模块共享的
+          ;; 模块名 → exports 数组（依赖在前，所以总能查到）。
+          export_index: exports,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
 
@@ -521,12 +527,15 @@ let __top_frame = lmb (let ctx) {
 ;; 典型例子：std/core/array 的 filled = c_bind_func(...) 是普通槽位；而
 ;; `let errno = c_bind_value("nb_errno", int);` 这种才会走 getter 分支。
 let __declare = lmb (let st, let frame, let name, let frozen, let value_node) {
+  ;; import("m") 的绑定：记住它指向哪个模块，字段访问可以定址。
+  var imp = null;
+  if value_node.k == "Import" { imp = value_node.module };
   if value_node.k == "BindValue" {
     let key = string.format("{}_{}", [mangle(st.module.name), name]);
     let getter = __value_getter(st, key, value_node.symbol, value_node.ret);
-    return __frame_declare(frame, name, 1, getter)
+    return __frame_declare(frame, name, 1, getter, imp)
   };
-  __frame_declare(frame, name, frozen, null)
+  __frame_declare(frame, name, frozen, null, imp)
 };
 
 ;; ── 09 §2（v3.36）的帧优化 ────────────────────────────────────────────
@@ -570,6 +579,34 @@ let __stack_scope = lmb (let ctx, let count) {
   vec.push(ctx.decls, string.format("NScope {};", [scope]));
   vec.push(ctx.decls, string.format("NbVal {}[{}];", [slots, count]));
   record[ scope: scope, slots: slots ]
+};
+
+;; 模块记录定址（v3.39，09 §5.5）：recv 是不是"某个模块的记录"？
+;;   * import("m").f        —— 直接对 import 取字段；
+;;   * let m = import("m")  —— 绑定项记着 imp（只认 `let`：`var` 可能被改写）。
+;; 返回值带 found 标志而不是 null：record 是引用值，`!= null` 会 panic
+;; `use is`（null 不是引用值，不能用来比较 record）。
+let __module_of = lmb (let st, let ctx, let recv) {
+  if recv.k == "Import" { return record[ found: 1, module: recv.module ] };
+  if recv.k == "Sym" {
+    let found = __lookup(ctx, recv.name);
+    if found.entry is null { return record[ found: 0, module: "" ] };
+    let entry = found.entry;
+    if entry.imp == null { return record[ found: 0, module: "" ] };
+    if entry.frozen != 1 { return record[ found: 0, module: "" ] };
+    return record[ found: 1, module: entry.imp ]
+  };
+  record[ found: 0, module: "" ]
+};
+
+;; exports 数组里 name 的下标（= 模块记录里的字段下标）；没有则 -1。
+let __export_at = lmb (let exports, let name) {
+  var i = 0;
+  while i < array.len(exports) {
+    if array.at(exports, i) == name { return i };
+    i = i + 1
+  };
+  -1
 };
 
 ;; 一个调用点的字段下标缓存：record 的字段顺序一旦建好就不变，同一处访问
@@ -659,7 +696,8 @@ let __load_entry = lmb (let st, let ctx, let entry, let depth) {
            string.format("{} = {}", [temp, entry.getter]));
     __temp_value(temp)
   } else {
-    __atom(string.format("nb_slot_get(cur, {}, {})", [depth, entry.idx]),
+    ;; 下标来自帧表，编译期保证 0 <= idx < n，所以走免检变体（09 §2）。
+    __atom(string.format("nbx_sget(cur, {}, {})", [depth, entry.idx]),
            string.format("slot_get {} {}", [depth, entry.idx]))
   }
 };
@@ -858,6 +896,8 @@ let __lower_module = lmb (let st) {
                          [record_name, i, __ir_of(value)]));
     i = i + 1
   };
+  ;; 后面的模块要靠这张表把 `m.f` 定址成 nb_rec_at(rec, k)。
+  map.put(st.export_index, st.module.name, exports);
   let global_name = string.format("nb_mod_{}", [mangle(st.module.name)]);
   __emit(ctx, string.format("{} = {};", [global_name, record_name]),
          string.format("{} = {}", [global_name, record_name]));
@@ -885,8 +925,9 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
     ;; c_bind_value：绑定本身不产生代码，读取点才调 getter（07 §8）。
     if entry.idx >= 0 {
       let value = __lower_expr(st, ctx, stmt.value);
+      ;; 新槽位刚分配（UNINIT），不可能触发 frozen 检查 —— 免检写。
       __emit(ctx,
-             string.format("nb_slot_set(cur, 0, {}, {});",
+             string.format("nbx_sset(cur, 0, {}, {});",
                            [entry.idx, __c_of(value)]),
              string.format("slot_set 0 {} {}",
                            [entry.idx, __ir_of(value)]))
@@ -959,9 +1000,13 @@ let __lower_assign = lmb (let st, let ctx, let stmt) {
                                   [target.name]))
     };
     let value = __lower_expr(st, ctx, stmt.value);
+    ;; 给 `let` 赋值是**运行期** panic（panic_immutable 用例），所以 frozen
+    ;; 槽位仍走带检查的版本；`var` 走免检写。
+    var setter = "nbx_sset";
+    if found.entry.frozen == 1 { setter = "nb_slot_set" };
     __emit(ctx,
-           string.format("nb_slot_set(cur, {}, {}, {});",
-                         [found.depth, found.entry.idx, __c_of(value)]),
+           string.format("{}(cur, {}, {}, {});",
+                         [setter, found.depth, found.entry.idx, __c_of(value)]),
            string.format("slot_set {} {} {}",
                          [found.depth, found.entry.idx, __ir_of(value)]));
     return null
@@ -1062,6 +1107,23 @@ let __lower_expr = lmb (let st, let ctx, let node) {
   };
   if k == "Field" {
     let recv = __lower_expr(st, ctx, node.recv);
+    ;; 模块记录：字段下标 = 该模块 exports 里的位置，编译期就能定下来
+    ;; （09 §5.5）。记录是静态全局、init 里按 export 顺序建字段，所以
+    ;; `nbx_rec_at(rec, k)` 与 `nb_field_c` 语义相同，只省掉线性查找。
+    let slot = __module_of(st, ctx, node.recv);
+    var at = -1;
+    if slot.found == 1 {
+      let exports = map.get(st.export_index, slot.module);
+      if exports is null {
+        diag.panic("module exports missing from export_index")
+      } else {
+        at = __export_at(exports, node.name)
+      }
+    };
+    if at >= 0 {
+      return __atom(string.format("nbx_rec_at({}, {})", [__c_of(recv), at]),
+                    string.format("rec_at {} {}", [__ir_of(recv), at]))
+    };
     return __emit_temp(ctx,
                        string.format("nb_field_c({}, {}, {}, &{})",
                                      [__c_of(recv), __cstr(node.name),
@@ -1452,7 +1514,8 @@ let __lower_for = lmb (let st, let ctx, let node) {
   let item = __new_temp(ctx);
 
   let frame = __frame_new();
-  let loop_entry = __frame_declare(frame, node.name, node.mode == "let", null);
+  let loop_entry = __frame_declare(frame, node.name, node.mode == "let", null,
+                                   null);
   let body = node.body.body;
   var i = 0;
   while i < array.len(body) {
@@ -1475,8 +1538,9 @@ let __lower_for = lmb (let st, let ctx, let node) {
   vec.push(ctx.scopes, frame);
   vec.push(ctx.saves_active, save);
   ;; 循环变量在每轮开头写进槽位 0（09 §5.8 模板）。
+  ;; 循环变量每轮重写同一个槽位，它是 for 自己声明的绑定（不会是 `let`）。
   __emit(ctx,
-         string.format("nb_slot_set(cur, 0, {}, {});",
+         string.format("nbx_sset(cur, 0, {}, {});",
                        [loop_entry.idx, item]),
          string.format("slot_set 0 {} {}", [loop_entry.idx, item]));
   let prefix = __prefix_len(node.body);
@@ -1661,7 +1725,8 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   while i < array.len(node.params) {
     let param = array.at(node.params, i);
     vec.push(param_entries,
-             __frame_declare(frame, param.name, param.mode == "let", null));
+             __frame_declare(frame, param.name, param.mode == "let", null,
+                             null));
     i = i + 1
   };
   let body = node.body.body;
@@ -1720,7 +1785,7 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   while i < array.len(entries) {
     let entry = array.at(entries, i);
     __emit(fn_ctx,
-           string.format("nb_slot_set(cur, 0, {}, argv[{}]);", [entry.idx, i]),
+           string.format("nbx_sset(cur, 0, {}, argv[{}]);", [entry.idx, i]),
            string.format("slot_set 0 {} argv {}", [entry.idx, i]));
     i = i + 1
   };
@@ -1853,8 +1918,8 @@ let __make_glue = lmb (let st, let node) {
   };
   let mangled = mangle(st.module.name);
   let glue_name = string.format("nb_c_{}_g{}", [mangled, marker]);
-  let wrap_name = string.format("nb_wrap_{}_g{}", [mangled, marker]);
-  __emit_glue(st.glue, glue_name, wrap_name, node);
+  let wrap_name = glue_name;
+  __emit_glue(st.glue, glue_name, node);
   let arity = __bind_arity(node);
   record[ glue: glue_name, wrap: wrap_name, arity: arity ]
 };
@@ -2234,9 +2299,13 @@ let __bind_func_glue = lmb (let glue_name, let node) {
   };
 
   let lines = vec.new();
+  ;; v3.39：glue 直接就是闭包 ABI（NScope*, NbVal*, int64_t）。原来它在
+  ;; nb_wrap_* 里被同名转发一次，每次调 std 原语都多一趟调用（v3.38 的
+  ;; profile：nb_wrap_* 合计 8%）。env 用不上，但闭包协议要求占位。
   vec.push(lines,
-           string.format("static NbVal {}(NbVal *av, int64_t n) {{",
+           string.format("static NbVal {}(NScope *env, NbVal *av, int64_t n) {{",
                          [glue_name]));
+  vec.push(lines, "    (void)env;");
   vec.push(lines, check);
   if array.len(node.params) == 0 {
     vec.push(lines, "    (void)av;")
@@ -2252,8 +2321,9 @@ let __bind_op_glue = lmb (let glue_name, let node) {
   let who = __bind_who(node);
   let lines = vec.new();
   vec.push(lines,
-           string.format("static NbVal {}(NbVal *av, int64_t n) {{",
+           string.format("static NbVal {}(NScope *env, NbVal *av, int64_t n) {{",
                          [glue_name]));
+  vec.push(lines, "    (void)env;");
   vec.push(lines,
            string.format("    if (n != {}) nb_panic_arity({}, n);",
                          [arity, arity]));
@@ -2304,9 +2374,9 @@ let __bind_op_glue = lmb (let glue_name, let node) {
   lines
 };
 
-;; 生成 glue + wrap 两个函数并追加到本模块的 glue 行（stage0 _emit_glue）。
-;; wrap 只是三行适配器：nb_call 只认 (NScope*, NbVal*, int64_t) 这一种 ABI。
-let __emit_glue = lmb (let out, let glue_name, let wrap_name, let node) {
+;; 生成 glue 并追加到本模块的 glue 行（v3.39：wrap 层已删除，glue 自己就是
+;; 闭包 ABI，建闭包的地方直接拿 glue 的名字）。
+let __emit_glue = lmb (let out, let glue_name, let node) {
   var lines = null;
   if node.k == "BindFunc" {
     lines = __bind_func_glue(glue_name, node)
@@ -2315,13 +2385,7 @@ let __emit_glue = lmb (let out, let glue_name, let wrap_name, let node) {
   };
   __append_vec(out, lines);
   vec.push(out, "");
-  vec.push(out,
-           string.format("static NbVal {}(NScope *env, NbVal *av, int64_t n) {{",
-                         [wrap_name]));
-  vec.push(out, "    (void)env;");
-  vec.push(out, string.format("    return {}(av, n);", [glue_name]));
-  vec.push(out, "}");
-  vec.push(out, "")
+  lines
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -2409,11 +2473,13 @@ let __compare_ir = lmb (let op) {
 ;; 也就是与 stage0 完全一致的 debug 产物（fixpoint 只在同一模式内比较）。
 let lower = lmb (let order, let release) {
   let result = vec.new();
+  ;; 模块名 → 该模块 export 顺序（= 模块记录里的字段下标）。
+  let export_index = map.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
-    let st = __lowerer(info, next_fn, release);
+    let st = __lowerer(info, next_fn, release, export_index);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);

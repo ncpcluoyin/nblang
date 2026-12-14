@@ -50,6 +50,8 @@ NBLC = os.path.join(STAGE0, "nblc.py")
 # 被测编译器：默认冻结的 stage0；--nblc 可以换成任意编译器（stage1 产物、
 # 上一版 old nblc……）。测试套件因此能脱离 stage0 独立跑（docs/bootstrap.md）。
 NBLC_CMD = None
+# 形状快照（-ir / golden）是否参与：只有显式 --nblc 指定"当前编译器"时才跑。
+SHAPE_SNAPSHOTS = False
 STD_DIR = ROOT
 CASES = os.path.join(ROOT, "tests", "cases")
 COMPILE_ERRORS = os.path.join(ROOT, "tests", "compile_errors")
@@ -314,6 +316,16 @@ def run_cli_cases(results, pattern, update):
                 results.pass_case(name + suffix)
 
 
+def shape_snapshots_apply():
+    """形状快照（-ir / golden）只对"当前编译器"有意义。
+
+    stage0 冻结在 v3.36-genesis，产物形状不再演进；拿它跑 -ir/golden 只会
+    报"和今天的形状不一样"，那是预期的差异，不是回归。行为测试（运行期 /
+    编译错误 / CLI）仍然对 stage0 全跑，它是最好的语义参考。
+    """
+    return SHAPE_SNAPSHOTS
+
+
 def run_golden_cases(results, pattern, update):
     """codegen 形状快照：整份生成的 C 逐字节比对（tests/golden/*.c）。
 
@@ -325,6 +337,9 @@ def run_golden_cases(results, pattern, update):
     重新生成：`python tests/run.py --update -k golden`
     用某个编译器生成：`python tests/run.py --nblc build/old/nblc --update -k golden`
     """
+    if not shape_snapshots_apply():
+        results.skip_case("golden", "冻结的 stage0 不参与形状快照（用 --nblc 跑）")
+        return
     for source in sorted(glob.glob(os.path.join(GOLDEN_CASES, "*.mud"))):
         name = os.path.splitext(os.path.basename(source))[0]
         if pattern and pattern not in name:
@@ -350,6 +365,9 @@ def run_golden_cases(results, pattern, update):
 
 
 def run_ir_cases(results, pattern, update):
+    if not shape_snapshots_apply():
+        results.skip_case("ir", "冻结的 stage0 不参与形状快照（用 --nblc 跑）")
+        return
     for source in sorted(glob.glob(os.path.join(IR_CASES, "*.mud"))):
         name = os.path.splitext(os.path.basename(source))[0]
         if pattern and pattern not in name:
@@ -639,6 +657,8 @@ def main(argv=None):
                          "build/old/nblc 这样的 stage1 产物）")
     opts = ap.parse_args(argv)
     set_nblc(opts.nblc or NBLC)
+    global SHAPE_SNAPSHOTS
+    SHAPE_SNAPSHOTS = opts.nblc is not None
     os.makedirs(BUILD, exist_ok=True)
 
     results = Results()

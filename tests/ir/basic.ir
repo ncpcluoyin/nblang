@@ -2,22 +2,22 @@ init_std_S_core_S_array @std/core/array:1
   scope_new NULL 6
   (void)cur
   here 3 12 1
-  t0 = closure nb_wrap_std_S_core_S_array_g0 2
+  t0 = closure nb_c_std_S_core_S_array_g0 2
   slot_set 0 0 t0
   here 3 13 1
-  t1 = closure nb_wrap_std_S_core_S_array_g1 1
+  t1 = closure nb_c_std_S_core_S_array_g1 1
   slot_set 0 1 t1
   here 3 14 1
-  t2 = closure nb_wrap_std_S_core_S_array_g2 2
+  t2 = closure nb_c_std_S_core_S_array_g2 2
   slot_set 0 2 t2
   here 3 15 1
-  t3 = closure nb_wrap_std_S_core_S_array_g3 3
+  t3 = closure nb_c_std_S_core_S_array_g3 3
   slot_set 0 3 t3
   here 3 16 1
-  t4 = closure nb_wrap_std_S_core_S_array_g4 3
+  t4 = closure nb_c_std_S_core_S_array_g4 3
   slot_set 0 4 t4
   here 3 17 1
-  t5 = closure nb_wrap_std_S_core_S_array_g5 2
+  t5 = closure nb_c_std_S_core_S_array_g5 2
   slot_set 0 5 t5
   t6 = rec_new 6
   t6 rec_key 0 filled
@@ -39,13 +39,13 @@ init_std_S_core_S_type @std/core/type:1
   scope_new NULL 3
   (void)cur
   here 4 10 1
-  t0 = closure nb_wrap_std_S_core_S_type_g0 1
+  t0 = closure nb_c_std_S_core_S_type_g0 1
   slot_set 0 0 t0
   here 4 11 1
-  t1 = closure nb_wrap_std_S_core_S_type_g1 1
+  t1 = closure nb_c_std_S_core_S_type_g1 1
   slot_set 0 1 t1
   here 4 12 1
-  t2 = closure nb_wrap_std_S_core_S_type_g2 1
+  t2 = closure nb_c_std_S_core_S_type_g2 1
   slot_set 0 2 t2
   t3 = rec_new 3
   t3 rec_key 0 type_of
@@ -63,10 +63,9 @@ fn_0 @std/core/string:45
   arity 1
   slot_set 0 0 argv 0
   here 2 46 3
-  t1 = field slot_get 1 0 len
   a0[0] = slot_get 0 0
-  t2 = call t1 a0 1
-  t0 = t2
+  t1 = call rec_at slot_get 1 0 1 a0 1
+  t0 = t1
   ret t0
 
 fn_1 @std/core/string:50
@@ -77,12 +76,11 @@ fn_1 @std/core/string:50
   slot_set 0 1 argv 1
   slot_set 0 2 argv 2
   here 2 51 3
-  t1 = field slot_get 1 0 slice
   a0[0] = slot_get 0 0
   a0[1] = slot_get 0 1
   a0[2] = slot_get 0 2
-  t2 = call t1 a0 3
-  t0 = t2
+  t1 = call rec_at slot_get 1 0 4 a0 3
+  t0 = t1
   ret t0
 
 fn_2 @std/core/string:55
@@ -92,11 +90,10 @@ fn_2 @std/core/string:55
   slot_set 0 0 argv 0
   slot_set 0 1 argv 1
   here 2 56 3
-  t1 = field slot_get 1 0 at
   a0[0] = slot_get 0 0
   a0[1] = slot_get 0 1
-  t2 = call t1 a0 2
-  t0 = t2
+  t1 = call rec_at slot_get 1 0 2 a0 2
+  t0 = t1
   ret t0
 
 fn_3 @std/core/string:60
@@ -347,75 +344,72 @@ fn_6 @std/core/string:111
   t7 = call slot_get 1 13 a3 2
   slot_set 0 4 t7
   here 2 116 3
-  t8 = field slot_get 1 0 filled
   a4[0] = slot_get 0 4
   a4[1] = str ""
-  t9 = call t8 a4 2
-  slot_set 0 5 t9
+  t8 = call rec_at slot_get 1 0 0 a4 2
+  slot_set 0 5 t8
   here 2 117 3
   slot_set 0 6 int 0
   here 2 118 3
   slot_set 0 7 int 0
   here 2 119 3
-  t26 = null
+  t23 = null
   L2:
-  t10 = lt slot_get 0 7 slot_get 0 4
-  br_false t10 L3
+  t9 = lt slot_get 0 7 slot_get 0 4
+  br_false t9 L3
   save0 = cur
   scope_stack save0 1
   here 2 120 5
   a5[0] = slot_get 1 0
   a5[1] = slot_get 1 1
   a5[2] = slot_get 1 6
-  t12 = call slot_get 2 12 a5 3
-  slot_set 0 0 t12
+  t11 = call slot_get 2 12 a5 3
+  slot_set 0 0 t11
   here 2 121 5
-  t13 = lt slot_get 0 0 int 0
-  br_false t13 L5
+  t12 = lt slot_get 0 0 int 0
+  br_false t12 L5
   here 2 122 7
-  t14 = field slot_get 2 0 set_at
   a6[0] = slot_get 1 0
   a6[1] = slot_get 1 6
   a6[2] = slot_get 1 2
-  t15 = call slot_get 2 9 a6 3
+  t13 = call slot_get 2 9 a6 3
   a7[0] = slot_get 1 5
   a7[1] = slot_get 1 7
-  a7[2] = t15
-  t16 = call t14 a7 3
-  drop t16
+  a7[2] = t13
+  t14 = call rec_at slot_get 2 0 3 a7 3
+  drop t14
   here 2 123 7
-  t17 = add slot_get 1 7 int 1
-  slot_set 1 7 t17
-  t18 = null
-  t25 = t18
+  t15 = add slot_get 1 7 int 1
+  slot_set 1 7 t15
+  t16 = null
+  t22 = t16
   goto L6
   L5:
   here 2 125 7
-  t19 = field slot_get 2 0 set_at
   a8[0] = slot_get 1 0
   a8[1] = slot_get 1 6
   a8[2] = slot_get 0 0
-  t20 = call slot_get 2 9 a8 3
+  t17 = call slot_get 2 9 a8 3
   a9[0] = slot_get 1 5
   a9[1] = slot_get 1 7
-  a9[2] = t20
-  t21 = call t19 a9 3
-  drop t21
+  a9[2] = t17
+  t18 = call rec_at slot_get 2 0 3 a9 3
+  drop t18
   here 2 126 7
-  t22 = add slot_get 0 0 slot_get 1 3
-  slot_set 1 6 t22
+  t19 = add slot_get 0 0 slot_get 1 3
+  slot_set 1 6 t19
   here 2 127 7
-  t23 = add slot_get 1 7 int 1
-  slot_set 1 7 t23
-  t24 = null
-  t25 = t24
+  t20 = add slot_get 1 7 int 1
+  slot_set 1 7 t20
+  t21 = null
+  t22 = t21
   L6:
-  t11 = t25
+  t10 = t22
   cur = save0
-  drop t11
+  drop t10
   goto L2
   L3:
-  drop t26
+  drop t23
   here 2 130 3
   t0 = slot_get 0 5
   ret t0
@@ -754,93 +748,90 @@ fn_9 @std/core/string:206
   t5 = sub slot_get 0 1 int 1
   slot_set 0 1 t5
   here 2 216 5
-  t6 = field slot_get 1 0 set_at
   a0[0] = slot_get 1 17
   a0[1] = slot_get 0 1
   a0[2] = int 48
-  t7 = call t6 a0 3
-  drop t7
+  t6 = call rec_at slot_get 1 0 3 a0 3
+  drop t6
   here 2 217 5
   a1[0] = slot_get 1 17
   a1[1] = slot_get 0 1
   a1[2] = int 24
-  t8 = call slot_get 1 4 a1 3
-  ret t8
-  t9 = null
-  t10 = t9
+  t7 = call slot_get 1 4 a1 3
+  ret t7
+  t8 = null
+  t9 = t8
   goto L3
   L2:
-  t10 = null
+  t9 = null
   L3:
-  drop t10
+  drop t9
   here 2 219 3
-  t23 = null
+  t21 = null
   L4:
-  t11 = ne slot_get 0 2 int 0
-  br_false t11 L5
+  t10 = ne slot_get 0 2 int 0
+  br_false t10 L5
   save0 = cur
   scope_stack save0 1
   here 2 220 5
-  t13 = mod slot_get 1 2 int 10
-  slot_set 0 0 t13
+  t12 = mod slot_get 1 2 int 10
+  slot_set 0 0 t12
   here 2 221 5
-  t14 = lt slot_get 0 0 int 0
-  br_false t14 L7
+  t13 = lt slot_get 0 0 int 0
+  br_false t13 L7
   here 2 221 16
-  t15 = sub int 0 slot_get 0 0
-  slot_set 0 0 t15
-  t16 = null
-  t17 = t16
+  t14 = sub int 0 slot_get 0 0
+  slot_set 0 0 t14
+  t15 = null
+  t16 = t15
   goto L8
   L7:
-  t17 = null
+  t16 = null
   L8:
-  drop t17
+  drop t16
   here 2 222 5
-  t18 = sub slot_get 1 1 int 1
-  slot_set 1 1 t18
+  t17 = sub slot_get 1 1 int 1
+  slot_set 1 1 t17
   here 2 223 5
-  t19 = field slot_get 2 0 set_at
-  t20 = add int 48 slot_get 0 0
+  t18 = add int 48 slot_get 0 0
   a2[0] = slot_get 2 17
   a2[1] = slot_get 1 1
-  a2[2] = t20
-  t21 = call t19 a2 3
-  drop t21
+  a2[2] = t18
+  t19 = call rec_at slot_get 2 0 3 a2 3
+  drop t19
   here 2 224 5
-  t22 = div slot_get 1 2 int 10
-  slot_set 1 2 t22
-  t12 = null
+  t20 = div slot_get 1 2 int 10
+  slot_set 1 2 t20
+  t11 = null
   cur = save0
-  drop t12
+  drop t11
   goto L4
   L5:
-  drop t23
+  drop t21
   here 2 226 3
-  t24 = eq slot_get 0 3 int 1
-  br_false t24 L9
+  t22 = eq slot_get 0 3 int 1
+  br_false t22 L9
   here 2 227 5
-  t25 = sub slot_get 0 1 int 1
-  slot_set 0 1 t25
+  t23 = sub slot_get 0 1 int 1
+  slot_set 0 1 t23
   here 2 228 5
-  t26 = field slot_get 1 0 set_at
   a3[0] = slot_get 1 17
   a3[1] = slot_get 0 1
   a3[2] = int 45
-  t27 = call t26 a3 3
-  t28 = t27
-  t29 = t28
+  t24 = call rec_at slot_get 1 0 3 a3 3
+  t25 = t24
+  t26 = t25
   goto L10
   L9:
-  t29 = null
+  t26 = null
   L10:
-  drop t29
+  drop t26
   here 2 230 3
   a4[0] = slot_get 1 17
   a4[1] = slot_get 0 1
   a4[2] = int 24
-  t30 = call slot_get 1 4 a4 3
-  t0 = t30
+  t27 = call slot_get 1 4 a4 3
+  t0 = t27
   ret t0
 
 fn_10 @std/core/string:233
@@ -849,66 +840,65 @@ fn_10 @std/core/string:233
   arity 1
   slot_set 0 0 argv 0
   here 2 234 3
-  t1 = field slot_get 1 1 type_of
   a0[0] = slot_get 0 0
-  t2 = call t1 a0 1
-  slot_set 0 1 t2
+  t1 = call rec_at slot_get 1 1 0 a0 1
+  slot_set 0 1 t1
   here 2 235 3
-  t3 = eq slot_get 0 1 str "int"
-  br_false t3 L0
+  t2 = eq slot_get 0 1 str "int"
+  br_false t2 L0
   here 2 235 21
   a1[0] = slot_get 0 0
-  t4 = call slot_get 1 18 a1 1
-  ret t4
-  t5 = null
-  t6 = t5
+  t3 = call slot_get 1 18 a1 1
+  ret t3
+  t4 = null
+  t5 = t4
   goto L1
   L0:
-  t6 = null
+  t5 = null
   L1:
-  drop t6
+  drop t5
   here 2 236 3
-  t7 = eq slot_get 0 1 str "float"
-  br_false t7 L2
+  t6 = eq slot_get 0 1 str "float"
+  br_false t6 L2
   here 2 236 21
   a2[0] = slot_get 0 0
-  t8 = call slot_get 1 6 a2 1
-  ret t8
-  t9 = null
-  t10 = t9
+  t7 = call slot_get 1 6 a2 1
+  ret t7
+  t8 = null
+  t9 = t8
   goto L3
   L2:
-  t10 = null
+  t9 = null
   L3:
-  drop t10
+  drop t9
   here 2 237 3
-  t11 = eq slot_get 0 1 str "str"
-  br_false t11 L4
+  t10 = eq slot_get 0 1 str "str"
+  br_false t10 L4
   here 2 237 21
   ret slot_get 0 0
-  t12 = null
-  t13 = t12
+  t11 = null
+  t12 = t11
   goto L5
   L4:
-  t13 = null
+  t12 = null
   L5:
-  drop t13
+  drop t12
   here 2 238 3
-  t14 = eq slot_get 0 1 str "null"
-  br_false t14 L6
+  t13 = eq slot_get 0 1 str "null"
+  br_false t13 L6
   here 2 238 21
   ret str "null"
-  t15 = null
-  t16 = t15
+  t14 = null
+  t15 = t14
   goto L7
   L6:
-  t16 = null
+  t15 = null
   L7:
-  drop t16
+  drop t15
   here 2 239 3
   a3[0] = str "to_string: cannot convert value"
-  t17 = call slot_get 1 7 a3 1
-  t0 = t17
+  t16 = call slot_get 1 7 a3 1
+  t0 = t16
   ret t0
 
 fn_11 @std/core/string:266
@@ -922,33 +912,30 @@ fn_11 @std/core/string:266
   t1 = call slot_get 1 8 a0 1
   slot_set 0 2 t1
   here 2 268 3
-  t2 = field slot_get 1 0 len
   a1[0] = slot_get 0 1
-  t3 = call t2 a1 1
-  slot_set 0 3 t3
+  t2 = call rec_at slot_get 1 0 1 a1 1
+  slot_set 0 3 t2
   here 2 270 3
-  t4 = add slot_get 0 2 slot_get 0 3
-  t5 = add t4 int 1
-  slot_set 0 4 t5
+  t3 = add slot_get 0 2 slot_get 0 3
+  t4 = add t3 int 1
+  slot_set 0 4 t4
   here 2 271 3
-  t6 = field slot_get 1 0 len
   a2[0] = slot_get 1 20
-  t7 = call t6 a2 1
-  t8 = lt t7 slot_get 0 4
-  br_false t8 L0
+  t5 = call rec_at slot_get 1 0 1 a2 1
+  t6 = lt t5 slot_get 0 4
+  br_false t6 L0
   here 2 271 37
-  t9 = field slot_get 1 0 filled
   a3[0] = slot_get 0 4
   a3[1] = str ""
-  t10 = call t9 a3 2
-  slot_set 1 20 t10
-  t11 = null
-  t12 = t11
+  t7 = call rec_at slot_get 1 0 0 a3 2
+  slot_set 1 20 t7
+  t8 = null
+  t9 = t8
   goto L1
   L0:
-  t12 = null
+  t9 = null
   L1:
-  drop t12
+  drop t9
   here 2 272 3
   slot_set 0 5 int 0
   here 2 273 3
@@ -956,156 +943,152 @@ fn_11 @std/core/string:266
   here 2 274 3
   slot_set 0 7 int 0
   here 2 275 3
-  t85 = null
+  t77 = null
   L2:
-  t13 = lt slot_get 0 5 slot_get 0 2
-  br_false t13 L3
+  t10 = lt slot_get 0 5 slot_get 0 2
+  br_false t10 L3
   save0 = cur
   scope_stack save0 1
   here 2 276 5
   a4[0] = slot_get 1 0
   a4[1] = slot_get 1 5
-  t15 = call slot_get 2 10 a4 2
-  slot_set 0 0 t15
+  t12 = call slot_get 2 10 a4 2
+  slot_set 0 0 t12
   here 2 277 5
-  t16 = eq slot_get 0 0 int 123
-  br_false t16 L23
+  t13 = eq slot_get 0 0 int 123
+  br_false t13 L23
   here 2 278 7
-  t17 = add slot_get 1 5 int 1
-  t18 = lt t17 slot_get 1 2
-  t22 = t18
-  br_false t22 L5
-  t19 = add slot_get 1 5 int 1
+  t14 = add slot_get 1 5 int 1
+  t15 = lt t14 slot_get 1 2
+  t19 = t15
+  br_false t19 L5
+  t16 = add slot_get 1 5 int 1
   a5[0] = slot_get 1 0
-  a5[1] = t19
-  t20 = call slot_get 2 10 a5 2
-  t21 = eq t20 int 123
-  t22 = t21
-  t22 = norm t22
+  a5[1] = t16
+  t17 = call slot_get 2 10 a5 2
+  t18 = eq t17 int 123
+  t19 = t18
+  t19 = norm t19
   L5:
-  br_false t22 L11
+  br_false t19 L11
   here 2 279 9
-  t23 = field slot_get 2 0 set_at
   a6[0] = slot_get 2 20
   a6[1] = slot_get 1 6
   a6[2] = str "{"
-  t24 = call t23 a6 3
-  drop t24
+  t20 = call rec_at slot_get 2 0 3 a6 3
+  drop t20
   here 2 280 9
-  t25 = add slot_get 1 6 int 1
-  slot_set 1 6 t25
+  t21 = add slot_get 1 6 int 1
+  slot_set 1 6 t21
   here 2 281 9
-  t26 = add slot_get 1 5 int 2
-  slot_set 1 5 t26
-  t27 = null
-  t50 = t27
+  t22 = add slot_get 1 5 int 2
+  slot_set 1 5 t22
+  t23 = null
+  t44 = t23
   goto L12
   L11:
-  t28 = add slot_get 1 5 int 1
-  t29 = lt t28 slot_get 1 2
-  t33 = t29
-  br_false t33 L6
-  t30 = add slot_get 1 5 int 1
+  t24 = add slot_get 1 5 int 1
+  t25 = lt t24 slot_get 1 2
+  t29 = t25
+  br_false t29 L6
+  t26 = add slot_get 1 5 int 1
   a7[0] = slot_get 1 0
-  a7[1] = t30
-  t31 = call slot_get 2 10 a7 2
-  t32 = eq t31 int 125
-  t33 = t32
-  t33 = norm t33
+  a7[1] = t26
+  t27 = call slot_get 2 10 a7 2
+  t28 = eq t27 int 125
+  t29 = t28
+  t29 = norm t29
   L6:
-  br_false t33 L9
+  br_false t29 L9
   here 2 283 9
-  t34 = ge slot_get 1 7 slot_get 1 3
-  br_false t34 L7
+  t30 = ge slot_get 1 7 slot_get 1 3
+  br_false t30 L7
   here 2 283 27
   a8[0] = str "format: not enough arguments"
-  t35 = call slot_get 2 7 a8 1
-  t36 = t35
-  t37 = t36
+  t31 = call slot_get 2 7 a8 1
+  t32 = t31
+  t33 = t32
   goto L8
   L7:
-  t37 = null
+  t33 = null
   L8:
-  drop t37
+  drop t33
   here 2 284 9
-  t38 = field slot_get 2 0 set_at
-  t39 = field slot_get 2 0 at
   a9[0] = slot_get 1 1
   a9[1] = slot_get 1 7
-  t40 = call t39 a9 2
-  a10[0] = t40
-  t41 = call slot_get 2 19 a10 1
+  t34 = call rec_at slot_get 2 0 2 a9 2
+  a10[0] = t34
+  t35 = call slot_get 2 19 a10 1
   a11[0] = slot_get 2 20
   a11[1] = slot_get 1 6
-  a11[2] = t41
-  t42 = call t38 a11 3
-  drop t42
+  a11[2] = t35
+  t36 = call rec_at slot_get 2 0 3 a11 3
+  drop t36
   here 2 285 9
-  t43 = add slot_get 1 6 int 1
-  slot_set 1 6 t43
+  t37 = add slot_get 1 6 int 1
+  slot_set 1 6 t37
   here 2 286 9
-  t44 = add slot_get 1 7 int 1
-  slot_set 1 7 t44
+  t38 = add slot_get 1 7 int 1
+  slot_set 1 7 t38
   here 2 287 9
-  t45 = add slot_get 1 5 int 2
-  slot_set 1 5 t45
-  t46 = null
-  t49 = t46
+  t39 = add slot_get 1 5 int 2
+  slot_set 1 5 t39
+  t40 = null
+  t43 = t40
   goto L10
   L9:
   here 2 289 9
   a12[0] = str "format: unbalanced braces"
-  t47 = call slot_get 2 7 a12 1
-  t48 = t47
-  t49 = t48
+  t41 = call slot_get 2 7 a12 1
+  t42 = t41
+  t43 = t42
   L10:
-  t50 = t49
+  t44 = t43
   L12:
-  t51 = t50
-  t84 = t51
+  t45 = t44
+  t76 = t45
   goto L24
   L23:
-  t52 = eq slot_get 0 0 int 125
-  br_false t52 L21
+  t46 = eq slot_get 0 0 int 125
+  br_false t46 L21
   here 2 292 7
-  t53 = add slot_get 1 5 int 1
-  t54 = lt t53 slot_get 1 2
-  t58 = t54
-  br_false t58 L13
-  t55 = add slot_get 1 5 int 1
+  t47 = add slot_get 1 5 int 1
+  t48 = lt t47 slot_get 1 2
+  t52 = t48
+  br_false t52 L13
+  t49 = add slot_get 1 5 int 1
   a13[0] = slot_get 1 0
-  a13[1] = t55
-  t56 = call slot_get 2 10 a13 2
-  t57 = eq t56 int 125
-  t58 = t57
-  t58 = norm t58
+  a13[1] = t49
+  t50 = call slot_get 2 10 a13 2
+  t51 = eq t50 int 125
+  t52 = t51
+  t52 = norm t52
   L13:
-  br_false t58 L14
+  br_false t52 L14
   here 2 293 9
-  t59 = field slot_get 2 0 set_at
   a14[0] = slot_get 2 20
   a14[1] = slot_get 1 6
   a14[2] = str "}"
-  t60 = call t59 a14 3
-  drop t60
+  t53 = call rec_at slot_get 2 0 3 a14 3
+  drop t53
   here 2 294 9
-  t61 = add slot_get 1 6 int 1
-  slot_set 1 6 t61
+  t54 = add slot_get 1 6 int 1
+  slot_set 1 6 t54
   here 2 295 9
-  t62 = add slot_get 1 5 int 2
-  slot_set 1 5 t62
-  t63 = null
-  t66 = t63
+  t55 = add slot_get 1 5 int 2
+  slot_set 1 5 t55
+  t56 = null
+  t59 = t56
   goto L15
   L14:
   here 2 297 9
   a15[0] = str "format: unbalanced braces"
-  t64 = call slot_get 2 7 a15 1
-  t65 = t64
-  t66 = t65
+  t57 = call slot_get 2 7 a15 1
+  t58 = t57
+  t59 = t58
   L15:
-  t67 = t66
-  t83 = t67
+  t60 = t59
+  t75 = t60
   goto L22
   L21:
   save1 = cur
@@ -1113,86 +1096,85 @@ fn_11 @std/core/string:266
   here 2 301 7
   slot_set 0 0 slot_get 2 5
   here 2 302 7
-  t78 = null
+  t71 = null
   L16:
-  t69 = lt slot_get 0 0 slot_get 2 2
-  t72 = t69
-  br_false t72 L19
+  t62 = lt slot_get 0 0 slot_get 2 2
+  t65 = t62
+  br_false t65 L19
   a16[0] = slot_get 2 0
   a16[1] = slot_get 0 0
-  t70 = call slot_get 3 10 a16 2
-  t71 = ne t70 int 123
-  t72 = t71
-  t72 = norm t72
+  t63 = call slot_get 3 10 a16 2
+  t64 = ne t63 int 123
+  t65 = t64
+  t65 = norm t65
   L19:
-  t75 = t72
-  br_false t75 L20
+  t68 = t65
+  br_false t68 L20
   a17[0] = slot_get 2 0
   a17[1] = slot_get 0 0
-  t73 = call slot_get 3 10 a17 2
-  t74 = ne t73 int 125
-  t75 = t74
-  t75 = norm t75
+  t66 = call slot_get 3 10 a17 2
+  t67 = ne t66 int 125
+  t68 = t67
+  t68 = norm t68
   L20:
-  br_false t75 L17
+  br_false t68 L17
   here 2 302 65
-  t76 = add slot_get 0 0 int 1
-  slot_set 0 0 t76
-  t77 = null
-  drop t77
+  t69 = add slot_get 0 0 int 1
+  slot_set 0 0 t69
+  t70 = null
+  drop t70
   goto L16
   L17:
-  drop t78
+  drop t71
   here 2 303 7
-  t79 = field slot_get 3 0 set_at
   a18[0] = slot_get 2 0
   a18[1] = slot_get 2 5
   a18[2] = slot_get 0 0
-  t80 = call slot_get 3 9 a18 3
+  t72 = call slot_get 3 9 a18 3
   a19[0] = slot_get 3 20
   a19[1] = slot_get 2 6
-  a19[2] = t80
-  t81 = call t79 a19 3
-  drop t81
+  a19[2] = t72
+  t73 = call rec_at slot_get 3 0 3 a19 3
+  drop t73
   here 2 304 7
-  t82 = add slot_get 2 6 int 1
-  slot_set 2 6 t82
+  t74 = add slot_get 2 6 int 1
+  slot_set 2 6 t74
   here 2 305 7
   slot_set 2 5 slot_get 0 0
-  t68 = null
+  t61 = null
   cur = save1
-  t83 = t68
+  t75 = t61
   L22:
-  t84 = t83
+  t76 = t75
   L24:
-  t14 = t84
+  t11 = t76
   cur = save0
-  drop t14
+  drop t11
   goto L2
   L3:
-  drop t85
+  drop t77
   here 2 308 3
-  t86 = ne slot_get 0 7 slot_get 0 3
-  br_false t86 L25
+  t78 = ne slot_get 0 7 slot_get 0 3
+  br_false t78 L25
   here 2 308 21
   a20[0] = str "format: too many arguments"
-  t87 = call slot_get 1 7 a20 1
-  t88 = t87
-  t89 = t88
+  t79 = call slot_get 1 7 a20 1
+  t80 = t79
+  t81 = t80
   goto L26
   L25:
-  t89 = null
+  t81 = null
   L26:
-  drop t89
+  drop t81
   here 2 309 3
   a21[0] = slot_get 1 20
   a21[1] = int 0
   a21[2] = slot_get 0 6
-  t90 = call slot_get 1 9 a21 3
-  a22[0] = t90
+  t82 = call slot_get 1 9 a21 3
+  a22[0] = t82
   a22[1] = str ""
-  t91 = call slot_get 1 2 a22 2
-  t0 = t91
+  t83 = call slot_get 1 2 a22 2
+  t0 = t83
   ret t0
 
 init_std_S_core_S_string @std/core/string:1
@@ -1203,22 +1185,22 @@ init_std_S_core_S_string @std/core/string:1
   here 2 23 1
   slot_set 0 1 mod std_S_core_S_type
   here 2 27 1
-  t0 = closure nb_wrap_std_S_core_S_string_g0 2
+  t0 = closure nb_c_std_S_core_S_string_g0 2
   slot_set 0 2 t0
   here 2 28 1
-  t1 = closure nb_wrap_std_S_core_S_string_g1 1
+  t1 = closure nb_c_std_S_core_S_string_g1 1
   slot_set 0 3 t1
   here 2 32 1
-  t2 = closure nb_wrap_std_S_core_S_string_g2 3
+  t2 = closure nb_c_std_S_core_S_string_g2 3
   slot_set 0 4 t2
   here 2 35 1
-  t3 = closure nb_wrap_std_S_core_S_string_g3 1
+  t3 = closure nb_c_std_S_core_S_string_g3 1
   slot_set 0 5 t3
   here 2 36 1
-  t4 = closure nb_wrap_std_S_core_S_string_g4 1
+  t4 = closure nb_c_std_S_core_S_string_g4 1
   slot_set 0 6 t4
   here 2 39 1
-  t5 = closure nb_wrap_std_S_core_S_string_g5 1
+  t5 = closure nb_c_std_S_core_S_string_g5 1
   slot_set 0 7 t5
   here 2 45 1
   t6 = closure fn_0 1
@@ -1248,51 +1230,49 @@ init_std_S_core_S_string @std/core/string:1
   t14 = closure fn_8 1
   slot_set 0 16 t14
   here 2 204 1
-  t15 = field slot_get 0 0 filled
   a0[0] = int 24
   a0[1] = int 0
-  t16 = call t15 a0 2
-  slot_set 0 17 t16
+  t15 = call rec_at slot_get 0 0 0 a0 2
+  slot_set 0 17 t15
   here 2 206 1
-  t17 = closure fn_9 1
-  slot_set 0 18 t17
+  t16 = closure fn_9 1
+  slot_set 0 18 t16
   here 2 233 1
-  t18 = closure fn_10 1
-  slot_set 0 19 t18
+  t17 = closure fn_10 1
+  slot_set 0 19 t17
   here 2 264 1
-  t19 = field slot_get 0 0 filled
   a1[0] = int 0
   a1[1] = str ""
-  t20 = call t19 a1 2
-  slot_set 0 20 t20
+  t18 = call rec_at slot_get 0 0 0 a1 2
+  slot_set 0 20 t18
   here 2 266 1
-  t21 = closure fn_11 2
-  slot_set 0 21 t21
-  t22 = rec_new 11
-  t22 rec_key 0 format
-  t22 rec_put 0 slot_get 0 21
-  t22 rec_key 1 join
-  t22 rec_put 1 slot_get 0 2
-  t22 rec_key 2 find
-  t22 rec_put 2 slot_get 0 12
-  t22 rec_key 3 split
-  t22 rec_put 3 slot_get 0 14
-  t22 rec_key 4 character_code
-  t22 rec_put 4 slot_get 0 11
-  t22 rec_key 5 character
-  t22 rec_put 5 slot_get 0 3
-  t22 rec_key 6 from_bytes
-  t22 rec_put 6 slot_get 0 4
-  t22 rec_key 7 parse_int
-  t22 rec_put 7 slot_get 0 16
-  t22 rec_key 8 parse_float
-  t22 rec_put 8 slot_get 0 5
-  t22 rec_key 9 to_string
-  t22 rec_put 9 slot_get 0 19
-  t22 rec_key 10 slice
-  t22 rec_put 10 slot_get 0 9
-  nb_mod_std_S_core_S_string = t22
-  ret t22
+  t19 = closure fn_11 2
+  slot_set 0 21 t19
+  t20 = rec_new 11
+  t20 rec_key 0 format
+  t20 rec_put 0 slot_get 0 21
+  t20 rec_key 1 join
+  t20 rec_put 1 slot_get 0 2
+  t20 rec_key 2 find
+  t20 rec_put 2 slot_get 0 12
+  t20 rec_key 3 split
+  t20 rec_put 3 slot_get 0 14
+  t20 rec_key 4 character_code
+  t20 rec_put 4 slot_get 0 11
+  t20 rec_key 5 character
+  t20 rec_put 5 slot_get 0 3
+  t20 rec_key 6 from_bytes
+  t20 rec_put 6 slot_get 0 4
+  t20 rec_key 7 parse_int
+  t20 rec_put 7 slot_get 0 16
+  t20 rec_key 8 parse_float
+  t20 rec_put 8 slot_get 0 5
+  t20 rec_key 9 to_string
+  t20 rec_put 9 slot_get 0 19
+  t20 rec_key 10 slice
+  t20 rec_put 10 slot_get 0 9
+  nb_mod_std_S_core_S_string = t20
+  ret t20
 
 fn_12 @std/core/vec:26
   scope_new env 0
@@ -1315,30 +1295,26 @@ fn_13 @std/core/vec:31
   arity 1
   slot_set 0 0 argv 0
   here 5 32 3
-  t1 = field slot_get 1 0 len
-  t2 = field slot_get 0 0 blocks
-  a0[0] = t2
-  t3 = call t1 a0 1
-  slot_set 0 1 t3
+  t1 = field slot_get 0 0 blocks
+  a0[0] = t1
+  t2 = call rec_at slot_get 1 0 1 a0 1
+  slot_set 0 1 t2
   here 5 33 3
-  t4 = field slot_get 1 0 grow
-  t5 = field slot_get 0 0 blocks
-  t6 = add slot_get 0 1 int 1
-  a1[0] = t5
-  a1[1] = t6
-  t7 = call t4 a1 2
-  slot_set 0 2 t7
+  t3 = field slot_get 0 0 blocks
+  t4 = add slot_get 0 1 int 1
+  a1[0] = t3
+  a1[1] = t4
+  t5 = call rec_at slot_get 1 0 5 a1 2
+  slot_set 0 2 t5
   here 5 34 3
-  t8 = field slot_get 1 0 set_at
-  t9 = field slot_get 1 0 filled
   a2[0] = slot_get 1 2
   a2[1] = null
-  t10 = call t9 a2 2
+  t6 = call rec_at slot_get 1 0 0 a2 2
   a3[0] = slot_get 0 2
   a3[1] = slot_get 0 1
-  a3[2] = t10
-  t11 = call t8 a3 3
-  drop t11
+  a3[2] = t6
+  t7 = call rec_at slot_get 1 0 3 a3 3
+  drop t7
   here 5 35 3
   set_field slot_get 0 0 blocks slot_get 0 2
   t0 = null
@@ -1354,42 +1330,39 @@ fn_14 @std/core/vec:39
   t1 = field slot_get 0 0 size
   t2 = div t1 slot_get 1 2
   t3 = add t2 int 1
-  t4 = field slot_get 1 0 len
-  t5 = field slot_get 0 0 blocks
-  a0[0] = t5
-  t6 = call t4 a0 1
-  t7 = gt t3 t6
-  br_false t7 L0
+  t4 = field slot_get 0 0 blocks
+  a0[0] = t4
+  t5 = call rec_at slot_get 1 0 1 a0 1
+  t6 = gt t3 t5
+  br_false t6 L0
   here 5 40 51
   a1[0] = slot_get 0 0
-  t8 = call slot_get 1 4 a1 1
+  t7 = call slot_get 1 4 a1 1
+  t8 = t7
   t9 = t8
-  t10 = t9
   goto L1
   L0:
-  t10 = null
+  t9 = null
   L1:
-  drop t10
+  drop t9
   here 5 41 3
-  t11 = field slot_get 1 0 set_at
-  t12 = field slot_get 1 0 at
-  t13 = field slot_get 0 0 blocks
+  t10 = field slot_get 0 0 blocks
+  t11 = field slot_get 0 0 size
+  t12 = div t11 slot_get 1 2
+  a2[0] = t10
+  a2[1] = t12
+  t13 = call rec_at slot_get 1 0 2 a2 2
   t14 = field slot_get 0 0 size
-  t15 = div t14 slot_get 1 2
-  a2[0] = t13
-  a2[1] = t15
-  t16 = call t12 a2 2
-  t17 = field slot_get 0 0 size
-  t18 = mod t17 slot_get 1 2
-  a3[0] = t16
-  a3[1] = t18
+  t15 = mod t14 slot_get 1 2
+  a3[0] = t13
+  a3[1] = t15
   a3[2] = slot_get 0 1
-  t19 = call t11 a3 3
-  drop t19
+  t16 = call rec_at slot_get 1 0 3 a3 3
+  drop t16
   here 5 42 3
-  t20 = field slot_get 0 0 size
-  t21 = add t20 int 1
-  set_field slot_get 0 0 size t21
+  t17 = field slot_get 0 0 size
+  t18 = add t17 int 1
+  set_field slot_get 0 0 size t18
   t0 = null
   ret t0
 
@@ -1417,20 +1390,18 @@ fn_15 @std/core/vec:46
   t7 = sub t6 int 1
   set_field slot_get 0 0 size t7
   here 5 49 3
-  t8 = field slot_get 1 0 at
-  t9 = field slot_get 1 0 at
-  t10 = field slot_get 0 0 blocks
-  t11 = field slot_get 0 0 size
-  t12 = div t11 slot_get 1 2
-  a1[0] = t10
-  a1[1] = t12
-  t13 = call t9 a1 2
-  t14 = field slot_get 0 0 size
-  t15 = mod t14 slot_get 1 2
-  a2[0] = t13
-  a2[1] = t15
-  t16 = call t8 a2 2
-  t0 = t16
+  t8 = field slot_get 0 0 blocks
+  t9 = field slot_get 0 0 size
+  t10 = div t9 slot_get 1 2
+  a1[0] = t8
+  a1[1] = t10
+  t11 = call rec_at slot_get 1 0 2 a1 2
+  t12 = field slot_get 0 0 size
+  t13 = mod t12 slot_get 1 2
+  a2[0] = t11
+  a2[1] = t13
+  t14 = call rec_at slot_get 1 0 2 a2 2
+  t0 = t14
   ret t0
 
 fn_16 @std/core/vec:53
@@ -1463,18 +1434,16 @@ fn_16 @std/core/vec:53
   L3:
   drop t7
   here 5 55 3
-  t8 = field slot_get 1 0 at
-  t9 = field slot_get 1 0 at
-  t10 = field slot_get 0 0 blocks
-  t11 = div slot_get 0 1 slot_get 1 2
-  a1[0] = t10
-  a1[1] = t11
-  t12 = call t9 a1 2
-  t13 = mod slot_get 0 1 slot_get 1 2
-  a2[0] = t12
-  a2[1] = t13
-  t14 = call t8 a2 2
-  t0 = t14
+  t8 = field slot_get 0 0 blocks
+  t9 = div slot_get 0 1 slot_get 1 2
+  a1[0] = t8
+  a1[1] = t9
+  t10 = call rec_at slot_get 1 0 2 a1 2
+  t11 = mod slot_get 0 1 slot_get 1 2
+  a2[0] = t10
+  a2[1] = t11
+  t12 = call rec_at slot_get 1 0 2 a2 2
+  t0 = t12
   ret t0
 
 fn_17 @std/core/vec:59
@@ -1508,19 +1477,17 @@ fn_17 @std/core/vec:59
   L3:
   drop t7
   here 5 61 3
-  t8 = field slot_get 1 0 set_at
-  t9 = field slot_get 1 0 at
-  t10 = field slot_get 0 0 blocks
-  t11 = div slot_get 0 1 slot_get 1 2
-  a1[0] = t10
-  a1[1] = t11
-  t12 = call t9 a1 2
-  t13 = mod slot_get 0 1 slot_get 1 2
-  a2[0] = t12
-  a2[1] = t13
+  t8 = field slot_get 0 0 blocks
+  t9 = div slot_get 0 1 slot_get 1 2
+  a1[0] = t8
+  a1[1] = t9
+  t10 = call rec_at slot_get 1 0 2 a1 2
+  t11 = mod slot_get 0 1 slot_get 1 2
+  a2[0] = t10
+  a2[1] = t11
   a2[2] = slot_get 0 2
-  t14 = call t8 a2 3
-  t0 = t14
+  t12 = call rec_at slot_get 1 0 3 a2 3
+  t0 = t12
   ret t0
 
 fn_18 @std/core/vec:64
@@ -1547,59 +1514,55 @@ fn_19 @std/core/vec:69
   t5 = div t4 slot_get 1 2
   slot_set 0 2 t5
   here 5 71 3
-  t6 = field slot_get 1 0 len
-  t7 = field slot_get 0 0 blocks
-  a0[0] = t7
-  t8 = call t6 a0 1
-  slot_set 0 3 t8
+  t6 = field slot_get 0 0 blocks
+  a0[0] = t6
+  t7 = call rec_at slot_get 1 0 1 a0 1
+  slot_set 0 3 t7
   here 5 72 3
-  t9 = lt slot_get 0 3 slot_get 0 2
-  br_false t9 L3
+  t8 = lt slot_get 0 3 slot_get 0 2
+  br_false t8 L3
   save0 = cur
   scope_stack save0 2
   here 5 73 5
-  t11 = field slot_get 2 0 grow
-  t12 = field slot_get 1 0 blocks
-  a1[0] = t12
+  t10 = field slot_get 1 0 blocks
+  a1[0] = t10
   a1[1] = slot_get 1 2
-  t13 = call t11 a1 2
-  slot_set 0 0 t13
+  t11 = call rec_at slot_get 2 0 5 a1 2
+  slot_set 0 0 t11
   here 5 74 5
   slot_set 0 1 slot_get 1 3
   here 5 75 5
-  t21 = null
+  t17 = null
   L0:
-  t14 = lt slot_get 0 1 slot_get 1 2
-  br_false t14 L1
+  t12 = lt slot_get 0 1 slot_get 1 2
+  br_false t12 L1
   here 5 76 7
-  t15 = field slot_get 2 0 set_at
-  t16 = field slot_get 2 0 filled
   a2[0] = slot_get 2 2
   a2[1] = null
-  t17 = call t16 a2 2
+  t13 = call rec_at slot_get 2 0 0 a2 2
   a3[0] = slot_get 0 0
   a3[1] = slot_get 0 1
-  a3[2] = t17
-  t18 = call t15 a3 3
-  drop t18
+  a3[2] = t13
+  t14 = call rec_at slot_get 2 0 3 a3 3
+  drop t14
   here 5 77 7
-  t19 = add slot_get 0 1 int 1
-  slot_set 0 1 t19
-  t20 = null
-  drop t20
+  t15 = add slot_get 0 1 int 1
+  slot_set 0 1 t15
+  t16 = null
+  drop t16
   goto L0
   L1:
-  drop t21
+  drop t17
   here 5 79 5
   set_field slot_get 1 0 blocks slot_get 0 0
-  t10 = null
+  t9 = null
   cur = save0
-  t22 = t10
+  t18 = t9
   goto L4
   L3:
-  t22 = null
+  t18 = null
   L4:
-  t0 = t22
+  t0 = t18
   ret t0
 
 fn_20 @std/core/vec:84
@@ -1608,46 +1571,42 @@ fn_20 @std/core/vec:84
   arity 1
   slot_set 0 0 argv 0
   here 5 85 3
-  t1 = field slot_get 1 0 filled
-  t2 = field slot_get 0 0 size
-  a0[0] = t2
+  t1 = field slot_get 0 0 size
+  a0[0] = t1
   a0[1] = null
-  t3 = call t1 a0 2
-  slot_set 0 1 t3
+  t2 = call rec_at slot_get 1 0 0 a0 2
+  slot_set 0 1 t2
   here 5 86 3
   slot_set 0 2 int 0
   here 5 87 3
-  t17 = null
+  t13 = null
   L0:
-  t4 = field slot_get 0 0 size
-  t5 = lt slot_get 0 2 t4
-  br_false t5 L1
+  t3 = field slot_get 0 0 size
+  t4 = lt slot_get 0 2 t3
+  br_false t4 L1
   here 5 88 5
-  t6 = field slot_get 1 0 set_at
-  t7 = field slot_get 1 0 at
-  t8 = field slot_get 1 0 at
-  t9 = field slot_get 0 0 blocks
-  t10 = div slot_get 0 2 slot_get 1 2
-  a1[0] = t9
-  a1[1] = t10
-  t11 = call t8 a1 2
-  t12 = mod slot_get 0 2 slot_get 1 2
-  a2[0] = t11
-  a2[1] = t12
-  t13 = call t7 a2 2
+  t5 = field slot_get 0 0 blocks
+  t6 = div slot_get 0 2 slot_get 1 2
+  a1[0] = t5
+  a1[1] = t6
+  t7 = call rec_at slot_get 1 0 2 a1 2
+  t8 = mod slot_get 0 2 slot_get 1 2
+  a2[0] = t7
+  a2[1] = t8
+  t9 = call rec_at slot_get 1 0 2 a2 2
   a3[0] = slot_get 0 1
   a3[1] = slot_get 0 2
-  a3[2] = t13
-  t14 = call t6 a3 3
-  drop t14
+  a3[2] = t9
+  t10 = call rec_at slot_get 1 0 3 a3 3
+  drop t10
   here 5 90 5
-  t15 = add slot_get 0 2 int 1
-  slot_set 0 2 t15
-  t16 = null
-  drop t16
+  t11 = add slot_get 0 2 int 1
+  slot_set 0 2 t11
+  t12 = null
+  drop t12
   goto L0
   L1:
-  drop t17
+  drop t13
   here 5 92 3
   t0 = slot_get 0 1
   ret t0
@@ -1658,7 +1617,7 @@ init_std_S_core_S_vec @std/core/vec:1
   here 5 16 1
   slot_set 0 0 mod std_S_core_S_array
   here 5 20 1
-  t0 = closure nb_wrap_std_S_core_S_vec_g0 1
+  t0 = closure nb_c_std_S_core_S_vec_g0 1
   slot_set 0 1 t0
   here 5 23 1
   slot_set 0 2 int 32
@@ -1720,24 +1679,22 @@ fn_21 @std/core/io:40
   t1 = call slot_get 1 3 a0 2
   slot_set 0 1 t1
   here 1 42 3
-  t2 = field slot_get 1 2 len
   a1[0] = slot_get 0 1
-  t3 = call t2 a1 1
-  t4 = eq t3 int 0
-  br_false t4 L0
+  t2 = call rec_at slot_get 1 2 1 a1 1
+  t3 = eq t2 int 0
+  br_false t3 L0
   here 1 42 30
-  t5 = null
-  t9 = t5
+  t4 = null
+  t7 = t4
   goto L1
   L0:
   here 1 42 44
-  t6 = field slot_get 1 0 character_code
   a2[0] = slot_get 0 1
-  t7 = call t6 a2 1
-  t8 = t7
-  t9 = t8
+  t5 = call rec_at slot_get 1 0 4 a2 1
+  t6 = t5
+  t7 = t6
   L1:
-  t0 = t9
+  t0 = t7
   ret t0
 
 fn_22 @std/core/io:53
@@ -1746,9 +1703,8 @@ fn_22 @std/core/io:53
   arity 1
   slot_set 0 0 argv 0
   here 1 54 3
-  t1 = field slot_get 1 1 new
-  t2 = call t1 NULL 0
-  slot_set 0 1 t2
+  t1 = call rec_at slot_get 1 1 0 NULL 0
+  slot_set 0 1 t1
   here 1 55 3
   slot_set 0 2 int 0
   here 1 56 3
@@ -1756,136 +1712,126 @@ fn_22 @std/core/io:53
   here 1 57 3
   slot_set 0 4 int 0
   here 1 58 3
-  t22 = null
+  t18 = null
   L0:
-  t3 = eq slot_get 0 2 int 0
-  t5 = t3
-  br_false t5 L3
-  t4 = eq slot_get 0 3 int 0
-  t5 = t4
-  t5 = norm t5
+  t2 = eq slot_get 0 2 int 0
+  t4 = t2
+  br_false t4 L3
+  t3 = eq slot_get 0 3 int 0
+  t4 = t3
+  t4 = norm t4
   L3:
-  br_false t5 L1
+  br_false t4 L1
   save0 = cur
   scope_stack save0 1
   here 1 59 5
   a0[0] = slot_get 1 0
   a0[1] = int 1
-  t7 = call slot_get 2 3 a0 2
-  slot_set 0 0 t7
+  t6 = call slot_get 2 3 a0 2
+  slot_set 0 0 t6
   here 1 60 5
-  t8 = field slot_get 2 2 len
   a1[0] = slot_get 0 0
-  t9 = call t8 a1 1
-  t10 = eq t9 int 0
-  br_false t10 L6
+  t7 = call rec_at slot_get 2 2 1 a1 1
+  t8 = eq t7 int 0
+  br_false t8 L6
   here 1 61 7
   slot_set 1 3 int 1
-  t11 = null
-  t21 = t11
+  t9 = null
+  t17 = t9
   goto L7
   L6:
   save1 = cur
   scope_stack save1 1
   here 1 63 7
-  t13 = field slot_get 3 0 character_code
   a2[0] = slot_get 1 0
-  t14 = call t13 a2 1
-  slot_set 0 0 t14
+  t11 = call rec_at slot_get 3 0 4 a2 1
+  slot_set 0 0 t11
   here 1 64 7
-  t15 = eq slot_get 0 0 int 10
-  br_false t15 L4
+  t12 = eq slot_get 0 0 int 10
+  br_false t12 L4
   here 1 65 9
   slot_set 2 2 int 1
-  t16 = null
-  t20 = t16
+  t13 = null
+  t16 = t13
   goto L5
   L4:
   here 1 67 9
-  t17 = field slot_get 3 1 push
   a3[0] = slot_get 2 1
   a3[1] = slot_get 1 0
-  t18 = call t17 a3 2
-  drop t18
+  t14 = call rec_at slot_get 3 1 1 a3 2
+  drop t14
   here 1 68 9
   slot_set 2 4 int 1
-  t19 = null
-  t20 = t19
+  t15 = null
+  t16 = t15
   L5:
-  t12 = t20
+  t10 = t16
   cur = save1
-  t21 = t12
+  t17 = t10
   L7:
-  t6 = t21
+  t5 = t17
   cur = save0
-  drop t6
+  drop t5
   goto L0
   L1:
-  drop t22
+  drop t18
   here 1 74 3
-  t23 = field slot_get 1 1 len
   a4[0] = slot_get 0 1
-  t24 = call t23 a4 1
-  t25 = gt t24 int 0
-  br_false t25 L10
+  t19 = call rec_at slot_get 1 1 5 a4 1
+  t20 = gt t19 int 0
+  br_false t20 L10
   here 1 75 5
-  t26 = field slot_get 1 0 character_code
-  t27 = field slot_get 1 1 get
-  t28 = field slot_get 1 1 len
   a5[0] = slot_get 0 1
-  t29 = call t28 a5 1
-  t30 = sub t29 int 1
+  t21 = call rec_at slot_get 1 1 5 a5 1
+  t22 = sub t21 int 1
   a6[0] = slot_get 0 1
-  a6[1] = t30
-  t31 = call t27 a6 2
-  a7[0] = t31
-  t32 = call t26 a7 1
-  t33 = eq t32 int 13
-  br_false t33 L8
+  a6[1] = t22
+  t23 = call rec_at slot_get 1 1 3 a6 2
+  a7[0] = t23
+  t24 = call rec_at slot_get 1 0 4 a7 1
+  t25 = eq t24 int 13
+  br_false t25 L8
   here 1 76 7
-  t34 = field slot_get 1 1 pop
   a8[0] = slot_get 0 1
-  t35 = call t34 a8 1
-  drop t35
-  t36 = null
-  t37 = t36
+  t26 = call rec_at slot_get 1 1 2 a8 1
+  drop t26
+  t27 = null
+  t28 = t27
   goto L9
   L8:
-  t37 = null
+  t28 = null
   L9:
-  t38 = t37
-  t39 = t38
+  t29 = t28
+  t30 = t29
   goto L11
   L10:
-  t39 = null
+  t30 = null
   L11:
-  drop t39
+  drop t30
   here 1 79 3
-  t40 = eq slot_get 0 4 int 0
-  t42 = t40
-  br_false t42 L12
-  t41 = eq slot_get 0 3 int 1
-  t42 = t41
-  t42 = norm t42
+  t31 = eq slot_get 0 4 int 0
+  t33 = t31
+  br_false t33 L12
+  t32 = eq slot_get 0 3 int 1
+  t33 = t32
+  t33 = norm t33
   L12:
-  br_false t42 L13
+  br_false t33 L13
   here 1 79 31
-  t43 = null
-  t49 = t43
+  t34 = null
+  t38 = t34
   goto L14
   L13:
   here 1 79 45
-  t44 = field slot_get 1 0 join
-  t45 = field slot_get 1 1 to_array
   a9[0] = slot_get 0 1
-  t46 = call t45 a9 1
-  a10[0] = t46
+  t35 = call rec_at slot_get 1 1 7 a9 1
+  a10[0] = t35
   a10[1] = str ""
-  t47 = call t44 a10 2
-  t48 = t47
-  t49 = t48
+  t36 = call rec_at slot_get 1 0 1 a10 2
+  t37 = t36
+  t38 = t37
   L14:
-  t0 = t49
+  t0 = t38
   ret t0
 
 fn_23 @std/core/io:83
@@ -1894,47 +1840,42 @@ fn_23 @std/core/io:83
   arity 1
   slot_set 0 0 argv 0
   here 1 84 3
-  t1 = field slot_get 1 1 new
-  t2 = call t1 NULL 0
-  slot_set 0 1 t2
+  t1 = call rec_at slot_get 1 1 0 NULL 0
+  slot_set 0 1 t1
   here 1 85 3
   a0[0] = slot_get 0 0
   a0[1] = int 4096
-  t3 = call slot_get 1 3 a0 2
-  slot_set 0 2 t3
+  t2 = call slot_get 1 3 a0 2
+  slot_set 0 2 t2
   here 1 86 3
-  t11 = null
+  t8 = null
   L0:
-  t4 = field slot_get 1 2 len
   a1[0] = slot_get 0 2
-  t5 = call t4 a1 1
-  t6 = gt t5 int 0
-  br_false t6 L1
+  t3 = call rec_at slot_get 1 2 1 a1 1
+  t4 = gt t3 int 0
+  br_false t4 L1
   here 1 87 5
-  t7 = field slot_get 1 1 push
   a2[0] = slot_get 0 1
   a2[1] = slot_get 0 2
-  t8 = call t7 a2 2
-  drop t8
+  t5 = call rec_at slot_get 1 1 1 a2 2
+  drop t5
   here 1 88 5
   a3[0] = slot_get 0 0
   a3[1] = int 4096
-  t9 = call slot_get 1 3 a3 2
-  slot_set 0 2 t9
-  t10 = null
-  drop t10
+  t6 = call slot_get 1 3 a3 2
+  slot_set 0 2 t6
+  t7 = null
+  drop t7
   goto L0
   L1:
-  drop t11
+  drop t8
   here 1 90 3
-  t12 = field slot_get 1 0 join
-  t13 = field slot_get 1 1 to_array
   a4[0] = slot_get 0 1
-  t14 = call t13 a4 1
-  a5[0] = t14
+  t9 = call rec_at slot_get 1 1 7 a4 1
+  a5[0] = t9
   a5[1] = str ""
-  t15 = call t12 a5 2
-  t0 = t15
+  t10 = call rec_at slot_get 1 0 1 a5 2
+  t0 = t10
   ret t0
 
 fn_24 @std/core/io:96
@@ -1956,18 +1897,17 @@ fn_25 @std/core/io:103
   arity 1
   slot_set 0 0 argv 0
   here 1 104 3
-  t1 = field slot_get 1 0 to_string
   a0[0] = slot_get 0 0
-  t2 = call t1 a0 1
+  t1 = call rec_at slot_get 1 0 9 a0 1
   a1[0] = slot_get 1 13
-  a1[1] = t2
-  t3 = call slot_get 1 18 a1 2
-  drop t3
+  a1[1] = t1
+  t2 = call slot_get 1 18 a1 2
+  drop t2
   here 1 105 3
   a2[0] = slot_get 1 13
   a2[1] = str "\n"
-  t4 = call slot_get 1 18 a2 2
-  t0 = t4
+  t3 = call slot_get 1 18 a2 2
+  t0 = t3
   ret t0
 
 fn_26 @std/core/io:109
@@ -1976,13 +1916,12 @@ fn_26 @std/core/io:109
   arity 1
   slot_set 0 0 argv 0
   here 1 110 3
-  t1 = field slot_get 1 0 to_string
   a0[0] = slot_get 0 0
-  t2 = call t1 a0 1
+  t1 = call rec_at slot_get 1 0 9 a0 1
   a1[0] = slot_get 1 13
-  a1[1] = t2
-  t3 = call slot_get 1 18 a1 2
-  t0 = t3
+  a1[1] = t1
+  t2 = call slot_get 1 18 a1 2
+  t0 = t2
   ret t0
 
 init_std_S_core_S_io @std/core/io:1
@@ -1995,31 +1934,31 @@ init_std_S_core_S_io @std/core/io:1
   here 1 19 1
   slot_set 0 2 mod std_S_core_S_array
   here 1 22 1
-  t0 = closure nb_wrap_std_S_core_S_io_g0 2
+  t0 = closure nb_c_std_S_core_S_io_g0 2
   slot_set 0 3 t0
   here 1 23 1
-  t1 = closure nb_wrap_std_S_core_S_io_g1 2
+  t1 = closure nb_c_std_S_core_S_io_g1 2
   slot_set 0 4 t1
   here 1 24 1
-  t2 = closure nb_wrap_std_S_core_S_io_g2 3
+  t2 = closure nb_c_std_S_core_S_io_g2 3
   slot_set 0 5 t2
   here 1 25 1
-  t3 = closure nb_wrap_std_S_core_S_io_g3 1
+  t3 = closure nb_c_std_S_core_S_io_g3 1
   slot_set 0 6 t3
   here 1 26 1
-  t4 = closure nb_wrap_std_S_core_S_io_g4 1
+  t4 = closure nb_c_std_S_core_S_io_g4 1
   slot_set 0 7 t4
   here 1 27 1
-  t5 = closure nb_wrap_std_S_core_S_io_g5 1
+  t5 = closure nb_c_std_S_core_S_io_g5 1
   slot_set 0 8 t5
   here 1 28 1
-  t6 = closure nb_wrap_std_S_core_S_io_g6 0
+  t6 = closure nb_c_std_S_core_S_io_g6 0
   slot_set 0 9 t6
   here 1 29 1
-  t7 = closure nb_wrap_std_S_core_S_io_g7 1
+  t7 = closure nb_c_std_S_core_S_io_g7 1
   slot_set 0 10 t7
   here 1 30 1
-  t8 = closure nb_wrap_std_S_core_S_io_g8 1
+  t8 = closure nb_c_std_S_core_S_io_g8 1
   slot_set 0 11 t8
   here 1 33 1
   slot_set 0 12 int 0
@@ -2102,13 +2041,12 @@ fn_28 @basic:8
   (void)argv
   arity 0
   here 0 9 3
-  t1 = field slot_get 1 0 say
   a0[0] = int 1
   a0[1] = int 2
-  t2 = call slot_get 1 1 a0 2
-  a1[0] = t2
-  t3 = call t1 a1 1
-  t0 = t3
+  t1 = call slot_get 1 1 a0 2
+  a1[0] = t1
+  t2 = call rec_at slot_get 1 0 13 a1 1
+  t0 = t2
   ret t0
 
 init_basic @basic:1

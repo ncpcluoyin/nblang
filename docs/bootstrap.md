@@ -69,6 +69,24 @@ stage0 冻结后，`compare.py` 的参考端从 stage0 换成 **上一版 mainli
 正是我们想要的：**跨版本的变化必须显式**，而不是被一个永远跟不上新语法的参考
 实现挡住。
 
+## 3.5 形状快照（-ir / golden）只跟当前编译器
+
+`tests/run.py` 的 `-ir` 与 `tests/golden` 是**产物形状**快照。stage0 冻结之后，
+它的产物形状不再演进，拿它跑这两类快照只会报"和今天不一样"——那不是回归。
+所以 `run.py` 默认（也就是测 stage0 时）把它们跳过，只有显式 `--nblc` 时才跑：
+
+```sh
+python tests/run.py                      # 行为回归（136 项），跳过 2 项形状快照
+python tests/run.py --nblc build/mainline/nblc   # 全量 140 项
+```
+
+形状变化时用当前编译器重新生成快照，**逐行 review diff**：
+
+```sh
+python tests/run.py --nblc build/mainline/nblc --update -k golden
+python tests/run.py --nblc build/mainline/nblc --update -k basic   # -ir 快照
+```
+
 ## 4. 自举拖累（self-hosting drag）与两步走
 
 编译器自己的源码不能用"链上还没人能编译"的语法。所以**每个语言特性分两步**：
@@ -113,3 +131,18 @@ mainline 里已经强制要求）。那时也不是改 stage0，而是把锚点�
   就能重建"的种子。`python tools/anchor.py seal|build|verify|chain`：
   `build` 解压种子并 cc 出来，`verify` 校验种子没漂移，`chain` 直接从种子
   自举到 mainline 并验 fixpoint（全程不碰 Python、不碰 stage0）。
+
+**每个发版都要做的三件事**（codegen 一变，种子就得跟着走）：
+
+```sh
+python bootstrap.py --from build/old/nblc -o build/mainline/nblc   # 编出新编译器
+python tests/run.py --nblc build/mainline/nblc                     # 140 项行为回归
+python tools/anchor.py --nblc build/mainline/nblc seal             # 重新封存种子
+python tools/anchor.py chain                                       # 种子 -> mainline -> fixpoint
+cp build/mainline/nblc.exe build/old/nblc.exe                      # 提升为"上一版"
+```
+
+种子的语义是**"能编出当前源码、且编出来的东西自己幂等"**，不是"产物与种子一致"：
+stage0/stage1 冻结之后 codegen 会持续演进（v3.38 → v3.39 就删了 std 的 wrap 层、
+改了槽位访问的取法），所以 `bootstrap.py` 的"模式无关性"检查也从"与种子产物比"
+改成了"同一份编译器 C 的 release / 默认两种构建比"。
