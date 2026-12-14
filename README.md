@@ -707,7 +707,8 @@ O(n²) 退化）、`bootstrap.py` 自举 < 1.2 s（报警线 2 s）。
 ```sh
 python tools/prof.py --runs 6 --top 20 --rss
 python tools/prof.py --mode posix --input std/core/string.mud
-python tools/microbench.c  # 单点原语成本（编译见文件头）
+gcc -std=c11 -O2 -I runtime tools/microbench.c build/nbrt_*.o -lm -o build/microbench  # 单点原语成本
+python tools/bench.py --reps 12 --mode default   # 自编译耗时（交错测量，抗机器漂移）
 ```
 
 现状与下一步的取舍写在 [`docs/perf-plan.md`](docs/perf-plan.md)：槽位访问占了

@@ -503,6 +503,13 @@ int main(int argc, char **argv) {
 `nb_slot_get` 全是真函数调用）。头文件里只用 `NBX_NORETURN` / `NBX_COLD` /
 `NBX_ALWAYS_INLINE` / `NBX_LIKELY` 这组宏，非 GCC/clang 退化成空。
 
+**热路径的叶子函数写成 `NBX_LEAF`**（v3.40）= `static NBX_UNUSED NBX_ALWAYS_INLINE`。
+`static inline` 不够：`-O2` 的内联启发式在"被大量调用"的函数上反而会放弃内联
+（代码体积涨、指令缓存压力），它选择保留一个 out-of-line 副本。实测把这 13 个
+叶子（`nbx_sget` `nbx_sset` `nb_eq` `nb_ne` `nb_lt` `nb_le` `nb_gt` `nb_ge`
+`nb_truth` `nb_int` `nbx_is_ref` `nbx_is_num` `nbx_as_double`）改成强制内联，
+自编译 0.440 s → 0.313 s（−29%），代价是二进制 +10%。裁决者是 profile，不是直觉。
+
 **热路径的函数可以在这个头文件里写成 `static inline` 定义**（`nb_add` `nb_sub` `nb_lt` `nb_eq` `nb_truth` `nb_at` `nb_set_at` `nb_field` `nb_set_field` `nb_slot_get` `nb_slot_set` `nb_int` 之类）。生成代码仍然只写符号名调用，**产物文本一个字都不变**，所以 fixpoint 不受影响；而不内联时每次运算都要跨目标文件调用一次。
 
 这条和"`09` §11 只规定符号名与语义"是一致的：规范不管它是外部符号还是 `static inline` 定义。

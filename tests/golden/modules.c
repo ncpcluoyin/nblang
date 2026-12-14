@@ -87,6 +87,8 @@ struct NScope {
 #define NBX_UNLIKELY(x) (x)
 #endif
 
+#define NBX_LEAF static NBX_UNUSED NBX_ALWAYS_INLINE
+
 extern NbHere nb_here;
 extern const char *const nb_file_names[];
 extern const int64_t nb_file_count;
@@ -186,16 +188,16 @@ static inline NBX_UNUSED const char *nbx_tag_name(int64_t tag) {
     }
 }
 
-static inline NBX_UNUSED int nbx_is_ref(int64_t tag) {
+NBX_LEAF int nbx_is_ref(int64_t tag) {
     return tag == NB_TAG_ARR || tag == NB_TAG_REC
         || tag == NB_TAG_FUNCTION || tag == NB_TAG_HANDLE;
 }
 
-static inline NBX_UNUSED int nbx_is_num(NbVal v) {
+NBX_LEAF int nbx_is_num(NbVal v) {
     return v.tag == NB_TAG_INT || v.tag == NB_TAG_FLOAT;
 }
 
-static inline NBX_UNUSED double nbx_as_double(NbVal v) {
+NBX_LEAF double nbx_as_double(NbVal v) {
     return v.tag == NB_TAG_FLOAT ? v.u.f : (double)v.u.i;
 }
 
@@ -318,7 +320,7 @@ static inline NBX_UNUSED NbVal nb_call(NbVal f, NbVal *argv, int64_t argc) {
     return ((NbxCode)c->code)(c->env, argv, argc);
 }
 
-static inline NBX_UNUSED NbVal nb_int(int64_t i) {
+NBX_LEAF NbVal nb_int(int64_t i) {
     NbVal v;
     v.tag = NB_TAG_INT;
     v.u.i = i;
@@ -370,7 +372,7 @@ static inline NBX_UNUSED NbVal nb_negate(NbVal a) {
     return nb_null();
 }
 
-static inline NBX_UNUSED NbVal nb_lt(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_lt(NbVal a, NbVal b) {
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) return nb_int(a.u.i < b.u.i);
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) < nbx_as_double(b));
@@ -380,7 +382,7 @@ static inline NBX_UNUSED NbVal nb_lt(NbVal a, NbVal b) {
     return nb_null();
 }
 
-static inline NBX_UNUSED NbVal nb_le(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_le(NbVal a, NbVal b) {
     if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i <= b.u.i);
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) <= nbx_as_double(b));
@@ -390,7 +392,7 @@ static inline NBX_UNUSED NbVal nb_le(NbVal a, NbVal b) {
     return nb_null();
 }
 
-static inline NBX_UNUSED NbVal nb_gt(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_gt(NbVal a, NbVal b) {
     if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i > b.u.i);
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) > nbx_as_double(b));
@@ -400,7 +402,7 @@ static inline NBX_UNUSED NbVal nb_gt(NbVal a, NbVal b) {
     return nb_null();
 }
 
-static inline NBX_UNUSED NbVal nb_ge(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_ge(NbVal a, NbVal b) {
     if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i >= b.u.i);
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) >= nbx_as_double(b));
@@ -410,7 +412,7 @@ static inline NBX_UNUSED NbVal nb_ge(NbVal a, NbVal b) {
     return nb_null();
 }
 
-static inline NBX_UNUSED NbVal nb_eq(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_eq(NbVal a, NbVal b) {
     if (NBX_UNLIKELY(nbx_is_ref(a.tag) || nbx_is_ref(b.tag))) nb_panic_msg("use is");
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) return nb_int(a.u.i == b.u.i);
     if (nbx_is_num(a) && nbx_is_num(b))
@@ -426,12 +428,12 @@ static inline NBX_UNUSED NbVal nb_eq(NbVal a, NbVal b) {
     return nb_int(0);
 }
 
-static inline NBX_UNUSED NbVal nb_ne(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_ne(NbVal a, NbVal b) {
     NbVal r = nb_eq(a, b);
     return nb_int(r.u.i == 0 ? 1 : 0);
 }
 
-static inline NBX_UNUSED int64_t nb_truth(NbVal a) {
+NBX_LEAF int64_t nb_truth(NbVal a) {
     if (NBX_UNLIKELY(a.tag != NB_TAG_INT)) nb_panic_msg("condition must be int");
     return a.u.i != 0;
 }
@@ -470,7 +472,7 @@ static inline NBX_UNUSED void nb_set_at(NbVal v, NbVal idx, NbVal x) {
     a->items[i] = x;
 }
 
-static NBX_UNUSED NBX_ALWAYS_INLINE int nbx_key_eq(const NbField *f, const char *key,
+NBX_LEAF int nbx_key_eq(const NbField *f, const char *key,
                                         int64_t klen) {
     if (f->klen != klen) return 0;
     if (klen == 0) return 1;
@@ -564,7 +566,7 @@ static inline NBX_UNUSED void nb_slot_set(NScope *s, int64_t depth, int64_t idx,
     s->slots[idx] = v;
 }
 
-static inline NBX_UNUSED NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
+NBX_LEAF NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
     NbVal slot;
 
     if (NBX_UNLIKELY(depth != 0)) s = nbx_scope_at(s, depth);
@@ -574,7 +576,7 @@ static inline NBX_UNUSED NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
     return slot;
 }
 
-static inline NBX_UNUSED void nbx_sset(NScope *s, int64_t depth, int64_t idx, NbVal v) {
+NBX_LEAF void nbx_sset(NScope *s, int64_t depth, int64_t idx, NbVal v) {
     if (NBX_UNLIKELY(depth != 0)) s = nbx_scope_at(s, depth);
     s->slots[idx] = v;
 }
