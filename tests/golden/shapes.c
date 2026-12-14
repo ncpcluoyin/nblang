@@ -96,8 +96,6 @@ extern const int64_t nb_file_count;
 
 NbVal nb_str(const char *bytes, int64_t len);
 
-NbVal nb_div(NbVal a, NbVal b);
-NbVal nb_mod(NbVal a, NbVal b);
 NbVal nb_and(NbVal a, NbVal b);
 NbVal nb_or(NbVal a, NbVal b);
 NbVal nb_xor(NbVal a, NbVal b);
@@ -136,10 +134,32 @@ void nb_panic_fmt(const char *fmt, ...) NBX_NORETURN NBX_COLD;
 void nb_set_here(int64_t file, int64_t line, int64_t col);
 void nb_startup(int argc, char **argv);
 
-int64_t nb_arg_int(NbVal v, const char *who);
-double nb_arg_float(NbVal v, const char *who);
-const char *nb_arg_str(NbVal v, const char *who, size_t *len);
-NbHandle *nb_arg_handle(NbVal v, const char *who);
+void nbx_want_tag(NbVal v, const char *want, const char *who)
+    NBX_NORETURN NBX_COLD;
+char *nbx_arg_str_slow(NbVal v, const char *who, size_t *len);
+NbHandle *nbx_arg_handle_slow(NbVal v, const char *who);
+
+NBX_LEAF int64_t nb_arg_int(NbVal v, const char *who) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_INT)) nbx_want_tag(v, "int", who);
+    return v.u.i;
+}
+
+NBX_LEAF double nb_arg_float(NbVal v, const char *who) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_FLOAT)) nbx_want_tag(v, "float", who);
+    return v.u.f;
+}
+
+NBX_LEAF const char *nb_arg_str(NbVal v, const char *who, size_t *len) {
+    return nbx_arg_str_slow(v, who, len);
+}
+
+NBX_LEAF NbHandle *nb_arg_handle(NbVal v, const char *who) {
+    if (NBX_LIKELY(v.tag == NB_TAG_HANDLE)) {
+        NbHandle *h = (NbHandle *)v.u.p;
+        if (NBX_LIKELY(h != NULL && h->p != NULL)) return h;
+    }
+    return nbx_arg_handle_slow(v, who);
+}
 NbVal nb_handle_or_null(void *p);
 NbVal nb_handle_require(void *p, const char *who);
 NbVal nb_handle_from(void *p);
@@ -153,7 +173,6 @@ void nb_panic_arity(int64_t want, int64_t got);
 void nb_panic_status(const char *who, int64_t code);
 
 NbVal nb_filled(NbVal n, NbVal v);
-NbVal nb_len(NbVal v);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);
 NbVal nb_join(NbVal arr, NbVal sep);
 NbVal nb_character(NbVal n);
@@ -205,6 +224,11 @@ NBX_LEAF double nbx_as_double(NbVal v) {
 static inline NBX_UNUSED void nbx_want_num(NbVal v, const char *op) {
     if (NBX_UNLIKELY(!nbx_is_num(v)))
         nb_panic_fmt("%s: want int or float, got %s", op, nbx_tag_name(v.tag));
+}
+
+NBX_LEAF void nbx_want_int(NbVal v, const char *op) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_INT))
+        nb_panic_fmt("%s: want int, got %s", op, nbx_tag_name(v.tag));
 }
 
 static inline NBX_UNUSED int nbx_str_cmp(NbStr *a, NbStr *b) {
@@ -580,6 +604,34 @@ NBX_LEAF NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
 NBX_LEAF void nbx_sset(NScope *s, int64_t depth, int64_t idx, NbVal v) {
     if (NBX_UNLIKELY(depth != 0)) s = nbx_scope_at(s, depth);
     s->slots[idx] = v;
+}
+
+NBX_LEAF NbVal nb_len(NbVal v) {
+    if (NBX_LIKELY(v.tag == NB_TAG_ARR)) return nb_int(((NbArr *)v.u.p)->len);
+    if (v.tag == NB_TAG_STR) return nb_int(((NbStr *)v.u.p)->len);
+    if (v.tag == NB_TAG_REC) return nb_int(((NbRec *)v.u.p)->n);
+    nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(v.tag));
+}
+
+NBX_LEAF NbVal nb_div(NbVal a, NbVal b) {
+    nbx_want_num(a, "div");
+    nbx_want_num(b, "div");
+    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) {
+        int64_t x = a.u.i;
+        int64_t y = b.u.i;
+        if (NBX_UNLIKELY(y == 0)) nb_panic_msg("div by zero");
+        if (NBX_UNLIKELY(x == INT64_MIN && y == -1)) return nb_int(INT64_MIN);
+        return nb_int(x / y);
+    }
+    return nb_float(nbx_as_double(a) / nbx_as_double(b));
+}
+
+NBX_LEAF NbVal nb_mod(NbVal a, NbVal b) {
+    nbx_want_int(a, "mod");
+    nbx_want_int(b, "mod");
+    if (NBX_UNLIKELY(b.u.i == 0)) nb_panic_msg("div by zero");
+    if (NBX_UNLIKELY(a.u.i == INT64_MIN && b.u.i == -1)) return nb_int(0);
+    return nb_int(a.u.i % b.u.i);
 }
 
 const char *const nb_file_names[] = {"shapes", "std/core/array"};

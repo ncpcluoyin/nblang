@@ -16,22 +16,13 @@
  * 13. FFI glue 辅助（07 §2–§5）
  * -------------------------------------------------------------- */
 
-/* 角色 int：取 int64_t（07 §4：语言 int ↔ C int64_t，不用 long）；tag 错
- * panic "<who>: want int, got X"。 */
-int64_t nb_arg_int(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_INT) nbx_want_tag(v, "int", who);
-    return v.u.i;
-}
-
-/* 角色 float：取 double；tag 错 panic。 */
-double nb_arg_float(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_FLOAT) nbx_want_tag(v, "float", who);
-    return v.u.f;
-}
+/* 角色 int / float / handle 的热路径在 nbrt.h 里内联（v3.41）：每个 std
+ * 原语调用都要做一次角色转换，跨目标文件调用一次就要 2~3 ns。
+ * 下面只剩冷路径（错误分支）和无法内联的 str 副本。 */
 
 /* 角色 str：tag 错 panic；含 \0 panic "embedded nul"；
  * 在 arena 造 NUL 终止副本并把长度写回 *len。 */
-const char *nb_arg_str(NbVal v, const char *who, size_t *len) {
+char *nbx_arg_str_slow(NbVal v, const char *who, size_t *len) {
     NbStr *s;
     char *buf;
     int64_t i;
@@ -47,9 +38,9 @@ const char *nb_arg_str(NbVal v, const char *who, size_t *len) {
     return buf;
 }
 
-/* 角色 handle 的实参：语言 null 直接给 NULL（07 §2），已关闭 panic。
- * 返回 NULL 表示"传 NULL"；glue 用 h ? h->p : NULL 取值。 */
-NbHandle *nb_arg_handle(NbVal v, const char *who) {
+/* 角色 handle 的冷路径：语言 null 直接给 NULL（07 §2），tag 错 panic，
+ * 已关闭 panic "closed handle"。 */
+NbHandle *nbx_arg_handle_slow(NbVal v, const char *who) {
     NbHandle *h;
 
     if (v.tag == NB_TAG_NULL) return NULL;

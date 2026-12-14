@@ -205,18 +205,6 @@ NbVal nb_keys(NbVal rec) {
     return out;
 }
 
-/* len：str 字节数 / arr 元素数 / rec 字段数；其它类型 panic。 */
-NbVal nb_len(NbVal v) {
-    switch (v.tag) {
-    case NB_TAG_STR: return nb_int(((NbStr *)v.u.p)->len);
-    case NB_TAG_ARR: return nb_int(((NbArr *)v.u.p)->len);
-    case NB_TAG_REC: return nb_int(((NbRec *)v.u.p)->n);
-    default:
-        nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(v.tag));
-        return nb_null();
-    }
-}
-
 /* slice：半开区间 [from, to)；str 借原字节，arr 拷元素。
  * 负数 / from > to / 越界 panic。 */
 NbVal nb_slice(NbVal v, NbVal from, NbVal to) {

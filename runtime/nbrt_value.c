@@ -21,12 +21,6 @@
  * 5. 类型名、构造器与内部小工具
  * -------------------------------------------------------------- */
 
-/* 要求 int；op 是消息里的运算符/函数名。 */
-static void nbx_want_int(NbVal v, const char *op) {
-    if (v.tag != NB_TAG_INT)
-        nb_panic_fmt("%s: want int, got %s", op, nbx_tag_name(v.tag));
-}
-
 /* <who>: want <want>, got <type>；who 为 NULL 时用 "value"。
  * 只在 tag 已确认不符时调用。 */
 void nbx_want_tag(NbVal v, const char *want, const char *who) {
@@ -117,30 +111,6 @@ static int nbx_is_space(char c) {
 /* -------------------------------------------------------------- *
  * 6. 运算符
  * -------------------------------------------------------------- */
-
-/* 除法：int/int 向零截断，除零 panic，INT64_MIN/-1 回绕为 INT64_MIN；
- * 任一 float 则 IEEE double 除法（除零给 ±inf/NaN，不 panic）。 */
-NbVal nb_div(NbVal a, NbVal b) {
-    nbx_want_num(a, "div");
-    nbx_want_num(b, "div");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) {
-        int64_t x = a.u.i;
-        int64_t y = b.u.i;
-        if (y == 0) nb_panic_msg("div by zero");
-        if (x == INT64_MIN && y == -1) return nb_int(INT64_MIN);
-        return nb_int(x / y);
-    }
-    return nb_float(nbx_as_double(a) / nbx_as_double(b));
-}
-
-/* 取余：仅 int；除零 panic；余数符号随被除数；INT64_MIN % -1 == 0。 */
-NbVal nb_mod(NbVal a, NbVal b) {
-    nbx_want_int(a, "mod");
-    nbx_want_int(b, "mod");
-    if (b.u.i == 0) nb_panic_msg("div by zero");
-    if (a.u.i == INT64_MIN && b.u.i == -1) return nb_int(0);
-    return nb_int(a.u.i % b.u.i);
-}
 
 /* 按位与：仅 int。 */
 NbVal nb_and(NbVal a, NbVal b) {
