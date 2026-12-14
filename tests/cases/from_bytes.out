@@ -1,0 +1,9 @@
+ABC
+B
+empty=0
+empty-arr=0
+nul len=2 [0] [65]
+utf8 len=3 230 177 137
+copy [A] src=66
+roundtrip-1byte=1
+roundtrip-str=1

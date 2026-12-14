@@ -51,7 +51,7 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
 | `compare.py`（157 语料 × 6 种 flag） | 942 项全 OK，0 FAIL |
 | `fixpoint.py --skip-three-way` | c0 = c1 = c2 = **1,326,292 字节**逐字节相同 |
 | `fixpoint.py`（三方差分） | 1570 次比较一致（参考 / A / B） |
-| `python tests/run.py`（stage0 回归） | 129 passed, 0 skipped, 0 failed |
+| `python tests/run.py`（stage0 回归） | 138 passed, 0 skipped, 0 failed |
 | `-o` + `.libs` 对比 | C 与 `.libs` 均与 stage0 相同 |
 | stage1 产出的 C 编译运行 | hello / fib / math_demo / arith 均正确 |
 | `release.py --full` | 文本/行为/release 自举全过（release C = debug 去插桩行） |

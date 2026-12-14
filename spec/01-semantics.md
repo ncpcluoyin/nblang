@@ -1,4 +1,4 @@
-# nblang 语义规范（冻结 v3.33）
+# nblang 语义规范（冻结 v3.35）
 
 ## 1. 执行模型
 
@@ -247,6 +247,8 @@ panic: <file>:<line>:<col>: <msg>
 | **参数类型（通用）** | `<原语名>: want <期望类型>, got <type>`。期望类型取 `02` §3 各条目「参数类型 → 返回」列的左边；多个类型用英文列举式 `<a>, <b> or <c>`（`len` 是 `want str, arr or rec`，`to_float` 是 `want int or float`） |
 | `grow` 参数 | `grow: want arr, got <type>` / `grow: want int, got <type>` |
 | `grow` 缩容 | `grow: cannot shrink <len> to <n>` |
+| `from_bytes` 区间 | `from_bytes: out of range`（`from < 0`、`to < from`、`to > 长度`） |
+| `from_bytes` 元素 | `from_bytes: byte out of range`（元素不是 0..255 的 int） |
 | 运算符要 int | `<op>: want int, got <type>` |
 | 运算符要数值 | `<op>: want int or float, got <type>` |
 | FFI 实参角色 | `<who>: want <role>, got <type>` |

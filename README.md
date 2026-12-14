@@ -15,15 +15,16 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10` 冻结在 **v3.33**；`02` 随 **v3.34**
-  单独更新：`std/core/map` 查找要求均摊 O(1)）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10` 冻结在 **v3.33**；`01`/`02` 随 **v3.35**
+  单独更新：新增原语 `from_bytes`，并把字符串构造的成本模型写死）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.h` + `runtime/nbrt_*.c`（五个编译单元，编成静态库
   `libnbrt.a`；物理划分见 `02` §3）；
 - 自举实现 [`stage1/`](stage1/)（S1：用 nblang 重写的 nblc，与 stage0 逐字节
   相同的 C 产物，fixpoint 已通过）；
-- 129 项回归测试、VS Code 语法高亮扩展、若干示例程序。
+- 138 项回归测试 + 一组单独跑的性能护栏（`tests/perf.py`）、VS Code 语法高亮
+  扩展、若干示例程序。
 
 当前状态：**S0 完成；S1 完成** —— [`stage1/`](stage1/) 是用 nblang 重写的
 nblc，命令行、词法、语法、模块扫描、降级、C 生成全部就位，与 stage0 的
@@ -215,10 +216,15 @@ python bootstrap.py                      # B0 = stage0(stage1)
 | `--cc` / `--cflags` | 透传给 C 编译器 |
 
 本机实测（Windows / gcc 16，编 stage1 自己）：B0（stage0→stage1，debug）
-1.62 s、1.42 MB；自举版（stage1→stage1，release）1.53 s、1.29 MB——约 6%
-更快、9% 更小。**默认模式**下两者产物逐字节相同（自举脚本会验），所以这
+1.53 s、1.42 MB；自举版（stage1→stage1，release）1.45 s、1.30 MB——约 5%
+更快、8% 更小。**默认模式**下两者产物逐字节相同（自举脚本会验），所以这
 份收益纯粹来自 release 构建；`--release` 是 stage0 冻结后 stage1 自己的
 能力，这也是"自举版比 stage0 产物更好"的唯一来源。
+
+v3.35 的字符串成本模型让这两个数字各降了约 5%（改造前 B0 1.62 s、自举版
+1.54 s）。`tests/perf.py` 把自举版编译 stage1 的耗时也列进性能护栏
+（target 1.2 s / alarm 2 s）：1.45 s 目前落在两者之间——没到 target，但
+离回归线还远，收紧阈值前得先让编译器在字符串之外更快。
 
 ---
 
@@ -547,7 +553,7 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 | `std/core/io` | `read_fd write_fd open close isatty environment arguments exit panic` + `read_byte read_line read_all write say print` + `stdin/stdout/stderr` |
 | `std/core/fs` | `file_exists read_file write_file` |
 | `std/core/array` | `filled len at set_at slice grow` |
-| `std/core/string` | `format join find split character_code character parse_int parse_float to_string slice` |
+| `std/core/string` | `format join find split character_code character from_bytes parse_int parse_float to_string slice` |
 | `std/core/type` | `type_of to_float to_int` |
 | `std/core/record` | `field set_field has_field keys` |
 | `std/core/vec` | `new push pop get set len reserve to_array`（分块布局，02 §3.2.1） |
@@ -565,6 +571,14 @@ nblang 写在 `std/core` 里。**`len` 只有 `std/core/array` 一个来源**（
 `nb_panic`：02 §3.0 的“唯一”约束的是**导出**，私有再绑定允许存在，否则
 `io → string` 与 `string → io` 会成环。
 
+v3.35 起字符串的**构造路径**按 02 §3.3.1 的成本模型实现：`to_string(int)`
+把十进制字节写进模块级 scratch 数组，最后一次 `from_bytes` 成串（1 次分配，
+与位数无关）；`format` 复用模块级片段数组，字面段用 `slice` 视图（不拷
+字节）、实参用 `to_string`，最后一次 `join`（一次分配 + 逐段 memcpy）。
+每个用 scratch 的函数各占一个模块级缓冲——`format` 转换实参时会调
+`to_string`，共用一个数组就会互相覆盖（02 §3.3.1 唯一的坑）。实测与原文
+的偏差（`format` 没走目标数组）见[已知偏差](#已知偏差与规范缺口)。
+
 `std/c` 的六个模块（`math` `ctype` `stdio` `stdlib` `time` `zlib`）的导出名
 与角色由 [`spec/10-std-c.md`](spec/10-std-c.md) 规定，属于规范而不是实现自定；
 `std/core` 的绑定模块既不写 `c_link "nbrt"` 也不写 `c_header "nbrt.h"`（runtime
@@ -578,9 +592,10 @@ handle]`，长度取 C 返回值）。
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 129 项）
+python tests/run.py              # 全部回归（当前 138 项）
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
+python tests/perf.py             # 性能护栏（字符串构造 + 自举时长，单独跑）
 ```
 
 | 目录 | 内容 |
@@ -589,6 +604,13 @@ python tests/run.py --update     # 用当前输出重写期望文件
 | `tests/compile_errors/*.mud` | 必须编译失败：比对 `nblc` stderr 原文，期望退 1 |
 | `tests/cli/*.mud` | `-tokens` / `-ast` / `-deps` 快照 |
 | `tests/ir/*.mud` | `-ir` 快照 |
+| `tests/perf/strings.mud` | 性能护栏程序：`to_string` / `format` 各 10 万次、`join` 10 万段，打印微秒数 |
+
+`tests/perf.py` **不进默认回归**：绝对耗时会随机器负载抖，阈值分两档
+（`target` 内 PASS、超 target 但在回归线 `alarm` 内也算 PASS、超 alarm 才算
+FAIL），只抓数量级退化。它覆盖的清单是 02 §3.3.1 的验收项：10 万次
+`to_string` < 0.3 s、10 万次 `format` < 0.5 s、10 万段 `join` < 0.1 s（防
+O(n²) 退化）、`bootstrap.py` 自举 < 1.2 s（报警线 2 s）。
 
 `tests/cases/lib/` 与 `tests/compile_errors/lib/` 下是测试专用的小模块：
 `prelude.mud` 把常用的 `io/string/array/type` 聚合成一个别名模块，
@@ -679,8 +701,9 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-冻结版本：`00`–`10` 为 **v3.33**，`02-builtins.md` 随 **v3.34** 单独更新
-（map 的 O(1) 要求）。v3.15–v3.34 已把 stage0 / S1 的反馈逐条
+冻结版本：`00`–`10` 为 **v3.33**，`01-semantics.md` / `02-builtins.md` 随
+**v3.35** 单独更新（`from_bytes` 与字符串构造的成本模型；`02` 还带着
+v3.34 的 map O(1) 要求）。v3.15–v3.35 已把 stage0 / S1 的反馈逐条
 吸收：09 的模板、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是
 `int64_t`）、glue 的两函数形状、关闭类符号表、`std/core/record`、02 §3.0
 的“唯一约束导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` /
@@ -706,6 +729,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-14 v3.35：新增原语 `from_bytes`（`at(str, i)` 的逆运算），并把
+  字符串构造的成本模型写进 `02` §3.3.1——分配次数 O(1)、与输出长度无关，
+  `join` 必须 O(总字节)。实现：`to_string(int)` 改成"模块级 scratch 字节
+  数组 + 一次 `from_bytes`"（1 次分配，10 万次实测 0.172 s → 0.064 s）；
+  `format` 复用模块级片段数组、最后 `join` 一次（10 万次 0.322 s → 0.233 s；
+  `format` *没有*照原文走目标数组，理由与实测见下面「实现取舍」）。
+  由此 stage1 与 stage0 的产出仍逐字节相同，fixpoint / 自举全部重跑。
 - 2026-12-13 按 v3.31 / `acc8fa7` 复核：删掉已吸收的条目（`unbound`、
   块值恢复顺序、路径原语、panic 文件名、`-ast` 浮点、`.libs` / `-deps`、
   `main` 元数、十六进制、入口名、`<mangled>`、模块名段首规则）。
@@ -760,6 +790,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 - **Windows 的 `-lm`**：`std/c/math` 仍写 `c_link "m"`；构建脚本
   （`build.py` / `tests/run.py`）在 Windows 上丢弃 `-lm`，符号由 CRT 提供
   （10 §2）。
+- **`format` 的构造路径**（v3.35，02 §3.3.1）：原文给的形状是"算总长 →
+  写目标数组 → 一次 `from_bytes`"。但 nblang 里逐字节写是两个函数调用
+  （`at` + `set_at`，含 record 字段查找与 arity 检查），实测约 170 ns/字节；
+  编译器自举一次要调 18 万次 `format`，于是同一份 stage1 源码：目标数组版
+  **2.59 s**、join 版 **1.53 s**——照原文写反而多花 1 秒。实现因此保留
+  join 路径：字面段 `slice`（视图，不拷字节）+ 实参 `to_string` + 最后一次
+  `join`（一次分配 + 逐段 memcpy，O(总字节)）。分配次数仍是 O(1)、与输出
+  长度无关，但不是"每次 2 次"：典型 `format("{}: {}", [a, b])` 的 format
+  本体是 3 次（片段数组切片 + `join` + 1 条字面段），再加每个非 str 实参的
+  `to_string` 1 次；纯 `"{}"` 模板 + str 实参才是 2 次。要严格 2 次得给
+  runtime 加批量拷贝原语（如 `nb_write_bytes(dst_off, src_str, from, to)`），
+  那属于 02 的契约变更，本轮没做。
 - **测试专用绑定**：`zstatus.mud` 等测试模块直接 `c_bind_func` 绑 libc
   来覆盖角色分支，它们不是 `std/c` 的一部分。
 
@@ -770,7 +812,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 | 阶段 | 目标 | 状态 |
 |---|---|---|
 | **S0** | Python 写的编译器 + C 运行时 + std + 测试 | ✅ 本文档描述的版本 |
-| **S1** | 用 nblang 重写编译器（stage1），与 stage0 做 fixpoint：同一份源码产出逐字节相同的 C | ✅ 完成：c0 = c1 = c2（1,326,292 字节），三方差分一致（[`stage1/`](stage1/)） |
+| **S1** | 用 nblang 重写编译器（stage1），与 stage0 做 fixpoint：同一份源码产出逐字节相同的 C | ✅ 完成：c0 = c1 = c2（1,354,269 字节），三方差分一致（[`stage1/`](stage1/)） |
 | **S5** | `nblc -S`：直接产汇编 | 未实现（`-S` 报用法错误） |
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 

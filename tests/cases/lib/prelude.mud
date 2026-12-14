@@ -36,6 +36,7 @@ let find         = string.find;
 let split        = string.split;
 let char_code    = string.character_code;
 let character    = string.character;
+let from_bytes   = string.from_bytes;
 let parse_int    = string.parse_int;
 let parse_float  = string.parse_float;
 let to_string    = string.to_string;
@@ -64,7 +65,7 @@ export say, print, write, write_fd, read_fd, read_byte, read_line, read_all,
        open, close, isatty, environment, arguments, exit, panic,
        stdin, stdout, stderr,
        format, join, find, split, char_code, character, parse_int,
-       parse_float, to_string,
+       from_bytes, parse_float, to_string,
        len, at, set_at, filled, slice, grow,
        field, set_field, has_field, keys,
        type_of, to_float, to_int,

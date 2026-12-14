@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.34）
+# std 与 runtime 契约（冻结 v3.35）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -63,7 +63,7 @@ let say    = lmb (let x) { write(1, string.format("{}\n", [x])) };  ;; 纯 nblan
 | 模块 | 导出 | 实现 |
 |---|---|---|
 | `std/core/array` | `filled` `len` `at` `set_at` `slice` `grow`（**定长**，没有任何增长操作；`grow` 返回新数组，不改原数组）；`len` 同时接受 str 与 rec | 薄绑定 |
-| `std/core/string` | `format` `join` `find` `split` `character_code` `character` `parse_int` `parse_float` `to_string` | 混合，见 §3.3 |
+| `std/core/string` | `format` `join` `find` `split` `character_code` `character` `from_bytes` `parse_int` `parse_float` `to_string` | 混合，见 §3.3 |
 | `std/core/io` | `read_fd` `write_fd` `open` `close` `isatty` `environment` `arguments` `exit` `panic`，加上 §3.1 规定的便利层 | 薄绑定 + nblang |
 | `std/core/fs` | `file_exists`（再导出原语），加上 §3.1 规定的便利层 | 薄绑定 + nblang |
 | `std/core/type` | `type_of` `to_float` `to_int` | 薄绑定 |
@@ -178,16 +178,32 @@ record[ blocks: [], size: 0 ]       ;; blocks 是指针数组，size 是逻辑�
 | `slice` | 转发 | `nb_slice` |
 | `character_code(s)` | `at(s, 0)` | `at` |
 | `character(n)` | 转发 | `nb_character` |
+| `from_bytes(a, i, j)` | 转发 | `nb_from_bytes` |
 | `split(s, sep)` | `find` + `slice` 循环 | 上面三个 |
 | `parse_int(s)` | 逐字节累积，处理符号与空白，溢出检查 | `array.len`、`at` |
-| `to_string(x)` | `type_of` 分派；int 走十进制循环（`character` + `join`），float 调 `to_string_float`，str/null 直通 | `type_of`、`character`、`join`、`nb_to_string_float` |
-| `format(tpl, args)` | `args` 是数组。扫 `{}` / `{{` / `}}`，把片段和 `to_string` 的元素攒进数组，一次 `join` | `find`、`slice`、`to_string`、`join` |
+| `to_string(x)` | `type_of` 分派；int 写进**模块级 scratch 数组**再 `from_bytes`；float 调 `to_string_float`；str/null 直通 | `type_of`、`from_bytes`、`nb_to_string_float` |
+| `format(tpl, args)` | `args` 是数组。扫 `{}` / `{{` / `}}`，先算总长、写进目标 scratch 数组，最后一次 `from_bytes` | `find`、`slice`、`to_string`、`from_bytes` |
 
 **`len` 只有 `std/core/array` 一个来源**（它同时接受 str、arr、rec）。`std/core/string` 内部用 `array.len`，但**不再导出一份**——同一种功能在两个模块里各有一个名字，就是"两种写法"。
 
 `join` 保持原语是**唯一的技术性例外**：它是字符串的唯一构建手段，必须一次分配、一次 `memcpy`。用 nblang 写它就得先有字符串拼接，那就成了"用拼接实现拼接"。
 
 上面每个函数的**边界行为**（`{}` 数与实参不符要 panic、`{{` 转义、`parse_int` 溢出、`to_string` 的 int 负号）在 `01` 与本节都已写死，实现照抄即可，不需要自己发明。
+
+### 3.3.1 构造字符串的成本模型
+
+这一节是**规范**，不是建议。实测过：`format` 若按"每位数一个 `character`、每段一次 `join`"的老写法，每次调用做 10~20 次分配，10 万次就是 4.5 秒——比 CPython 慢一个数量级。
+
+两条要求：
+
+1. **字符串函数的分配次数是 O(1)，与输出长度无关。** 允许的分配只有两种：结果本身，以及必要时的目标缓冲区——用**模块级 `arr` 复用**，`array.set_at` 写入，最后 `from_bytes` 一次成串。
+2. **`join` 的实现必须是 O(总字节数)**：一次分配 + 逐段 `memcpy`，不许退化成"反复追加、每次重分配"。
+
+于是 `to_string(int)` 是"写 scratch → `from_bytes`"（1 次分配），`format` 是"算总长 → 写目标数组 → `from_bytes`"（2 次分配），都与参数个数无关。
+
+**每个用 scratch 的函数各用一个模块级缓冲，不许共用。** `format` 转换实参时会调用 `to_string`，两者共用一个数组就会互相覆盖——这是这套写法唯一的坑。
+
+`from_bytes` 的存在就是为了这条：它是 `at(str, i)` 的逆运算，让"先写到可写数组、再一次成串"成为可能。没有它，nblang 侧只能靠 `character` + `join`，每次转换都要分配一串中间对象。
 
 句柄名字：
 
@@ -316,6 +332,7 @@ let grow = c_bind_func("nb_arr_grow", [value, value], value);  ;; ✓ 类型在 
 |---|---|---|---|---|
 | `join` | `nb_join` | `arr, str → str` | **元素必须都是 str**，一次分配拼完（唯一的高效字符串构建手段） | 非 arr、元素非 str、分隔符非 str |
 | `character` | `nb_character` | `int → str` | 0..255 的一个字节 | 越界、非 int |
+| `from_bytes` | `nb_from_bytes` | `arr, int, int → str` | 半开区间 `[from, to)` 的字节拷进一个新 str；元素必须是 0..255 的 int | 越界、元素越出 0..255、非 arr |
 | `parse_float` | `nb_parse_float` | `str → float` | 可选 `-` 与首尾空白，等价 `strtod` | 格式不符、非 str |
 | `to_string_float` | `nb_to_string_float` | `float → str` | `%.17g`（最短往返表示是另一个项目，不做） | 非 float |
 | `to_float` | `nb_to_float` | `int \| float → float` | int → float | 其它类型 |

@@ -137,6 +137,7 @@ NbVal nb_len(NbVal v);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);
 NbVal nb_join(NbVal arr, NbVal sep);
 NbVal nb_character(NbVal n);
+NbVal nb_from_bytes(NbVal arr, NbVal from, NbVal to);
 NbVal nb_parse_float(NbVal s);
 NbVal nb_to_string_float(NbVal f);
 NbVal nb_to_float(NbVal v);

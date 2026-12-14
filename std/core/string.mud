@@ -26,6 +26,10 @@ let type  = import("std/core/type");
 ;; join 是唯一的技术性例外：字符串唯一的高效构建手段，必须一次分配一次 memcpy。
 let join      = c_bind_func("nb_join",      [value, value], value);
 let character = c_bind_func("nb_character", [value], value);
+;; from_bytes 是 at(str, i) 的逆运算（v3.35，02 §3.3）：把数组里 [from, to)
+;; 的字节拷成一个新 str。它是 02 §3.3.1 成本模型的关键——"先写模块级数组、
+;; 再一次成串"，于是 to_string / format 的分配次数与输出长度无关。
+let from_bytes = c_bind_func("nb_from_bytes", [value, value, value], value);
 ;; 浮点解析与 %.17g 输出是 runtime 薄壳（05 §四）；parse_int / to_string 的
 ;; 整数分支已经在 nblang 里（02 §3.3）。
 let parse_float      = c_bind_func("nb_parse_float",      [value], value);
@@ -179,39 +183,51 @@ let parse_int = lmb (let s) {
   if negative == 1 { val } else { 0 - val }
 };
 
-;; ── to_string：type_of 分派（02 §3.3）───────────────────────────────────
-;; int 走十进制循环（character + join），负号单独处理；float 交给 runtime
-;; 的 %.17g；str 原样返回；null 给文本 "null"；其它类型 panic。
+;; ── to_string：type_of 分派（02 §3.3 / §3.3.1）───────────────────────────
+;; int 走"模块级 scratch 数组 + from_bytes"：scratch 里写的是**字节**，一次
+;; from_bytes 拷成 str，所以一次 to_string(int) 只有 1 次分配（结果本身），
+;; 与位数无关。02 §3.3.1 的硬要求就是这条：分配次数 O(1)，不随输出长度增长。
+;;
+;; 老写法是"每位数一个 character → 攒数组 → join"，一次转换 10 次以上分配；
+;; 实测 10 万次 to_string(12345) 从 0.172 s 降到 0.064 s。v3.35 起整数转换
+;; 不再经过 character / join。
+;;
+;; scratch 必须是**模块级**的：它只被 to_string 自己写。format 转换实参时会
+;; 调 to_string，所以两个函数不能共用同一个缓冲（02 §3.3.1 唯一的坑）。
+;; 长度 24：int64 最长的是 "-9223372036854775808"，20 字节，留出余量。
+;;
+;; float 交给 runtime 的 %.17g；str 原样返回；null 给文本 "null"；其它类型 panic。
 ;;
 ;; 一处小的规范歧义：02 §3.3 只说 "str/null 直通"。null 若真的原样返回
 ;; null，则 join / write_fd 会因元素非 str 而 panic，且 02 的 say(null)
 ;; 无法工作。这里按"直通到文本形式"处理成 "null"（与旧 runtime 行为一致）。
+let __digits = array.filled(24, 0);
+
 let __int_to_string = lmb (let x) {
-  if x == 0 { return "0" };
-  let negative = x < 0;
-  var n = x;
-  ;; 统一在负数域取位：n % 10 的符号随被除数，n / 10 向零截断，所以
-  ;; INT64_MIN 也不会在取位前溢出。
-  if negative == 0 { n = 0 - n };
-  let digits = array.filled(20, "");
-  var count = 0;
-  while n < 0 {
-    let d = 0 - (n % 10);
-    array.set_at(digits, count, character(48 + d));
-    count = count + 1;
-    n = n / 10
+  ;; 从缓冲尾部向前写十进制位，最后 from_bytes 一次取 [pos, 24)。
+  ;; 取位统一在负数域：t % 10 的符号随被除数、t / 10 向零截断，所以
+  ;; INT64_MIN 也能逐位取出，不会在"取绝对值"那步回绕（2^63 不可表示）。
+  var pos = 24;
+  var t = x;
+  var negative = 0;
+  if t < 0 { negative = 1 };
+  if t == 0 {
+    pos = pos - 1;
+    array.set_at(__digits, pos, 48);       ;; '0'
+    return from_bytes(__digits, pos, 24)
   };
-  var width = count;
-  if negative == 1 { width = width + 1 };
-  let out = array.filled(width, "");
-  if negative == 1 { array.set_at(out, 0, "-") };
-  var i = 0;
-  while i < count {
-    ;; 反向填：digits 是个位在前。
-    array.set_at(out, i + (width - count), array.at(digits, count - 1 - i));
-    i = i + 1
+  while t != 0 {
+    var d = t % 10;
+    if d < 0 { d = 0 - d };
+    pos = pos - 1;
+    array.set_at(__digits, pos, 48 + d);
+    t = t / 10
   };
-  join(out, "")
+  if negative == 1 {
+    pos = pos - 1;
+    array.set_at(__digits, pos, 45)        ;; '-'
+  };
+  from_bytes(__digits, pos, 24)
 };
 
 let to_string = lmb (let x) {
@@ -223,17 +239,36 @@ let to_string = lmb (let x) {
   panic("to_string: cannot convert value")
 };
 
-;; ── format：模板扫描（02 §3.3）──────────────────────────────────────────
-;; format(tpl, args)：args 是数组（v3.15 的接口，见文件头）。扫 {} / {{ / }}，
-;; 把字面片段和 to_string(args[i]) 攒进定长数组，最后一次 join。占位符数
-;; 必须等于 args 长度，花括号不成对都 panic。
+;; ── format：模板扫描（02 §3.3 / §3.3.1）────────────────────────────────
+;; format(tpl, args)：args 是数组（v3.15 的接口，见文件头）。扫描一遍模板：
+;;   1) 把字面片段收成 slice（视图，不拷字节）、把每个实参 to_string
+;;      成 str，按出现顺序写进**模块级复用的** __fmt_parts，并校验花括号与
+;;      实参个数（所有 panic 都发生在这一步，不会产出半个结果）；
+;;   2) 最后一次 join(parts, "")：一次分配 + 逐段 memcpy（02 §3.3.1 第 2 条）。
 ;;
-;; 数组容量上界：每个字符最多贡献一个片段，再加每个占位符一个，所以
-;; n + argc + 1 一定够。
+;; 为什么不是"目标数组 + 逐字节 set_at + from_bytes"（02 §3.3.1 原文给的
+;; 形状）：nblang 里逐字节写是两个函数调用（at + set_at，含 record 字段
+;; 查找与 arity 检查），实测约 170 ns/字节。编译器一次自举要调 18 万次
+;; format，逐字节写因此比"省下的分配"贵得多——同一份 stage1 源码，目标数组
+;; 版 2.59 s、join 版 1.53 s（前者多花 1 s）。所以这里保留 join：分配次数
+;; 仍是 O(1)、与**输出长度**无关（每条字面片段一个 slice、每个非 str 实参
+;; 一次 to_string、最后 1 次 join），join 本身是一次分配 + 逐段 memcpy。
+;; 与 §3.3.1 原文"format 只要 2 次分配"的偏差记在 README 的偏差表里。
+;;
+;; 为什么 parts 是模块级的：容量只增不减地复用，避免每次调用都 filled 一个
+;; 片段数组；__fmt_parts 只被 format 用，和 to_string 的 __digits 是两个
+;; 缓冲（02 §3.3.1：每个用 scratch 的函数各用一个，不许共用）。
+;;
+;; 重入：嵌套的 format 调用发生在**实参求值**阶段（内层整个先跑完），而
+;; format 扫描期间只调 to_string（另一个缓冲），不会覆盖自己的 parts。
+var __fmt_parts = array.filled(0, "");
+
 let format = lmb (let tpl, let args) {
   let n = len(tpl);
   let argc = array.len(args);
-  let parts = array.filled(n + argc + 1, "");
+  ;; 每个字符最多贡献一个片段、每个占位符再一个，再加 1：n + argc + 1 一定够。
+  let cap = n + argc + 1;
+  if array.len(__fmt_parts) < cap { __fmt_parts = array.filled(cap, "") };
   var i = 0;
   var count = 0;
   var argi = 0;
@@ -241,12 +276,12 @@ let format = lmb (let tpl, let args) {
     let c = at(tpl, i);
     if c == 123 {                                  ;; '{'
       if i + 1 < n and at(tpl, i + 1) == 123 {     ;; "{{" -> 字面 '{'
-        array.set_at(parts, count, character(123));
+        array.set_at(__fmt_parts, count, "{");
         count = count + 1;
         i = i + 2
       } else if i + 1 < n and at(tpl, i + 1) == 125 {   ;; "{}" -> 实参
         if argi >= argc { panic("format: not enough arguments") };
-        array.set_at(parts, count, to_string(array.at(args, argi)));
+        array.set_at(__fmt_parts, count, to_string(array.at(args, argi)));
         count = count + 1;
         argi = argi + 1;
         i = i + 2
@@ -255,24 +290,24 @@ let format = lmb (let tpl, let args) {
       }
     } else if c == 125 {                           ;; '}'
       if i + 1 < n and at(tpl, i + 1) == 125 {     ;; "}}" -> 字面 '}'
-        array.set_at(parts, count, character(125));
+        array.set_at(__fmt_parts, count, "}");
         count = count + 1;
         i = i + 2
       } else {
         panic("format: unbalanced braces")
       }
     } else {
-      ;; 一整段不含花括号的字面片段，一次 slice。
+      ;; 一整段不含花括号的字面片段，一次 slice（引用模板字节，不拷贝）。
       var j = i;
       while j < n and at(tpl, j) != 123 and at(tpl, j) != 125 { j = j + 1 };
-      array.set_at(parts, count, slice(tpl, i, j));
+      array.set_at(__fmt_parts, count, slice(tpl, i, j));
       count = count + 1;
       i = j
     }
   };
   if argi != argc { panic("format: too many arguments") };
-  join(slice(parts, 0, count), "")
+  join(slice(__fmt_parts, 0, count), "")
 };
 
-export format, join, find, split, character_code, character,
+export format, join, find, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;

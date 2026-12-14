@@ -280,6 +280,37 @@ NbVal nb_character(NbVal nv) {
     return nb_str(buf, 1);
 }
 
+/* from_bytes：把 arr 里 [from, to) 的字节拷进一个新 str（02 §3 字符串表，
+ * v3.35）。语义是 at(str, i) 的逆运算：
+ *   * 结果**拷贝**字节，与源数组不共享缓冲区（继续改数组不影响已建好的 str）；
+ *   * 元素必须是 0..255 的 int，否则 "byte out of range"；
+ *   * 区间半开：0 <= from <= to <= 数组长度，否则 "out of range"；
+ *   * 含 NUL 也照常保留（str 的 len 是字节数，不以 NUL 结尾、不截断）。
+ * 它存在的理由是 02 §3.3.1 的成本模型：先写到可复用的模块级数组、再一次
+ * 成串，于是 to_string / format 的分配次数是 O(1) 而不是 O(输出长度)。 */
+NbVal nb_from_bytes(NbVal arr, NbVal fromv, NbVal tov) {
+    NbArr *a;
+    int64_t from;
+    int64_t to;
+    int64_t i;
+    char *buf;
+
+    if (arr.tag != NB_TAG_ARR) nbx_want_tag(arr, "arr", "from_bytes");
+    from = nbx_int_arg(fromv, "from_bytes");
+    to = nbx_int_arg(tov, "from_bytes");
+    a = (NbArr *)arr.u.p;
+    if (from < 0 || to < from || to > a->len)
+        nb_panic_msg("from_bytes: out of range");
+    buf = (char *)nbx_alloc_mul(to - from > 0 ? to - from : 1, 1);
+    for (i = from; i < to; i++) {
+        NbVal b = a->items[i];
+        if (b.tag != NB_TAG_INT || b.u.i < 0 || b.u.i > 255)
+            nb_panic_msg("from_bytes: byte out of range");
+        buf[i - from] = (char)(unsigned char)b.u.i;
+    }
+    return nb_str(buf, to - from);
+}
+
 /* parse_float：首尾 trim ASCII 空白后交给 strtod，必须整串消费；
  * 格式不符 panic。临时副本可以 malloc（不是 panic 路径）。 */
 NbVal nb_parse_float(NbVal sv) {
