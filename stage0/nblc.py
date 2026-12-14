@@ -1,6 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""nblc - nblang stage0 编译器：把 .mud 源文件编译成 C 源码。
+"""nblc（stage0，Python 参考实现）——**已冻结，只读**。
+
+冻结于 `v3.36-genesis`：见 `stage0/FROZEN.md` 与 `docs/bootstrap.md`。
+从这里起，语言/降级的改动只进 `stage1/`，链子是
+
+    stage0（冻结，仅用于重建锚点） -> old nblc -> mainline stage1 -> 自举
+
+这个文件仍然能跑、仍然是语义参考，但**不再接受新功能**：改它就破坏了锚点的
+可重建性（同一个 tag 会编出不同的编译器）。
+
+---
+nblc - nblang stage0 编译器：把 .mud 源文件编译成 C 源码。
 
 流水线（spec/04-interfaces.md §3）：
 

@@ -28,6 +28,7 @@ B1/B2 的 C 文本逐字节相同（release 链的 fixpoint），所以 B1 就�
 用法
 ----
     python bootstrap.py                      # 自举 + 验 fixpoint + 打印对比
+    python bootstrap.py --from build/old/nblc  # 用指定编译器当种子（N-1 自举）
     python bootstrap.py -o build/nblc.exe    # 指定最终产物路径
     python bootstrap.py --iterations 3       # 多自举几轮（每轮都比 C 文本）
     python bootstrap.py --debug              # 自举版也用 debug 模式构建
@@ -145,6 +146,10 @@ def main(argv=None):
     ap.add_argument("--bench-repeats", type=int, default=3, metavar="N",
                     help="性能对比的重复次数（默认 3，取最短）")
     ap.add_argument("--no-bench", action="store_true", help="跳过性能对比")
+    ap.add_argument("--from", dest="seed", metavar="PATH",
+                    help="种子编译器（默认 stage0/nblc.py）。给一个 stage1 "
+                         "产物就是 N-1 自举：种子 -> mainline -> 验 fixpoint。"
+                         "种子是 .py 时按 stage0 处理（不认识 --release）")
     opts = ap.parse_args(argv)
 
     if opts.iterations < 2:
@@ -152,20 +157,33 @@ def main(argv=None):
         return 2
     self_release = not opts.debug
     cflags = opts.cflags.split()
+    seed = opts.seed or STAGE0_NBLC
+    if not os.path.isabs(seed):
+        seed = os.path.join(ROOT, seed)
+    if not os.path.isfile(seed):
+        sys.stderr.write("bootstrap: no such seed compiler: %s\n" % seed)
+        return 2
+    # stage0 冻结在 v3.36，不认识 --release；stage1 产物认识。
+    seed_is_py = seed.endswith(".py")
+    seed_release = self_release and not seed_is_py
 
     os.makedirs(BOOT, exist_ok=True)
     output = opts.output or os.path.join(BOOT, exe_name("nblc"))
     if not os.path.isabs(output):
         output = os.path.join(ROOT, output)
 
-    print("bootstrap: stage0 -> stage1 -> stage1")
+    seed_label = "stage0" if seed_is_py else os.path.basename(seed)
+    print("bootstrap: %s -> stage1 -> stage1" % seed_label)
+    print("  seed: %s" % seed)
     print("  release chain: %s" % ("yes" if self_release else "no (--debug)"))
     build_runtime(cflags)
 
-    # ── 引导：stage0 编译 stage1，得到 B0（只能 debug：stage0 不认识 --release）──
+    # ── 引导：种子编译器编译 stage1，得到 B0 ──────────────────────────────
+    #    种子是 stage0（.py）时只能 debug：它不认识 --release。
     b0_c = os.path.join(BOOT, "b0.c")
-    print("\n[0] stage0 -> stage1 (引导编译器 B0, debug)")
-    c0 = compile_stage1(STAGE0_NBLC, b0_c, release=False)
+    print("\n[0] %s -> stage1 (引导编译器 B0, %s)"
+          % (seed_label, "release" if seed_release else "debug"))
+    c0 = compile_stage1(seed, b0_c, release=seed_release)
     b0 = link(b0_c, os.path.join(BOOT, exe_name("stage1_b0")), cflags)
     print("    B0: %s  (C %d bytes)" % (b0, len(c0)))
 
@@ -192,13 +210,13 @@ def main(argv=None):
                             cflags)
         print("    B%d: %s" % (k, previous_exe))
 
-    # ── 模式无关性：自举版在默认模式下应与 stage0 的产物一致 ───────────
+    # ── 模式无关性：自举版在默认模式下应与种子的产物一致 ────────────────
     #    （编译器自身用哪种模式构建，不应影响它生成什么）
     default_c = os.path.join(BOOT, "default_by_final.c")
-    print("\n[*] 模式无关性：自举版默认模式产物 vs stage0 默认模式产物")
+    print("\n[*] 模式无关性：自举版默认模式产物 vs %s 默认模式产物" % seed_label)
     final_c = compile_stage1(previous_exe, default_c, release=False)
-    stage0_c_path = os.path.join(BOOT, "default_by_stage0.c")
-    stage0_c = compile_stage1(STAGE0_NBLC, stage0_c_path, release=False)
+    stage0_c_path = os.path.join(BOOT, "default_by_seed.c")
+    stage0_c = compile_stage1(seed, stage0_c_path, release=False)
     diff = first_diff(stage0_c, final_c)
     if diff:
         sys.stderr.write("bootstrap: FAIL mode-independence: %s\n" % diff)

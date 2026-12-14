@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""compare.py - stage0（Python 版 nblc）与 stage1（nblang 版 nblc）的差分对比。
+"""compare.py - 参考编译器与 stage1（nblang 版 nblc）的差分对比。
+
+参考端默认是 stage0（Python 版）。stage0 冻结（v3.36-genesis）之后，语言/
+降级的改动只进 stage1，那时用 `--ref build/old/nblc` 指到上一版编译器：
+链子变成 old -> mainline，逐字节对拍仍然成立（改动前的形状由 `--ref` 锁住，
+改动后的形状由 tests/golden 锁住）。
 
 S1 的目标是**逐字节相同**（spec/06-roadmap.md §2），所以调试期间最省事的
 办法不是"看输出像不像"，而是同一份源码喂给两个编译器、逐字节比 stdout。
@@ -35,6 +40,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 STAGE0 = os.path.join(ROOT, "stage0")
 NBLC0 = os.path.join(STAGE0, "nblc.py")
+# 参考编译器的命令行前缀（.py 走当前解释器，其余当可执行文件）与显示名。
+REF_CMD = [sys.executable, NBLC0]
+REF_LABEL = "stage0"
 BUILD = os.path.join(ROOT, "build")
 STAGE1_EXE = os.path.join(BUILD, "stage1-nblc")
 if os.name == "nt":
@@ -47,6 +55,7 @@ CORPUS_DIRS = (
     "tests/cli",
     "tests/compile_errors",
     "tests/ir",
+    "tests/golden",
     "examples",
     "std",
     "stage1",
@@ -74,10 +83,12 @@ def collect_corpus():
     return sorted(set(files))
 
 
-def build_stage1(verbose):
-    """用 stage0 编译 stage1；返回 True/False。"""
+def build_stage1(verbose, builder=None):
+    """用 builder（默认参考编译器）编译 stage1；返回 True/False。"""
     cmd = [sys.executable, os.path.join(ROOT, "build.py"),
            os.path.join(ROOT, "stage1", "nblc.mud"), "-o", STAGE1_EXE]
+    if builder is not None:
+        cmd += ["--nblc", builder]
     proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE)
     if proc.returncode != 0:
@@ -109,8 +120,8 @@ def first_difference(expected, actual):
     for i in range(limit):
         if expected[i] != actual[i]:
             start = max(0, i - 30)
-            return ("byte %d: stage0=%r stage1=%r"
-                    % (i, expected[start:i + 30], actual[start:i + 30]))
+            return ("byte %d: %s=%r stage1=%r"
+                    % (i, REF_LABEL, expected[start:i + 30], actual[start:i + 30]))
     if len(expected) < len(actual):
         return "stage1 has extra bytes: %r" % (actual[len(expected):][:80],)
     return "stage1 is missing bytes: %r" % (expected[len(actual):][:80],)
@@ -152,12 +163,25 @@ def main(argv=None):
                          "并行开发时各人用自己的产物，避免互相覆盖")
     ap.add_argument("-v", "--verbose", action="store_true",
                     help="失败时打印两个编译器的完整输出")
+    ap.add_argument("--ref", metavar="PATH",
+                    help="参考编译器（默认 stage0/nblc.py）。stage0 冻结后用 "
+                         "上一版 stage1 产物，例如 build/old/nblc")
+    ap.add_argument("--build-with", metavar="PATH",
+                    help="用哪个编译器构建被测的 stage1（默认同 --ref）")
     opts = ap.parse_args(argv)
 
-    global STAGE1_EXE
+    global STAGE1_EXE, REF_CMD, REF_LABEL
+    if opts.ref:
+        ref = os.path.abspath(opts.ref)
+        if not os.path.isfile(ref):
+            sys.stderr.write("compare: no such reference compiler: %s\n" % ref)
+            return 2
+        REF_CMD = [sys.executable, ref] if ref.endswith(".py") else [ref]
+        REF_LABEL = "ref"
     if opts.bin:
         STAGE1_EXE = os.path.abspath(opts.bin)
-    if not opts.no_build and not build_stage1(opts.verbose):
+    builder = os.path.abspath(opts.build_with) if opts.build_with else None
+    if not opts.no_build and not build_stage1(opts.verbose, builder):
         return 2
     if not os.path.isfile(STAGE1_EXE):
         sys.stderr.write("compare: stage1 executable missing: %s\n"
@@ -184,7 +208,7 @@ def main(argv=None):
         for flag in flags:
             extra = [flag] if flag else []
             common = ["-I", ROOT] + extra
-            out0 = run_compiler([sys.executable, NBLC0, base] + common, cwd)
+            out0 = run_compiler(REF_CMD + [base] + common, cwd)
             out1 = run_compiler([STAGE1_EXE, base] + common, cwd)
             status, reason = classify(source, flag, out0, out1)
             stats[flag][status] += 1
@@ -192,7 +216,7 @@ def main(argv=None):
                 rel = os.path.relpath(source, ROOT).replace("\\", "/")
                 failures.append((rel, flag_label(flag), reason))
                 if opts.verbose:
-                    failures.append(("  stage0:", "", "%r" % (out0,)))
+                    failures.append(("  " + REF_LABEL + ":", "", "%r" % (out0,)))
                     failures.append(("  stage1:", "", "%r" % (out1,)))
             done += 1
             if done % 50 == 0:

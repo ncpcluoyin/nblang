@@ -1,0 +1,113 @@
+# 自举链与 stage0 冻结
+
+**冻结生效于 `v3.36-genesis`。** 这份文档说明：从这一刻起，谁可以改、链子怎么
+搭、日常怎么验证、以及为什么这样切。
+
+## 1. 三种改动，三条路
+
+| 你在改什么 | 碰 stage0 吗 | 怎么验证 |
+|---|---|---|
+| `runtime/*.c`、`std/**/*.mud`（用现有语法写） | **不碰** | `tests/run.py --nblc build/mainline/nblc`（跑被测编译器）+ `tests/perf.py` |
+| 词法 / 语法 / 降级 / C 产物形状 | **不碰**（stage0 已冻结） | `tests/golden` 的 diff + `tests/ir` 快照 + `compare.py --ref <上一版>` |
+| 修 stage0 自己的 bug | **不许**（见 §6） | —— |
+
+关键区分：**标准库和 runtime 不是自举瓶颈**。它们是"被编译的源码"，任何编译器
+都能编；只有**编译器自己**（`stage1/*.mud`）的源码受链子约束。
+
+## 2. 链子
+
+```
+                     ┌──────────────────────────────────────────┐
+  v3.36-genesis  ──► │ stage0 (Python, 冻结)                     │
+  (git tag)          │   python stage0/nblc.py stage1/nblc.mud   │
+                     └──────────────────┬───────────────────────┘
+                                        │  只用于「重建锚点」
+                                        ▼
+                     ┌──────────────────────────────────────────┐
+                     │ old nblc（上一版自举产物，可执行文件或 C） │
+                     └──────────────────┬───────────────────────┘
+                                        │  old nblc(X) = mainline
+                                        ▼
+                     ┌──────────────────────────────────────────┐
+                     │ mainline（stage1 源码 X 编出来的编译器）   │
+                     └──────────────────┬───────────────────────┘
+                                        │  mainline(X) = mainline'
+                                        ▼
+                              fixpoint: mainline' == mainline
+```
+
+命令（`X` = `stage1/nblc.mud`）：
+
+```sh
+# 1) 锚点：只用 stage0 重建一次（通常一个 tag 只需要做一次）
+python bootstrap.py -o build/old/nblc            # stage0 -> stage1 -> stage1
+
+# 2) N-1 自举：用上一版编译器编 mainline，并验 fixpoint
+python bootstrap.py --from build/old/nblc -o build/mainline/nblc
+
+# 3) 形状对拍：old 与 mainline 对全部语料逐字节相同
+python stage1/tests/compare.py \
+    --ref build/old/nblc --build-with build/old/nblc
+
+# 4) 行为回归：整套用例直接跑在 mainline 上（不需要 stage0）
+python tests/run.py --nblc build/mainline/nblc
+```
+
+`bootstrap.py --from` 的种子是 `.py` 时按 stage0 处理（它不认识 `--release`），
+是产物时整条链都用 `--release`。两条链的 fixpoint 判据相同：**相邻两轮的 C 文本
+逐字节相同**。
+
+## 3. 两个不变量
+
+1. **fixpoint**（唯一硬判据）：`mainline(X)` 与 `mainline(X)` 的产物逐字节相同，
+   也就是说编译器对自己是幂等的。任何"这次编出来跟上次不一样"的状态都不许留。
+2. **形状可见**：`tests/golden/*.c` 是整份生成的 C 的全文快照。改动 codegen 时
+   diff 必须能一眼看懂；看不懂的 diff 意味着你在没意识的情况下改了契约。
+
+stage0 冻结后，`compare.py` 的参考端从 stage0 换成 **上一版 mainline**
+（`--ref`），于是"逐字节"这条判据从"和 Python 版一致"变成"和上一版一致"。这
+正是我们想要的：**跨版本的变化必须显式**，而不是被一个永远跟不上新语法的参考
+实现挡住。
+
+## 4. 自举拖累（self-hosting drag）与两步走
+
+编译器自己的源码不能用"链上还没人能编译"的语法。所以**每个语言特性分两步**：
+
+1. **能编译**：把特性做进 mainline，用 old nblc 编它（编译器源码**先不用**这个
+   特性）。跑全量测试 → 这个 mainline 成为新的 `old`。
+2. **开始用**：之后才允许 `stage1/*.mud` 或 `std/**/*.mud` 使用这个特性。
+
+违反这条的后果是得到一个"源码编不出来的二进制"——自举项目最常见的死法。检验
+方法很土但有效：把 `build/old/nblc` 删掉、只按 §2 的第 2 步重跑一遍。
+
+标准库同理：新特性一进 `std/`，所有 old 编译器就编不了 std 了，链子立刻断。
+
+## 5. 冻结的是什么
+
+- `stage0/`：只读。它是 `v3.36-genesis` 的语义参考实现，用来**重建锚点**、
+  以及回答"这条规则当初是怎么实现的"。
+- `spec/00`–`10`：仍然有效，但**描述的是 v3.36 的语言**。新增语言特性要同步改
+  规范并升版本（`spec/changelog.md` 的做法），规范本身不是"冻结"的，冻结的是
+  实现。
+- 测试：`tests/` 里的 `.out/.err/.status/.tokens/.ast/.deps/.ir/.c` 快照全部
+  可更新，但**迁移到 mainline 之后要用 `--nblc` 重新确认一遍**，避免把 AI 生成
+  的期望值当成事实。
+
+## 6. 例外：stage0 有 bug 怎么办
+
+不改。三个理由：
+
+1. 改了就不再是锚点——同一个 tag 重建不出同一个编译器。
+2. 它是"参考语义"而不是"正确语义"：真正的语义以 `spec/` + `tests/` 为准。
+3. 如果 bug 影响可观察行为，就在 mainline 里修，并在
+   `README.md` 的「已知偏差」里记一条"stage0 在 X 上与规范不符"。
+
+唯一可以改 stage0 的场景：**它连 stage1 源码都编不出来了**（例如某个语法在
+mainline 里已经强制要求）。那时也不是改 stage0，而是把锚点换成一个新的 tag。
+
+## 7. 待办
+
+- CI：链定型后一次性加（矩阵 = `{gcc, clang} × {Linux, macOS}` 跑
+  `tests/run.py --nblc`、`compare.py --ref`、`bootstrap.py --from`、`tests/perf.py`）。
+- 锚点归档：每次发版把"上一版编译器源码 tag + 它生成的 C"放进 `vendor/old/`，
+  保证在任何机器上（哪怕没有 Python）都能从种子一路重建。

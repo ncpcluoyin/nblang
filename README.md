@@ -23,7 +23,7 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
   `libnbrt.a`；物理划分见 `02` §3）；
 - 自举实现 [`stage1/`](stage1/)（S1：用 nblang 重写的 nblc，与 stage0 逐字节
   相同的 C 产物，fixpoint 已通过）；
-- 138 项回归测试 + 一组单独跑的性能护栏（`tests/perf.py`）、VS Code 语法高亮
+- 140 项回归测试 + 一组单独跑的性能护栏（`tests/perf.py`）、VS Code 语法高亮
   扩展、若干示例程序。
 
 性能（v3.36，同一台 aarch64/Android/clang 21，5 次取最优）：stage1 自举
@@ -31,7 +31,14 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 峰值 RSS 159 MB。v3.35 时这两个数是 1458 ms / 627 ms / 2193 MB，差的 3 倍
 几乎全是"每个块都建作用域、每个槽都分配名字"（见 `spec/changelog.md` v3.36）。
 
-当前状态：**S0 完成；S1 完成** —— [`stage1/`](stage1/) 是用 nblang 重写的
+**stage0 已冻结（tag `v3.36-genesis`）。** 它是语义参考与锚点，不再接受新功能；
+从此语言/降级的改动只进 `stage1/`，链子变成
+`stage0（仅用于重建锚点） -> old nblc -> mainline stage1 -> 自举`，
+逐字节判据从"和 Python 版一致"换成 fixpoint + `tests/golden` 的产物形状 diff。
+完整流程（含"新特性必须两步走"这条挡死循环的规则）见
+[`docs/bootstrap.md`](docs/bootstrap.md) 与 [`stage0/FROZEN.md`](stage0/FROZEN.md)。
+
+当前状态：**S0 完成并冻结；S1 完成** —— [`stage1/`](stage1/) 是用 nblang 重写的
 nblc，命令行、词法、语法、模块扫描、降级、C 生成全部就位，与 stage0 的
 `-tokens`/`-ast`/`-deps`/`-ir`/`-c`/C 产物逐字节相同，fixpoint（c0 = c1 = c2）
 通过（详见 [`stage1/README.md`](stage1/README.md)）。
@@ -438,20 +445,24 @@ stage0/              编译器（Python）
 runtime/             C 运行时源码（不是产物）
   nbrt.h             公共声明：类型、extern 全局、全部 nb_* 原型；原样嵌进生成的 C
   nbrt_core.c        平台/arena/panic/启动
-nbrt_value.c       值/运算符/字符串数字原语
-nbrt_data.c        作用域/闭包/rec/arr/迭代
-nbrt_io.c          文件/终端/环境/命令行
-nbrt_ffi.c         FFI glue 辅助
-nbrt_internal.h    五个 .c 之间的私有接口（不嵌入产物）
-                   以上编成 build/libnbrt.a，与生成的 C 链接
+  nbrt_value.c       值/运算符/字符串数字原语
+  nbrt_data.c        作用域/闭包/rec/arr/迭代
+  nbrt_io.c          文件/终端/环境/命令行
+  nbrt_ffi.c         FFI glue 辅助
+  nbrt_internal.h    五个 .c 之间的私有接口（不嵌入产物）
+                     以上编成 build/libnbrt.a，与生成的 C 链接
 std/                 标准库（.mud）
   core/              薄绑定 + 纯 nblang：array record string io fs type vec map
   c/                 外部 C 库绑定：math ctype stdio stdlib time zlib
 examples/            示例：hello / fib / wc / math_demo / guess
 editors/vscode/      VS Code 语法高亮扩展（无 LSP）
-tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快照
-spec/                冻结规范 00–10 + changelog + guide
+tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快照 / golden C
+  golden/            codegen 形状快照（整份生成的 C；--update 重新生成）
+docs/                bootstrap.md：自举链、stage0 冻结策略、两步走规则
+tools/               prof.py + prof_shim.c / prof_trace.c：编译器自身的剖析器
+spec/                规范 00–10（活文档）+ changelog + guide
 build.py             nblc + runtime + cc 的一站式脚本
+bootstrap.py         stage0 → stage1 → stage1 的自举链（--from 支持 N-1 自举）
 guess.mud            仓库根目录的猜数字程序
 toy.mud              仓库根目录的玩具程序
 LICENSE              GPL-3.0
@@ -609,7 +620,8 @@ handle]`，长度取 C 返回值）。
 ## 测试
 
 ```sh
-python tests/run.py              # 全部回归（当前 138 项）
+python tests/run.py              # 全部回归（当前 140 项）
+python tests/run.py --nblc build/old/nblc   # 同一套用例跑在任意编译器上
 python tests/run.py -k panic     # 只跑名字含 panic 的
 python tests/run.py --update     # 用当前输出重写期望文件
 python tests/perf.py             # 性能护栏（字符串构造 + 自举时长，单独跑）
@@ -621,7 +633,27 @@ python tests/perf.py             # 性能护栏（字符串构造 + 自举时长
 | `tests/compile_errors/*.mud` | 必须编译失败：比对 `nblc` stderr 原文，期望退 1 |
 | `tests/cli/*.mud` | `-tokens` / `-ast` / `-deps` 快照 |
 | `tests/ir/*.mud` | `-ir` 快照 |
+| `tests/golden/*.mud` | **生成的 C 全文快照**（`*-c` 文件）：锁 codegen 形状。stage0 冻结后，它是"产物长什么样"的唯一护栏 |
 | `tests/perf/strings.mud` | 性能护栏程序：`to_string` / `format` 各 10 万次、`join` 10 万段，打印微秒数 |
+
+### 自举链（stage0 冻结之后）
+
+```sh
+# 1) 锚点：只用 stage0 重建一次（tag v3.36-genesis 的编译器）
+python bootstrap.py -o build/old/nblc
+
+# 2) N-1 自举：上一版编译器编 mainline，并验 fixpoint
+python bootstrap.py --from build/old/nblc -o build/mainline/nblc
+
+# 3) 形状对拍：old 与 mainline 对全部语料逐字节相同
+python stage1/tests/compare.py --ref build/old/nblc --build-with build/old/nblc
+
+# 4) 行为回归：整套用例直接跑在 mainline 上
+python tests/run.py --nblc build/mainline/nblc
+```
+
+完整说明（什么时候可以改 stage0、新特性为什么必须两步走）见
+[`docs/bootstrap.md`](docs/bootstrap.md)。
 
 `tests/perf.py` **不进默认回归**：绝对耗时会随机器负载抖，阈值分两档
 （`target` 内 PASS、超 target 但在回归线 `alarm` 内也算 PASS、超 alarm 才算
@@ -663,6 +695,18 @@ O(n²) 退化）、`bootstrap.py` 自举 < 1.2 s（报警线 2 s）。
 自动 SKIP。`time` / `time_tm` 只断言
 确定性部分（常量 > 0、clock 不回退、difftime 的差、2026-12-13 的 wday/yday），
 不断言具体时钟值。
+
+### 剖析编译器自己
+
+`tools/prof.py` 是这个项目的"profiler"：POSIX 上用 `SIGPROF` 采样
+（`--mode posix`），Windows 上用 `-finstrument-functions` 计时
+（`--mode trace`，慢 3~5 倍，只看占比）。v3.36 那 3 倍提速就是靠它定位的
+（`nb_scope_new` 31 % / `nb_str` 11.6 % / `nb_field` 11.3 %）。
+
+```sh
+python tools/prof.py --runs 6 --top 20 --rss
+python tools/prof.py --mode posix --input std/core/string.mud
+```
 
 ### 加一个用例
 

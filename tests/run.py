@@ -24,6 +24,11 @@
 
 ``tests/ir/NAME.mud`` —— -ir 快照（NAME.ir）。
 
+``tests/golden/NAME.mud`` —— 生成的 C 全文快照（NAME.c）：锁 codegen 形状，
+stage0 冻结后它是"产物形状"的唯一护栏。
+
+``--nblc PATH`` 换掉被测编译器（默认冻结的 stage0），``--update`` 重写期望文件。
+
 所有 nblc 调用都带 ``-I 仓库根目录``（std/ 在根目录下，模块名 std/core/io
 解析成 std/core/io.mud），并以“源文件所在目录 + 文件名”调用：入口模块名
 是文件名的清洗后 basename（04 §1），与 cwd 无关。每个用例的 C 与运行时
@@ -42,11 +47,15 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAGE0 = os.path.join(ROOT, "stage0")
 NBLC = os.path.join(STAGE0, "nblc.py")
+# 被测编译器：默认冻结的 stage0；--nblc 可以换成任意编译器（stage1 产物、
+# 上一版 old nblc……）。测试套件因此能脱离 stage0 独立跑（docs/bootstrap.md）。
+NBLC_CMD = None
 STD_DIR = ROOT
 CASES = os.path.join(ROOT, "tests", "cases")
 COMPILE_ERRORS = os.path.join(ROOT, "tests", "compile_errors")
 CLI_CASES = os.path.join(ROOT, "tests", "cli")
 IR_CASES = os.path.join(ROOT, "tests", "ir")
+GOLDEN_CASES = os.path.join(ROOT, "tests", "golden")
 BUILD = os.path.join(ROOT, "build", "tests")
 
 CC = os.environ.get("CC", "gcc")
@@ -149,13 +158,23 @@ def build_runtime(results):
     return True
 
 
+def set_nblc(path):
+    """选定被测编译器：.py 用当前解释器跑，其余当可执行文件直接跑。"""
+    global NBLC_CMD
+    if path.endswith(".py"):
+        NBLC_CMD = [sys.executable, path]
+    else:
+        NBLC_CMD = [path]
+
+
 def nblc_cmd(source, extra):
     """构造一次 nblc 调用（04 §1：入口模块名 = 清洗后的 basename）。
 
     用“源文件所在目录 + 文件名”调用，入口模块名就是文件名的清洗后
     basename；这样同一份用例的模块名与 cwd、仓库位置都无关。
     """
-    return [sys.executable, NBLC, os.path.basename(source), "-I", STD_DIR] + extra
+    program = NBLC_CMD if NBLC_CMD is not None else [sys.executable, NBLC]
+    return program + [os.path.basename(source), "-I", STD_DIR] + extra
 
 
 def run_nblc(source, extra):
@@ -293,6 +312,41 @@ def run_cli_cases(results, pattern, update):
             if check_bytes(results, name + suffix, flag, expected, out,
                            expected_path, update):
                 results.pass_case(name + suffix)
+
+
+def run_golden_cases(results, pattern, update):
+    """codegen 形状快照：整份生成的 C 逐字节比对（tests/golden/*.c）。
+
+    stage0 冻结（v3.36-genesis）之后，`compare.py` 再也拿不到"stage0 的产物"
+    当参考，所以"产物形状"这一层要单独锁住：静态名字表、栈/arena 作用域的
+    选法、字面量、字段下标缓存、FFI glue、顶层布局……凡是 emit_c / lower 的
+    排版或决策变化，都会在这里变成一条可 review 的 diff。
+
+    重新生成：`python tests/run.py --update -k golden`
+    用某个编译器生成：`python tests/run.py --nblc build/old/nblc --update -k golden`
+    """
+    for source in sorted(glob.glob(os.path.join(GOLDEN_CASES, "*.mud"))):
+        name = os.path.splitext(os.path.basename(source))[0]
+        if pattern and pattern not in name:
+            continue
+        expected_path = os.path.join(GOLDEN_CASES, name + ".c")
+        rc, out, err = run_nblc(source, [])
+        if update:
+            if rc != 0:
+                results.fail_case("golden/" + name,
+                                  "nblc failed (%d): %r" % (rc, err))
+                continue
+            write_bytes(expected_path, out)
+            results.pass_case("golden/" + name)
+            continue
+        if rc != 0:
+            results.fail_case("golden/" + name,
+                              "nblc failed (%d): %r" % (rc, err))
+            continue
+        expected = read_bytes(expected_path)
+        if check_bytes(results, "golden/" + name, "generated C", expected, out,
+                       expected_path, update):
+            results.pass_case("golden/" + name)
 
 
 def run_ir_cases(results, pattern, update):
@@ -483,7 +537,9 @@ def check_names(results):
               encoding="utf-8", newline="\n") as f:
         f.write("let v = 1;\nexport v;\n")
     rc, _out, err = run_command(
-        [sys.executable, NBLC, "sub/main.mud", "-I", "other"], cwd=fixture)
+        (NBLC_CMD if NBLC_CMD is not None else [sys.executable, NBLC])
+        + ["sub/main.mud", "-I", "other"],
+        cwd=fixture)
     text = err.decode("utf-8", "replace")
     if rc != 1 or "duplicate module name: main" not in text:
         bad.append("duplicate module name not reported (rc=%d, stderr=%r)"
@@ -578,7 +634,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="tests/run.py")
     ap.add_argument("-k", "--filter", metavar="SUBSTR")
     ap.add_argument("--update", action="store_true")
+    ap.add_argument("--nblc", metavar="PATH",
+                    help="测试哪个编译器（默认 stage0/nblc.py；可以给 "
+                         "build/old/nblc 这样的 stage1 产物）")
     opts = ap.parse_args(argv)
+    set_nblc(opts.nblc or NBLC)
     os.makedirs(BUILD, exist_ok=True)
 
     results = Results()
@@ -592,6 +652,7 @@ def main(argv=None):
         run_compile_error_cases(results, opts.filter, opts.update)
         run_cli_cases(results, opts.filter, opts.update)
         run_ir_cases(results, opts.filter, opts.update)
+        run_golden_cases(results, opts.filter, opts.update)
 
     print()
     if results.failed:

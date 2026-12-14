@@ -49,10 +49,10 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
 
 | 检查 | 结果 |
 |---|---|
-| `compare.py`（166 语料 × 6 种 flag） | 996 项全 OK，0 FAIL |
+| `compare.py`（169 语料 × 6 种 flag） | 1014 项全 OK，0 FAIL（参考端默认 stage0；冻结后用 `--ref build/old/nblc`） |
 | `fixpoint.py --skip-three-way` | c0 = c1 = c2 = **1,326,292 字节**逐字节相同 |
 | `fixpoint.py`（三方差分） | 一致（参考 / A / B） |
-| `python tests/run.py`（stage0 回归） | 138 passed, 0 skipped, 0 failed |
+| `python tests/run.py`（回归） | 140 passed, 0 skipped, 0 failed（`--nblc` 可指向任意编译器） |
 | `-o` + `.libs` 对比 | C 与 `.libs` 均与 stage0 相同 |
 | stage1 产出的 C 编译运行 | hello / fib / math_demo / arith 均正确 |
 | `release.py --full` | 文本/行为/release 自举全过（release C = debug 去插桩行） |
