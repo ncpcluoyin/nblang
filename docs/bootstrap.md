@@ -109,5 +109,7 @@ mainline 里已经强制要求）。那时也不是改 stage0，而是把锚点�
 
 - CI：链定型后一次性加（矩阵 = `{gcc, clang} × {Linux, macOS}` 跑
   `tests/run.py --nblc`、`compare.py --ref`、`bootstrap.py --from`、`tests/perf.py`）。
-- 锚点归档：每次发版把"上一版编译器源码 tag + 它生成的 C"放进 `vendor/old/`，
-  保证在任何机器上（哪怕没有 Python）都能从种子一路重建。
+- ✅ 锚点归档（已落地）：`vendor/genesis/nblc.c.gz` + `MANIFEST` 是"只用 C 编译器
+  就能重建"的种子。`python tools/anchor.py seal|build|verify|chain`：
+  `build` 解压种子并 cc 出来，`verify` 校验种子没漂移，`chain` 直接从种子
+  自举到 mainline 并验 fixpoint（全程不碰 Python、不碰 stage0）。

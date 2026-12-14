@@ -459,6 +459,7 @@ editors/vscode/      VS Code 语法高亮扩展（无 LSP）
 tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快照 / golden C
   golden/            codegen 形状快照（整份生成的 C；--update 重新生成）
 docs/                bootstrap.md：自举链、stage0 冻结策略、两步走规则
+                     perf-plan.md：性能方案（现状测量 + A~E 五个候选 + 预期）
 tools/               prof.py + prof_shim.c / prof_trace.c：编译器自身的剖析器
 spec/                规范 00–10（活文档）+ changelog + guide
 build.py             nblc + runtime + cc 的一站式脚本
@@ -706,7 +707,11 @@ O(n²) 退化）、`bootstrap.py` 自举 < 1.2 s（报警线 2 s）。
 ```sh
 python tools/prof.py --runs 6 --top 20 --rss
 python tools/prof.py --mode posix --input std/core/string.mud
+python tools/microbench.c  # 单点原语成本（编译见文件头）
 ```
+
+现状与下一步的取舍写在 [`docs/perf-plan.md`](docs/perf-plan.md)：槽位访问占了
+将近一半的自编译时间（一次 129 M 次），扁帧是唯一还剩的数量级动作。
 
 ### 加一个用例
 

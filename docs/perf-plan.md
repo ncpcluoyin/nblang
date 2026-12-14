@@ -1,0 +1,177 @@
+# 性能方案（v3.37 之后的工作重心）
+
+测量平台：Windows 11 + MSYS2 gcc 16.2 / Python 3.14.10（和 Android 那组数字不能
+直接比，但**结论一致**：钱花在"每个变量访问一次函数调用"上）。
+
+## 1. 现状
+
+| 指标 | 数值 |
+|---|---|
+| `stage1` 自编译自己（release） | **0.598 s** |
+| `stage0`（CPython）同输入 | **0.400 s** |
+| 比值 | stage1 是 stage0 的 **1.50×**（还比 Python 慢） |
+| 产物形状 | 与上一版逐字节相同（`compare.py --ref` 1014 项 OK） |
+
+`-O3` 0.556 s、`-O2 -flto` 0.584 s —— **编译挡位是死路**，和 v3.36 的结论一样。
+
+### 采样（`tools/prof.py --mode winsample`，1067 个样本）
+
+| 类别 | 明细 | 占比 |
+|---|---|---|
+| 槽位读写 | `nb_slot_set` 8.0 + `nb_slot_get` 6.6/3.0 + `nbx_scope_at` 2.8（+ 被内联进 `fn_*` 的部分没单列） | **≥20 %** |
+| 调用机制 | `nb_call` 7.4 + std wrapper（`nb_wrap_*` 3.2+2.7+…） | **≥15 %** |
+| 字段访问 | `nb_field_c` 6.8 + `nbx_key_eq` 4.7（**没内联，独立调用**） | **11.5 %** |
+| 算术/比较 | `nb_eq` 2.8 + `nb_lt` 2.2 + `nb_add` | ~7 % |
+| 生成函数本体 | `fn_*` 各 2~5 % | ~30 % |
+
+### 调用次数（`--mode trace`，精确计数，一次自编译）
+
+| 操作 | 次数 |
+|---|---|
+| `nb_slot_get` | **129 370 100** |
+| `nbx_scope_at` / `nbx_slot_index` | 166 659 066 |
+| `nb_int` | 90 487 120 |
+| `nb_slot_set` | 37 288 966 |
+| `nb_call` | 30 247 249 |
+| `nb_field_c` | 27 217 256 |
+| `nb_eq` | 13 906 665 |
+
+129 M 次读槽 + 37 M 次写槽 / 0.6 秒 = **每秒 2.8 亿次槽位访问**。这就是全部问题的
+形状：nblang 里**每个变量引用都是一次槽位访问**，而每次访问都要沿 `parent` 链走
+`depth` 步、再检查下标、再检查 frozen/未初始化。
+
+### 单点成本（microbench，本机）
+
+| 操作 | 现在（4 轮取最优） | 理想 |
+|---|---|---|
+| `nb_slot_get` depth 1 / 3 / 6 | 0.46 / 0.60 / **2.41** ns | 0.22 ns（裸数组读） |
+| `nb_slot_set` depth 6 | **2.37** ns | 0.22 ns |
+| `nb_field_c` 命中（6 字段） | 0.87 ns | —— |
+| `nb_eq(int,int)` / `nb_add` | 0.22 ns（已内联，不贵） | —— |
+
+depth 越深越贵，而编译器自己的作用域链经常有 5~10 层（解析器、emitter 的嵌套
+块）；`nb_slot_get` 在不同轮次会在 0.5~1.5 ns 之间跳（内联/constprop 的运气），
+但 depth 6 稳定在 2.4 ns 上下。
+
+按次数×成本估：129 M × ~1.5 ns + 37 M × ~2.4 ns ≈ **190 + 90 = 280 ms / 598 ms
+≈ 47 %**。（采样里只看到 20 %，因为内联进 `fn_*` 的那部分记在调用者头上。）
+扁帧把这两项都降到 ~0.3 ns，理论上还剩一个 250 ms 左右的口袋。
+
+## 2. 方案
+
+按"收益 ÷ 成本"排序。A 是唯一的数量级动作，B/C/E 是确定的小刀子，D 与 A 重叠。
+
+### A. 扁帧：一个函数调用一个槽位数组（预估 −20 ~ −30 %）
+
+**机制**：放弃"块 = NScope 链"的模型，改成"函数调用 = 一个 `NbVal *frame`"：
+
+```c
+/* 现在 */
+cur = nb_scope_stack(&nbx_sc_0, save0, nbx_sl_0, 2, nbx_nm_0, nbx_fr_0);
+nb_slot_get(cur, 1, 0)          /* 沿 parent 走 1 步，查 idx，查 UNINIT */
+
+/* 目标 */
+NbVal frame[7];                 /* 本函数所有块的所有槽，编译期算好偏移 */
+frame[3]                        /* 一次 load，没有链、没有 NScope 对象 */
+```
+
+- 槽位在编译期就是绝对偏移（`0..nslots-1`），块只影响**可见性**，不影响地址；
+- 块不再建作用域：`nb_scope_stack` / `nb_scope_new` / `NScope` 全部消失；
+- 帧逃逸（函数体内出现 `lmb`）才把 frame 放 arena，否则放 C 栈（沿用现在的
+  `st.lambdas` 计数器判定）；
+- `frozen` / `uninitialized`：frozen 表静态化，按调用点选"检查版 / 免检版"；
+  `uninitialized` 只对"语法上可能读前未写"的槽保留检查（同块前向引用）。
+
+**为什么能省 20~30 %**：129 M + 37 M 次访问从 1.5~3 ns 掉到 0.3 ns 量级；
+外加每函数调用少一次 `nb_scope_stack`；`nbx_scope_at` / `nbx_slot_index`
+（各 1.66 亿次调用）整体删除。
+
+**工作量**：`lower.py`（槽位分配、depth→offset、帧声明）、`emit_c.py`、`nbrt.h`、
+`spec/09 §2`，半天到一天。**风险中高**：作用域语义要逐条对齐（闭包捕获、
+`uninitialized`、`immutable`），但验证手段齐全（140 用例 + golden + fixpoint）。
+
+### B. 调用机制（预估 −8 ~ −10 %）
+
+1. **去虚化**：`nb_call` 现在是"tag 检查 → 函数指针 → arity 检查 → 间接跳转"，
+   30 M 次。同模块顶层 `let f = lmb…` 的调用点目标在编译期已知时，可以直接
+   emit `fn_N(env, argv, argc)`（arity 检查留在被调方，本来就有）。−3~5 %。
+2. **去掉 std wrapper 一层**：`c_bind_func` 现在生成两层——`nb_c_x(av, n)` 和
+   `nb_wrap_x(env, av, n)`（后者只做 `(void)env; return nb_c_x(av, n);`）。让 glue
+   直接用闭包签名，wrap 就不需要了。`nb_wrap_*` 在采样里占 8 %，其中大部分是
+   这个"纯转发"。−4~6 %。
+
+**风险低**（纯生成端），半天。
+
+### C. 模块字段编译期定址（预估 −6 ~ −8 %）
+
+`import("std/core/array").at` / `let a = import(...); a.at` 这类访问，字段下标在
+编译期完全确定（模块记录按 exports 顺序建），可以降到 `nb_rec_at(rec, k)`：
+tag 检查 + 一次 load。27 M 次字段访问里大部分是模块字段。
+
+**代价**：lower 要知道"这个 Sym 绑定到哪个模块"（在 `declare` 时记下来即可），
+并拿到那个模块的 export 顺序（`order` 里有）。**风险中**：跨模块耦合，但找不到
+字段时退回运行期查找，不改变错误时机。半天。
+
+### D. 减少槽位访问次数（预估 −5 ~ −10 %，与 A 重叠）
+
+生成端做基本块内的 CSE：同一 `(depth, idx)` 在一段平坦语句里被重复读，且中间
+没有写它、没有调用（调用可能通过闭包改外层槽）→ 复用上一次的临时变量。
+
+现在 `nb_rec_put(r, i, nb_slot_get(cur,0,0))` 这种序列里，同一个槽在一条语句内
+被读两三次很常见。**风险中**：失效条件的正确性是全部难点（保守到"任何调用即失效"
+就不会错，但收益也会打折）。建议**放在 A 之后**再做，A 之后单点成本降到 0.3 ns，
+D 的边际收益会小很多。
+
+### E. 零设计微调（预估 −3 ~ −5 %）
+
+1. `nbx_key_eq` 现在是**独立函数调用**（4.7 %）：强制 inline。
+2. `nb_slot_set` 每次查 `frozen[idx]` 与 `tag != UNINIT`：生成端知道这个槽是
+   `let` 还是 `var`、是首次赋值还是后续赋值，可以选免检的内联版本。
+3. `nb_slot_get` 的 `nbx_slot_index` 边界检查：编译期已知 `idx < n`，可以省。
+4. `nb_int` / `nb_eq` / `nb_truth` 的关键分支加 `__builtin_expect`。
+
+1~2 小时，风险接近零，`tests/golden` 的 diff 也很小。
+
+## 3. 组合预期
+
+| 阶段 | 预估耗时 | 相对现在 |
+|---|---|---|
+| 现在 | 0.598 s | —— |
+| + E（微调） | ~0.58 s | −3 % |
+| + B（调用） | ~0.53 s | −12 % |
+| + C（字段） | ~0.49 s | −18 % |
+| + A（扁帧） | **0.35 ~ 0.42 s** | **−30 ~ −40 %** |
+| + D（CSE） | 0.33 ~ 0.40 s（边际） | −35 ~ −45 % |
+
+对照：CPython 0.400 s。做到 A 就在 Python 上下，做完 D 稳定领先。
+
+## 4. 不建议做的
+
+- **编译挡位**：`-O3` 实测 +2 %、`-flto` 无效（复现：`build/plan_*.exe`）。
+- **并行/多线程**：编译器是单线程的；产物必须逐字节确定，多线程只会引入
+  调度不确定性，收益也在一个数量级之外。
+- **提前换后端（S3/S2）**：语言还在长，C 后端是"改语言最便宜"的形态。等语言
+  稳定、且 A~C 都做完之后再谈。
+
+## 5. 每一步的验证清单
+
+```sh
+python tests/run.py                                  # 140 项行为回归
+python tests/run.py --nblc build/mainline/nblc        # 同时也是 chain 的一环
+python stage1/tests/compare.py --ref build/old/nblc \
+        --build-with build/old/nblc                   # 逐字节（1014 项）
+python tests/run.py --update -k shapes && git diff    # 产物形状变化必须可读
+python tests/perf.py                                  # 自举时长护栏（0.7 s / 1.4 s）
+python tools/prof.py --runs 6 --top 15                # 前后对比
+python bootstrap.py --from build/old/nblc             # fixpoint
+```
+
+## 6. 复现这份测量的命令
+
+```sh
+# 基线
+python tools/prof.py --runs 6 --top 20        # Windows: winsample；POSIX: SIGPROF
+python tools/prof.py --mode trace --runs 1    # 精确的调用次数（时间不准）
+# 单点成本
+gcc -std=c11 -O2 -I runtime tools/microbench.c build/nbrt_*.o -lm -o build/microbench
+```

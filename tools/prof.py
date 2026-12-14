@@ -11,7 +11,11 @@
   shim（`tools/prof_shim.c`），它用 `setitimer(ITIMER_PROF)` 每 200 µs 收一次
   SIGPROF，把 `ucontext` 里的 PC 记进静态数组；退出时把 (基址, 每个 PC) 追加
   写进文本文件。本脚本用 `nm -S --defined-only` 建符号区间表把样本落回函数。
-* **trace 模式**（默认在 Windows，或 `--trace`）：用
+* **winsample 模式**（默认在 Windows，或 `--winsample`）：watch 线程每 1 ms
+  挂起主线程读 RIP。统计式，没有被调用开销放大；只要机器码是 -O2 的，热点
+  占比就和 POSIX 那条路可比。（POSIX 的 SIGPROF 在这个平台上不存在，gprof
+  的采样在 MSYS2 上实测采不到样本，所以单独写了一份。）
+* **trace 模式**（`--trace`）：用
   `-finstrument-functions` 编 runtime + 生成的 C，链 `tools/prof_trace.c`；
   每个函数进出各记一次 `timespec_get`，影子栈算出**自用时间**与调用次数。
   纯 C11，Windows/macOS/Linux 都能跑，但每次调用两次取时 → 整体慢 3~5 倍，
@@ -29,7 +33,8 @@
     python tools/prof.py --input std/core/string.mud # 换输入
     python tools/prof.py --bin build/old/nblc --no-build
     python tools/prof.py --rss                       # 顺带量峰值 RSS
-    python tools/prof.py --mode posix                # POSIX：精确采样（shim）
+    python tools/prof.py --mode posix                # POSIX：SIGPROF 采样
+    python tools/prof.py --mode winsample            # Windows：挂起主线程读 RIP
     python tools/prof.py --mode trace                # 跨平台：-finstrument-functions
 
 注意：
@@ -139,6 +144,7 @@ def peak_rss(binary, input_path):
     return peak / 1024.0 if peak else None
 
 
+WIN_SRC = os.path.join(TOOLS, "prof_win.c")
 TRACE_SRC = os.path.join(TOOLS, "prof_trace.c")
 TRACE_OBJ = os.path.join(ROOT, "build", "prof_trace.o")
 
@@ -165,6 +171,28 @@ def build_instrumented_trace(nblc, source, out_exe, cflags, release):
     return out_exe
 
 
+def build_instrumented_win(nblc, source, out_exe, cflags, release):
+    """winsample 模式：机器码保持 -O2，只多链一个 watch 线程。"""
+    build = os.path.join(ROOT, "build")
+    win_obj = os.path.join(build, "prof_win.o")
+    run([CC] + cflags + ["-c", WIN_SRC, "-o", win_obj])
+    objs = []
+    for name in ("nbrt_core", "nbrt_data", "nbrt_ffi", "nbrt_io",
+                 "nbrt_value"):
+        obj = os.path.join(build, name + ".o")
+        src = os.path.join(ROOT, "runtime", name + ".c")
+        if not os.path.isfile(obj) or os.path.getmtime(obj) < os.path.getmtime(src):
+            run([CC] + cflags + ["-c", src, "-o", obj])
+        objs.append(obj)
+    c_path = os.path.join(build, "prof_stage1_win.c")
+    argv = ([sys.executable, nblc] if nblc.endswith(".py") else [nblc])
+    run(argv + [source, "-I", ROOT] + (["--release"] if release else [])
+        + ["-o", c_path])
+    run([CC] + cflags + ["-g", c_path, win_obj] + objs
+        + ["-lm", "-lwinmm", "-o", out_exe])
+    return out_exe
+
+
 def addr2line(binary, addrs):
     """用 DWARF 把静态地址映射到函数名（mingw 的 COFF 里没有局部符号，
     只能走 addr2line；ELF 上同样可用）。addrs 去重后一次批量调用。"""
@@ -187,6 +215,53 @@ def addr2line(binary, addrs):
                 continue
             names[addr] = name.split("(")[0].strip()
     return names
+
+
+def win_profile(binary, input_path, runs, top):
+    """跑 runs 轮 winsample，聚合样本并按函数排序。"""
+    dump = os.path.join(ROOT, "build", "prof.win")
+    out_c = os.path.join(ROOT, "build", "prof_out.c")
+    env = dict(os.environ, NB_PROF_OUT=dump)
+    raw = []
+    delta = 0
+    for _ in range(runs):
+        if os.path.isfile(dump):
+            os.remove(dump)
+        proc = subprocess.run([binary, input_path, "-I", ROOT, "-o", out_c],
+                              env=env, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL)
+        if proc.returncode != 0 or not os.path.isfile(dump):
+            sys.stderr.write("prof: winsample run failed (%d)\n" % proc.returncode)
+            return [], 0
+        anchor = None
+        anchor_name = None
+        pcs = []
+        for line in open(dump):
+            parts = line.split()
+            if len(parts) == 3 and parts[0] == "#anchor":
+                anchor = int(parts[1], 16)
+                anchor_name = parts[2]
+                continue
+            if len(parts) == 2 and parts[0] == "#base":
+                continue
+            if len(parts) == 1 and parts[0]:
+                pcs.append(int(parts[0], 16))
+        if anchor and anchor_name:
+            for start, _end, name in symbols(binary):
+                if name == anchor_name:
+                    delta = anchor - start
+                    break
+        raw.extend(addr - delta for addr in pcs)
+    names = addr2line(binary, raw)
+    counter = collections.Counter()
+    total = 0
+    for addr in raw:
+        name = names.get(addr)
+        if name is None:
+            continue
+        counter[name] += 1
+        total += 1
+    return counter.most_common(top), total
 
 
 def trace_profile(binary, input_path, top):
@@ -314,16 +389,18 @@ def main(argv=None):
     ap.add_argument("--top", type=int, default=20, help="打印前 N 个函数")
     ap.add_argument("--rss", action="store_true", help="顺带量峰值 RSS")
     ap.add_argument("--cflags", default="-std=c11 -O2")
-    ap.add_argument("--mode", choices=("auto", "posix", "trace"), default="auto",
-                    help="profile 方式：posix = SIGPROF 采样（精确，仅 POSIX）；"
-                         "trace = -finstrument-functions 计时（跨平台，慢 3~5 倍）")
+    ap.add_argument("--mode", choices=("auto", "posix", "winsample", "trace"),
+                    default="auto",
+                    help="profile 方式：posix = SIGPROF 采样；winsample = Windows "
+                         "挂起主线程采样；trace = -finstrument-functions 计时"
+                         "（跨平台但慢 3~5 倍）")
     ap.add_argument("--trace", dest="mode", action="store_const", const="trace",
                     help="等同 --mode trace")
     opts = ap.parse_args(argv)
 
     mode = opts.mode
     if mode == "auto":
-        mode = "trace" if os.name == "nt" else "posix"
+        mode = "winsample" if os.name == "nt" else "posix"
 
     cflags = opts.cflags.split()
     target = os.path.join(ROOT, "build", "prof_stage1"
@@ -342,13 +419,28 @@ def main(argv=None):
         print("prof: building instrumented stage1 with %s%s (%s mode)"
               % (os.path.basename(nblc), " (release)" if release else " (debug)",
                  mode))
-        builder = (build_instrumented_trace if mode == "trace"
-                   else build_instrumented)
+        builder = {"trace": build_instrumented_trace,
+                   "winsample": build_instrumented_win}.get(
+                       mode, build_instrumented)
         builder(nblc, os.path.join(ROOT, "stage1", "nblc.mud"),
                 target, cflags, release)
 
     input_path = opts.input if os.path.isabs(opts.input) else os.path.join(ROOT, opts.input)
     print("prof: %d runs on %s" % (opts.runs, os.path.relpath(input_path, ROOT)))
+    if mode == "winsample":
+        rows, total = win_profile(target, input_path, opts.runs, opts.top)
+        if not rows:
+            return 1
+        print("\n%d samples\n" % total)
+        print("%8s %8s  %s" % ("self%", "samples", "function"))
+        for name, hits in rows:
+            print("%7.2f%% %8d  %s" % (100.0 * hits / total, hits, name))
+        if opts.rss:
+            rss = peak_rss(target, input_path)
+            if rss is not None:
+                print("\n峰值 RSS: %.0f MB" % rss)
+        return 0
+
     if mode == "trace":
         rows, total = trace_profile(target, input_path, opts.top)
         if not rows:
