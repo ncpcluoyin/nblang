@@ -337,10 +337,11 @@ typedef NbVal (*NbxCode)(NScope *env, NbVal *argv, int64_t argc);
 static inline NBX_UNUSED NbVal nb_call(NbVal f, NbVal *argv, int64_t argc) {
     NbClosure *c;
 
-    if (f.tag != NB_TAG_FUNCTION) nb_panic_msg("not a function");
+    if (NBX_UNLIKELY(f.tag != NB_TAG_FUNCTION)) nb_panic_msg("not a function");
     c = (NbClosure *)f.u.p;
-    if (c == NULL || c->code == NULL) nb_panic_msg("not a function");
-    if (c->arity >= 0 && argc != c->arity) nb_panic_arity(c->arity, argc);
+    if (NBX_UNLIKELY(c == NULL || c->code == NULL)) nb_panic_msg("not a function");
+    if (NBX_UNLIKELY(c->arity >= 0 && argc != c->arity))
+        nb_panic_arity(c->arity, argc);
     return ((NbxCode)c->code)(c->env, argv, argc);
 }
 
@@ -504,7 +505,7 @@ NBX_LEAF int nbx_key_eq(const NbField *f, const char *key,
     return memcmp(f->key, key, (size_t)klen) == 0;
 }
 
-static inline NBX_UNUSED NbVal nb_field_c(NbVal rec, const char *key,
+NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
                                           int64_t klen, int64_t *cache) {
     NbRec *r = nbx_rec(rec, "field");
     int64_t i;
@@ -521,7 +522,7 @@ static inline NBX_UNUSED NbVal nb_field_c(NbVal rec, const char *key,
     return r->f[i].v;
 }
 
-static inline NBX_UNUSED void nb_set_field_c(NbVal rec, const char *key,
+NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
                                              int64_t klen, NbVal v,
                                              int64_t *cache) {
     NbRec *r = nbx_rec(rec, "set_field");
@@ -551,7 +552,7 @@ static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
     return r->f[k].v;
 }
 
-static inline NBX_UNUSED NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
+NBX_LEAF NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
     NbRec *r = nbx_rec(rec, "field");
     int64_t i;
 
@@ -561,7 +562,7 @@ static inline NBX_UNUSED NbVal nb_field(NbVal rec, const char *key, int64_t klen
     return r->f[i].v;
 }
 
-static inline NBX_UNUSED void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
+NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
     NbRec *r = nbx_rec(rec, "set_field");
     int64_t i;
 

@@ -126,20 +126,34 @@ void nb_rec_put(NbVal rec, int64_t idx, NbVal v) {
     r->f[idx].v = v;
 }
 
-/* 新建数组：元素全 null。 */
-NbVal nb_arr_new(int64_t n) {
+/* 只分配、不填元素：内部用（新建后一定会覆盖全部元素的那种）。
+ * v3.42：nb_filled / grow 原本先 nb_arr_new 填一遍 null 再覆盖，
+ * 等于每个元素白写一次（一次自举几千万个元素）。 */
+static NbArr *nbx_arr_alloc(int64_t n) {
     NbArr *a;
-    NbVal v;
-    int64_t i;
 
     if (n < 0) nb_panic_fmt("array: negative size: %lld", (long long)n);
     a = (NbArr *)nbx_arena_alloc(sizeof(NbArr));
     a->len = n;
     a->items = (n > 0) ? (NbVal *)nbx_alloc_mul(n, sizeof(NbVal)) : NULL;
-    for (i = 0; i < n; i++) a->items[i] = nb_null();
+    return a;
+}
+
+static NbVal nbx_arr_wrap(NbArr *a) {
+    NbVal v;
+
     v.tag = NB_TAG_ARR;
     v.u.p = a;
     return v;
+}
+
+/* 新建数组：元素全 null。 */
+NbVal nb_arr_new(int64_t n) {
+    NbArr *a = nbx_arr_alloc(n);
+    int64_t i;
+
+    for (i = 0; i < n; i++) a->items[i] = nb_null();
+    return nbx_arr_wrap(a);
 }
 
 /* 写数组元素；idx 由 codegen 保证在范围内。 */
@@ -165,10 +179,10 @@ NbVal nb_arr_grow(NbVal arr, NbVal n) {
     if (new_len < src->len)
         nb_panic_fmt("grow: cannot shrink %lld to %lld",
                      (long long)src->len, (long long)new_len);
-    out = nb_arr_new(new_len);
-    dst = (NbArr *)out.u.p;
+    dst = nbx_arr_alloc(new_len);
     for (i = 0; i < src->len; i++) dst->items[i] = src->items[i];
-    return out;
+    for (i = src->len; i < new_len; i++) dst->items[i] = nb_null();
+    return nbx_arr_wrap(dst);
 }
 
 /* n 个 v 的新数组；n < 0 panic。 */
@@ -179,9 +193,9 @@ NbVal nb_filled(NbVal n, NbVal v) {
     int64_t i;
 
     if (len < 0) nb_panic_fmt("filled: negative size: %lld", (long long)len);
-    arr = nb_arr_new(len);
-    a = (NbArr *)arr.u.p;
+    a = nbx_arr_alloc(len);
     for (i = 0; i < len; i++) a->items[i] = v;
+    arr = nbx_arr_wrap(a);
     return arr;
 }
 
