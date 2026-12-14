@@ -1,3 +1,63 @@
+## v3.36 — 2026-12-14
+
+帧优化（**只动产物形状，不动任何可观察语义**）。`09` §2.0 / §3 / §5 更新，
+`runtime/nbrt.h` 与 `runtime/nbrt_data.c` 的私有契约跟着改。stage0 与 stage1
+同步改动，两边产物仍然逐字节相同，fixpoint 仍然成立。
+
+### 为什么
+
+v3.35 的 `from_bytes` 之后实测一次自举（stage1 编译自己，1.45 s）：
+
+| 采样热点 | 占比 |
+|---|---|
+| `nb_scope_new` | 31.4 % |
+| `nb_str` | 11.6 % |
+| `nb_field` | 11.3 % |
+| `nbx_arena_alloc` | 9.6 % |
+| `nb_slot_def` | 4.3 % |
+
+计数器版本一致：**2200 万次建块、2900 万次建槽、3500 万次 `nb_str`
+（其中 2900 万来自 `nb_slot_def`）、2.19 GB arena 分配、峰值 RSS 2.19 GB**。
+也就是说编译器的运行时间大头花在"给不存在的名字分配内存"上。
+
+### 四条改动
+
+1. **没有绑定的块不建作用域**（占建块总数的 37 %）。`depth` 是编译期从作用域链
+   尾数的，少压一层就自动少一层，不需要重映射。
+2. **槽位名与冻结位改成编译期静态表**（`static const char *const nbx_nm_*[]` /
+   `static const uint8_t nbx_fr_*[]`），`nb_slot_def` 删除。
+3. **不逃逸的作用域放 C 栈上**（`NScope` + `NbVal[nbx_sl_*]`），逃逸的才进
+   arena。逃逸判定是保守的：块体内出现过 `lmb` ⇒ 走 arena；槽位 > 64 也走 arena。
+4. **字符串字面量静态化**（`static NbStr nbx_lit_*` + `nb_str_ref`），外加
+   `nb_call` 从 `nbrt_data.c` 挪进 `nbrt.h` 内联（它原来跨编译单元，C 编译器
+   永远没法摊平；每条动态调用都吃一次函数调用）。
+
+record 字段访问另加了**每调用点下标缓存**（`nb_field_c` / `nb_set_field_c`）：
+字段顺序建好就不变，同一处访问几乎总命中同一个下标。
+
+### 数据（同一台机器，5 次取最优）
+
+| 指标 | v3.35 | v3.36 |
+|---|---|---|
+| stage1 自举编译耗时 | 1458 ms | **467 ms** |
+| 同输入 stage0（Python） | 627 ms | 678 ms |
+| stage1 / stage0 | 2.3× 慢 | **1.45× 快** |
+| 自举峰值 RSS | 2193 MB | **159 MB** |
+| 空循环体（`i = i + 1`） | 20 ns/轮 | 2 ns/轮 |
+
+### 顺带修掉的
+
+- `nbrt.h` 的 `static inline` 全部标 `NBX_UNUSED`：clang 会对未使用的
+  `static inline` 报 `-Wunused-function`，`-Werror` 下整个产物编不过
+  （gcc 不报，所以这个 bug 只在 clang/Android/macOS 上红）。
+- `tests/cases/bind_value_reread` 改用 `strtol` 造 `errno`：C 标准强制
+  `ERANGE`/`EINVAL`，而 libm 置不置 `errno` 是实现自由（bionic 不置）。
+- `bootstrap.py` 用 `copy2` + 补执行位：`copyfile` 在 Unix 上产出 0644，
+  装完直接 `Permission denied`。
+- 解析器加嵌套深度上限（200），stage0/stage1 两边同一常量、同一诊断
+  （`nesting too deep`，退 1）；这里原来是 Python 抛 `RecursionError`、
+  stage1 直接 SIGSEGV。
+
 ## v3.35 — 2026-12-13
 
 新增原语 `from_bytes`，并把「构造字符串的成本」写成规范。**只有 `02` 变更。**

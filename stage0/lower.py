@@ -8,8 +8,11 @@
   开头一次性声明 `t*` / `a*`（09 §8）。
 * 作用域用 `cur` 指针 + `save*` 临时量显式进出，不依赖 C 的块作用域。
 * 名字解析在编译期完成：`Sym` → `(depth, idx)`；找不到是编译错误
-  `unbound: x`。一个块的绑定在块入口一次性 `nb_slot_def`，所以同块前向
-  引用是运行期 `uninitialized`，不是 `unbound`（01 §3.4）。
+  `unbound: x`。一个块的绑定在**块入口**全部占好槽位（名字/冻结位是编译期
+  静态表，运行期不再 nb_slot_def），所以同块前向引用是运行期
+  `uninitialized`，不是 `unbound`（01 §3.4）。
+* 09 §2（v3.36）的帧优化：没有绑定的块不建作用域；不逃逸（块体内不产生
+  闭包）的作用域放 C 栈上，逃逸的才进 arena；字符串字面量是 static NbStr。
 * 临时变量按 09 §4 的后序规则编号；09 §5 模板里的编号只是示意（见 README）。
 
 本模块只做决定，不做排版；emit_c.py 负责按 09 §8 的格式拼出 C 文本。
@@ -92,6 +95,10 @@ class Frame:
 # ---------------------------------------------------------------------------
 # 表达式值：原子（内联）或临时变量
 # ---------------------------------------------------------------------------
+# 栈上作用域的槽位上限：超过就退回 arena，避免深递归把 C 栈吃掉。
+_STACK_SCOPE_MAX = 64
+
+
 class Atom:
     __slots__ = ("c", "ir")
 
@@ -132,7 +139,8 @@ def mangle(module_name):
 # ---------------------------------------------------------------------------
 class FnCtx:
     __slots__ = ("lowerer", "name", "lines", "ir", "temps", "argv",
-                 "labels", "saves", "scopes", "loops", "saves_active")
+                 "labels", "saves", "scopes", "loops", "saves_active",
+                 "statics", "decls", "tables", "stacked", "lits", "caches")
 
     def __init__(self, lowerer, name):
         self.lowerer = lowerer
@@ -146,6 +154,12 @@ class FnCtx:
         self.scopes = []
         self.loops = []         # [(break_label, continue_label, save_depth)]
         self.saves_active = []  # 当前词法块对应的 save 变量（由内到外）
+        self.statics = []       # 函数内 static 常量（名字表、冻结位、字面量）
+        self.decls = []         # 函数内自动变量（栈作用域、槽位数组）
+        self.tables = 0
+        self.stacked = 0
+        self.lits = 0
+        self.caches = 0
 
     # 输出
     def emit(self, c_line, ir_line=None):
@@ -184,6 +198,49 @@ class FnCtx:
         self.labels += 1
         return name
 
+    # 09 §2（v3.36）：槽位名与冻结位是**编译期**静态表，运行期不分配。
+    def table(self, frame):
+        """为一个作用域登记 (名字表, 冻结位表)，返回两个 C 标识符。"""
+        idx = self.tables
+        self.tables += 1
+        names = [None] * frame.count
+        frozen = [0] * frame.count
+        for entry in frame.entries:
+            if entry.idx is None:
+                continue
+            names[entry.idx] = entry.name
+            frozen[entry.idx] = 1 if entry.frozen else 0
+        self.statics.append("static const char *const nbx_nm_%d[] = {%s};"
+                            % (idx, ", ".join(cstr(n.encode("utf-8"))
+                                              for n in names)))
+        self.statics.append("static const uint8_t nbx_fr_%d[] = {%s};"
+                            % (idx, ", ".join(str(f) for f in frozen)))
+        return "nbx_nm_%d" % idx, "nbx_fr_%d" % idx
+
+    def stack_scope(self, count):
+        """为一个不逃逸的作用域登记栈上 NScope + 槽位数组。"""
+        idx = self.stacked
+        self.stacked += 1
+        self.decls.append("NScope nbx_sc_%d;" % idx)
+        self.decls.append("NbVal nbx_sl_%d[%d];" % (idx, count))
+        return "nbx_sc_%d" % idx, "nbx_sl_%d" % idx
+
+    def field_cache(self):
+        """一个调用点的字段下标缓存（09 §2 v3.36）：record 字段顺序稳定，
+        同一处访问（模块记录尤其如此）几乎总是命中同一个下标。"""
+        name = "nbx_fc_%d" % self.caches
+        self.caches += 1
+        self.statics.append("static int64_t %s = -1;" % name)
+        return name
+
+    def literal(self, data):
+        """登记一个字符串字面量：static NbStr，只初始化一次（不可变，可共享）。"""
+        name = "nbx_lit_%d" % self.lits
+        self.lits += 1
+        self.statics.append("static NbStr %s = {(char *)%s, %d};"
+                            % (name, cstr(data), len(data)))
+        return name
+
     # capture：把一段输出暂存，稍后插进控制流
     def capture(self):
         return _Capture(self)
@@ -209,7 +266,8 @@ class FnCtx:
                 continue
             kept_ir.append(line)
         return {"name": self.name, "lines": kept_lines, "ir": kept_ir,
-                "temps": self.temps, "argv": list(self.argv)}
+                "temps": self.temps, "argv": list(self.argv),
+                "statics": list(self.statics), "decls": list(self.decls)}
 
 
 class _Capture:
@@ -242,6 +300,7 @@ class Lowerer:
         self.value_symbols = {}      # getter 名 -> (symbol, ret)
         self.ctx = None
         self.here = (1, 1)
+        self.lambdas = 0             # 已降级的 lmb 个数：块体里变过 = 可能逃逸
 
     # ---------------------------------------------------------------- 模块
 
@@ -255,11 +314,10 @@ class Lowerer:
 
         ctx = FnCtx(self, "init_%s" % mangle(self.module.name))
         ctx.scopes.append(frame)
-        ctx.emit("NScope *cur = nb_scope_new(NULL, %d);" % frame.count,
-                 "scope_new 0 %d" % frame.count)
-        ctx.emit("(void)cur;", "(void)cur")
         self.ctx = ctx
-        self.emit_defs(ctx, frame)
+        enter = self.scope_enter(ctx, frame, "NULL", True)
+        ctx.emit("NScope *cur = %s;" % enter[0], enter[1])
+        ctx.emit("(void)cur;", "(void)cur")
         for stmt in self.module.stmts:
             self.lower_stmt(stmt)
 
@@ -303,16 +361,24 @@ class Lowerer:
             return frame.declare(name, 1, getter=getter)
         return frame.declare(name, frozen)
 
-    def emit_defs(self, ctx, frame):
-        """块入口一次性建槽：名字必须先存在，前向引用才能报 uninitialized。"""
-        for entry in frame.entries:
-            if entry.idx is None:
-                continue
-            ctx.emit('nb_slot_def(cur, %d, %s, %d);'
-                     % (entry.idx, cstr(entry.name.encode("utf-8")),
-                        1 if entry.frozen else 0),
-                     "slot_def %d %s %d"
-                     % (entry.idx, entry.name, 1 if entry.frozen else 0))
+    def scope_enter(self, ctx, frame, parent, escape):
+        """返回建作用域的 C 表达式（09 §2 v3.36）。
+
+        不逃逸（块内没有创建闭包）→ 栈上 NScope + 槽位数组；逃逸或槽位过多
+        → arena。名字/冻结位两种都走编译期静态表，运行期不再 nb_slot_def。
+        """
+        if frame.count == 0:
+            return ("nb_scope_new(%s, 0, NULL, NULL)" % parent,
+                    "scope_new %s 0" % parent)
+        names, frozen = ctx.table(frame)
+        if escape or frame.count > _STACK_SCOPE_MAX:
+            return ("nb_scope_new(%s, %d, %s, %s)"
+                    % (parent, frame.count, names, frozen),
+                    "scope_new %s %d" % (parent, frame.count))
+        scope, slots = ctx.stack_scope(frame.count)
+        return ("nb_scope_stack(&%s, %s, %s, %d, %s, %s)"
+                % (scope, parent, slots, frame.count, names, frozen),
+                "scope_stack %s %d" % (parent, frame.count))
 
     def lookup(self, start_frame, name):
         """在当前作用域链里找名字；返回 (entry, depth) 或 (None, 0)。"""
@@ -412,8 +478,9 @@ class Lowerer:
             recv = self.lower_expr(target.recv)
             value = self.lower_expr(stmt.value)
             key = target.name.encode("utf-8")
-            ctx.emit("nb_set_field(%s, %s, %d, %s);"
-                     % (c_of(recv), cstr(key), len(key), c_of(value)),
+            ctx.emit("nb_set_field_c(%s, %s, %d, %s, &%s);"
+                     % (c_of(recv), cstr(key), len(key), c_of(value),
+                        ctx.field_cache()),
                      "set_field %s %s %s"
                      % (ir_of(recv), target.name, ir_of(value)))
             return
@@ -440,7 +507,8 @@ class Lowerer:
                         "float %s" % ir_float(node.value))
         if isinstance(node, Str):
             # -ir 的 str 立即数按 04 §5.1 写成带引号的转义形式。
-            return Atom("nb_str(%s, %d)" % (cstr(node.value), len(node.value)),
+            # 09 §2（v3.36）：字面量是 static NbStr，求值只写 tag + 指针。
+            return Atom("nb_str_ref(&%s)" % ctx.literal(node.value),
                         "str %s" % escape_bytes(node.value))
         if isinstance(node, Null):
             return Atom("nb_null()", "null")
@@ -476,8 +544,9 @@ class Lowerer:
         if isinstance(node, Field):
             recv = self.lower_expr(node.recv)
             key = node.name.encode("utf-8")
-            return self.emit_temp("nb_field(%s, %s, %d)"
-                                  % (c_of(recv), cstr(key), len(key)),
+            return self.emit_temp("nb_field_c(%s, %s, %d, &%s)"
+                                  % (c_of(recv), cstr(key), len(key),
+                                     ctx.field_cache()),
                                   "field %s %s" % (ir_of(recv), node.name))
         if isinstance(node, Block):
             return self.lower_block(node)
@@ -603,26 +672,41 @@ class Lowerer:
             if isinstance(stmt, (Let, Var)):
                 self.declare(frame, stmt.name, isinstance(stmt, Let),
                              stmt.value)
-        save = ctx.save()
-        ctx.emit("NScope *%s = cur;" % save, "%s = cur" % save)
-        ctx.emit("cur = nb_scope_new(%s, %d);" % (save, frame.count),
-                 "scope_new %s %d" % (save, frame.count))
-        ctx.scopes.append(frame)
-        ctx.saves_active.append(save)
-        result = None
-        try:
-            self.emit_defs(ctx, frame)
+        # 09 §2（v3.36）：没有绑定的块不建作用域。depth 是从 scopes 链尾数
+        # 出来的，少压一层 frame 就自动少一层 depth，不需要额外重映射。
+        if frame.count == 0:
+            # 不建作用域，也**不压 frame**：depth 直接从运行期真实的链上数。
             for stmt in self.body_prefix(node):
                 self.lower_stmt(stmt)
             value = self.block_tail(node)
-            # 结果必须在恢复 cur 之前写出来：块尾可能是 nb_slot_get(cur, ...)。
             result = ctx.temp()
             ctx.emit("%s = %s;" % (result, c_of(value)),
                      "%s = %s" % (result, ir_of(value)))
+            return Temp(result)
+
+        save = ctx.save()
+        lambdas_before = self.lambdas
+        ctx.scopes.append(frame)
+        ctx.saves_active.append(save)
+        result = ctx.temp()
+        try:
+            # 先降级块体再决定栈/堆：块体内出现 lmb 就可能被闭包捕获。
+            with ctx.capture() as body_cap:
+                for stmt in self.body_prefix(node):
+                    self.lower_stmt(stmt)
+                value = self.block_tail(node)
+                # 结果必须在恢复 cur 之前写出来：块尾可能是 nb_slot_get(cur, ...)。
+                ctx.emit("%s = %s;" % (result, c_of(value)),
+                         "%s = %s" % (result, ir_of(value)))
         finally:
             ctx.saves_active.pop()
             ctx.scopes.pop()
-            ctx.emit("cur = %s;" % save, "cur = %s" % save)
+        enter = self.scope_enter(ctx, frame, save,
+                                 self.lambdas != lambdas_before)
+        ctx.emit("NScope *%s = cur;" % save, "%s = cur" % save)
+        ctx.emit("cur = %s;" % enter[0], enter[1])
+        ctx.replay(body_cap)
+        ctx.emit("cur = %s;" % save, "cur = %s" % save)
         return Temp(result)
 
     def body_prefix(self, block):
@@ -719,16 +803,13 @@ class Lowerer:
         l_end = ctx.label()
         l_break = ctx.label()
         ctx.loops.append((l_break, l_cont, len(ctx.saves_active)))
+        lambdas_before = self.lambdas
+        save = ctx.save()
         try:
             with ctx.capture() as body_cap:
-                save = ctx.save()
-                ctx.emit("NScope *%s = cur;" % save, "%s = cur" % save)
-                ctx.emit("cur = nb_scope_new(%s, %d);" % (save, frame.count),
-                         "scope_new %s %d" % (save, frame.count))
                 ctx.scopes.append(frame)
                 ctx.saves_active.append(save)
                 try:
-                    self.emit_defs(ctx, frame)
                     ctx.emit("nb_slot_set(cur, 0, %d, %s);"
                              % (loop_entry.idx, item),
                              "slot_set 0 %d %s" % (loop_entry.idx, item))
@@ -738,7 +819,12 @@ class Lowerer:
                 finally:
                     ctx.saves_active.pop()
                     ctx.scopes.pop()
-                    ctx.emit("cur = %s;" % save, "cur = %s" % save)
+                enter = self.scope_enter(ctx, frame, save,
+                                         self.lambdas != lambdas_before)
+                body_cap.lines[0:0] = ["NScope *%s = cur;" % save,
+                                       "cur = %s;" % enter[0]]
+                body_cap.ir[0:0] = ["%s = cur" % save, enter[1]]
+                ctx.emit("cur = %s;" % save, "cur = %s" % save)
                 if isinstance(body_value, Temp):
                     ctx.emit("(void)%s;" % body_value.name,
                              "drop %s" % body_value.name)
@@ -823,29 +909,36 @@ class Lowerer:
         fn_ctx.scopes = list(outer.scopes)
         fn_ctx.scopes.append(frame)
         self.ctx = fn_ctx
-        fn_ctx.emit("NScope *cur = nb_scope_new(env, %d);" % frame.count,
-                    "scope_new env %d" % frame.count)
-        fn_ctx.emit("(void)cur;", "(void)cur")
-        if not node.params:
-            fn_ctx.emit("(void)argv;", "(void)argv")
-        fn_ctx.emit("nb_arity(argc, %d);" % len(node.params),
-                    "arity %d" % len(node.params))
-        self.emit_defs(fn_ctx, frame)
-        for position, entry in enumerate(param_entries):
-            fn_ctx.emit("nb_slot_set(cur, 0, %d, argv[%d]);"
-                        % (entry.idx, position),
-                        "slot_set 0 %d argv %d" % (entry.idx, position))
+        self.lambdas += 1
+        lambdas_before = self.lambdas
+        result = fn_ctx.temp()
         try:
-            for stmt in self.body_prefix(node.body):
-                self.lower_stmt(stmt)
-            value = self.block_tail(node.body)
-            result = fn_ctx.temp()
-            fn_ctx.emit("%s = %s;" % (result, c_of(value)),
-                        "%s = %s" % (result, ir_of(value)))
-            fn_ctx.emit("return %s;" % result, "ret %s" % result)
+            with fn_ctx.capture() as body_cap:
+                for stmt in self.body_prefix(node.body):
+                    self.lower_stmt(stmt)
+                value = self.block_tail(node.body)
+                fn_ctx.emit("%s = %s;" % (result, c_of(value)),
+                            "%s = %s" % (result, ir_of(value)))
+                fn_ctx.emit("return %s;" % result, "ret %s" % result)
         finally:
             fn_ctx.scopes.pop()
             self.ctx = outer
+        enter = self.scope_enter(fn_ctx, frame, "env",
+                                 self.lambdas != lambdas_before)
+        head_lines = ["NScope *cur = %s;" % enter[0], "(void)cur;"]
+        head_ir = [enter[1], "(void)cur"]
+        if not node.params:
+            head_lines.append("(void)argv;")
+            head_ir.append("(void)argv")
+        head_lines.append("nb_arity(argc, %d);" % len(node.params))
+        head_ir.append("arity %d" % len(node.params))
+        for position, entry in enumerate(param_entries):
+            head_lines.append("nb_slot_set(cur, 0, %d, argv[%d]);"
+                              % (entry.idx, position))
+            head_ir.append("slot_set 0 %d argv %d" % (entry.idx, position))
+        fn_ctx.lines[0:0] = head_lines
+        fn_ctx.ir[0:0] = head_ir
+        fn_ctx.replay(body_cap)
 
         fn = fn_ctx.finish()
         fn["id"] = fn_id

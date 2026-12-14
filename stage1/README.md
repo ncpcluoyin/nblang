@@ -34,7 +34,8 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
   `format_ast`；`-ast` 一致，另有 500 组随机 token 流与 800 组
   结构化程序的差分；
 - **降级** `lower.mud`：`stage0/lower.py` 的逐函数移植（名字解析
-  `(depth, idx)`、块入口 `nb_slot_def`、临时变量/标签/实参数组编号、
+  `(depth, idx)`、块入口一次性建槽（v3.36 起是编译期静态表 + 栈/arena
+  作用域，见 09 §2.0）、临时变量/标签/实参数组编号、
   09 §5 全部模板、未使用标签清理、`c_bind_*` 编号、07 §8 的 FFI glue）；
   `-ir` 一致；
 - **C 文本装配** `emit_c.mud`：09 §8 的顶层布局、`runtime/nbrt.h` 定位与
@@ -48,15 +49,16 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
 
 | 检查 | 结果 |
 |---|---|
-| `compare.py`（157 语料 × 6 种 flag） | 942 项全 OK，0 FAIL |
+| `compare.py`（166 语料 × 6 种 flag） | 996 项全 OK，0 FAIL |
 | `fixpoint.py --skip-three-way` | c0 = c1 = c2 = **1,326,292 字节**逐字节相同 |
-| `fixpoint.py`（三方差分） | 1570 次比较一致（参考 / A / B） |
+| `fixpoint.py`（三方差分） | 一致（参考 / A / B） |
 | `python tests/run.py`（stage0 回归） | 138 passed, 0 skipped, 0 failed |
 | `-o` + `.libs` 对比 | C 与 `.libs` 均与 stage0 相同 |
 | stage1 产出的 C 编译运行 | hello / fib / math_demo / arith 均正确 |
 | `release.py --full` | 文本/行为/release 自举全过（release C = debug 去插桩行） |
 | `fixpoint.py --release` | release 链：A --release 与 A_rel --release 产物一致 |
 | `bootstrap.py` | stage0→stage1→stage1（release）自举；B2 fixpoint、模式无关性、性能对比 |
+| 自编译速度（v3.36） | **stage1 467 ms / stage0 678 ms**（同输入，1.45× 快） |
 
 ## 怎么验证（差分对比）
 

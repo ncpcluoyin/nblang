@@ -207,7 +207,13 @@ def main(argv=None):
 
     # ── 产出最终自举版 ────────────────────────────────────────────────
     os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
-    shutil.copyfile(previous_exe, output)
+    # copyfile 不搬权限位：在 Unix 上产出会是 0644，装完直接跑就 Permission
+    # denied。用 copy2 保住权限，再显式补执行位（Windows 上是空操作）。
+    shutil.copy2(previous_exe, output)
+    try:
+        os.chmod(output, os.stat(output).st_mode | 0o111)
+    except OSError:
+        pass
     print("\nfinal: %s (%d bytes)" % (output, os.path.getsize(output)))
 
     # ── 性能对比：B0（stage0 产物，debug）vs 自举版 ────────────────────

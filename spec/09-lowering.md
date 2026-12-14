@@ -1,4 +1,4 @@
-# 降级规范（AST → C）（冻结 v3.33）
+# 降级规范（AST → C）（冻结 v3.33；§2/§3/§5 随 v3.36 的帧优化更新）
 
 ## 0. 为什么这份文件必须存在
 
@@ -35,10 +35,11 @@ typedef struct { void *code; NScope *env; int64_t arity; } NbClosure;
 
 `null` 用 tag 单独表示，不用 NULL 指针。
 
-**槽位未初始化**用 tag `-1`，`u.p` 指向名字字节（不是 NUL 结尾，长度由编译器生成的常量决定）：
+**槽位未初始化**用 tag `-1`（v3.36 起 `u.p` 不再借用，名字改从作用域的静态
+名字表取，见 §2）：
 
 ```c
-/* tag == -1 时 u.p 指向 NbStr */
+memset(slots, 0xFF, n * sizeof(NbVal));   /* tag = -1, frozen 也无所谓 */
 ```
 
 ## 2. 帧与作用域
@@ -48,14 +49,48 @@ typedef struct NScope {
     struct NScope *parent;
     int64_t        n;
     NbVal         *slots;
-    uint8_t       *frozen;      /* 1 = 只读 */
+    const char *const *names;   /* 编译期静态表：槽位名（panic 文本用） */
+    const uint8_t     *frozen;  /* 编译期静态表：1 = 只读 */
 } NScope;
 ```
 
-- **每个块 `{ }` 分配一个 NScope**，包括函数体本身。`parent` 指向上层块。
+- 有绑定的块 `{ }` 分配一个 NScope，包括函数体本身。`parent` 指向上层块。
 - 槽位号由编译器按块内 `let` / `var` 的出现顺序分配：`0, 1, 2, …`。
 - **闭包捕获的是 `cur` 指针本身**，所以被捕获的块必须活得比函数调用长——arena 上分配，不释放。
 - 因为 `parent` 链把"局部块"和"捕获来的块"串成同一条链，**取槽位只需要一条规则**：从 `cur` 沿 `parent` 走 `depth` 步，取第 `idx` 个槽。
+
+### 2.0 帧的三条成本规则（v3.36）
+
+一次自举（stage1 编译自己）会执行 **2200 万次建块、2900 万次建槽**。所以
+"每个块都从 arena 建 NScope、每个槽都 `nb_slot_def`" 是编译器自身最大的
+开销：实测占运行时间的 45 %，并让一次自举的峰值内存到 2.2 GB。v3.36 定了
+三条规则，它们只影响产物形状，不影响任何可观察语义：
+
+1. **没有绑定的块不建作用域。** 块内一个 `let`/`var` 都没有时，`cur` 不变，
+   也不压 `depth`：`depth` 是编译期从作用域链尾数出来的，少一层就自动少
+   一层，**不需要额外的重映射**。
+2. **名字与冻结位是编译期静态表**，不再是运行期数据：每个作用域两张
+   `static const` 数组（`nbx_nm_*` / `nbx_fr_*`），在函数头声明一次。
+   于是 `nb_slot_def` 被彻底删掉（它原本只干"分配名字 + 记 frozen"）。
+3. **不逃逸的作用域放 C 栈上**：函数头声明 `NScope nbx_sc_*; NbVal
+   nbx_sl_*[n];`，块入口只调 `nb_scope_stack`（5 条 store + 一次
+   `memset(slots, 0xFF, …)`）。逃逸的（被闭包捕获）才用 arena。
+
+   "是否逃逸"由编译器判定，规则是**保守的**：块体内（含更深层）出现过任何
+   `lmb` ⇒ 这个作用域的 `cur` 可能被闭包带走 ⇒ 走 arena。函数体本身同理。
+   槽位数 > 64 的作用域一律走 arena，避免深递归时把 C 栈吃穿。
+
+`nb_scope_new` / `nb_scope_stack` 的签名（§11 的私有契约）：
+
+```c
+NScope *nb_scope_new(NScope *parent, int64_t n,
+                     const char *const *names, const uint8_t *frozen);
+NScope *nb_scope_stack(NScope *s, NScope *parent, NbVal *slots, int64_t n,
+                       const char *const *names, const uint8_t *frozen);
+```
+
+名字表一旦离开 `nb_slot_def` 就只剩一个用途：panic 文本（`uninitialized: x`
+/ `immutable: x`）。所以它是 `const char *const *`，不需要 `NbStr`。
 
 这就是 `01-semantics.md` §3.1 允许的那个优化，而且它彻底消掉了运行期的名字查找：**运行期没有名字，只有 `(depth, idx)`。**
 
@@ -85,16 +120,24 @@ static NbVal fn_<k>(NScope *env, NbVal *argv, int64_t argc);
 
 ```c
 static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
-    NbVal t0, t1, t2;
-    NScope *cur = nb_scope_new(env, 2);
-    NScope *save0 = cur;
+    NbVal t0, t1, t2;                 /* §4：临时值 */
+    NbVal a0[2];                      /* §4：实参数组 */
+    static const char *const nbx_nm_0[] = {"a", "b"};   /* §2.0 规则 2 */
+    static const uint8_t nbx_fr_0[] = {1, 1};
+    NScope nbx_sc_0;                  /* §2.0 规则 3（不逃逸时） */
+    NbVal nbx_sl_0[2];
+    NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 2,
+                                 nbx_nm_0, nbx_fr_0);
+    (void)cur;
     nb_arity(argc, 2);
-    nb_slot_def(cur, 0, "a", 1);      /* 参数也要建槽 */
-    nb_slot_set(cur, 0, 0, argv[0]);  /* 最后一个 0 是层数：就在本块 */
+    nb_slot_set(cur, 0, 0, argv[0]);  /* 参数只赋值：槽位在作用域里已经有了 */
     ...
     return t2;
 }
 ```
+
+逃逸的函数体把 `nb_scope_stack(…)` 换成
+`nb_scope_new(env, 2, nbx_nm_0, nbx_fr_0)`，其余一字不差。
 
 - 每个模块的顶层语句 → `static NbVal init_<mangled>(void)`，模块记录存在全局 `NbVal nb_mod_<mangled>;`（两者用同一个单射变换，见下一条）
 - `<mangled>` 必须**单射**，否则 `a/b` 与 `a__b` 会撞成同一个全局。规则：**每个分隔字符自带尾随下划线**——`_` → `_U_` 先做，`/` → `_S_` 后做。于是 `a_b` → `a_U_b`、`std/core/array` → `std_S_core_S_array`。
@@ -123,20 +166,32 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
 ```c
 t0 = nb_int(42);            /* 整数 */
 t0 = nb_float(1.5);         /* float，用 %.17g 字面量 */
-t0 = nb_str("abc", 3);      /* 字节 + 长度，不靠 strlen */
+t0 = nb_str_ref(&nbx_lit_0);  /* 函数内 static const：见下 */
 t0 = nb_null();
 /* Sym：不产生语句，直接用 */
 ```
+
+字符串字面量在函数头声明一次（str 不可变，可以安全共享）：
+
+```c
+static NbStr nbx_lit_0 = {(char *)"abc", 3};
+```
+
+`nb_str_ref(&s)` 只写 tag 与指针（两次赋值）。**动态构造**的字符串仍走
+`nb_str(bytes, len)`（借用字节）或 `nb_str_take`（接管缓冲区）。
 
 ### 5.2 块
 
 ```c
 NScope *save1 = cur;
-cur = nb_scope_new(save1, <本块槽位数>);
+cur = nb_scope_stack(&nbx_sc_1, save1, nbx_sl_1, <本块槽位数>,
+                     nbx_nm_1, nbx_fr_1);   /* 逃逸时用 nb_scope_new */
 /* 逐条语句 */
 t0 = <最后一条不带分号的表达式的临时变量>;
 cur = save1;
 ```
+
+本块槽位数为 0 时**整段不生成**（§2.0 规则 1），块体直接接在原处。
 
 最后一条语句带 `;` 或块为空时：`t0 = nb_null();`。
 
@@ -144,25 +199,24 @@ cur = save1;
 
 ### 5.3 绑定与赋值
 
-**槽位在块入口一次性建出**，`let` / `var` 处只赋值：
+**槽位在块入口一次性建出**（v3.36 起是静态名字表 + 一次 `memset`），
+`let` / `var` 处只赋值：
 
 ```c
-/* 块入口：按源码出现顺序，为本块每个 let/var 建槽，只建不赋值 */
-nb_slot_def(cur, 0, "x", 1);          /* frozen = 1；var 时传 0 */
-nb_slot_def(cur, 1, "y", 0);
+/* 块入口：名字/冻结位来自 static const 表，槽位一次性 memset 成 tag = -1 */
+cur = nb_scope_stack(&nbx_sc_0, cur, nbx_sl_0, 2, nbx_nm_0, nbx_fr_0);
 
-/* let x = e; —— 只赋值，不再 def */
+/* let x = e; —— 只赋值 */
 <e 的降级，结果在 tN>
 nb_slot_set(cur, <depth>, 0, tN);
 ```
 
-为什么 def 必须在块入口：`01` §3.4 要求块内绑定名先全部可见，否则同块内引用后面才声明的名字就没有槽位可指，也就报不出 `uninitialized: x`。
+为什么槽位必须在块入口全部建出来：`01` §3.4 要求块内绑定名先全部可见，否则同块内引用后面才声明的名字就没有槽位可指，也就报不出 `uninitialized: x`。
 
 槽位操作的签名：
 
 | 符号 | 签名 | 说明 |
 |---|---|---|
-| `nb_slot_def` | `void (NScope *b, int64_t idx, const char *name, int64_t frozen)` | 只作用于刚建出来的块，**不需要 depth** |
 | `nb_slot_get` | `NbVal (NScope *from, int64_t depth, int64_t idx)` | `depth` 是跨越的块数，捕获链也走同一条 `parent` 链 |
 | `nb_slot_set` | `void (NScope *from, int64_t depth, int64_t idx, NbVal v)` | 同上；frozen 时 panic `immutable: x` |
 
@@ -240,8 +294,8 @@ L0:;
 if (t3.u.i >= t2.u.i) goto L1;
 t4 = nb_iter_at(t1, t3);
 NScope *save5 = cur;
-cur = nb_scope_new(save5, 1);
-nb_slot_def(cur, 0, "v", 1);       /* var 时 frozen = 0 */
+cur = nb_scope_stack(&nbx_sc_5, save5, nbx_sl_5, 1,
+                     nbx_nm_5, nbx_fr_5);   /* 逃逸时用 nb_scope_new */
 nb_slot_set(cur, 0, 0, t4);
 <body>
 L5:;                               /* continue 跳到这 */
@@ -458,7 +512,7 @@ S1 开工前逐条过。任何一条不满足，fixpoint 会以"很难看出原�
 |---|---|
 | 构造 | `nb_int` `nb_float` `nb_str` `nb_null` |
 | 算术 / 位 / 比较 | `nb_add` `nb_sub` `nb_mul` `nb_div` `nb_mod` `nb_negate` `nb_and` `nb_or` `nb_xor` `nb_not_bits` `nb_shl` `nb_shr` `nb_lt` `nb_le` `nb_gt` `nb_ge` `nb_eq` `nb_ne` `nb_is` `nb_in` `nb_not` `nb_truth` |
-| 作用域 | `nb_scope_new` `nb_slot_def` `nb_slot_get` `nb_slot_set` |
+| 作用域 | `nb_scope_new` `nb_scope_stack` `nb_slot_get` `nb_slot_set` |
 | 调用 | `nb_closure_new` `nb_call` `nb_arity` |
 | 数据 | `nb_rec_new` `nb_rec_key` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_arr_grow` `nb_at` `nb_set_at` `nb_field` `nb_set_field` |
 | 迭代 | `nb_iter_len` `nb_iter_at` |

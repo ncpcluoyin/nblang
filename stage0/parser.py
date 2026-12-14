@@ -349,6 +349,10 @@ def _describe(tok):
     return "'%s'" % tok.display()
 
 
+# 表达式/块的嵌套上限（stage1 的 parser.mud 用同一个数）。
+NESTING_LIMIT = 200
+
+
 class Parser:
     def __init__(self, tokens, filename, module_name=""):
         self.tokens = tokens
@@ -360,6 +364,7 @@ class Parser:
         # 运行时查找仍按名字沿链走（01 §3.1）。
         self.scopes = [set()]
 
+        self.depth = 0             # 表达式/块的嵌套深度（NESTING_LIMIT）
         self.loop_depth = 0        # break/continue 合法性
         self.lambda_depth = 0      # return 合法性
         self.import_ok = False     # 当前表达式是否处于"顶层 let 右侧"位置
@@ -575,8 +580,22 @@ class Parser:
 
     # ---------------------------------------------------------------- 表达式
 
+    def _enter_nesting(self):
+        """递归下降的深度上限：超了报编译错误，而不是把 Python 栈打穿。
+
+        stage1 的 parser.mud 用同一个常量与同一条消息，两边的诊断一致
+        （含退 1；不加这条的话 Python 抛 RecursionError、C 版直接 SIGSEGV）。
+        """
+        self.depth += 1
+        if self.depth > NESTING_LIMIT:
+            self._error("nesting too deep", self._peek())
+
     def _parse_expr(self):
-        return self._parse_or()
+        self._enter_nesting()
+        try:
+            return self._parse_or()
+        finally:
+            self.depth -= 1
 
     def _parse_or(self):
         left = self._parse_and()
@@ -1163,6 +1182,7 @@ class Parser:
     def _parse_block(self, push_scope=True):
         """`{ statement* }`。返回 Block。"""
         tok = self._expect_text(b"{", "'{'")
+        self._enter_nesting()
         if push_scope:
             self._push_scope()
         try:
@@ -1177,6 +1197,7 @@ class Parser:
         finally:
             if push_scope:
                 self._pop_scope()
+            self.depth -= 1
         return _mk(Block, tok, body=body)
 
     def _parse_block_as_expr(self):

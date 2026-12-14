@@ -3,8 +3,9 @@
  * ==================================================================
  *
  * 09 §2 的帧模型：块 = NScope，槽位号编译期分配，运行期只有 (depth, idx)。
- * 槽位读写（nb_slot_get / nb_slot_set）已内联进 nbrt.h；这里保留建块
- * （nb_scope_new）、建槽（nb_slot_def）与数据结构的构造/访问。
+ * 槽位读写（nb_slot_get / nb_slot_set）已内联进 nbrt.h；这里只保留
+ * 堆作用域的建立（nb_scope_new）与数据结构的构造/访问。名字/冻结位是
+ * 编译期静态表，运行期不分配。
  * ================================================================== */
 
 #include "nbrt_internal.h"
@@ -16,63 +17,31 @@
  * 7. 作用域与槽位
  * -------------------------------------------------------------- */
 
-/* frozen 区的大小：前 n 字节是只读标志，按指针大小向上对齐后再放 n 个
- * 名字指针。槽位一旦初始化，u.p 已经是值而不是名字，所以 "immutable: x"
- * 只能从这张名字表里取名字。表跟 frozen 走同一次分配，不额外 malloc。 */
-static size_t nbx_frozen_region_size(int64_t n) {
-    size_t bytes;
-    size_t pad;
-
-    if ((uint64_t)n > (uint64_t)(SIZE_MAX / (sizeof(NbStr *) + 1))) nbx_oom();
-    bytes = (size_t)n;
-    pad = (sizeof(NbStr *) - (bytes % sizeof(NbStr *))) % sizeof(NbStr *);
-    return bytes + pad + (size_t)n * sizeof(NbStr *);
-}
-
-/* 新建作用域：NScope + slots[n] + frozen[n]（及其后的名字表）；
- * 槽位未初始化（tag -1）。 */
-NScope *nb_scope_new(NScope *parent, int64_t n) {
+/* 新建堆作用域：NScope + slots；名字/冻结位来自编译期静态表（09 §2 v3.36）。
+ *
+ * 运行期不再为每个槽分配名字（旧的 nb_slot_def 已删）：槽位数 × 块执行
+ * 次数 是编译器自身的头号开销（一次自举 2900 万次）。 */
+NScope *nb_scope_new(NScope *parent, int64_t n, const char *const *names,
+                     const uint8_t *frozen) {
     NScope *s;
-    NbStr **names;
-    int64_t i;
 
     if (n < 0) nb_panic_fmt("scope: negative slot count: %lld", (long long)n);
+    if (n > 0 && names == NULL) nb_panic_msg("scope: null names");
+    if (n > 0 && frozen == NULL) nb_panic_msg("scope: null frozen");
     s = (NScope *)nbx_arena_alloc(sizeof(NScope));
     s->parent = parent;
     s->n = n;
+    s->names = names;
+    s->frozen = frozen;
     s->slots = (n > 0) ? (NbVal *)nbx_alloc_mul(n, sizeof(NbVal)) : NULL;
-    s->frozen = (n > 0) ? (uint8_t *)nbx_arena_alloc(nbx_frozen_region_size(n)) : NULL;
-    names = (n > 0) ? nbx_names(s) : NULL;
-    for (i = 0; i < n; i++) {
-        s->slots[i].tag = NB_TAG_UNINIT;
-        s->slots[i].u.p = NULL;
-        s->frozen[i] = 0;
-        names[i] = NULL;
-    }
+    if (n > 0) nbx_slots_uninit(s->slots, n);
     return s;
-}
-
-/* 建立槽位：tag=-1，名字放 arena 的 NbStr（同时记进名字表），frozen 写入。 */
-void nb_slot_def(NScope *s, int64_t idx, const char *name, int64_t frozen) {
-    NbVal nameval;
-
-    if (s == NULL) nb_panic_msg("slot_def: null scope");
-    nbx_slot_index(s, idx);
-    if (name == NULL) nb_panic_msg("slot_def: null name");
-    nameval = nb_str(name, (int64_t)strlen(name));
-    s->slots[idx].tag = NB_TAG_UNINIT;
-    s->slots[idx].u.p = nameval.u.p;
-    nbx_names(s)[idx] = (NbStr *)nameval.u.p;
-    s->frozen[idx] = frozen != 0 ? 1 : 0;
 }
 
 
 /* -------------------------------------------------------------- *
  * 8. 闭包与调用
  * -------------------------------------------------------------- */
-
-/* 生成的 C 里函数的统一签名。 */
-typedef NbVal (*NbxCode)(NScope *env, NbVal *argv, int64_t argc);
 
 /* 建闭包：code + env + arity；arity == -1 表示变长（FFI rest 用）。 */
 NbVal nb_closure_new(void *code, NScope *env, int64_t arity) {
@@ -90,18 +59,8 @@ NbVal nb_closure_new(void *code, NScope *env, int64_t arity) {
     return v;
 }
 
-/* 调用：非 function panic "not a function"；固定 arity 检查个数；
- * arity == -1 跳过个数检查（下限由 glue 自己检查）。 */
-NbVal nb_call(NbVal f, NbVal *argv, int64_t argc) {
-    NbClosure *c;
-
-    if (f.tag != NB_TAG_FUNCTION) nb_panic_msg("not a function");
-    c = (NbClosure *)f.u.p;
-    if (c == NULL || c->code == NULL) nb_panic_msg("not a function");
-    if (argc < 0) nb_panic_msg("arity: negative argument count");
-    if (c->arity >= 0 && argc != c->arity) nb_panic_arity(c->arity, argc);
-    return ((NbxCode)c->code)(c->env, argv, argc);
-}
+/* nb_call 已内联到 nbrt.h（v3.36）：它是每条动态调用必经之路，跨编译单元
+ * 的普通函数调用让 C 编译器永远没法把它摊平进调用点。 */
 
 /* 实参个数检查：不符 panic "arity: want want, got got"。 */
 void nb_arity(int64_t got, int64_t want) {

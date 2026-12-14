@@ -283,7 +283,7 @@ let __expr_stmt = lmb (let tok, let expr, let semi) {
 let __state = lmb (let tokens, let file) {
   record[ tokens: tokens, file: file, pos: 0,
           scopes: vec.new(), loop_depth: 0, lambda_depth: 0,
-          import_ok: 0 ]
+          import_ok: 0, depth: 0 ]
 };
 
 ;; 看第 offset 个 token。越界返回最后一个（永远是 EOF）——stage0 的 _peek
@@ -341,6 +341,24 @@ let __describe = lmb (let tok) {
   if tok.kind == lexer.TK_EOF { return "end of file" };
   if tok.kind == lexer.TK_STR { return "string literal" };
   string.format("'{}'", [tok.text])
+};
+
+;; 嵌套深度上限：递归下降每层括号/块都吃栈帧，真放开了只会把 C 栈打穿
+;; （进程直接 SIGSEGV，没有诊断）。200 层远超真实代码，超了报编译错误。
+;;
+;; stage0（Python）用同一常量：那边兜底在 RecursionError，这里兜底在深度计数，
+;; 所以两边的**诊断文本与位置一致**（含退 1，不是崩溃）。
+let __nesting_limit = 200;
+
+let __enter_nesting = lmb (let st) {
+  st.depth = st.depth + 1;
+  if st.depth > __nesting_limit {
+    __error(st, "nesting too deep")
+  }
+};
+
+let __leave_nesting = lmb (let st) {
+  st.depth = st.depth - 1
 };
 
 ;; 报错即中止（01 §9 失败即中止）：diag.error_at 打印后退出 1，
@@ -574,7 +592,10 @@ let __parse_mul = lmb (let st) {
 };
 
 let __parse_expr = lmb (let st) {
-  __parse_or(st)
+  __enter_nesting(st);
+  let node = __parse_or(st);
+  __leave_nesting(st);
+  node
 };
 
 ;; 一元 `-` / `~`。递归调用自己，所以 `--5` 也成立。
@@ -1155,10 +1176,12 @@ let __check_c_field = lmb (let st, let tok) {
 ;; `{ statement* }`，自己开一层作用域。
 let __parse_block = lmb (let st) {
   let tok = __expect_text(st, "{");
+  __enter_nesting(st);
   __push_scope(st);
   let body = __parse_statements(st, tok);
   __expect_text(st, "}");
   __pop_scope(st);
+  __leave_nesting(st);
   __block(tok, body)
 };
 
@@ -1166,8 +1189,10 @@ let __parse_block = lmb (let st) {
 ;; 与循环变量/形参共用一个块（09 §5.8、§2）。
 let __parse_block_no_scope = lmb (let st) {
   let tok = __expect_text(st, "{");
+  __enter_nesting(st);
   let body = __parse_statements(st, tok);
   __expect_text(st, "}");
+  __leave_nesting(st);
   __block(tok, body)
 };
 

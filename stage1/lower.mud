@@ -268,7 +268,9 @@ let __frame_declare = lmb (let frame, let name, let frozen, let getter) {
 let __ctx_new = lmb (let name) {
   record[ name: name, lines: vec.new(), ir: vec.new(), temps: 0,
           argv: vec.new(), labels: 0, saves: 0,
-          scopes: vec.new(), loops: vec.new(), saves_active: vec.new() ]
+          scopes: vec.new(), loops: vec.new(), saves_active: vec.new(),
+          statics: vec.new(), decls: vec.new(),
+          tables: 0, stacked: 0, lits: 0, caches: 0 ]
 };
 
 ;; 一条 C 语句配一条 IR 行（stage0 FnCtx.emit）。stage0 允许 ir=None 只写 C，
@@ -467,7 +469,9 @@ let __finish = lmb (let ctx) {
 
   record[ name: ctx.name, lines: vec.to_array(kept_lines),
           ir: vec.to_array(kept_ir), temps: ctx.temps,
-          argv: vec.to_array(ctx.argv) ]
+          argv: vec.to_array(ctx.argv),
+          statics: vec.to_array(ctx.statics),
+          decls: vec.to_array(ctx.decls) ]
 };
 
 ;; fn 记录要在 finish() 的五字段上追加 id/file_id/line/col/params。
@@ -476,7 +480,8 @@ let __finish = lmb (let ctx) {
 let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
                        let params) {
   record[ name: base.name, lines: base.lines, ir: base.ir,
-          temps: base.temps, argv: base.argv, id: fn_id,
+          temps: base.temps, argv: base.argv,
+          statics: base.statics, decls: base.decls, id: fn_id,
           file_id: file_id, line: line, col: col, params: params ]
 };
 
@@ -498,7 +503,7 @@ let __lowerer = lmb (let module, let fn_start, let release) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           glue_indices: map.new(), value_symbols: map.new(),
-          here_line: 1, here_col: 1, release: release ]
+          here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -524,23 +529,90 @@ let __declare = lmb (let st, let frame, let name, let frozen, let value_node) {
   __frame_declare(frame, name, frozen, null)
 };
 
-;; 块入口一次性建槽（09 §5.3）：只 nb_slot_def 不赋值，所以同块内前向引用
-;; 能在运行期报 uninitialized 而不是 unbound（01 §3.4）。
+;; ── 09 §2（v3.36）的帧优化 ────────────────────────────────────────────
+;; 槽位名与冻结位是**编译期**静态表，运行期不分配：一次自举有几千万次
+;; 建块，原来每次都要 strlen + 为每个槽造一个 NbStr（见 spec/09 §2）。
 ;; c_bind_value 的动态项（idx = -1）没有槽位，跳过。
-let __emit_defs = lmb (let st, let ctx, let frame) {
+;;
+;; 两个表在 C 里是函数内的 static const 数组，一次性初始化，块执行时零开销。
+let __table = lmb (let ctx, let frame) {
+  let idx = ctx.tables;
+  ctx.tables = ctx.tables + 1;
+  let names = array.filled(frame.count, "");
+  let frozen = array.filled(frame.count, "0");
   let entries = vec.to_array(frame.entries);
   var i = 0;
   while i < array.len(entries) {
     let entry = array.at(entries, i);
     if entry.idx >= 0 {
-      __emit(ctx,
-             string.format("nb_slot_def(cur, {}, {}, {});",
-                           [entry.idx, __cstr(entry.name), entry.frozen]),
-             string.format("slot_def {} {} {}",
-                           [entry.idx, entry.name, entry.frozen]))
+      array.set_at(names, entry.idx, __cstr(entry.name));
+      if entry.frozen == 1 { array.set_at(frozen, entry.idx, "1") }
     };
     i = i + 1
-  }
+  };
+  let nm = string.format("nbx_nm_{}", [idx]);
+  let fr = string.format("nbx_fr_{}", [idx]);
+  vec.push(ctx.statics,
+           string.format("static const char *const {}[] = {{{}}};",
+                         [nm, string.join(names, ", ")]));
+  vec.push(ctx.statics,
+           string.format("static const uint8_t {}[] = {{{}}};",
+                         [fr, string.join(frozen, ", ")]));
+  record[ names: nm, frozen: fr ]
+};
+
+;; 不逃逸的作用域放 C 栈上：函数头的自动变量（NScope + 槽位数组）。
+let __stack_scope = lmb (let ctx, let count) {
+  let idx = ctx.stacked;
+  ctx.stacked = ctx.stacked + 1;
+  let scope = string.format("nbx_sc_{}", [idx]);
+  let slots = string.format("nbx_sl_{}", [idx]);
+  vec.push(ctx.decls, string.format("NScope {};", [scope]));
+  vec.push(ctx.decls, string.format("NbVal {}[{}];", [slots, count]));
+  record[ scope: scope, slots: slots ]
+};
+
+;; 一个调用点的字段下标缓存：record 的字段顺序一旦建好就不变，同一处访问
+;; （模块记录尤其如此）几乎总是命中同一个下标，省掉一次线性扫描。
+let __field_cache = lmb (let ctx) {
+  let name = string.format("nbx_fc_{}", [ctx.caches]);
+  ctx.caches = ctx.caches + 1;
+  vec.push(ctx.statics, string.format("static int64_t {} = -1;", [name]));
+  name
+};
+
+;; 字符串字面量：函数内 static NbStr，求值只写 tag + 指针（str 不可变）。
+let __literal = lmb (let ctx, let data) {
+  let name = string.format("nbx_lit_{}", [ctx.lits]);
+  ctx.lits = ctx.lits + 1;
+  vec.push(ctx.statics,
+           string.format("static NbStr {} = {{(char *){}, {}}};",
+                         [name, __cstr(data), array.len(data)]));
+  name
+};
+
+;; 建作用域那一行：不逃逸且槽位不多 → 栈；否则 arena。
+;; 返回值是 record[ c: C 表达式, ir: IR 行 ]。
+let __scope_enter = lmb (let ctx, let frame, let parent, let escape) {
+  if frame.count == 0 {
+    return record[
+      c: string.format("nb_scope_new({}, 0, NULL, NULL)", [parent]),
+      ir: string.format("scope_new {} 0", [parent]) ]
+  };
+  let tab = __table(ctx, frame);
+  ;; 槽位太多也退回 arena：深递归时别把 C 栈吃掉（stage0 同一条阈值）。
+  if escape == 1 or frame.count > 64 {
+    return record[
+      c: string.format("nb_scope_new({}, {}, {}, {})",
+                       [parent, frame.count, tab.names, tab.frozen]),
+      ir: string.format("scope_new {} {}", [parent, frame.count]) ]
+  };
+  let stk = __stack_scope(ctx, frame.count);
+  record[
+    c: string.format("nb_scope_stack(&{}, {}, {}, {}, {}, {})",
+                     [stk.scope, parent, stk.slots, frame.count,
+                      tab.names, tab.frozen]),
+    ir: string.format("scope_stack {} {}", [parent, frame.count]) ]
 };
 
 ;; 沿作用域链找名字，返回 record[entry, depth]；找不到 entry 是 null。
@@ -745,14 +817,12 @@ let __lower_module = lmb (let st) {
 
   let ctx = __ctx_new(string.format("init_{}", [mangle(st.module.name)]));
   vec.push(ctx.scopes, frame);
-  __emit(ctx,
-         string.format("NScope *cur = nb_scope_new(NULL, {});",
-                       [frame.count]),
-         string.format("scope_new 0 {}", [frame.count]));
+  ;; 模块作用域一定可能被闭包捕获（顶层 lmb 的 env 就是它）→ 走 arena。
+  let enter = __scope_enter(ctx, frame, "NULL", 1);
+  __emit(ctx, string.format("NScope *cur = {};", [enter.c]), enter.ir);
   ;; stage0 在函数体开头固定写一行 (void)cur：nblang 的 init 可能一条语句
   ;; 都没有，没有它 C 会报 unused variable（09 §10 第 8 条要求无 warning）。
   __emit(ctx, "(void)cur;", "(void)cur");
-  __emit_defs(st, ctx, frame);
   i = 0;
   while i < array.len(stmts) {
     __lower_stmt(st, ctx, array.at(stmts, i));
@@ -900,9 +970,10 @@ let __lower_assign = lmb (let st, let ctx, let stmt) {
     let recv = __lower_expr(st, ctx, target.recv);
     let value = __lower_expr(st, ctx, stmt.value);
     __emit(ctx,
-           string.format("nb_set_field({}, {}, {}, {});",
+           string.format("nb_set_field_c({}, {}, {}, {}, &{});",
                          [__c_of(recv), __cstr(target.name),
-                          array.len(target.name), __c_of(value)]),
+                          array.len(target.name), __c_of(value),
+                          __field_cache(ctx)]),
            string.format("set_field {} {} {}",
                          [__ir_of(recv), target.name, __ir_of(value)]));
     return null
@@ -941,8 +1012,7 @@ let __lower_expr = lmb (let st, let ctx, let node) {
   };
   if k == "Str" {
     ;; C 侧三字节八进制转义；-ir 侧是 04 §5.1 的 \xNN 形式（两边不同！）。
-    return __atom(string.format("nb_str({}, {})",
-                                [__cstr(node.val), array.len(node.val)]),
+    return __atom(string.format("nb_str_ref(&{})", [__literal(ctx, node.val)]),
                   string.format("str {}", [lexer.escape_bytes(node.val)]))
   };
   if k == "Null" {
@@ -993,9 +1063,10 @@ let __lower_expr = lmb (let st, let ctx, let node) {
   if k == "Field" {
     let recv = __lower_expr(st, ctx, node.recv);
     return __emit_temp(ctx,
-                       string.format("nb_field({}, {}, {})",
+                       string.format("nb_field_c({}, {}, {}, &{})",
                                      [__c_of(recv), __cstr(node.name),
-                                      array.len(node.name)]),
+                                      array.len(node.name),
+                                      __field_cache(ctx)]),
                        string.format("field {} {}",
                                      [__ir_of(recv), node.name]))
   };
@@ -1233,14 +1304,27 @@ let __lower_block = lmb (let st, let ctx, let node) {
     };
     i = i + 1
   };
+  ;; 09 §2（v3.36）：没有绑定的块不建作用域，也不压 frame —— depth 直接从
+  ;; 运行期真实的链上数，少一层就自动少一层，不需要重映射。
+  if frame.count == 0 {
+    let prefix = __prefix_len(node);
+    i = 0;
+    while i < prefix {
+      __lower_stmt(st, ctx, array.at(body, i));
+      i = i + 1
+    };
+    let value0 = __block_tail(st, ctx, node);
+    let result0 = __new_temp(ctx);
+    __emit(ctx, string.format("{} = {};", [result0, __c_of(value0)]),
+           string.format("{} = {}", [result0, __ir_of(value0)]));
+    return __temp_value(result0)
+  };
   let save = __new_save(ctx);
-  __emit(ctx, string.format("NScope *{} = cur;", [save]),
-         string.format("{} = cur", [save]));
-  __emit(ctx, string.format("cur = nb_scope_new({}, {});", [save, frame.count]),
-         string.format("scope_new {} {}", [save, frame.count]));
+  let lambdas_before = st.lambdas;
   vec.push(ctx.scopes, frame);
   vec.push(ctx.saves_active, save);
-  __emit_defs(st, ctx, frame);
+  let result = __new_temp(ctx);
+  let body_cap = __capture(ctx);
   let prefix = __prefix_len(node);
   i = 0;
   while i < prefix {
@@ -1248,11 +1332,19 @@ let __lower_block = lmb (let st, let ctx, let node) {
     i = i + 1
   };
   let value = __block_tail(st, ctx, node);
-  let result = __new_temp(ctx);
   __emit(ctx, string.format("{} = {};", [result, __c_of(value)]),
          string.format("{} = {}", [result, __ir_of(value)]));
+  __capture_end(ctx, body_cap);
   vec.pop(ctx.saves_active);
   vec.pop(ctx.scopes);
+  ;; 块体里出现过 lmb → 可能被闭包捕获 → 只能放 arena。
+  var escape = 0;
+  if st.lambdas != lambdas_before { escape = 1 };
+  let enter = __scope_enter(ctx, frame, save, escape);
+  __emit(ctx, string.format("NScope *{} = cur;", [save]),
+         string.format("{} = cur", [save]));
+  __emit(ctx, string.format("cur = {};", [enter.c]), enter.ir);
+  __replay(ctx, body_cap);
   __emit(ctx, string.format("cur = {};", [save]),
          string.format("cur = {}", [save]));
   __temp_value(result)
@@ -1379,13 +1471,9 @@ let __lower_for = lmb (let st, let ctx, let node) {
                               save_depth: vec.len(ctx.saves_active) ]);
   let body_cap = __capture(ctx);
   let save = __new_save(ctx);
-  __emit(ctx, string.format("NScope *{} = cur;", [save]),
-         string.format("{} = cur", [save]));
-  __emit(ctx, string.format("cur = nb_scope_new({}, {});", [save, frame.count]),
-         string.format("scope_new {} {}", [save, frame.count]));
+  let lambdas_before = st.lambdas;
   vec.push(ctx.scopes, frame);
   vec.push(ctx.saves_active, save);
-  __emit_defs(st, ctx, frame);
   ;; 循环变量在每轮开头写进槽位 0（09 §5.8 模板）。
   __emit(ctx,
          string.format("nb_slot_set(cur, 0, {}, {});",
@@ -1400,12 +1488,37 @@ let __lower_for = lmb (let st, let ctx, let node) {
   let body_value = __block_tail(st, ctx, node.body);
   vec.pop(ctx.saves_active);
   vec.pop(ctx.scopes);
+  var escape = 0;
+  if st.lambdas != lambdas_before { escape = 1 };
+  let enter = __scope_enter(ctx, frame, save, escape);
+  ;; 收尾两行照旧落在 body_cap 里，然后把「建作用域 + 块体 + 收尾」拼成
+  ;; 真正要插回循环骨架的那一段（stage0 用 list.insert(0, …) 干同一件事）。
   __emit(ctx, string.format("cur = {};", [save]),
          string.format("cur = {}", [save]));
   if __is_temp(body_value) == 1 {
     __emit(ctx, string.format("(void){};", [body_value.c]),
            string.format("drop {}", [body_value.ir]))
   };
+  let head = vec.new();
+  vec.push(head, string.format("NScope *{} = cur;", [save]));
+  vec.push(head, string.format("cur = {};", [enter.c]));
+  let head_ir = vec.new();
+  vec.push(head_ir, string.format("{} = cur", [save]));
+  vec.push(head_ir, enter.ir);
+  let tail_lines = vec.to_array(body_cap.lines);
+  var t = 0;
+  while t < array.len(tail_lines) {
+    vec.push(head, array.at(tail_lines, t));
+    t = t + 1
+  };
+  let tail_ir = vec.to_array(body_cap.ir);
+  t = 0;
+  while t < array.len(tail_ir) {
+    vec.push(head_ir, array.at(tail_ir, t));
+    t = t + 1
+  };
+  body_cap.lines = head;
+  body_cap.ir = head_ir;
   __capture_end(ctx, body_cap);
   vec.pop(ctx.loops);
 
@@ -1571,9 +1684,30 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   };
   vec.push(fn_ctx.scopes, frame);
 
-  __emit(fn_ctx,
-         string.format("NScope *cur = nb_scope_new(env, {});", [frame.count]),
-         string.format("scope_new env {}", [frame.count]));
+  ;; 先降级函数体，再决定这个每次调用都要建的作用域放栈还是 arena：
+  ;; 函数体里出现过 lmb（含更深层）就可能捕获它（09 §2 v3.36）。
+  st.lambdas = st.lambdas + 1;
+  let lambdas_before = st.lambdas;
+  let result = __new_temp(fn_ctx);
+  let body_cap = __capture(fn_ctx);
+  let prefix = __prefix_len(node.body);
+  i = 0;
+  while i < prefix {
+    __lower_stmt(st, fn_ctx, array.at(body, i));
+    i = i + 1
+  };
+  let value = __block_tail(st, fn_ctx, node.body);
+  __emit(fn_ctx, string.format("{} = {};", [result, __c_of(value)]),
+         string.format("{} = {}", [result, __ir_of(value)]));
+  __emit(fn_ctx, string.format("return {};", [result]),
+         string.format("ret {}", [result]));
+  __capture_end(fn_ctx, body_cap);
+  vec.pop(fn_ctx.scopes);
+
+  var escape = 0;
+  if st.lambdas != lambdas_before { escape = 1 };
+  let enter = __scope_enter(fn_ctx, frame, "env", escape);
+  __emit(fn_ctx, string.format("NScope *cur = {};", [enter.c]), enter.ir);
   __emit(fn_ctx, "(void)cur;", "(void)cur");
   if array.len(node.params) == 0 {
     __emit(fn_ctx, "(void)argv;", "(void)argv")
@@ -1581,7 +1715,6 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   __emit(fn_ctx,
          string.format("nb_arity(argc, {});", [array.len(node.params)]),
          string.format("arity {}", [array.len(node.params)]));
-  __emit_defs(st, fn_ctx, frame);
   let entries = vec.to_array(param_entries);
   i = 0;
   while i < array.len(entries) {
@@ -1591,20 +1724,7 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
            string.format("slot_set 0 {} argv {}", [entry.idx, i]));
     i = i + 1
   };
-
-  let prefix = __prefix_len(node.body);
-  i = 0;
-  while i < prefix {
-    __lower_stmt(st, fn_ctx, array.at(body, i));
-    i = i + 1
-  };
-  let value = __block_tail(st, fn_ctx, node.body);
-  let result = __new_temp(fn_ctx);
-  __emit(fn_ctx, string.format("{} = {};", [result, __c_of(value)]),
-         string.format("{} = {}", [result, __ir_of(value)]));
-  __emit(fn_ctx, string.format("return {};", [result]),
-         string.format("ret {}", [result]));
-  vec.pop(fn_ctx.scopes);
+  __replay(fn_ctx, body_cap);
 
   let base = __finish(fn_ctx);
   vec.push(st.fns, __fn_record(base, fn_id, st.module.file_id, node.line,

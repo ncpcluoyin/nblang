@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 import lexer
 import messages
-from parser import (Let, Var, Import, BindFunc, BindValue, Field, Sym,
+from parser import (Let, Var, Import, Field, Sym,
                     is_dataclass, fields as dataclass_fields)
 
 

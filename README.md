@@ -26,6 +26,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 - 138 项回归测试 + 一组单独跑的性能护栏（`tests/perf.py`）、VS Code 语法高亮
   扩展、若干示例程序。
 
+性能（v3.36，同一台 aarch64/Android/clang 21，5 次取最优）：stage1 自举
+编译自己 **467 ms**，同输入 stage0（Python）678 ms —— **原生版快 1.45 倍**；
+峰值 RSS 159 MB。v3.35 时这两个数是 1458 ms / 627 ms / 2193 MB，差的 3 倍
+几乎全是"每个块都建作用域、每个槽都分配名字"（见 `spec/changelog.md` v3.36）。
+
 当前状态：**S0 完成；S1 完成** —— [`stage1/`](stage1/) 是用 nblang 重写的
 nblc，命令行、词法、语法、模块扫描、降级、C 生成全部就位，与 stage0 的
 `-tokens`/`-ast`/`-deps`/`-ir`/`-c`/C 产物逐字节相同，fixpoint（c0 = c1 = c2）
@@ -475,19 +480,26 @@ emit_c（按 09 §8 拼 C 文本；-ir 输出 §9 的文本形式）  emit_c.py
 
 `Sym` 在 lower 阶段解析成 `(depth, idx)`：
 
-- 每个块一个 `NScope`；`let`/`var` 按块内出现顺序编号，函数参数是函数体块的
-  0..k-1，`for` 变量是循环体块的 0 号槽；
+- 每个**有绑定**的块一个 `NScope`；`let`/`var` 按块内出现顺序编号，函数参数
+  是函数体块的 0..k-1，`for` 变量是循环体块的 0 号槽；一个绑定都没有的块
+  不建作用域（v3.36，09 §2.0）；
 - 找不到名字是**编译错误** `unbound: x`（退 1），不是运行期 panic；
-- 一个块的绑定在块入口一次性 `nb_slot_def`，所以同块前向引用是运行期
-  `uninitialized: x`，跨块不会出现这个名字；
-- 闭包捕获的是 `cur` 指针；调用时 `NScope *cur = nb_scope_new(env, n)`。
+- 一个块的槽位在块入口一次性建出（名字/冻结位是编译期静态表 + 一次
+  `memset` 成 tag `-1`），所以同块前向引用是运行期 `uninitialized: x`，
+  跨块不会出现这个名字；
+- 闭包捕获的是 `cur` 指针。**不逃逸**（块体内没有 `lmb`）的作用域放 C 栈上
+  （`nb_scope_stack`），逃逸的才在 arena 上建（`nb_scope_new`）；
+- 字符串字面量是函数内 `static NbStr`，求值只写 tag + 指针（`nb_str_ref`）。
 
 ### 运行期表示
 
 - `NbVal` 固定 16 字节：`int64_t tag` + `union { int64_t i; double f; void *p; }`；
   tag 见 `spec/01-semantics.md §2`，未初始化槽是 `-1`；
 - 堆对象：str / arr / rec / function（闭包）/ handle；`NScope` 是
-  `{ parent, n, slots, frozen }`，只读位在槽位上，因此闭包捕获后依然生效；
+  `{ parent, n, slots, names, frozen }`——`names` / `frozen` 指向编译期静态表
+  （只给 panic 文本和只读检查用），槽位本身在栈或 arena 上；
+- record 字段访问带**每调用点下标缓存**（`nb_field_c`）：字段顺序建好就不变，
+  同一处访问几乎总命中；
 - arena 按 1MB 块分配、16 字节对齐、只增不减；耗尽直接写
   `panic: out of memory\n` 后 `_Exit(2)`，不做 malloc；
 - panic 输出 `panic: <file>:<line>:<col>: <msg>`，直接写 fd 2 后 `_Exit(2)`；
@@ -817,7 +829,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
 S1 与 stage0 共用 v3.33 的降级形状（`nb_set_here`、
-带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
+带 depth 的槽位读写、块入口一次性建槽、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。
 

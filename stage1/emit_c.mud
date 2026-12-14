@@ -173,6 +173,18 @@ let __emit_function = lmb (let fn) {
     vec.push(lines, string.format("    NbVal {}[{}];", [slot.name, slot.size]));
     a = a + 1
   };
+  ;; 09 §2（v3.36）：槽位名/冻结位是 static const 表，栈作用域与字符串
+  ;; 字面量是函数内的一次性声明；块执行时都没有运行期开销。
+  var st = 0;
+  while st < array.len(fn.statics) {
+    vec.push(lines, string.format("    {}", [array.at(fn.statics, st)]));
+    st = st + 1
+  };
+  var d = 0;
+  while d < array.len(fn.decls) {
+    vec.push(lines, string.format("    {}", [array.at(fn.decls, d)]));
+    d = d + 1
+  };
   var s = 0;
   while s < array.len(fn.lines) {
     vec.push(lines, string.format("    {}", [array.at(fn.lines, s)]));

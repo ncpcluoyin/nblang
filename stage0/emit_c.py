@@ -34,6 +34,12 @@ def _emit_function(fn, name):
                                                 for i in range(fn["temps"])))
     for argv_name, size in fn["argv"]:
         lines.append("    NbVal %s[%d];" % (argv_name, size))
+    # 09 §2（v3.36）：槽位名/冻结位是 static const 表，栈作用域与字面量在
+    # 函数内一次性声明；都不带运行期开销。
+    for line in fn["statics"]:
+        lines.append("    " + line)
+    for line in fn["decls"]:
+        lines.append("    " + line)
     for statement in fn["lines"]:
         lines.append("    " + statement)
     lines.append("}")

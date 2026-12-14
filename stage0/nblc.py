@@ -321,6 +321,22 @@ def compile_file(source_path, search_paths, output_path, mode="c"):
     return status
 
 
+# 递归下降的栈深度：一层括号大约吃掉十来个 Python 栈帧（每个优先级一层）。
+# 默认 1000 层只够 ~90 层括号，正常程序都不止；调到 20000 后由下面的
+# RecursionError 兜底给出干净诊断，而不是把 traceback 抖给用户。
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
+
+
+def _compile(source_path, search_paths, output, mode):
+    """跑完整流水线；把"嵌套太深"变成一条诊断（01 §12），不输出 traceback。"""
+    try:
+        return compile_file(source_path, search_paths, output, mode)
+    except RecursionError:
+        messages.error("nesting too deep (recursive descent gave up)")
+        messages.summary()
+        return 1
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     _configure_stdio()
@@ -357,7 +373,7 @@ def main(argv=None):
         return _dump_deps(source_path, search_paths)
 
     mode = "ir" if opts.ir else ("check" if opts.check else "c")
-    return compile_file(source_path, search_paths, opts.output, mode)
+    return _compile(source_path, search_paths, opts.output, mode)
 
 
 if __name__ == "__main__":
