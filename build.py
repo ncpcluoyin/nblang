@@ -54,6 +54,10 @@ def build_arg_parser():
     ap.add_argument("-o", "--output", metavar="PATH",
                     help="write the executable to PATH "
                          "(default: build/<source stem>)")
+    ap.add_argument("--nblc", metavar="PATH", default=NBLC,
+                    help="compiler to use (default: stage0/nblc.py). "
+                         "--release requires a compiler that supports it, "
+                         "i.e. the stage1 build")
     ap.add_argument("--cc", default=os.environ.get("CC", "gcc"),
                     help="C compiler to use (default: $CC or gcc)")
     ap.add_argument("--cflags", default="-std=c11 -O2",
@@ -140,7 +144,18 @@ def main(argv=None):
         return 1
 
     # 1. nblc：.mud -> .c（只产文本，不碰 cc）。-I 仓库根目录 => 找到 std/。
-    nblc_cmd = [sys.executable, NBLC, source, "-I", STD_DIR, "-o", c_path]
+    nblc = opts.nblc
+    if nblc.endswith(".py"):
+        nblc_cmd = [sys.executable, nblc]
+    else:
+        nblc_cmd = [nblc]
+    if opts.release and os.path.abspath(nblc) == os.path.abspath(NBLC):
+        sys.stderr.write(
+            "build.py: --release needs a compiler that supports it; stage0 "
+            "is frozen without it. Build stage1 first and pass it with "
+            "--nblc build/stage1-nblc.exe\n")
+        return 1
+    nblc_cmd += [source, "-I", STD_DIR, "-o", c_path]
     if opts.verbose:
         nblc_cmd.append("-V")
     if opts.release:

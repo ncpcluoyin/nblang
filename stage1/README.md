@@ -132,6 +132,10 @@ nblc → modules → lexer → diag
 # 用 stage0 编译 stage1 自己
 python build.py stage1/nblc.mud -o build/stage1-nblc.exe
 
+# 用 stage1 自己编译（build.py 默认用 stage0，--nblc 指定 stage1）
+python build.py examples/hello.mud --nblc build/stage1-nblc.exe --run
+python build.py examples/hello.mud --nblc build/stage1-nblc.exe --release --run
+
 # 已经能用的检查
 python build.py stage1/nblc.mud -o build/stage1-nblc.exe --run -- -v
 python build.py stage1/nblc.mud -o build/stage1-nblc.exe --run -- -h

@@ -166,8 +166,9 @@ nblc [-tokens|-ast|-ir|-S|-c] [-I DIR] [-deps] [-o PATH] [-v] [-V] file.mud
 ### `build.py`（一站构建脚本）
 
 ```
-build.py file.mud [-o PATH] [--cc CC] [--cflags FLAGS]
-                  [--keep-c] [--emit-only] [-V] [--run [-- ARG...]]
+build.py file.mud [-o PATH] [--nblc PATH] [--cc CC] [--cflags FLAGS]
+                  [--release] [--keep-c] [--emit-only] [-V]
+                  [--run [-- ARG...]]
 ```
 
 | 选项 | 行为 |
@@ -175,6 +176,8 @@ build.py file.mud [-o PATH] [--cc CC] [--cflags FLAGS]
 | `-o PATH` | 可执行文件路径（默认 `build/<源文件 stem>`） |
 | `--cc` | C 编译器（默认 `$CC` 或 `gcc`） |
 | `--cflags` | 编译/链接 flag（默认 `-std=c11 -O2`） |
+| `--nblc PATH` | 用哪个编译器（默认 `stage0/nblc.py`；也可指向 stage1 产物） |
+| `--release` | 把 `--release` 转给 nblc：不生成 panic 位置插桩（09 §6.1）。stage0 冻结没有这个开关，需要配 `--nblc build/stage1-nblc.exe` |
 | `--keep-c` | 保留生成的 C 与 `.libs` |
 | `--emit-only` | 只生成 C，不编译不链接 |
 | `-V` | 把 `-V` 转给 `nblc`，打印各阶段摘要 |
