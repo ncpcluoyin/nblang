@@ -1,5 +1,17 @@
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
+
+#define NB_TAG_INT 0
+#define NB_TAG_STR 1
+#define NB_TAG_ARR 2
+#define NB_TAG_REC 3
+#define NB_TAG_FUNCTION 4
+#define NB_TAG_NULL 5
+#define NB_TAG_HANDLE 6
+#define NB_TAG_FLOAT 7
+#define NB_TAG_UNINIT (-1)
+
 typedef struct NbVal NbVal;
 typedef struct NScope NScope;
 
@@ -60,17 +72,10 @@ extern NbHere nb_here;
 extern const char *const nb_file_names[];
 extern const int64_t nb_file_count;
 
-NbVal nb_int(int64_t i);
-NbVal nb_float(double f);
 NbVal nb_str(const char *bytes, int64_t len);
-NbVal nb_null(void);
 
-NbVal nb_add(NbVal a, NbVal b);
-NbVal nb_sub(NbVal a, NbVal b);
-NbVal nb_mul(NbVal a, NbVal b);
 NbVal nb_div(NbVal a, NbVal b);
 NbVal nb_mod(NbVal a, NbVal b);
-NbVal nb_negate(NbVal a);
 NbVal nb_and(NbVal a, NbVal b);
 NbVal nb_or(NbVal a, NbVal b);
 NbVal nb_xor(NbVal a, NbVal b);
@@ -78,20 +83,11 @@ NbVal nb_not_bits(NbVal a);
 NbVal nb_shl(NbVal a, NbVal b);
 NbVal nb_shr(NbVal a, NbVal b);
 NbVal nb_not(NbVal a);
-int64_t nb_truth(NbVal a);
-NbVal nb_lt(NbVal a, NbVal b);
-NbVal nb_le(NbVal a, NbVal b);
-NbVal nb_gt(NbVal a, NbVal b);
-NbVal nb_ge(NbVal a, NbVal b);
-NbVal nb_eq(NbVal a, NbVal b);
-NbVal nb_ne(NbVal a, NbVal b);
 NbVal nb_is(NbVal a, NbVal b);
 NbVal nb_in(NbVal a, NbVal b);
 
 NScope *nb_scope_new(NScope *parent, int64_t n);
 void nb_slot_def(NScope *s, int64_t idx, const char *name, int64_t frozen);
-NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx);
-void nb_slot_set(NScope *s, int64_t depth, int64_t idx, NbVal v);
 
 NbVal nb_closure_new(void *code, NScope *env, int64_t arity);
 NbVal nb_call(NbVal f, NbVal *argv, int64_t argc);
@@ -103,10 +99,6 @@ void nb_rec_put(NbVal rec, int64_t idx, NbVal v);
 NbVal nb_arr_new(int64_t n);
 void nb_arr_put(NbVal arr, int64_t idx, NbVal v);
 NbVal nb_arr_grow(NbVal arr, NbVal n);
-NbVal nb_at(NbVal v, NbVal idx);
-void nb_set_at(NbVal v, NbVal idx, NbVal x);
-NbVal nb_field(NbVal rec, const char *key, int64_t klen);
-void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v);
 NbVal nb_has_field(NbVal rec, const char *key, int64_t klen);
 NbVal nb_keys(NbVal rec);
 
@@ -159,3 +151,306 @@ NbVal nb_arguments(void);
 void nb_exit(NbVal code);
 void nb_panic(NbVal v);
 NbVal nb_type_of(NbVal v);
+
+static inline const char *nbx_tag_name(int64_t tag) {
+    switch (tag) {
+    case NB_TAG_INT: return "int";
+    case NB_TAG_STR: return "str";
+    case NB_TAG_ARR: return "arr";
+    case NB_TAG_REC: return "rec";
+    case NB_TAG_FUNCTION: return "function";
+    case NB_TAG_NULL: return "null";
+    case NB_TAG_HANDLE: return "handle";
+    case NB_TAG_FLOAT: return "float";
+    case NB_TAG_UNINIT: return "uninitialized";
+    default: return "value";
+    }
+}
+
+static inline int nbx_is_ref(int64_t tag) {
+    return tag == NB_TAG_ARR || tag == NB_TAG_REC
+        || tag == NB_TAG_FUNCTION || tag == NB_TAG_HANDLE;
+}
+
+static inline int nbx_is_num(NbVal v) {
+    return v.tag == NB_TAG_INT || v.tag == NB_TAG_FLOAT;
+}
+
+static inline double nbx_as_double(NbVal v) {
+    return v.tag == NB_TAG_FLOAT ? v.u.f : (double)v.u.i;
+}
+
+static inline void nbx_want_num(NbVal v, const char *op) {
+    if (!nbx_is_num(v))
+        nb_panic_fmt("%s: want int or float, got %s", op, nbx_tag_name(v.tag));
+}
+
+static inline int nbx_str_cmp(NbStr *a, NbStr *b) {
+    int64_t n = a->len < b->len ? a->len : b->len;
+    int c = 0;
+
+    if (n > 0) c = memcmp(a->bytes, b->bytes, (size_t)n);
+    if (c < 0) return -1;
+    if (c > 0) return 1;
+    if (a->len < b->len) return -1;
+    if (a->len > b->len) return 1;
+    return 0;
+}
+
+static inline NbRec *nbx_rec(NbVal v, const char *who) {
+    if (v.tag != NB_TAG_REC)
+        nb_panic_fmt("%s: want rec, got %s", who, nbx_tag_name(v.tag));
+    return (NbRec *)v.u.p;
+}
+
+static inline void nbx_panic_compare(NbVal a, NbVal b) {
+    nb_panic_fmt("cannot compare %s and %s",
+                 nbx_tag_name(a.tag), nbx_tag_name(b.tag));
+}
+
+static inline int64_t nbx_field_index(NbRec *r, const char *key, int64_t klen) {
+    int64_t i;
+
+    for (i = 0; i < r->n; i++) {
+        if (r->f[i].klen == klen
+            && (klen == 0
+                || memcmp(r->f[i].key, key, (size_t)klen) == 0)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static inline void nbx_panic_no_field(const char *key, int64_t klen) {
+    int64_t n = klen < 200 ? klen : 200;
+
+    if (key != NULL && n > 0) nb_panic_fmt("no such field: %.*s", (int)n, key);
+    nb_panic_msg("no such field:");
+}
+
+static inline NbStr **nbx_names(NScope *s) {
+    size_t bytes = (size_t)s->n;
+    size_t pad = (sizeof(NbStr *) - (bytes % sizeof(NbStr *))) % sizeof(NbStr *);
+    return (NbStr **)(void *)(s->frozen + bytes + pad);
+}
+
+static inline NbStr *nbx_slot_name(NScope *s, int64_t idx) {
+    if (s->slots[idx].tag == NB_TAG_UNINIT) return (NbStr *)s->slots[idx].u.p;
+    return nbx_names(s)[idx];
+}
+
+static inline NScope *nbx_scope_at(NScope *s, int64_t depth) {
+    while (depth > 0) {
+        if (s == NULL) nb_panic_msg("scope: null parent");
+        s = s->parent;
+        depth--;
+    }
+    if (s == NULL) nb_panic_msg("scope: null");
+    return s;
+}
+
+static inline void nbx_slot_index(NScope *s, int64_t idx) {
+    if (idx < 0 || idx >= s->n)
+        nb_panic_fmt("slot: index out of range: %lld", (long long)idx);
+}
+
+static inline void nbx_panic_slot_name(const char *what, NbStr *name) {
+    if (name != NULL && name->bytes != NULL && name->len > 0) {
+        int64_t n = name->len < 200 ? name->len : 200;
+        nb_panic_fmt("%s: %.*s", what, (int)n, name->bytes);
+    }
+    nb_panic_fmt("%s: (unnamed)", what);
+}
+
+static inline NbVal nb_int(int64_t i) {
+    NbVal v;
+    v.tag = NB_TAG_INT;
+    v.u.i = i;
+    return v;
+}
+
+static inline NbVal nb_float(double f) {
+    NbVal v;
+    v.tag = NB_TAG_FLOAT;
+    v.u.f = f;
+    return v;
+}
+
+static inline NbVal nb_null(void) {
+    NbVal v;
+    v.tag = NB_TAG_NULL;
+    v.u.i = 0;
+    return v;
+}
+
+static inline NbVal nb_add(NbVal a, NbVal b) {
+    nbx_want_num(a, "add");
+    nbx_want_num(b, "add");
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
+        return nb_int((int64_t)((uint64_t)a.u.i + (uint64_t)b.u.i));
+    return nb_float(nbx_as_double(a) + nbx_as_double(b));
+}
+
+static inline NbVal nb_sub(NbVal a, NbVal b) {
+    nbx_want_num(a, "sub");
+    nbx_want_num(b, "sub");
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
+        return nb_int((int64_t)((uint64_t)a.u.i - (uint64_t)b.u.i));
+    return nb_float(nbx_as_double(a) - nbx_as_double(b));
+}
+
+static inline NbVal nb_mul(NbVal a, NbVal b) {
+    nbx_want_num(a, "mul");
+    nbx_want_num(b, "mul");
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
+        return nb_int((int64_t)((uint64_t)a.u.i * (uint64_t)b.u.i));
+    return nb_float(nbx_as_double(a) * nbx_as_double(b));
+}
+
+static inline NbVal nb_negate(NbVal a) {
+    if (a.tag == NB_TAG_INT) return nb_int((int64_t)(0u - (uint64_t)a.u.i));
+    if (a.tag == NB_TAG_FLOAT) return nb_float(-a.u.f);
+    nb_panic_fmt("negate: want int or float, got %s", nbx_tag_name(a.tag));
+    return nb_null();
+}
+
+static inline NbVal nb_lt(NbVal a, NbVal b) {
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i < b.u.i);
+    if (nbx_is_num(a) && nbx_is_num(b))
+        return nb_int(nbx_as_double(a) < nbx_as_double(b));
+    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
+        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) < 0);
+    nbx_panic_compare(a, b);
+    return nb_null();
+}
+
+static inline NbVal nb_le(NbVal a, NbVal b) {
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i <= b.u.i);
+    if (nbx_is_num(a) && nbx_is_num(b))
+        return nb_int(nbx_as_double(a) <= nbx_as_double(b));
+    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
+        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) <= 0);
+    nbx_panic_compare(a, b);
+    return nb_null();
+}
+
+static inline NbVal nb_gt(NbVal a, NbVal b) {
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i > b.u.i);
+    if (nbx_is_num(a) && nbx_is_num(b))
+        return nb_int(nbx_as_double(a) > nbx_as_double(b));
+    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
+        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) > 0);
+    nbx_panic_compare(a, b);
+    return nb_null();
+}
+
+static inline NbVal nb_ge(NbVal a, NbVal b) {
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i >= b.u.i);
+    if (nbx_is_num(a) && nbx_is_num(b))
+        return nb_int(nbx_as_double(a) >= nbx_as_double(b));
+    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
+        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) >= 0);
+    nbx_panic_compare(a, b);
+    return nb_null();
+}
+
+static inline NbVal nb_eq(NbVal a, NbVal b) {
+    if (nbx_is_ref(a.tag) || nbx_is_ref(b.tag)) nb_panic_msg("use is");
+    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i == b.u.i);
+    if (nbx_is_num(a) && nbx_is_num(b))
+        return nb_int(nbx_as_double(a) == nbx_as_double(b));
+    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR) {
+        NbStr *sa = (NbStr *)a.u.p;
+        NbStr *sb = (NbStr *)b.u.p;
+        if (sa->len != sb->len) return nb_int(0);
+        if (sa->len == 0) return nb_int(1);
+        return nb_int(memcmp(sa->bytes, sb->bytes, (size_t)sa->len) == 0);
+    }
+    if (a.tag == NB_TAG_NULL && b.tag == NB_TAG_NULL) return nb_int(1);
+    return nb_int(0);
+}
+
+static inline NbVal nb_ne(NbVal a, NbVal b) {
+    NbVal r = nb_eq(a, b);
+    return nb_int(r.u.i == 0 ? 1 : 0);
+}
+
+static inline int64_t nb_truth(NbVal a) {
+    if (a.tag != NB_TAG_INT) nb_panic_msg("condition must be int");
+    return a.u.i != 0;
+}
+
+static inline NbVal nb_at(NbVal v, NbVal idx) {
+    int64_t i;
+
+    if (idx.tag != NB_TAG_INT)
+        nb_panic_fmt("at: want int, got %s", nbx_tag_name(idx.tag));
+    i = idx.u.i;
+    if (v.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)v.u.p;
+        if (i < 0 || i >= s->len) nb_panic_msg("index out of range");
+        return nb_int((int64_t)(unsigned char)s->bytes[i]);
+    }
+    if (v.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)v.u.p;
+        if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
+        return a->items[i];
+    }
+    nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
+    return nb_null();
+}
+
+static inline void nb_set_at(NbVal v, NbVal idx, NbVal x) {
+    NbArr *a;
+    int64_t i;
+
+    if (v.tag != NB_TAG_ARR)
+        nb_panic_fmt("set_at: want arr, got %s", nbx_tag_name(v.tag));
+    if (idx.tag != NB_TAG_INT)
+        nb_panic_fmt("set_at: want int, got %s", nbx_tag_name(idx.tag));
+    a = (NbArr *)v.u.p;
+    i = idx.u.i;
+    if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
+    a->items[i] = x;
+}
+
+static inline NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
+    NbRec *r = nbx_rec(rec, "field");
+    int64_t i;
+
+    if (klen < 0) nb_panic_fmt("field: negative key length: %lld", (long long)klen);
+    if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
+    i = nbx_field_index(r, key, klen);
+    if (i < 0) nbx_panic_no_field(key, klen);
+    return r->f[i].v;
+}
+
+static inline void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
+    NbRec *r = nbx_rec(rec, "set_field");
+    int64_t i;
+
+    if (klen < 0) nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
+    if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
+    i = nbx_field_index(r, key, klen);
+    if (i < 0) nbx_panic_no_field(key, klen);
+    r->f[i].v = v;
+}
+
+static inline NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx) {
+    NbVal slot;
+
+    s = nbx_scope_at(s, depth);
+    nbx_slot_index(s, idx);
+    slot = s->slots[idx];
+    if (slot.tag == NB_TAG_UNINIT)
+        nbx_panic_slot_name("uninitialized", (NbStr *)slot.u.p);
+    return slot;
+}
+
+static inline void nb_slot_set(NScope *s, int64_t depth, int64_t idx, NbVal v) {
+    s = nbx_scope_at(s, depth);
+    nbx_slot_index(s, idx);
+    if (s->slots[idx].tag != NB_TAG_UNINIT && s->frozen[idx] != 0)
+        nbx_panic_slot_name("immutable", nbx_slot_name(s, idx));
+    s->slots[idx] = v;
+}

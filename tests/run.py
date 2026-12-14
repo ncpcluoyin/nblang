@@ -323,7 +323,12 @@ def check_contract(results):
         return
 
     declared = set(re.findall(r"\b(nb_[a-z_0-9]+)\s*\(", header))
+    # v3.33（02 §3 / 09 §8）：热路径函数可以在 nbrt.h 里写成 static inline
+    # 定义。那类函数没有 nbrt.o 里的外部符号，但仍然是"有实现"的。
+    inline_defined = set(re.findall(
+        r"static\s+inline\b[^{;]*?\b(nb_[a-z_0-9]+)\s*\(", header))
     implemented = set(re.findall(r"\b(nb_[a-z_0-9]+)\s*\(", impl))
+    implemented |= inline_defined
     missing = sorted(declared - implemented)
     if missing:
         results.fail_case("static/runtime_contract",

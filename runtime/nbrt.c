@@ -87,18 +87,6 @@
  * 1. tag 常量与 ABI 断言
  * -------------------------------------------------------------- */
 
-/* 值的 tag；与 spec/01-semantics.md §2 一致。 */
-#define NB_TAG_INT 0
-#define NB_TAG_STR 1
-#define NB_TAG_ARR 2
-#define NB_TAG_REC 3
-#define NB_TAG_FUNCTION 4
-#define NB_TAG_NULL 5
-#define NB_TAG_HANDLE 6
-#define NB_TAG_FLOAT 7
-/* 作用域槽位未初始化：u.p 指向 NbStr 名字。 */
-#define NB_TAG_UNINIT (-1)
-
 /* NbVal 必须是 16 字节（09 §1）。 */
 _Static_assert(sizeof(NbVal) == 16, "NbVal must be 16 bytes");
 
@@ -352,8 +340,6 @@ void nb_panic_fmt(const char *fmt, ...) {
     nbx_panic_emit(nbx_fmt_text, len);
 }
 
-static const char *nbx_tag_name(int64_t tag);
-
 /* 语言层 panic(str)：消息是任意字节，可以含 NUL，原样写 stderr。
  * 绑定走 value 角色（02 §3），类型检查与消息都在这里（01 §9.5）。 */
 void nb_panic(NbVal v) {
@@ -380,48 +366,10 @@ void nb_panic_status(const char *who, int64_t code) {
  * 5. 类型名、构造器与内部小工具
  * -------------------------------------------------------------- */
 
-/* tag -> 类型名；-1 是未初始化槽位，其余未知 tag 统一当 value。 */
-static const char *nbx_tag_name(int64_t tag) {
-    switch (tag) {
-    case NB_TAG_INT: return "int";
-    case NB_TAG_STR: return "str";
-    case NB_TAG_ARR: return "arr";
-    case NB_TAG_REC: return "rec";
-    case NB_TAG_FUNCTION: return "function";
-    case NB_TAG_NULL: return "null";
-    case NB_TAG_HANDLE: return "handle";
-    case NB_TAG_FLOAT: return "float";
-    case NB_TAG_UNINIT: return "uninitialized";
-    default: return "value";
-    }
-}
-
-/* 引用值 = arr / rec / function / handle。 */
-static int nbx_is_ref(int64_t tag) {
-    return tag == NB_TAG_ARR || tag == NB_TAG_REC
-        || tag == NB_TAG_FUNCTION || tag == NB_TAG_HANDLE;
-}
-
-/* 数值 = int / float。 */
-static int nbx_is_num(NbVal v) {
-    return v.tag == NB_TAG_INT || v.tag == NB_TAG_FLOAT;
-}
-
-/* NbVal -> double；调用前必须确认是数值。 */
-static double nbx_as_double(NbVal v) {
-    return v.tag == NB_TAG_FLOAT ? v.u.f : (double)v.u.i;
-}
-
 /* 要求 int；op 是消息里的运算符/函数名。 */
 static void nbx_want_int(NbVal v, const char *op) {
     if (v.tag != NB_TAG_INT)
         nb_panic_fmt("%s: want int, got %s", op, nbx_tag_name(v.tag));
-}
-
-/* 要求数值；op 是消息里的运算符名。 */
-static void nbx_want_num(NbVal v, const char *op) {
-    if (!nbx_is_num(v))
-        nb_panic_fmt("%s: want int or float, got %s", op, nbx_tag_name(v.tag));
 }
 
 /* <who>: want <want>, got <type>；who 为 NULL 时用 "value"。
@@ -429,30 +377,6 @@ static void nbx_want_num(NbVal v, const char *op) {
 static void nbx_want_tag(NbVal v, const char *want, const char *who) {
     nb_panic_fmt("%s: want %s, got %s",
                  who != NULL ? who : "value", want, nbx_tag_name(v.tag));
-}
-
-/* 语言 int。 */
-NbVal nb_int(int64_t i) {
-    NbVal v;
-    v.tag = NB_TAG_INT;
-    v.u.i = i;
-    return v;
-}
-
-/* 语言 float。 */
-NbVal nb_float(double f) {
-    NbVal v;
-    v.tag = NB_TAG_FLOAT;
-    v.u.f = f;
-    return v;
-}
-
-/* 语言 null。 */
-NbVal nb_null(void) {
-    NbVal v;
-    v.tag = NB_TAG_NULL;
-    v.u.i = 0;
-    return v;
 }
 
 /* 语言 str：**借用**传入字节（codegen 传静态字面量），不拷贝。 */
@@ -535,49 +459,9 @@ static int nbx_is_space(char c) {
         || c == '\v' || c == '\f' || c == '\r';
 }
 
-/* str 字典序比较：-1/0/1。调用前必须保证两侧都是 str。 */
-static int nbx_str_cmp(NbStr *a, NbStr *b) {
-    int64_t n = a->len < b->len ? a->len : b->len;
-    int c = 0;
-
-    if (n > 0) c = memcmp(a->bytes, b->bytes, (size_t)n);
-    if (c < 0) return -1;
-    if (c > 0) return 1;
-    if (a->len < b->len) return -1;
-    if (a->len > b->len) return 1;
-    return 0;
-}
-
 /* -------------------------------------------------------------- *
  * 6. 运算符
  * -------------------------------------------------------------- */
-
-/* 整数加法：二补数回绕（用无符号算，避免有符号溢出 UB）。 */
-NbVal nb_add(NbVal a, NbVal b) {
-    nbx_want_num(a, "add");
-    nbx_want_num(b, "add");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
-        return nb_int((int64_t)((uint64_t)a.u.i + (uint64_t)b.u.i));
-    return nb_float(nbx_as_double(a) + nbx_as_double(b));
-}
-
-/* 整数减法：二补数回绕。 */
-NbVal nb_sub(NbVal a, NbVal b) {
-    nbx_want_num(a, "sub");
-    nbx_want_num(b, "sub");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
-        return nb_int((int64_t)((uint64_t)a.u.i - (uint64_t)b.u.i));
-    return nb_float(nbx_as_double(a) - nbx_as_double(b));
-}
-
-/* 整数乘法：二补数回绕。 */
-NbVal nb_mul(NbVal a, NbVal b) {
-    nbx_want_num(a, "mul");
-    nbx_want_num(b, "mul");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)
-        return nb_int((int64_t)((uint64_t)a.u.i * (uint64_t)b.u.i));
-    return nb_float(nbx_as_double(a) * nbx_as_double(b));
-}
 
 /* 除法：int/int 向零截断，除零 panic，INT64_MIN/-1 回绕为 INT64_MIN；
  * 任一 float 则 IEEE double 除法（除零给 ±inf/NaN，不 panic）。 */
@@ -601,14 +485,6 @@ NbVal nb_mod(NbVal a, NbVal b) {
     if (b.u.i == 0) nb_panic_msg("div by zero");
     if (a.u.i == INT64_MIN && b.u.i == -1) return nb_int(0);
     return nb_int(a.u.i % b.u.i);
-}
-
-/* 一元负：保持类型；INT64_MIN 取负仍是 INT64_MIN（回绕）。 */
-NbVal nb_negate(NbVal a) {
-    if (a.tag == NB_TAG_INT) return nb_int((int64_t)(0u - (uint64_t)a.u.i));
-    if (a.tag == NB_TAG_FLOAT) return nb_float(-a.u.f);
-    nb_panic_fmt("negate: want int or float, got %s", nbx_tag_name(a.tag));
-    return nb_null();
 }
 
 /* 按位与：仅 int。 */
@@ -658,87 +534,6 @@ NbVal nb_not(NbVal a) {
     return nb_int(a.u.i == 0 ? 1 : 0);
 }
 
-/* 真值：仅 int，非 int 一律 panic "condition must be int"。 */
-int64_t nb_truth(NbVal a) {
-    if (a.tag != NB_TAG_INT) nb_panic_msg("condition must be int");
-    return a.u.i != 0;
-}
-
-/* 可比较性错误：< 之类的操作数不是"数值对"或"str 对"。 */
-static void nbx_panic_compare(NbVal a, NbVal b) {
-    nb_panic_fmt("cannot compare %s and %s",
-                 nbx_tag_name(a.tag), nbx_tag_name(b.tag));
-}
-
-/* <：int 对 int 精确比较；其余数值对提升为 double；str 按字节字典序；
- * 其它组合 panic。NaN 走 IEEE（结果 0）。 */
-NbVal nb_lt(NbVal a, NbVal b) {
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i < b.u.i);
-    if (nbx_is_num(a) && nbx_is_num(b))
-        return nb_int(nbx_as_double(a) < nbx_as_double(b));
-    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
-        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) < 0);
-    nbx_panic_compare(a, b);
-    return nb_null();
-}
-
-/* <=：同 nb_lt。 */
-NbVal nb_le(NbVal a, NbVal b) {
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i <= b.u.i);
-    if (nbx_is_num(a) && nbx_is_num(b))
-        return nb_int(nbx_as_double(a) <= nbx_as_double(b));
-    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
-        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) <= 0);
-    nbx_panic_compare(a, b);
-    return nb_null();
-}
-
-/* >：同 nb_lt。 */
-NbVal nb_gt(NbVal a, NbVal b) {
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i > b.u.i);
-    if (nbx_is_num(a) && nbx_is_num(b))
-        return nb_int(nbx_as_double(a) > nbx_as_double(b));
-    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
-        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) > 0);
-    nbx_panic_compare(a, b);
-    return nb_null();
-}
-
-/* >=：同 nb_lt。 */
-NbVal nb_ge(NbVal a, NbVal b) {
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i >= b.u.i);
-    if (nbx_is_num(a) && nbx_is_num(b))
-        return nb_int(nbx_as_double(a) >= nbx_as_double(b));
-    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR)
-        return nb_int(nbx_str_cmp((NbStr *)a.u.p, (NbStr *)b.u.p) >= 0);
-    nbx_panic_compare(a, b);
-    return nb_null();
-}
-
-/* ==：数值对提升比较、str 按字节、null 只等 null；任一侧是 arr/rec/
- * function/handle 一律 panic "use is"；其它混搭返回 0。NaN 按 IEEE。 */
-NbVal nb_eq(NbVal a, NbVal b) {
-    if (nbx_is_ref(a.tag) || nbx_is_ref(b.tag)) nb_panic_msg("use is");
-    if (a.tag == NB_TAG_INT && b.tag == NB_TAG_INT) return nb_int(a.u.i == b.u.i);
-    if (nbx_is_num(a) && nbx_is_num(b))
-        return nb_int(nbx_as_double(a) == nbx_as_double(b));
-    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR) {
-        NbStr *sa = (NbStr *)a.u.p;
-        NbStr *sb = (NbStr *)b.u.p;
-        if (sa->len != sb->len) return nb_int(0);
-        if (sa->len == 0) return nb_int(1);
-        return nb_int(memcmp(sa->bytes, sb->bytes, (size_t)sa->len) == 0);
-    }
-    if (a.tag == NB_TAG_NULL && b.tag == NB_TAG_NULL) return nb_int(1);
-    return nb_int(0);
-}
-
-/* !=：nb_eq 取反（panic 语义一致）。 */
-NbVal nb_ne(NbVal a, NbVal b) {
-    NbVal r = nb_eq(a, b);
-    return nb_int(r.u.i == 0 ? 1 : 0);
-}
-
 /* is：只接受 arr/rec/function/handle/null；值类型出现即 panic
  * "is needs reference values"。null 只与 null 同一。 */
 NbVal nb_is(NbVal a, NbVal b) {
@@ -783,19 +578,6 @@ static size_t nbx_frozen_region_size(int64_t n) {
     return bytes + pad + (size_t)n * sizeof(NbStr *);
 }
 
-/* 名字指针表的位置（frozen 区里 n 字节标志之后）。 */
-static NbStr **nbx_names(NScope *s) {
-    size_t bytes = (size_t)s->n;
-    size_t pad = (sizeof(NbStr *) - (bytes % sizeof(NbStr *))) % sizeof(NbStr *);
-    return (NbStr **)(void *)(s->frozen + bytes + pad);
-}
-
-/* 取槽位名字：未初始化时名字就在 u.p；已初始化时查名字表。 */
-static NbStr *nbx_slot_name(NScope *s, int64_t idx) {
-    if (s->slots[idx].tag == NB_TAG_UNINIT) return (NbStr *)s->slots[idx].u.p;
-    return nbx_names(s)[idx];
-}
-
 /* 新建作用域：NScope + slots[n] + frozen[n]（及其后的名字表）；
  * 槽位未初始化（tag -1）。 */
 NScope *nb_scope_new(NScope *parent, int64_t n) {
@@ -819,32 +601,6 @@ NScope *nb_scope_new(NScope *parent, int64_t n) {
     return s;
 }
 
-/* 从 s 沿 parent 走 depth 步；depth 由编译期算好。 */
-static NScope *nbx_scope_at(NScope *s, int64_t depth) {
-    while (depth > 0) {
-        if (s == NULL) nb_panic_msg("scope: null parent");
-        s = s->parent;
-        depth--;
-    }
-    if (s == NULL) nb_panic_msg("scope: null");
-    return s;
-}
-
-/* 槽位号边界检查。 */
-static void nbx_slot_index(NScope *s, int64_t idx) {
-    if (idx < 0 || idx >= s->n)
-        nb_panic_fmt("slot: index out of range: %lld", (long long)idx);
-}
-
-/* 用槽位名字（NbStr）造 "uninitialized: name" / "immutable: name"。 */
-static void nbx_panic_slot_name(const char *what, NbStr *name) {
-    if (name != NULL && name->bytes != NULL && name->len > 0) {
-        int64_t n = name->len < 200 ? name->len : 200;
-        nb_panic_fmt("%s: %.*s", what, (int)n, name->bytes);
-    }
-    nb_panic_fmt("%s: (unnamed)", what);
-}
-
 /* 建立槽位：tag=-1，名字放 arena 的 NbStr（同时记进名字表），frozen 写入。 */
 void nb_slot_def(NScope *s, int64_t idx, const char *name, int64_t frozen) {
     NbVal nameval;
@@ -857,28 +613,6 @@ void nb_slot_def(NScope *s, int64_t idx, const char *name, int64_t frozen) {
     s->slots[idx].u.p = nameval.u.p;
     nbx_names(s)[idx] = (NbStr *)nameval.u.p;
     s->frozen[idx] = frozen != 0 ? 1 : 0;
-}
-
-/* 读槽位：沿链走 depth 步；未初始化时 panic "uninitialized: name"。 */
-NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx) {
-    NbVal slot;
-
-    s = nbx_scope_at(s, depth);
-    nbx_slot_index(s, idx);
-    slot = s->slots[idx];
-    if (slot.tag == NB_TAG_UNINIT)
-        nbx_panic_slot_name("uninitialized", (NbStr *)slot.u.p);
-    return slot;
-}
-
-/* 写槽位：未初始化时不做只读检查（首次赋值合法）；
- * 已初始化且 frozen 时 panic "immutable: name"。 */
-void nb_slot_set(NScope *s, int64_t depth, int64_t idx, NbVal v) {
-    s = nbx_scope_at(s, depth);
-    nbx_slot_index(s, idx);
-    if (s->slots[idx].tag != NB_TAG_UNINIT && s->frozen[idx] != 0)
-        nbx_panic_slot_name("immutable", nbx_slot_name(s, idx));
-    s->slots[idx] = v;
 }
 
 /* -------------------------------------------------------------- *
@@ -925,13 +659,6 @@ void nb_arity(int64_t got, int64_t want) {
 /* -------------------------------------------------------------- *
  * 9. 数据
  * -------------------------------------------------------------- */
-
-/* 取 rec 负载；tag 错 panic "<who>: want rec, got X"。 */
-static NbRec *nbx_rec(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_REC)
-        nb_panic_fmt("%s: want rec, got %s", who, nbx_tag_name(v.tag));
-    return (NbRec *)v.u.p;
-}
 
 /* 取 arr 负载；tag 错 panic "<who>: want arr, got X"。 */
 static NbArr *nbx_arr(NbVal v, const char *who) {
@@ -1043,89 +770,6 @@ NbVal nb_filled(NbVal n, NbVal v) {
     a = (NbArr *)arr.u.p;
     for (i = 0; i < len; i++) a->items[i] = v;
     return arr;
-}
-
-/* 下标读取：str 给 0..255 的 int，arr 给元素；越界 panic。
- * 下标必须是 int。 */
-NbVal nb_at(NbVal v, NbVal idx) {
-    int64_t i;
-
-    if (idx.tag != NB_TAG_INT)
-        nb_panic_fmt("at: want int, got %s", nbx_tag_name(idx.tag));
-    i = idx.u.i;
-    if (v.tag == NB_TAG_STR) {
-        NbStr *s = (NbStr *)v.u.p;
-        if (i < 0 || i >= s->len) nb_panic_msg("index out of range");
-        return nb_int((int64_t)(unsigned char)s->bytes[i]);
-    }
-    if (v.tag == NB_TAG_ARR) {
-        NbArr *a = (NbArr *)v.u.p;
-        if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
-        return a->items[i];
-    }
-    nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
-    return nb_null();
-}
-
-/* 下标写：仅 arr；越界 panic。 */
-void nb_set_at(NbVal v, NbVal idx, NbVal x) {
-    NbArr *a;
-    int64_t i;
-
-    if (v.tag != NB_TAG_ARR)
-        nb_panic_fmt("set_at: want arr, got %s", nbx_tag_name(v.tag));
-    if (idx.tag != NB_TAG_INT)
-        nb_panic_fmt("set_at: want int, got %s", nbx_tag_name(idx.tag));
-    a = (NbArr *)v.u.p;
-    i = idx.u.i;
-    if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
-    a->items[i] = x;
-}
-
-/* 在 rec 里按字节找字段；找不到 -1。 */
-static int64_t nbx_field_index(NbRec *r, const char *key, int64_t klen) {
-    int64_t i;
-
-    for (i = 0; i < r->n; i++) {
-        if (r->f[i].klen == klen
-            && (klen == 0
-                || memcmp(r->f[i].key, key, (size_t)klen) == 0)) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-/* 没有该字段：panic "no such field: <key>"（键按字节，最多 200 字节）。 */
-static void nbx_panic_no_field(const char *key, int64_t klen) {
-    int64_t n = klen < 200 ? klen : 200;
-
-    if (key != NULL && n > 0) nb_panic_fmt("no such field: %.*s", (int)n, key);
-    nb_panic_msg("no such field:");
-}
-
-/* 读字段；键必须存在，否则 panic。 */
-NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
-    NbRec *r = nbx_rec(rec, "field");
-    int64_t i;
-
-    if (klen < 0) nb_panic_fmt("field: negative key length: %lld", (long long)klen);
-    if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
-    i = nbx_field_index(r, key, klen);
-    if (i < 0) nbx_panic_no_field(key, klen);
-    return r->f[i].v;
-}
-
-/* 写字段：只改已有字段（字段集在构造时固定），键不存在 panic。 */
-void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
-    NbRec *r = nbx_rec(rec, "set_field");
-    int64_t i;
-
-    if (klen < 0) nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
-    if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
-    i = nbx_field_index(r, key, klen);
-    if (i < 0) nbx_panic_no_field(key, klen);
-    r->f[i].v = v;
 }
 
 /* has_field：0/1。 */
