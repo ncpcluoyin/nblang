@@ -1,4 +1,4 @@
-# 降级规范（AST → C）（冻结 v3.32）
+# 降级规范（AST → C）（冻结 v3.33）
 
 ## 0. 为什么这份文件必须存在
 
@@ -25,9 +25,13 @@ typedef struct { int64_t tag; union { int64_t i; double f; void *p; } u; } NbVal
 typedef struct { char *bytes; int64_t len; } NbStr;
 typedef struct { int64_t len; NbVal *items; } NbArr;
 typedef struct { char *key; int64_t klen; NbVal v; } NbField;
-typedef struct { int64_t n; NbField *f; } NbRec;          /* 字段按构造顺序 */
+typedef struct { int64_t n; NbField *f; int64_t hint; } NbRec;   /* 字段按构造顺序；hint 见下 */
 typedef struct { void *code; NScope *env; int64_t arity; } NbClosure;
 ```
+
+`NbRec.hint` 是**纯缓存**，不改变任何可观察行为：`keys` 的插入序、字段名匹配、`nb_field` 的结果与错误都一样。初值 0；`nb_field` / `nb_set_field` 先试 `f[hint]`，键匹配就直接返回，否则线性扫一遍并把命中的下标写回 `hint`。
+
+它不参与产物文本（布局在 `runtime/nbrt.h` 里），所以不影响 fixpoint。加它是因为按名字线性扫字段在编译器里是最高频的操作之一，一次命中就能省掉 4~6 次 `memcmp`。
 
 `null` 用 tag 单独表示，不用 NULL 指针。
 
@@ -336,6 +340,28 @@ extern NbHere nb_here;
 nb_set_here(2, 17, 5);
 ```
 
+### 6.1 两种构建模式
+
+| 模式 | 开关 | 插桩 |
+|---|---|---|
+| **debug**（默认） | 无 | 每条语句一行 `nb_set_here` |
+| **release** | `nblc --release` | **完全不生成** `nb_set_here` |
+
+release 模式下 `nb_here` 保持初值（`line == 0`），于是 panic 自动落到 `01` §9.1 的降级形式：
+
+```
+panic: <msg>
+```
+
+**没有新增语义**——降级规则本来就写在 `01` §9.1，release 只是不去写那个位置。省掉的是每条语句 3 次 store，编译器本体里那是几十万条语句。
+
+两条约束：
+
+- **不同模式的产物不可比。** fixpoint 只在同一模式下比；`--release` 的链路要单独验。
+- release 下 **panic 的位置信息消失，消息主体不变**。测试基线要按模式选，别混。
+
+### 6.2 其余规则
+
 - **`nb_here` 定义在 runtime（`nbrt.o`）里**，不是 `static` 放在生成的 C 里——runtime 是独立编译的，生成代码只是使用者。
 - 用 `nb_set_here(f, l, c)` 而不是逐个字段赋值：一行一语句的规则要成立，而且这样不依赖 `NbHere` 的字段布局与 runtime 内部一致。
 - **每条语句一条**，不多不少。"语句"= 块里的每个 `statement`，包括模块顶层。
@@ -374,7 +400,7 @@ int main(int argc, char **argv) {
 | 换行 | `\n`，不用 `\r\n` |
 | 行宽 | 不折行，多长都一行 |
 | 空行 | 顶层声明之间一个空行；函数体内不空行 |
-| 顶层声明顺序 | 先 `#include`，再**原样嵌入** runtime 声明块（来源 `runtime/nbrt.h`，编译器逐字节读取），再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
+| 顶层声明顺序 | 先 `#include`，再**原样嵌入** runtime 声明与内联定义块（来源 `runtime/nbrt.h`，编译器逐字节读取），再 `nb_mod_*` 全局，再按 §3 的编号顺序排的 `fn_*` 与 `init_*`，最后 `main` |
 | `#include` 顺序 | 所有可达模块的 `c_header` 取并集：按**模块初始化顺序**（§7）遍历，模块内按源码出现顺序，去重保留首次出现 |
 | `.libs` 顺序 | 同上规则，对 `c_link` 取并集 |
 | 局部声明 | 函数开口处**一次性**声明本次用到的所有 `t*`、`a*`（标签不需要声明），顺序按编号 |
@@ -382,6 +408,10 @@ int main(int argc, char **argv) {
 | 版本串 | **产物里不出现编译器版本** |
 
 那份 runtime 声明块由编译器**原样嵌入**：读 `runtime/nbrt.h`，逐字节拷进产物，不手写任何原型。理由：原型的形参类型一旦和 runtime 实际定义漂移，要等到链接期或运行期才会炸，而两份实现各写一份必然漂移。**声明只有一处真相，就是 `runtime/nbrt.h`。**
+
+**热路径的函数可以在这个头文件里写成 `static inline` 定义**（`nb_add` `nb_sub` `nb_lt` `nb_eq` `nb_truth` `nb_at` `nb_set_at` `nb_field` `nb_set_field` `nb_slot_get` `nb_slot_set` `nb_int` 之类）。生成代码仍然只写符号名调用，**产物文本一个字都不变**，所以 fixpoint 不受影响；而不内联时每次运算都要跨目标文件调用一次。
+
+这条和"`09` §11 只规定符号名与语义"是一致的：规范不管它是外部符号还是 `static inline` 定义。
 
 生成器必须自己产出上面这个形状，**不要依赖 `clang-format` 之类的后处理**——那会让"产物"依赖外部工具的版本。
 

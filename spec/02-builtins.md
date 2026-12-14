@@ -1,4 +1,4 @@
-# std 与 runtime 契约（冻结 v3.32）
+# std 与 runtime 契约（冻结 v3.33）
 
 ## 0. 原则：编译器里没有"名字 → 语义"的表
 
@@ -55,6 +55,8 @@ let say    = lmb (let x) { write(1, string.format("{}\n", [x])) };  ;; 纯 nblan
 ## 3. runtime 契约
 
 `nbrt` 导出的符号。**这里是语义的定义处**，编译器不参与。
+
+**物理组织不限。** `nbrt` 可以是一个 `nbrt.o`、多个 `.o`、或一个静态库；热路径函数还可以是 `runtime/nbrt.h` 里的 `static inline` 定义（`09` §8）。编译器只按符号名引用，不关心它落在哪个目标文件里——所以拆开只影响链接，不影响产物文本，也不影响 fixpoint。
 
 原语按主题分组进 `std/core` 的小模块，模块内用短名导出：
 

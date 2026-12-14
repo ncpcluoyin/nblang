@@ -15,10 +15,11 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `nblc` **只产 C 文本，从不调用外部程序**；`cc` 由外层的 `build.py` 或
 `tests/run.py` 调用。仓库里还有：
 
-- 冻结规范 [`spec/`](spec/)（`00`–`10`，S0 冻结在 **v3.32**）；
+- 冻结规范 [`spec/`](spec/)（`00`–`10`，冻结在 **v3.33**）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
-- C 运行时 `runtime/nbrt.{h,c}`；
+- C 运行时 `runtime/nbrt.h` + `runtime/nbrt_*.c`（五个编译单元，编成静态库
+  `libnbrt.a`；物理划分见 `02` §3）；
 - 自举实现 [`stage1/`](stage1/)（S1：用 nblang 重写的 nblc，与 stage0 逐字节
   相同的 C 产物，fixpoint 已通过）；
 - 129 项回归测试、VS Code 语法高亮扩展、若干示例程序。
@@ -91,7 +92,7 @@ python build.py examples/wc.mud --run < README.md
 ```sh
 # 只生成 C（不编译）。nblc 不产可执行文件，-o 写 .exe 会得到一条 warning。
 python stage0/nblc.py examples/hello.mud -I . -o build/hello.c
-gcc -std=c11 -O2 build/hello.c build/nbrt.o -o build/hello
+gcc -std=c11 -O2 build/hello.c build/libnbrt.a -o build/hello
 
 # 只看前端（scan/parse/validate），不写任何文件
 python stage0/nblc.py -c examples/hello.mud -I .
@@ -111,12 +112,13 @@ python stage0/nblc.py -ast    tests/cli/syntax.mud
 
 ```
 build.py:  nblc file.mud -I . -o build/x.c     # .mud -> C（纯文本）
-           cc -c runtime/nbrt.c -o build/nbrt.o # 运行时库（每次重编）
-           cc x.c nbrt.o -o x                   # 链接
+           cc -c runtime/nbrt_*.c -o build/nbrt_*.o # 运行时库（每次重编）
+           cc x.c libnbrt.a -o x                 # 链接
 ```
 
 - **两个编译单元**：生成的 C 只负责用户代码；运行时是仓库里的真 C 源码
-  `runtime/nbrt.c`，由 `build.py` 单独编成 `build/nbrt.o` 后链接。
+  `runtime/nbrt_*.c`，由 `build.py` 单独编成 `build/libnbrt.a` 后链接
+（`02` §3 v3.33：物理组织不限；`.libs` 里的 `-lnbrt` 是逻辑名）。
 - `runtime/nbrt.h` 是公共声明，`nblc` 在编译期读它并**原样嵌进生成的 C**
   （09 §8：先 `#include`，再 runtime 原型）。所以 `nbrt.h` 里不允许有注释、
   版本号、include guard——这些会跟着进产物；这条有静态检查兜底。
@@ -130,7 +132,7 @@ build.py:  nblc file.mud -I . -o build/x.c     # .mud -> C（纯文本）
 除了可执行文件，`nblc` 还会在 C 输出旁边写一个 `<输出>.libs`：每行一个
 `-l<名字>`，顺序按 09 §8（模块初始化顺序 + 模块内源码顺序，去重保首次），
 `nbrt` 排在第一个。`build.py` 读到这些 flag 后把 `-lnbrt` 换成
-`build/nbrt.o`，其余原样交给 `cc`。产物写 stdout（没给 `-o`）时不生成
+`build/libnbrt.a`，其余原样交给 `cc`。产物写 stdout（没给 `-o`）时不生成
 `.libs`，只在 stderr 打一条 note 列出第三方库（不含 `nbrt`）。
 
 ---
@@ -382,7 +384,13 @@ stage0/              编译器（Python）
   util.py            版本与常量
 runtime/             C 运行时源码（不是产物）
   nbrt.h             公共声明：类型、extern 全局、全部 nb_* 原型；原样嵌进生成的 C
-  nbrt.c             实现；编成 build/nbrt.o，与生成的 C 链接
+  nbrt_core.c        平台/arena/panic/启动
+nbrt_value.c       值/运算符/字符串数字原语
+nbrt_data.c        作用域/闭包/rec/arr/迭代
+nbrt_io.c          文件/终端/环境/命令行
+nbrt_ffi.c         FFI glue 辅助
+nbrt_internal.h    五个 .c 之间的私有接口（不嵌入产物）
+                   以上编成 build/libnbrt.a，与生成的 C 链接
 std/                 标准库（.mud）
   core/              薄绑定 + 纯 nblang：array record string io fs type vec map
   c/                 外部 C 库绑定：math ctype stdio stdlib time zlib
@@ -396,7 +404,7 @@ toy.mud              仓库根目录的玩具程序
 LICENSE              GPL-3.0
 ```
 
-`build/` 是产物目录（已 gitignore）：`nbrt.o`、可执行文件、测试中间物。
+`build/` 是产物目录（已 gitignore）：`libnbrt.a`、可执行文件、测试中间物。
 
 ---
 
@@ -553,7 +561,7 @@ python tests/run.py --update     # 用当前输出重写期望文件
 另有六个静态检查：
 
 1. `static/runtime_contract`：`runtime/nbrt.h` 里每个 `nb_*` 声明在
-   `runtime/nbrt.c` 里有实现；`std/**` 里每个 `c_bind_func("nb_…")` 都在
+   `runtime/nbrt_*.c` 或头文件的 `static inline` 定义里有实现；`std/**` 里每个 `c_bind_func("nb_…")` 都在
    声明表里；`nbrt.h` 不许有注释（它会被原样嵌进生成的 C，09 §8）。
 2. `static/deterministic`：同一份源码两次 `nblc -o` 的 C 逐字节相同；产物不含
    仓库绝对路径、版本号、`nblc`、注释、CRLF；并加 `-Wall -Wextra -Werror`
@@ -619,8 +627,8 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 | 规范 | 实现位置 |
 |---|---|
 | `00` 词法/文法/优先级 | `stage0/lexer.py`、`stage0/parser.py` |
-| `01` 值/作用域/闭包/控制流/panic | `stage0/lower.py`、`runtime/nbrt.c` |
-| `02` runtime 契约与 std 分层 | `std/**`、`runtime/nbrt.h`、`runtime/nbrt.c` |
+| `01` 值/作用域/闭包/控制流/panic | `stage0/lower.py`、`runtime/nbrt_*.c` |
+| `02` runtime 契约与 std 分层 | `std/**`、`runtime/nbrt.h`、`runtime/nbrt_*.c` |
 | `03` 项目组织 | 本 README 的目录结构、`tests/` |
 | `04` token/AST/流水线/命令行 | 各模块 docstring、`stage0/nblc.py` |
 | `05` 自举 | 本文「路线图」 |
@@ -634,7 +642,7 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 
 ## 已知偏差与规范缺口
 
-规范冻结在 **v3.32**（`00`–`10` 统一）。v3.15–v3.32 已把 stage0 的反馈逐条
+规范冻结在 **v3.33**（`00`–`10` 统一）。v3.15–v3.33 已把 stage0 / S1 的反馈逐条
 吸收：09 的模板、`format` 的数组形式、FFI 返回角色的标量语义（`int` 是
 `int64_t`）、glue 的两函数形状、关闭类符号表、`std/core/record`、02 §3.0
 的“唯一约束导出”、`std/c` 的接口清单（`10`）、九种绑定形式与 `int_ptr` /
@@ -666,6 +674,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 - 2026-12-13 v3.32：A3 惰性绑定、A2 比较混搭、A4 角色列进规范后，
   “已知语义缺口”归零；实现侧补了浮点字面量越界、字符串判重键、
   `duplicate module name` 检查。
+- 2026-12-14 v3.33：S1 自举完成后放开四处性能相关的东西——
+  `--release`（不生成 panic 位置插桩，`09` §6.1 / `04` §8）、runtime 物理
+  组织自由（`02` §3 / `07` §1，实现拆成五个 `.c` + `libnbrt.a`）、热路径
+  `static inline`（`09` §8）、`NbRec.hint` 字段缓存（`09` §1）。默认模式的
+  **生成语句**不变，C 文本只因嵌入块多了内联定义而变化；stage0 与 stage1
+  仍逐字节一致，fixpoint 不受影响。`--release` 链路单独验（stage0 没有这个
+  开关）：见 `stage1/tests/release.py` 与 `fixpoint.py --release`。
 
 ### 实现取舍（规范没写清或只给了示例的）
 
@@ -717,7 +732,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 | **S5** | `nblc -S`：直接产汇编 | 未实现（`-S` 报用法错误） |
 | **S7** | 自写运行时：最小 libc 子集 + `_start`，全链脱离 gcc/binutils/libc | 未开始 |
 
-S1 与 stage0 共用 v3.32 的降级形状（`nb_set_here`、
+S1 与 stage0 共用 v3.33 的降级形状（`nb_set_here`、
 带 depth 的槽位读写、块入口一次性 `nb_slot_def`、后序临时变量编号）和 07 §8
 的 glue 形状（`nb_c_<mangled>_g<idx>` + `nb_wrap_…`，`int` 用 `int64_t`，
 `<idx>` 按源码位置），否则 fixpoint 会以很难定位的方式失败。
@@ -727,7 +742,7 @@ S1 与 stage0 共用 v3.32 的降级形状（`nb_set_here`、
 - 代码注释用中文；C 产物里**没有**注释（09 §8），注释只存在于源码与被内嵌的
   `nbrt.h` 之外的头文件里。
 - 改动 runtime 的 `nb_*` 签名 = 改编译器与 runtime 的私有契约：要同时改
-  `runtime/nbrt.h`、`runtime/nbrt.c`、`stage0/lower.py` 的 glue 与生成的 C，
+  `runtime/nbrt.h`、`runtime/nbrt_*.c`、`stage0/lower.py` 的 glue 与生成的 C，
   然后重跑全量用例。
 - 改 `lower.py` / `emit_c.py` 后先跑 `python tests/run.py`；`--update` 只在
   **确认新输出正确**时用来重写快照。

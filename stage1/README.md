@@ -39,6 +39,10 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
   `-ir` 一致；
 - **C 文本装配** `emit_c.mud`：09 §8 的顶层布局、`runtime/nbrt.h` 定位与
   原样嵌入、`.libs` 顺序；默认 C 产物一致。
+- **v3.33 构建模式**：`--release`（`09` §6.1 / `04` §8）不生成 panic 位置
+  插桩——`lower.mud` 在生成阶段跳过 `nb_set_here`，C 与 `-ir` 同步少掉
+  对应行；release 下 panic 退化为 `panic: <msg>`。默认（debug）模式与
+  stage0 逐字节一致。
 
 验收数据：
 
@@ -50,6 +54,8 @@ assert A 的产物 == B 的产物     # C 文本逐字节相同
 | `python tests/run.py`（stage0 回归） | 129 passed, 0 skipped, 0 failed |
 | `-o` + `.libs` 对比 | C 与 `.libs` 均与 stage0 相同 |
 | stage1 产出的 C 编译运行 | hello / fib / math_demo / arith 均正确 |
+| `release.py --full` | 文本/行为/release 自举全过（release C = debug 去插桩行） |
+| `fixpoint.py --release` | release 链：A --release 与 A_rel --release 产物一致 |
 
 ## 怎么验证（差分对比）
 
@@ -75,6 +81,15 @@ fixpoint 本身（`spec/06-roadmap.md` §2）用另一个脚本：
 python stage1/tests/fixpoint.py                  # c0==c1==c2 + 三方差分
 python stage1/tests/fixpoint.py --skip-three-way # 只验 fixpoint
 python stage1/tests/fixpoint.py -k tests/cases   # 三方差分只跑部分语料
+python stage1/tests/fixpoint.py --release        # release 链（stage0 无此开关）
+```
+
+`--release`（v3.33）单独验：不同模式的产物不可比，所以它不看 stage0，只看
+"同一份源码两种模式的差"与"release 自举"：
+
+```sh
+python stage1/tests/release.py                   # C/IR 去插桩 + 行为一致
+python stage1/tests/release.py --full            # 加 release 自举与模式无关性
 ```
 
 它做四件事：stage0 编译 stage1 得 c0 → 用 c0 编出 A → A 编译 stage1 得 c1
@@ -144,6 +159,16 @@ python stage0/nblc.py stage1/nblc.mud -I . -o build/stage1-nblc.c
    `-o` 非 `.c` 警告、stdout 模式的 c_link note。
 7. ✅ **验收**：`stage1/tests/fixpoint.py`（c0 == c1 == c2 + 三方差分）。
 
+v3.33 的四条（S1 自举之后放开性能）：
+
+8. ✅ **`static inline`**：`runtime/nbrt.h` 的嵌入块从"声明"变成"声明+内联
+   定义"，默认模式的生成语句不变。
+9. ✅ **`NbRec.hint`**：`runtime/nbrt.h` 的 `NbRec` 加缓存字段，`nb_field` /
+   `nb_set_field` 先试 `f[hint]`。
+10. ✅ **拆 `nbrt`**：五个 `.c` + `libnbrt.a`，`build.py` / 测试脚本跟着改。
+11. ✅ **`--release`**：`nb_set_here` 插桩在生成阶段跳过；`release.py` 与
+   `fixpoint.py --release` 单独验，默认链路不变。
+
 每完成一步，跑一次 `python tests/run.py` 确认 stage0 没被碰坏。
 
 ## 契约
@@ -190,6 +215,16 @@ python stage0/nblc.py stage1/nblc.mud -I . -o build/stage1-nblc.c
   两个实现的 `-h` 逐字节相同；到 S2 删 stage0 时再改文案。
 - **`.libs` 清理路径**：stage0 在 links 为空时删旧 `.libs`，语言层没有删
   文件的原语；links 恒含 `nbrt`（非空），所以永远走不到。
+- **`--release` 的插桩点**：跳过发生在 `lower.mud` 的 `__emit_here`（C 与
+  `-ir` 同时不生成），不是"生成后再删"；因为 release 与 debug 的产物本就
+  不可比（`04` §8），这样做最简单也最不会漂。
+- **runtime 的物理划分**：`runtime/` 拆成 `nbrt_core/value/data/io/ffi.c`
+  五个编译单元 + `libnbrt.a`（`02` §3 v3.33）。热路径函数写在 `nbrt.h`
+  里做 `static inline`（`09` §8），所以**嵌入块变大**——默认模式的生成语句
+  不变，但 C 文本比 v3.32 多出内联定义；stage0/stage1 仍逐字节一致。
+- **`NbRec.hint`**：纯缓存（`09` §1），初值 0，`nb_field`/`nb_set_field`
+  先试 `f[hint]`；字段集构造后不变，所以命中判断就是 key 匹配，不改变
+  `keys` 插入序与任何错误行为。
 
 ## 已知差异（都不影响 fixpoint 与现有测试）
 
@@ -200,6 +235,9 @@ python stage0/nblc.py stage1/nblc.mud -I . -o build/stage1-nblc.c
   `cannot read 'x': <原因>` 只剩主干；
 - **stderr 着色**：stage0 在 stderr 是终端且未设 `NO_COLOR` 时给级别上色，
   stage1 还没实现（快照都重定向，不影响比对）；
+- **`-h` 文本**：stage1 多了 `--release`（stage0 冻结、没有这个开关），
+  所以帮助文本不再与 stage0 逐字节相同；这是 v3.33 唯一一处有意的 CLI
+  文本差异；
 - **非法 UTF-8 的模块名**：stage0 用 `decode(utf-8, replace)` 打替换字符，
   stage1 按原始字节走；
 - **`NBLANG_PATH` 分隔符**：规范要求 `:` 分隔，Windows 同时认 `;`；
