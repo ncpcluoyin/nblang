@@ -1,3 +1,26 @@
+## v3.52 — 模块绑定放 C 全局变量 + 顺序初始化后读免检
+
+- **模块顶层 `let`/`var` 全局化（T3 静态存储）**：每个模块 init 顶层绑定不再
+  占模块作用域槽位，改为文件级 `static NbVal nbx_g_<mangled>_<k> = {NB_TAG_UNINIT, {0}};`；
+  模块 init 与模块内函数（含嵌套闭包）直接读写全局变量，消掉函数里对外层
+  模块绑定的 `nbx_sget(depth>0)`。模块 init 仍保留一个不再使用的 heap NScope
+  作为 env 深度链占位；`export` 快照、`frozen` 模块记录语义不变。
+  IR 文本不变（`slot_get`/`slot_set` 短名沿用），只有生成 C 变。
+- **顺序初始化后的读免检**：本地变量/模块全局在 `let`/`var x = e` 语句降级
+  完之后标记 `checked=1`，后续读直接读变量，不再调用 `nbx_lget` 的 uninit
+  检查；初始化式内部对自身的读仍保留检查（`panic_uninitialized`）。块入口
+  仍重置 `tag=NB_TAG_UNINIT`，循环多轮语义不变。
+- **试过但回退**：字段访问 shape 指针缓存（`nb_field_s`，保留旧下标缓存 +
+  shape 快路径）实测与旧 `nb_field_c` 打平（min 差 1.8%/median 好 1.3%，
+  噪声内），为减少产物复杂度回退。
+- **实测**（A/B v3.51→v3.52）：自编译 median 0.137→0.130 s（≈−5%），
+  min 0.132→0.126 s；`bench.py` vs CPython 0.409–0.416 s → 0.131–0.135 s
+  **32–33%**（≤35% 护栏）；峰值 RSS 108→104 MB；产物 B0 1.37→1.22 MB。
+- **版本号**：stage1 `VERSION = "0.3.52"`（`nblc -v` = `nblc 0.3.52`）。
+- **文档/快照**：`spec/09` §2.0 规则 5/6、§4 命名表；golden `shapes`/`modules`
+  更新（IR 不变）；`tests/run.py --nblc` 140 passed；stage0 136+2 skipped；
+  anchor 重封 + chain OK。
+
 ## v3.51 — T3 起步：无嵌套闭包函数的局部绑定放 C 局部变量（自编译 0.164→0.133 s，~34% CPython）
 
 - **解析期**：`Lambda` 节点新增内部字段 `has_lmb`（函数体内含不含嵌套 `lmb`；

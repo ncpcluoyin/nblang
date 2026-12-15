@@ -522,6 +522,7 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
                      let exports_direct) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
+          globals: vec.new(),
           glue_indices: map.new(), value_symbols: map.new(),
           ;; v3.39 模块字段定址（09 §5.5）：module_refs 记"哪些绑定是
           ;; import(...) 的结果"；export_index 是跨模块共享的
@@ -643,8 +644,9 @@ let __export_at = lmb (let exports, let name) {
 ;; 一个调用点的字段下标缓存：record 的字段顺序一旦建好就不变，同一处访问
 ;; （模块记录尤其如此）几乎总是命中同一个下标，省掉一次线性扫描。
 let __field_cache = lmb (let ctx) {
-  let name = string.format("nbx_fc_{}", [ctx.caches]);
-  ctx.caches = ctx.caches + 1;
+  let n = ctx.caches;
+  ctx.caches = n + 1;
+  let name = string.format("nbx_fc_{}", [n]);
   vec.push(ctx.statics, string.format("static int64_t {} = -1;", [name]));
   name
 };
@@ -919,6 +921,10 @@ let __lower_module = lmb (let st) {
   st.glue_indices = __index_bindings(stmts);
 
   let frame = __frame_new();
+  ;; v3.52：模块顶层绑定（含 var）放文件级 C 全局变量，函数里读模块绑定
+  ;; 不再走 env 槽位（nbx_sget depth>0），模块 init 也直接写全局。
+  frame.local_prefix = string.format("nbx_g_{}",
+                                     [mangle(st.module.name)]);
   var i = 0;
   while i < array.len(stmts) {
     let stmt = array.at(stmts, i);
@@ -927,6 +933,17 @@ let __lower_module = lmb (let st) {
       __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value)
     };
     i = i + 1
+  };
+  let mentries = vec.to_array(frame.entries);
+  var mi = 0;
+  while mi < array.len(mentries) {
+    let me = array.at(mentries, mi);
+    if me.local != null {
+      vec.push(st.globals,
+               string.format("static NbVal {} = {{NB_TAG_UNINIT, {{0}}}};",
+                             [me.local]))
+    };
+    mi = mi + 1
   };
 
   let ctx = __ctx_new(string.format("init_{}", [mangle(st.module.name)]));
@@ -983,7 +1000,8 @@ let __lower_module = lmb (let st) {
 
   record[ name: st.module.name, mangled: mangle(st.module.name),
           file_id: st.module.file_id, init: __finish(ctx),
-          fns: vec.to_array(st.fns), glue: vec.to_array(st.glue) ]
+          fns: vec.to_array(st.fns), glue: vec.to_array(st.glue),
+          globals: vec.to_array(st.globals) ]
 };
 
 ;; 单条语句（stage0 lower_stmt）。每条语句（含模块顶层）先写一行 nb_set_here；
@@ -1040,7 +1058,11 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
         if shape_names is not null {
           entry.shape = shape_names
         }
-      }
+      };
+      ;; 本语句执行后该绑定一定已初始化（赋值在语句内部完成）；后续代码
+      ;; 读它可直接读局部变量/全局，省掉 uninit 检查。初始化式里对自身的
+      ;; 读取发生在这一行之前，仍然保留检查（panic_uninitialized）。
+      if entry.local != null { entry.checked = 1 }
     };
     return null
   };

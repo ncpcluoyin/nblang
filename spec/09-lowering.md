@@ -99,6 +99,17 @@ typedef struct NScope {
    - 运行期仍保留每层一个**空** `NScope`（`nb_scope_stack(..., NULL, 0, NULL, NULL)`），
      只为了 `depth` 编号不变：外层闭包/模块绑定的 `nbx_sget(cur, depth, idx)`
      规则完全不动。被闭包捕获的函数或块仍走上面 1–3 条。
+5. **模块顶层绑定放文件级 C 全局变量（v3.52）。** 每个模块 init 的顶层
+   `let`/`var` 不再占模块作用域槽位，而是声明为文件级
+   `static NbVal nbx_g_<mangled>_<k> = {NB_TAG_UNINIT, {0}};`，模块 init 与
+   模块内函数都直接读写该全局变量；模块 init 仍保留一个（槽位不再使用的）
+   heap `NScope` 作为闭包 env 链的占位，保证 `depth` 编号与旧产物一致。
+   `export` 仍是初始化时把值快照写进模块记录（记录 `frozen=1`），语义不变。
+6. **顺序初始化后的读免检（v3.52）。** 对第 4/5 条的本地变量/模块全局：
+   一条 `let`/`var x = e` 语句降级完（值求值并写入之后）就把该绑定的读标记为
+   "已初始化"，后续代码直接读变量；`e` 内部对 `x` 自身的读发生在标记之前，
+   仍走 `nbx_lget`，保留 `uninitialized: x`（`panic_uninitialized` 用例）。
+   块内绑定每次块入口仍先重置 `tag=NB_TAG_UNINIT`，保证循环多轮语义。
 
 `nb_scope_new` / `nb_scope_stack` 的签名（§11 的私有契约）：
 
@@ -172,6 +183,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
 | 标签 | `L0, L1, …` | 每需要一个就取下一个号 |
 | 块作用域指针 | `cur` | 只有一个，进出块时改它 |
 | 本地绑定变量 | `nbx_lv_<fn>_<k>` / `nbx_lb_<block>_<k>` | v3.51：无嵌套 `lmb` 函数的栈上绑定；单射按函数/块 + 槽位序 |
+| 模块全局变量 | `nbx_g_<mangled>_<k>` | v3.52：模块顶层 `let`/`var`；mangled 单射 + 槽位序 |
 | 实参数组 | `a0, a1, …` | 每次调用一个新号 |
 
 **原子节点不分配临时变量**，内联使用：`Int` `Float` `Str` `Null` 字面量、`Sym`（直接 `nb_slot_get(cur, d, i)`）。

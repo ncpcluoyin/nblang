@@ -384,6 +384,22 @@ let generate_c = lmb (let order, let lowered, let search_paths) {
   };
   vec.push(parts, string.join(global_lines, "\n"));
 
+  ;; 4b. 模块绑定的 C 全局变量（v3.52）：各模块顶层 let/var。
+  let mg = vec.new();
+  m = 0;
+  while m < array.len(lowered) {
+    let gl = array.at(lowered, m).globals;
+    var gi = 0;
+    while gi < array.len(gl) {
+      vec.push(mg, array.at(gl, gi));
+      gi = gi + 1
+    };
+    m = m + 1
+  };
+  if vec.len(mg) > 0 {
+    vec.push(parts, string.join(vec.to_array(mg), "\n"))
+  };
+
   ;; 5. FFI glue：按模块顺序、模块内源码顺序（lower 已经排好）。
   let glue = vec.new();
   m = 0;
