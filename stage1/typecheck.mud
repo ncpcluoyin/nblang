@@ -53,7 +53,7 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
-                   fmap: map.new(),
+                   fmap: map.new(), pending_fields: vec.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
                                   lams: 0, unknowns: 0, mismatches: 0 ] ];
   ;; 0..5 固定顺序，必须与常量 id 对齐。
@@ -230,8 +230,6 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
       if m == 0 { m = nb.b; } else { if nb.b != 0 { m = m & nb.b } };
       if m == 0 {
         st.stats.mismatches = st.stats.mismatches + 1;
-        __poison(st, oa);
-        __poison(st, ob);
         return T_UNKNOWN
       };
       nb.b = m;
@@ -240,12 +238,10 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     };
     if __mask_ok(na.b, kb) == 0 {
       st.stats.mismatches = st.stats.mismatches + 1;
-      na.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     if __occurs(st, ra, rb, 0) == 1 {
       st.stats.mismatches = st.stats.mismatches + 1;
-      na.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     na.a = rb;
@@ -255,12 +251,10 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   if kb == "var" {
     if __mask_ok(nb.b, ka) == 0 {
       st.stats.mismatches = st.stats.mismatches + 1;
-      nb.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     if __occurs(st, rb, ra, 0) == 1 {
       st.stats.mismatches = st.stats.mismatches + 1;
-      nb.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     nb.a = ra;
@@ -269,8 +263,10 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
 
   if ka != kb {
     st.stats.mismatches = st.stats.mismatches + 1;
-    __poison(st, oa);
-    __poison(st, ob);
+    if ka == "rec" or kb == "rec" {
+      __poison(st, oa);
+      __poison(st, ob)
+    };
     return T_UNKNOWN
   };
 
@@ -747,6 +743,9 @@ let __field = lmb (let st, let ctx, let node) {
   };
   if n.kind == "var" {
     __constrain(st, r, B_REC, node, "field receiver");
+    vec.push(st.pending_fields,
+             record[ recv: r, name: node.name, mod: st.mod_name,
+                     line: node.line, col: node.col ]);
     return T_UNKNOWN
   };
   if n.kind == "unknown" { return T_UNKNOWN };
@@ -1112,6 +1111,27 @@ let analyze = lmb (let order) {
     i = i + 1
   };
   __solve_rules(st);
+  let pf = vec.to_array(st.pending_fields);
+  var pi = 0;
+  while pi < array.len(pf) {
+    let item = array.at(pf, pi);
+    let r = __resolve(st, item.recv);
+    let n = vec.get(st.nodes, r);
+    if n.kind == "rec" {
+      let names = n.ys;
+      var fi = 0;
+      while fi < array.len(names) {
+        if array.at(names, fi) == item.name {
+          map.put(st.fmap, string.format("{}:{}:{}",
+                                         [item.mod, item.line, item.col]), fi);
+          fi = array.len(names)
+        } else {
+          fi = fi + 1
+        }
+      }
+    };
+    pi = pi + 1
+  };
   __summary(st)
 };
 

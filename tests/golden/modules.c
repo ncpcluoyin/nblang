@@ -695,9 +695,7 @@ static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
 }
 
 static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
-    NbVal t0, t1, t2, t3;
-    static int64_t nbx_fc_0 = -1;
-    static int64_t nbx_fc_1 = -1;
+    NbVal t0, t1;
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
     static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
@@ -708,12 +706,10 @@ static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
     nb_arity(argc, 1);
     nbx_lv_1_0 = argv[0];
     nb_set_here(1, 7, 3);
-    t1 = nb_field_c(nbx_lv_1_0, "second", 6, &nbx_fc_0);
-    t2 = nb_field_c(nbx_lv_1_0, "first", 5, &nbx_fc_1);
-    t3 = nb_rec_new_shape(&nbx_shd_0);
-    nb_rec_put(t3, 0, t1);
-    nb_rec_put(t3, 1, t2);
-    t0 = t3;
+    t1 = nb_rec_new_shape(&nbx_shd_0);
+    nb_rec_put(t1, 0, nbx_rec_at(nbx_lv_1_0, 1));
+    nb_rec_put(t1, 1, nbx_rec_at(nbx_lv_1_0, 0));
+    t0 = t1;
     return t0;
 }
 
@@ -744,9 +740,7 @@ static NbVal init_lib_S_pair(void) {
 }
 
 static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
-    NbVal t0, t1, t2, t3;
-    static int64_t nbx_fc_0 = -1;
-    static int64_t nbx_fc_1 = -1;
+    NbVal t0, t1;
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
     static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
@@ -757,12 +751,10 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
     nb_arity(argc, 1);
     nbx_lv_2_0 = argv[0];
     nb_set_here(0, 8, 3);
-    t1 = nb_field_c(nbx_lv_2_0, "first", 5, &nbx_fc_0);
-    t2 = nb_field_c(nbx_lv_2_0, "second", 6, &nbx_fc_1);
-    t3 = nb_rec_new_shape(&nbx_shd_0);
-    nb_rec_put(t3, 0, t1);
-    nb_rec_put(t3, 1, t2);
-    t0 = t3;
+    t1 = nb_rec_new_shape(&nbx_shd_0);
+    nb_rec_put(t1, 0, nbx_rec_at(nbx_lv_2_0, 0));
+    nb_rec_put(t1, 1, nbx_rec_at(nbx_lv_2_0, 1));
+    t0 = t1;
     return t0;
 }
 

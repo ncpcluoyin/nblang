@@ -1,3 +1,21 @@
+## v3.57 — 延迟字段定址（pending_fields）+ 收窄冲突清理范围
+
+- **延迟字段定址**：`__field` 遇到接收者类型仍是未绑定 var 时（典型是
+  函数形参，单遍分析时函数体先于调用点），把 `(recv_type, field, 模块,
+  行, 列)` 记入 `pending_fields`；所有模块分析完、`__solve_rules` 解完
+  重载规则后，再解析类型，若得到具体 `rec` shape 且含该字段就写入
+  `field_types`。调用点统一出具体 shape 的形参字段也能静态定址。
+- **收窄 `__poison` 范围（v3.56 后续）**：只在冲突涉及 `rec` 形状时清理
+  变量类型（kind 冲突含 rec、rec 字段数/字段名顺序不一致），不再因
+  普通 mask/occurs/非 rec kind 冲突清掉变量；v3.56 的 `var` 换形状
+  错编译仍被阻止（探针 `r.x` 保持 `nb_field_c` 按名查找）。
+- **效果**：stage1 自编译生成 C 里 `nb_field_c` 调用点 1397→1102、
+  `nbx_rec_at` 240→550；生成 C 1.41→1.35 MB；自编译 min 0.132→0.128 s
+  （中位 0.141→0.137 s）；`tests/run.py --nblc` 140 passed（basic/control
+  的 `-ir` 与 golden/modules 快照按新静态定址更新）；RSS 约 129 MB。
+- **版本号**：stage1 `VERSION = "0.3.57"`（`nblc -v` = `nblc 0.3.57`）。
+- 文档：`spec/11-types.md`、`spec/changelog.md`、`README.md`。
+
 ## v3.56 — 推断约束冲突时清理变量类型（T3 字段定址健全性）
 
 - 背景：T2a 的 `__unify_d` 在 var 已绑定第一个具体 rec shape 后，后续赋值/
