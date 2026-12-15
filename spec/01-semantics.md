@@ -58,6 +58,7 @@ typedef struct { int tag; union { long i; double f; void *p; } u; } NbVal;   /* 
 - **名字解析在编译期完成**：`Sym` 解析成 `(层数, 槽位号)`，运行期没有任何名字查找。找不到同名槽位是**编译错误** `unbound: x`，不是 panic。
 - **`c_bind_value` 产生的绑定不占槽位。** 它是"惰性绑定"：每次求值这个名字都重新读一次 C 符号（`07` §4），不存值。所以 `let e = c_bind_value("errno", int);` 之后每次用到 `e` 都是一次新的读取。
   - 若这种绑定被 `export`，模块记录里存的是**初始化时读到的那一个值**——模块记录是静态值，跨模块拿到的是快照，不是每次重读。这条是实现决定的边界，写出来免得两边各猜。
+  - 模块记录是**不可变快照**：对模块记录（包括它的别名）赋字段在运行期 panic `immutable: module record`（v3.48；普通 `rec` 字段仍可写）。这让 `m.f(...)` 在编译期直调导出绑定成为可能，见 `09` §5.11。
 
 理由：运行期查名字要维护"名字 → 槽"的表，且每次访问都要走链；编译期算好是零开销，拼错名字也能当场报出来。代价见 §3.4。
 
@@ -268,6 +269,7 @@ panic: <file>:<line>:<col>: <msg>
 | `join` | `join: want arr, got <type>` / `join: want str element, got <type>` |
 | 转换 | `to_float: want int or float, got <type>` / `to_int` 同理 |
 | 只读 | `immutable: <名字>` |
+| 模块记录赋值 | `immutable: module record` |
 | 未初始化 | `uninitialized: <名字>` |
 | 条件 | `condition must be int` |
 | 引用相等 | `use is` |

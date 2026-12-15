@@ -1,3 +1,23 @@
+## v3.48 — 跨模块 c_bind 直调 + 模块记录冻结 + 版本号随修订更新
+
+- **跨模块 `c_bind_func` 直调**（`09` §5.11）：lower 按依赖顺序记录每个模块
+  "导出名 → 直接绑定的 glue" 表（`st.export_direct`）；调用点 `mod.f(...)` /
+  `import("m").f(...)` 若 `f` 是 `let` 直接绑定 `c_bind_func` 的导出，就直接
+  降级成 `dcall nb_c_..._gX`，省掉模块字段取值与闭包 `nb_call`。编译器源码里
+  `array.at`、`type.type_of` 等海量调用受益；生成产物体积 B0 1.62 MB → 1.52 MB。
+  IR 快照（`basic.ir`/`control.ir`）里 `call rec_at slot_get` + `nb_call`
+  变成 `dcall ...`。
+- **模块记录变为不可变快照（规范变更）**：`import("m")` 得到的模块记录 shape
+  带 `frozen=1`（`NbShape` 新增第四个字段）；对模块记录（含别名）赋字段在运行时
+  panic `immutable: module record`（普通 `rec` 字段仍可写）。`nb_set_field` /
+  `nb_set_field_c` 检查 frozen；旧编译器生成的 3 字段 shape 静态初始化自动
+  补 0（frozen=0），兼容旧产物。该规则保证跨模块直调不会被字段改写破坏。
+  更新 `01` §记录/panic 表、`08` §2、`09` §5.11/§5.12/§7。
+- **版本号随步骤更新**：`stage1/util.mud` `VERSION = "0.3.48"`（stage0 冻结在
+  0.3.0，不再要求 `-v` 逐字一致；`04` §8 已注明）。`README` 的 `-v` 说明同步。
+- **文档/测试**：golden `shapes`/`modules`、IR `basic`/`control` 更新；
+  `tests/run.py --nblc` 140 passed，stage0 136+2 skipped；anchor 重封 + chain OK。
+
 ## v3.47 — 编译器源码去反射：解析后校验提速（自编译 0.176→0.160 s，46%→42%）
 
 T2a 之后按计划做不依赖全推断的编译器自身优化，两个纯编译器源码改动（语言、

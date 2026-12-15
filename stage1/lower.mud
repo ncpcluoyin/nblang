@@ -507,14 +507,17 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; value_symbols —— getter 名 → record[symbol, ret]，同名不同符号要加后缀；
 ;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）；
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
-let __lowerer = lmb (let module, let fn_start, let release, let exports) {
+let __lowerer = lmb (let module, let fn_start, let release, let exports,
+                     let exports_direct) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           glue_indices: map.new(), value_symbols: map.new(),
           ;; v3.39 模块字段定址（09 §5.5）：module_refs 记"哪些绑定是
           ;; import(...) 的结果"；export_index 是跨模块共享的
           ;; 模块名 → exports 数组（依赖在前，所以总能查到）。
-          export_index: exports, last_glue: null,
+          ;; v3.48 exports_direct：模块名 → (export 名 → c_bind_func 的 glue)，
+          ;; 供 `mod.f(...)` 在调用点直调（绕过模块字段取值与闭包分派）。
+          export_index: exports, export_direct: exports_direct, last_glue: null,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
 
@@ -636,14 +639,15 @@ let __literal = lmb (let ctx, let data) {
 
 ;; 记录形状描述符（v3.43，09 §5.12）：字段名与长度放编译期静态表，对象只存
 ;; 字段值（NbRec = {shape*, vals}）。每种形状一份静态描述符，函数内声明。
-let __shape = lmb (let ctx, let names) {
+let __shape = lmb (let ctx, let names, let frozen) {
   let idx = ctx.shapes;
   ctx.shapes = ctx.shapes + 1;
   let cd = string.format("nbx_shd_{}", [idx]);
   let n = array.len(names);
   if n == 0 {
     vec.push(ctx.statics,
-             string.format("static const NbShape {} = {{0, NULL, NULL}};", [cd]));
+             string.format("static const NbShape {} = {{0, NULL, NULL, {}}};",
+                           [cd, frozen]));
     return cd
   };
   let cn = string.format("nbx_shn_{}", [idx]);
@@ -664,8 +668,8 @@ let __shape = lmb (let ctx, let names) {
            string.format("static const int64_t {}[] = {{{}}};",
                          [ck, string.join(kl, ", ")]));
   vec.push(ctx.statics,
-           string.format("static const NbShape {} = {{{}, {}, {}}};",
-                         [cd, n, cn, ck]));
+           string.format("static const NbShape {} = {{{}, {}, {}, {}}};",
+                         [cd, n, cn, ck, frozen]));
   cd
 };
 
@@ -912,7 +916,9 @@ let __lower_module = lmb (let st) {
   ;; 引用，模块记录本身是个静态值）。
   let record_name = __new_temp(ctx);
   let exports = st.module.exports;
-  let shape = __shape(ctx, exports);
+  let mod_direct = map.new();
+  ;; 模块记录是不可变快照（v3.48）：shape 带 frozen=1，写字段运行期 panic。
+  let shape = __shape(ctx, exports, 1);
   __emit(ctx,
          string.format("{} = nb_rec_new_shape(&{});", [record_name, shape]),
          string.format("{} = rec_new {}",
@@ -924,6 +930,9 @@ let __lower_module = lmb (let st) {
     if found.entry is null {
       diag.panic(string.format("export '{}' missing from frame", [name]))
     };
+    if found.entry.direct != null {
+      map.put(mod_direct, name, found.entry.direct)
+    };
     let value = __load_entry(st, ctx, found.entry, found.depth);
     __emit(ctx,
            string.format("nb_rec_put({}, {}, {});",
@@ -934,6 +943,7 @@ let __lower_module = lmb (let st) {
   };
   ;; 后面的模块要靠这张表把 `m.f` 定址成 nb_rec_at(rec, k)。
   map.put(st.export_index, st.module.name, exports);
+  map.put(st.export_direct, st.module.name, mod_direct);
   let global_name = string.format("nb_mod_{}", [mangle(st.module.name)]);
   __emit(ctx, string.format("{} = {};", [global_name, record_name]),
          string.format("{} = {}", [global_name, record_name]));
@@ -1312,25 +1322,42 @@ let __lower_logical = lmb (let st, let ctx, let node) {
 ;; 调用（stage0 lower_call / 09 §5.11）：
 ;;   callee 先降级，再从左到右降级实参；每次调用一个新实参数组 a<n>。
 ;;   无实参时 C 传 NULL 而不是 a<n>（09 §5.11 的模板）。
-;; 直接绑定的 c_bind_func：`let f = c_bind_func("nb_x", …); f(a, b)` 的调用点
-;; 不需要走 nb_call —— 闭包的目标是编译期已知的静态 glue，而 `let` 又不可能
-;; 被改写。（`var` 与跨模块取字段都不满足条件，仍走 nb_call。）
-let __direct_glue = lmb (let ctx, let callee) {
-  if callee.k != "Sym" { return null };
-  let found = __lookup(ctx, callee.name);
-  if found.entry is null { return null };
-  found.entry.direct
+;; 直接绑定的 c_bind_func：
+;;   * `let f = c_bind_func("nb_x", …); f(a, b)`：本地直接绑定；
+;;   * `mod.go(a, b)`：mod 的 export go 是直接绑定（v3.48，跨模块）。
+;; 两种情况闭包目标都是编译期已知的静态 glue，且 `let` 不会被改写，所以调用点
+;; 直接调 glue，省掉"读槽位/模块字段 → 取闭包 → 间接跳转"。
+;; `var` 绑定、非导出/非直接绑定、被局部变量遮蔽的 mod 名仍走 nb_call。
+let __direct_glue = lmb (let st, let ctx, let callee) {
+  if callee.k == "Sym" {
+    let found = __lookup(ctx, callee.name);
+    if found.entry is null { return null };
+    return found.entry.direct
+  };
+  if callee.k == "Field" {
+    let slot = __module_of(st, ctx, callee.recv);
+    if slot.found == 1 {
+      let table = map.get(st.export_direct, slot.module);
+      if table is not null {
+        return map.get(table, callee.name)
+      }
+    }
+  };
+  null
 };
 
 let __lower_call = lmb (let st, let ctx, let node) {
-  let callee = __lower_expr(st, ctx, node.callee);
+  let target = __direct_glue(st, ctx, node.callee);
+  var callee = null;
+  if target == null {
+    callee = __lower_expr(st, ctx, node.callee)
+  };
   let args = vec.new();
   var i = 0;
   while i < array.len(node.args) {
     vec.push(args, __lower_expr(st, ctx, array.at(node.args, i)));
     i = i + 1
   };
-  let target = __direct_glue(ctx, node.callee);
   let result = __new_temp(ctx);
   if array.len(node.args) > 0 {
     let array_name = __new_argv_slot(ctx, array.len(node.args));
@@ -1885,7 +1912,7 @@ let __lower_record = lmb (let st, let ctx, let node) {
     i = i + 1
   };
   let result = __new_temp(ctx);
-  let shape = __shape(ctx, vec.to_array(names));
+  let shape = __shape(ctx, vec.to_array(names), 0);
   __emit(ctx,
          string.format("{} = nb_rec_new_shape(&{});", [result, shape]),
          string.format("{} = rec_new {}", [result, array.len(node.fields)]));
@@ -2536,11 +2563,12 @@ let lower = lmb (let order, let release) {
   let result = vec.new();
   ;; 模块名 → 该模块 export 顺序（= 模块记录里的字段下标）。
   let export_index = map.new();
+  let export_direct = map.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
-    let st = __lowerer(info, next_fn, release, export_index);
+    let st = __lowerer(info, next_fn, release, export_index, export_direct);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);

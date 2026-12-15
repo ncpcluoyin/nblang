@@ -38,6 +38,7 @@ typedef struct NbShape {
     int64_t n;
     const char *const *names;
     const int64_t *klens;
+    int64_t frozen;
 } NbShape;
 
 typedef struct {
@@ -533,6 +534,8 @@ NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
         nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
     if (NBX_UNLIKELY(sh == NULL)) nbx_panic_no_field(key, klen);
+    if (NBX_UNLIKELY(sh->frozen != 0))
+        nb_panic_msg("immutable: module record");
     i = *cache;
     if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen)) {
         r->vals[i] = v;
@@ -570,6 +573,8 @@ NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
 
     if (klen < 0) nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
+    if (NBX_UNLIKELY(r->shape != NULL && r->shape->frozen != 0))
+        nb_panic_msg("immutable: module record");
     i = nbx_field_slot(r, key, klen);
     r->vals[i] = v;
 }

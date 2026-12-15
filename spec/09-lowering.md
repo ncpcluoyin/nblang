@@ -369,20 +369,30 @@ t8 = nb_call(t5, a3, 2);
 - `a<n>` 的 `<n>` 用同一个 `a` 计数器。
 - `nb_call` 负责 arity 检查（`arity: want 2, got 3`）与非函数检查（`not a function`）。
 
-**直接调用（v3.42）**：`callee` 是 `Sym` 且解析到一个**由 `let` 直接绑定的
-`c_bind_func`** 时，调用点不经过闭包值，直接调那个 glue：
+**直接调用（v3.42 / v3.48）**：调用点的 `callee` 解析到一个**由 `let` 直接
+绑定的 `c_bind_func`** 时，调用点不经过闭包值，直接调那个 glue：
 
 ```c
 t8 = nb_c_std_S_core_S_string_g6(NULL, a3, 2);   /* 而不是 nb_call(...) */
 ```
 
+两种形式：
+
+- **本地名字（v3.42）**：`callee` 是 `Sym`，解析到本作用域 `let f = c_bind_func(...)`。
+- **模块导出（v3.48）**：`callee` 是 `mod.f`，其中 `mod` 绑定到 `import("m")`
+  （或 `import("m").f(...)` 直接写），且模块 `m` 的 export `f` 是 `let` 直接
+  绑定 `c_bind_func`。lower 按依赖顺序记下每个模块的"导出名 → glue"表，后面
+  模块的调用点可直接使用。**前提是模块记录不可变**（v3.48：模块记录 shape
+  `frozen=1`，写字段运行期 panic `immutable: module record`），所以字段值不可能
+  被改写；被局部变量遮蔽的 `mod` 名不满足条件。
+
 条件是三条，缺一不可：`let`（不是 `var`，它可能被改写）、**直接**绑定
-`c_bind_func`（别名不再传播）、调用点的 `callee` 就是那个名字。闭包本身照旧
-创建并写进槽位——它可能被传出去（`let g = f;`），所以值必须在。
+`c_bind_func`（别名不再传播）、调用点的 `callee` 就是那个名字/那个模块导出。
+闭包本身照旧创建并写进槽位/模块记录——它可能被传出去（`let g = f;`），所以
+值必须在。
 
 省掉的是"读记录/槽位里的闭包 → tag 检查 → 间接跳转"这三步；arity 检查
-仍在 glue 里做，错误消息与 `nb_call` 完全一致。跨模块的 `m.f(...)` **不做**
-这个优化：模块记录是普通记录，用户可能给它赋过值。
+仍在 glue 里做，错误消息与 `nb_call` 完全一致。
 
 ### 5.12 record / array
 
@@ -390,7 +400,7 @@ t8 = nb_c_std_S_core_S_string_g6(NULL, a3, 2);   /* 而不是 nb_call(...) */
 /* 函数内静态形状（v3.43）：字段名/长度/描述符各一份，按字面量出现顺序编号 */
 static const char *const nbx_shn_0[] = {"x", "y"};
 static const int64_t nbx_shk_0[] = {1, 1};
-static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
+static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
 
 <各字段值的降级>
 t0 = nb_rec_new_shape(&nbx_shd_0);
@@ -503,7 +513,8 @@ int main(int argc, char **argv) {
 
 - 初始化顺序 = 从入口出发、按 `import` 在源码中出现的顺序做深度优先，**后序**输出（依赖在前）。
 - 每个模块只初始化一次，即使被多个模块 import。
-- `import("m")` 降级为对 `nb_mod_<mangled>` 的引用——模块记录是静态值。
+- `import("m")` 降级为对 `nb_mod_<mangled>` 的引用——模块记录是静态值；它的
+  `NbShape` 最后一个字段 `frozen=1`（v3.48），写字段会 panic `immutable: module record`。
 - 退出码：`main` 正常返回即 0；运行期 panic 由 runtime 直接 `_Exit(2)`，不经过任何 C 层包装。
 - **写 stdout 不缓冲**：`nb_write_fd` 直接 `write(2)`。省掉 flush 就省掉"两份实现缓冲策略不同"这一类 diff。
 

@@ -171,7 +171,7 @@ nblc [-tokens|-ast|-ir|-S|-c] [-I DIR] [-deps] [-o PATH] [-v] [-V] file.mud
 | `-I DIR` | 追加模块搜索目录，可重复；**排在默认搜索路径最前** |
 | `-deps` | 打印 `<模块名>: <依赖1>, <依赖2>`，一行一模块、按初始化顺序；无依赖写 `-` |
 | `-o PATH` | 输出路径。不产可执行文件；非 `.c` 后缀会 warning |
-| `-v` / `--version` | 打印 `nblc 0.3.0` |
+| `-v` / `--version` | 打印版本：stage0 冻结为 `nblc 0.3.0`，stage1 随修订走（当前 `nblc 0.3.48`） |
 | `-V` / `--verbose` | 打开 debug 消息（stderr），不影响 C 产物 |
 
 退出码（01 §12）：**0** 成功；**1** 编译错误；**2** 用法错误或编译器内部
@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-15 v3.48：跨模块 `c_bind_func` 直调（`mod.at(...)`/`mod.type_of(...)`
+  直接 `dcall` glue，产物 B0 1.62→1.52 MB）；模块记录改为不可变快照（写字段
+  panic `immutable: module record`）；`VERSION` 起步进到 `0.3.48`。
 - 2026-12-15 v3.47：编译器源码去反射（parser 越界检查改解析期登记、modules
   两遍在校验合并为单遍），自编译 0.176 → 0.160 s（CPython 42%）、峰值 RSS
   139 → 120 MB；生成代码与 runtime 不变（compare 0 差异）。

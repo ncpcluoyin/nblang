@@ -39,6 +39,7 @@ typedef struct NbShape {
     int64_t n;
     const char *const *names;
     const int64_t *klens;
+    int64_t frozen;
 } NbShape;
 
 typedef struct {
@@ -534,6 +535,8 @@ NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
         nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
     if (NBX_UNLIKELY(sh == NULL)) nbx_panic_no_field(key, klen);
+    if (NBX_UNLIKELY(sh->frozen != 0))
+        nb_panic_msg("immutable: module record");
     i = *cache;
     if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen)) {
         r->vals[i] = v;
@@ -571,6 +574,8 @@ NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
 
     if (klen < 0) nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
+    if (NBX_UNLIKELY(r->shape != NULL && r->shape->frozen != 0))
+        nb_panic_msg("immutable: module record");
     i = nbx_field_slot(r, key, klen);
     r->vals[i] = v;
 }
@@ -652,7 +657,7 @@ static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
     NbVal t0, t1;
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
-    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
     static const char *const nbx_nm_0[] = {"a", "b"};
     static const uint8_t nbx_fr_0[] = {1, 1};
     NScope nbx_sc_0;
@@ -676,7 +681,7 @@ static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
     static int64_t nbx_fc_1 = -1;
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
-    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
     static const char *const nbx_nm_0[] = {"p"};
     static const uint8_t nbx_fr_0[] = {1};
     NScope nbx_sc_0;
@@ -702,7 +707,7 @@ static NbVal init_lib_S_pair(void) {
     static NbStr nbx_lit_0 = {(char *)"pair", 4};
     static const char *const nbx_shn_0[] = {"make", "swap", "tag"};
     static const int64_t nbx_shk_0[] = {4, 4, 3};
-    static const NbShape nbx_shd_0 = {3, nbx_shn_0, nbx_shk_0};
+    static const NbShape nbx_shd_0 = {3, nbx_shn_0, nbx_shk_0, 1};
     NScope *cur = nb_scope_new(NULL, 3, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_set_here(1, 2, 1);
@@ -727,7 +732,7 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
     static int64_t nbx_fc_1 = -1;
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
-    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
     static const char *const nbx_nm_0[] = {"p"};
     static const uint8_t nbx_fr_0[] = {1};
     NScope nbx_sc_0;
@@ -753,7 +758,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     NbVal a2[1];
     static const char *const nbx_shn_0[] = {"swapped", "tag", "original"};
     static const int64_t nbx_shk_0[] = {7, 3, 8};
-    static const NbShape nbx_shd_0 = {3, nbx_shn_0, nbx_shk_0};
+    static const NbShape nbx_shd_0 = {3, nbx_shn_0, nbx_shk_0, 0};
     static const char *const nbx_nm_0[] = {"a", "b"};
     static const uint8_t nbx_fr_0[] = {1, 1};
     NScope nbx_sc_0;
@@ -788,7 +793,7 @@ static NbVal init_modules(void) {
     static const uint8_t nbx_fr_0[] = {1, 1, 1};
     static const char *const nbx_shn_0[] = {"main", "describe"};
     static const int64_t nbx_shk_0[] = {4, 8};
-    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 1};
     NScope *cur = nb_scope_new(NULL, 3, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_set_here(0, 4, 1);

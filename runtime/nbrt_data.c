@@ -112,6 +112,7 @@ NbVal nb_rec_new(int64_t n) {
     sh->n = n;
     sh->names = (n > 0) ? (const char *const *)nbx_alloc_mul(n, sizeof(char *)) : NULL;
     sh->klens = (n > 0) ? (const int64_t *)nbx_alloc_mul(n, sizeof(int64_t)) : NULL;
+    sh->frozen = 0;
     r->shape = sh;
     r->vals = (n > 0) ? (NbVal *)nbx_alloc_mul(n, sizeof(NbVal)) : NULL;
     for (i = 0; i < n; i++) {
