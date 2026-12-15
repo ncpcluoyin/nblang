@@ -26,11 +26,14 @@ import argparse
 import glob
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 
 # 仓库根目录（本文件所在目录）与 stage0 的位置。
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import split_c  # noqa: E402
 STAGE0 = os.path.join(ROOT, "stage0")
 NBLC = os.path.join(STAGE0, "nblc.py")
 BUILD_DIR = os.path.join(ROOT, "build")
@@ -75,6 +78,8 @@ def build_arg_parser():
     ap.add_argument("--run", action="store_true",
                     help="run the executable after building it; arguments "
                          "after the options are passed to the program")
+    ap.add_argument("-j", "--jobs", type=int, default=split_c.default_jobs(),
+                    help="parallel gcc jobs for split C compile")
     return ap
 
 
@@ -116,7 +121,7 @@ def _runtime_stamp(cc, cflags):
     return digest.hexdigest()
 
 
-def build_runtime(cc, cflags):
+def build_runtime(cc, cflags, jobs=1):
     """把 runtime/nbrt_*.c 编成 build/libnbrt.a；返回 0 或失败码。
 
     带内容指纹缓存：指纹命中且库文件在就不重编（09 §10 只要求产物确定，
@@ -133,14 +138,12 @@ def build_runtime(cc, cflags):
     if cached == stamp and os.path.isfile(NBRT_LIB):
         return 0
 
-    objs = []
-    for src in NBRT_SRCS:
-        obj = os.path.join(BUILD_DIR,
-                           os.path.splitext(os.path.basename(src))[0] + ".o")
-        rc = run_command([cc] + shlex.split(cflags) + ["-c", src, "-o", obj])
-        if rc != 0:
-            return rc
-        objs.append(obj)
+    rc, err, objs = split_c.compile_objects(
+        cc, shlex.split(cflags), NBRT_SRCS, BUILD_DIR, jobs=jobs)
+    if rc != 0:
+        if err:
+            sys.stderr.write(err)
+        return rc
     if os.path.isfile(NBRT_LIB):
         os.remove(NBRT_LIB)
     rc = run_command([AR, "rcs", NBRT_LIB] + objs)
@@ -210,7 +213,7 @@ def main(argv=None):
         return 0
 
     # 2. 运行时库（nbrt）：每次构建都重编，保证与 runtime/nbrt_*.c 同步。
-    rc = build_runtime(opts.cc, opts.cflags)
+    rc = build_runtime(opts.cc, opts.cflags, jobs=opts.jobs)
     if rc != 0:
         return 1
 
@@ -227,10 +230,14 @@ def main(argv=None):
         # 10-std-c §2：Windows 没有 -lm（数学符号在 CRT 里），构建脚本跳过它。
         link_flags = [flag for flag in link_flags if flag != "-lm"]
 
-    cc_cmd = ([opts.cc] + shlex.split(opts.cflags)
-              + [c_path, NBRT_LIB] + link_flags + ["-o", output])
-    rc = run_command(cc_cmd)
+    split_dir = c_path + ".split"
+    rc, err = split_c.compile_single_c(
+        opts.cc, shlex.split(opts.cflags), c_path, [NBRT_LIB], link_flags,
+        output, split_dir=split_dir, jobs=opts.jobs)
+    shutil.rmtree(split_dir, ignore_errors=True)
     if rc != 0:
+        if err:
+            sys.stderr.write(err)
         return 1
 
     if not opts.keep_c:

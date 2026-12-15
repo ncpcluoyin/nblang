@@ -45,6 +45,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import split_c  # noqa: E402
 STAGE0 = os.path.join(ROOT, "stage0")
 NBLC = os.path.join(STAGE0, "nblc.py")
 # 被测编译器：默认冻结的 stage0；--nblc 可以换成任意编译器（stage1 产物、
@@ -62,6 +64,7 @@ BUILD = os.path.join(ROOT, "build", "tests")
 
 CC = os.environ.get("CC", "gcc")
 CFLAGS = ["-std=c11", "-O2", "-Wall", "-Wextra"]
+JOBS = split_c.default_jobs()
 
 # runtime 的物理划分（02 §3 v3.33）：多个 .c -> build/libnbrt.a。
 RUNTIME_DIR = os.path.join(ROOT, "runtime")
@@ -135,20 +138,14 @@ def check_bytes(results, name, label, expected, actual, path=None,
 
 
 def build_runtime(results):
-    """把 runtime/nbrt_*.c 编成 build/libnbrt.a（运行时库）。"""
+    """把 runtime/nbrt_*.c 并行编成 build/libnbrt.a（运行时库）。"""
     os.makedirs(BUILD, exist_ok=True)
-    objs = []
-    for src in NBRT_SRCS:
-        obj = os.path.join(BUILD,
-                           os.path.splitext(os.path.basename(src))[0] + ".o")
-        rc, _out, err = run_command([CC] + CFLAGS + ["-c", src, "-o", obj])
-        if rc != 0:
-            results.fail_case("build/runtime",
-                              "cc failed (%d) on %s: %s"
-                              % (rc, os.path.basename(src),
-                                 err.decode("utf-8", "replace").strip()))
-            return False
-        objs.append(obj)
+    rc, err, objs = split_c.compile_objects(CC, CFLAGS, NBRT_SRCS, BUILD,
+                                           jobs=JOBS)
+    if rc != 0:
+        results.fail_case("build/runtime",
+                          "cc failed (%d): %s" % (rc, err.strip()))
+        return False
     if os.path.isfile(NBRT_LIB):
         os.remove(NBRT_LIB)
     rc, _out, err = run_command([AR, "rcs", NBRT_LIB] + objs)
@@ -203,21 +200,47 @@ def compile_to_executable(source, name):
     if os.name == "nt":
         # 10-std-c §2：Windows 没有 -lm（数学符号在 CRT 里），链接时跳过。
         link_flags = [flag for flag in link_flags if flag != "-lm"]
-    rc, out, err = run_command([CC] + CFLAGS + [c_path, NBRT_LIB]
-                               + link_flags + ["-o", exe_path])
+    split_dir = os.path.join(BUILD, "split_" + name)
+    rc, err = split_c.compile_single_c(
+        CC, CFLAGS, c_path, [NBRT_LIB], link_flags, exe_path,
+        split_dir=split_dir, jobs=JOBS)
+    import shutil as _shutil
+    _shutil.rmtree(split_dir, ignore_errors=True)
     if rc != 0:
-        return None, "cc failed (%d): %s" % (
-            rc, err.decode("utf-8", "replace").strip())
+        return None, "cc failed (%d): %s" % (rc, err.strip())
     return exe_path, None
 
 
+def _run_runtime_case(source, name):
+    base = os.path.join(CASES, name)
+    exe, error = compile_to_executable(source, name)
+    if error:
+        return (name, base, None, None, None, error)
+    args = []
+    if os.path.isfile(base + ".args"):
+        with open(base + ".args", "r", encoding="utf-8") as f:
+            args = shlex.split(f.read())
+    stdin = read_bytes(base + ".in")
+    rc, out, err = run_command([exe] + args, stdin=stdin)
+    return (name, base, rc, out, err, None)
+
+
 def run_runtime_cases(results, pattern, update):
+    sources = []
     for source in sorted(glob.glob(os.path.join(CASES, "*.mud"))):
         name = os.path.splitext(os.path.basename(source))[0]
         if pattern and pattern not in name:
             continue
-        base = os.path.join(CASES, name)
-        exe, error = compile_to_executable(source, name)
+        sources.append((source, name))
+    import concurrent.futures
+    jobs = min(JOBS, max(1, len(sources)))
+    if jobs <= 1:
+        outcomes = [_run_runtime_case(s, n) for s, n in sources]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
+            outcomes = list(ex.map(lambda p: _run_runtime_case(p[0], p[1]),
+                                   sources))
+    for name, base, rc, out, err, error in outcomes:
         if error:
             lowered = error.lower()
             if name.startswith("zlib") and ("zlib" in lowered
@@ -226,14 +249,6 @@ def run_runtime_cases(results, pattern, update):
                 continue
             results.fail_case(name, error)
             continue
-
-        args = []
-        if os.path.isfile(base + ".args"):
-            with open(base + ".args", "r", encoding="utf-8") as f:
-                args = shlex.split(f.read())
-        stdin = read_bytes(base + ".in")
-
-        rc, out, err = run_command([exe] + args, stdin=stdin)
 
         expected_status = 0
         if os.path.isfile(base + ".status"):

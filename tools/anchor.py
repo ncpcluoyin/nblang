@@ -31,6 +31,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import split_c  # noqa: E402
 VENDOR = os.path.join(ROOT, "vendor", "genesis")
 SEED_GZ = os.path.join(VENDOR, "nblc.c.gz")
 MANIFEST = os.path.join(VENDOR, "MANIFEST")
@@ -77,13 +79,26 @@ def generate_c(compiler, out_c):
 
 
 def build_runtime():
-    objs = []
-    for name in RUNTIME:
-        obj = os.path.join(BUILD, name + ".o")
-        run([CC] + CFLAGS + ["-c", os.path.join(ROOT, "runtime", name + ".c"),
-                             "-o", obj])
-        objs.append(obj)
+    os.makedirs(BUILD, exist_ok=True)
+    srcs = [os.path.join(ROOT, "runtime", name + ".c") for name in RUNTIME]
+    rc, err, objs = split_c.compile_objects(
+        CC, CFLAGS, srcs, BUILD, jobs=split_c.default_jobs())
+    if rc != 0:
+        sys.stderr.write("anchor: runtime cc failed (%d): %s\n" % (rc, err))
+        raise SystemExit(2)
     return objs
+
+
+def link_exe(c_path, out_exe, objs):
+    split_dir = c_path + ".split"
+    rc, err = split_c.compile_single_c(
+        CC, CFLAGS, c_path, objs + ["-lm"], [], out_exe,
+        split_dir=split_dir, jobs=split_c.default_jobs())
+    shutil.rmtree(split_dir, ignore_errors=True)
+    if rc != 0:
+        sys.stderr.write("anchor: cc failed (%d): %s\n%s\n"
+                         % (rc, c_path, err[-2000:]))
+        raise SystemExit(2)
 
 
 def build_from_seed(out_exe):
@@ -96,7 +111,7 @@ def build_from_seed(out_exe):
     c_path = os.path.join(BUILD, "seed.c")
     with open(c_path, "wb") as f:
         f.write(c_text)
-    run([CC] + CFLAGS + [c_path] + build_runtime() + ["-lm", "-o", out_exe])
+    link_exe(c_path, out_exe, build_runtime())
     return out_exe
 
 
@@ -192,10 +207,11 @@ def cmd_chain(opts):
     third = os.path.join(BUILD, "mainline3.c")
     run([genesis, SOURCE, "-I", ROOT, "--release", "-o", first])
     mainline = os.path.join(BUILD, exe("mainline"))
-    run([CC] + CFLAGS + [first] + build_runtime() + ["-lm", "-o", mainline])
+    objs = build_runtime()
+    link_exe(first, mainline, objs)
     run([mainline, SOURCE, "-I", ROOT, "--release", "-o", second])
     mainline2 = os.path.join(BUILD, exe("mainline2"))
-    run([CC] + CFLAGS + [second] + build_runtime() + ["-lm", "-o", mainline2])
+    link_exe(second, mainline2, objs)
     run([mainline2, SOURCE, "-I", ROOT, "--release", "-o", third])
     a = open(second, "rb").read()
     b = open(third, "rb").read()

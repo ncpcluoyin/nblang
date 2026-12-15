@@ -1,3 +1,28 @@
+## v3.53 — 构建工具多线程拆分编译（gcc 单文件 18 s → ~2 s；自编译 25% CPython）
+
+- **不改 nblc 产物/接口**：nblc 仍然只生成单一 C 文本（fixpoint、golden、
+  compare 语义完全不变）；新增外部构建加速器 `tools/split_c.py`，把生成的
+  单 C 按结构化拆分并在编译期并行 gcc：
+  - 头文件合并 includes/内嵌 nbrt.h，`nb_c_*`/`nb_v_*`（含 stage0 的
+    `nb_wrap_*`）以 `static inline` 放头文件，保持跨模块内联水平；
+  - `fn_*`/`init_*` 改外部链接并统一前置声明，按函数体大小均衡分到
+    `part_NNN.c`；`nb_mod_*`/`nbx_g_*` 放 `globals.c`，`main` 与文件表放
+    `main.c`；
+  - 用线程池并行调用 `cc -c` 再链接（默认 16 路，可用 `NB_JOBS` 或 `-j`）。
+- **接入**：`build.py`（默认用拆分编译，`--jobs`）、`bootstrap.py`（每轮
+  link 走拆分编译，runtime 并行编译）、`tests/run.py`（runtime 并行编译、
+  用例编译+运行线程池并行）、`tools/anchor.py`（chain/seal 编译同样走拆分）。
+- **实测**：
+  - stage1 生成 C（1.4 MB）gcc 编译 18.3 s → **约 2.1 s**（16 路并行）；
+  - `bootstrap.py --from old` 全流程约 10 s；`anchor.py chain` 约 7.6 s；
+  - split 编译出的 nblc 自编译 0.131–0.135 s → **0.101–0.107 s**（split 后
+    gcc 按小 TU 优化，二进制更快），`bench.py` vs CPython 0.410–0.419 s
+    为 **25%**（min/median 25%，35% 护栏内）；`tests/perf.py` 4 passed；
+  - 全量测试 140/136 全过（`tests/run.py --nblc` 运行时间 56 s → ~26 s）。
+- **版本号**：stage1 `VERSION = "0.3.53"`（`nblc -v` = `nblc 0.3.53`）。
+- 文档：`README` 修订记录与构建说明；`docs/bootstrap.md` 增加多线程拆分编译
+  一节；anchor 重封 + chain OK。
+
 ## v3.52 — 模块绑定放 C 全局变量 + 顺序初始化后读免检
 
 - **模块顶层 `let`/`var` 全局化（T3 静态存储）**：每个模块 init 顶层绑定不再

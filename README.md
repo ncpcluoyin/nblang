@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-16 v3.53：构建工具多线程拆分编译（`tools/split_c.py`，nblc 仍只产
+  单 C 保持 fixpoint 不变）：generated C gcc 18 s→2 s；bootstrap ~10 s；
+  split 后的 nblc 自编译 0.106 s、CPython 25%；`VERSION` → `0.3.53`。
 - 2026-12-16 v3.52：模块顶层绑定改为 C 全局变量（消掉函数里 `depth>0` 槽位
   读）、顺序初始化后读免检；自编译 0.137→0.130 s、CPython 32–33%（护栏 35%）、
   RSS 104 MB、产物 1.22 MB；`VERSION` → `0.3.52`。

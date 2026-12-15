@@ -146,3 +146,19 @@ cp build/mainline/nblc.exe build/old/nblc.exe                      # 提升为"�
 stage0/stage1 冻结之后 codegen 会持续演进（v3.38 → v3.39 就删了 std 的 wrap 层、
 改了槽位访问的取法），所以 `bootstrap.py` 的"模式无关性"检查也从"与种子产物比"
 改成了"同一份编译器 C 的 release / 默认两种构建比"。
+
+## 4.x 多线程拆分编译（v3.53）
+
+nblc 的产出仍然是一份 C 文本（`-o`、golden、compare 与 fixpoint 都不变），
+但 `build.py` / `bootstrap.py` / `tests/run.py` / `tools/anchor.py` 在调 gcc 前
+会用 `tools/split_c.py` 把这份 C 拆成多个编译单元并行编译：
+
+- `split.h`：includes + 内嵌 `nbrt.h`；glue（`nb_c_*` / stage0 的 `nb_wrap_*`）
+  以 `static inline` 放头文件，跨模块调用仍可内联；
+- `globals.c`：模块全局 `nb_mod_*` / `nbx_g_*`（外部链接）；
+- `part_NNN.c`：`fn_*` / `init_*` 按函数体大小均衡分桶；
+- `main.c`：文件表与 `main`。
+
+默认并行度 16（`NB_JOBS` / `--jobs` 可调）。生成的单一 C 本身没有改变；
+这套拆分只是构建加速。实测 stage1 生成的 1.4 MB C 从 gcc 18.3 s 降到约
+2.1 s，且拆成小 TU 后 nblc 二进制自编译从 0.13 s 进一步到 0.10 s。

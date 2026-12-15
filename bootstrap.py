@@ -46,6 +46,8 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import split_c  # noqa: E402
 STAGE0_NBLC = os.path.join(ROOT, "stage0", "nblc.py")
 STAGE1_ENTRY = os.path.join(ROOT, "stage1", "nblc.mud")
 BUILD = os.path.join(ROOT, "build")
@@ -79,14 +81,14 @@ def run(argv, cwd=ROOT, quiet=False):
     return proc
 
 
-def build_runtime(cflags):
-    """把 runtime/nbrt_*.c 编成 build/libnbrt.a（与 build.py 同一约定）。"""
+def build_runtime(cflags, jobs=1):
+    """把 runtime/nbrt_*.c 编成 build/libnbrt.a（并行编译）。"""
     os.makedirs(BUILD, exist_ok=True)
-    objs = []
-    for src in RUNTIME_SRCS:
-        obj = os.path.join(BUILD, os.path.splitext(os.path.basename(src))[0] + ".o")
-        run([CC] + cflags + ["-c", src, "-o", obj], quiet=True)
-        objs.append(obj)
+    rc, err, objs = split_c.compile_objects(CC, cflags, RUNTIME_SRCS, BUILD,
+                                           jobs=jobs)
+    if rc != 0:
+        sys.stderr.write("bootstrap: runtime cc failed (%d)\n%s\n" % (rc, err))
+        raise SystemExit(2)
     if os.path.isfile(LIB):
         os.remove(LIB)
     run([AR, "rcs", LIB] + objs, quiet=True)
@@ -101,8 +103,15 @@ def compile_stage1(compiler, out_c, release):
         return f.read()
 
 
-def link(c_path, out_exe, cflags):
-    run([CC] + cflags + [c_path, LIB, "-o", out_exe], quiet=True)
+def link(c_path, out_exe, cflags, jobs=1):
+    split_dir = c_path + ".split"
+    rc, err = split_c.compile_single_c(CC, cflags, c_path, [LIB], [], out_exe,
+                                       split_dir=split_dir, jobs=jobs)
+    shutil.rmtree(split_dir, ignore_errors=True)
+    if rc != 0:
+        sys.stderr.write("bootstrap: link failed (%d): %s\n%s\n"
+                         % (rc, c_path, err))
+        raise SystemExit(2)
     return out_exe
 
 
@@ -138,6 +147,8 @@ def main(argv=None):
     ap.add_argument("--cc", default=CC, help="C 编译器（默认 $CC 或 gcc）")
     ap.add_argument("--cflags", default="-std=c11 -O2",
                     help="cc 参数（默认 -std=c11 -O2）")
+    ap.add_argument("-j", "--jobs", type=int, default=split_c.default_jobs(),
+                    help="并行 gcc 任务数")
     ap.add_argument("--iterations", type=int, default=2, metavar="N",
                     help="自举轮数（默认 2：B1 后再自举一次验 fixpoint）")
     ap.add_argument("--debug", action="store_true",
@@ -184,7 +195,7 @@ def main(argv=None):
     print("bootstrap: %s -> stage1 -> stage1" % seed_label)
     print("  seed: %s" % seed)
     print("  release chain: %s" % ("yes" if self_release else "no (--debug)"))
-    build_runtime(cflags)
+    build_runtime(cflags, opts.jobs)
 
     # ── 引导：种子编译器编译 stage1，得到 B0 ──────────────────────────────
     #    种子是 stage0（.py）时只能 debug：它不认识 --release。
@@ -192,7 +203,7 @@ def main(argv=None):
     print("\n[0] %s -> stage1 (引导编译器 B0, %s)"
           % (seed_label, "release" if seed_release else "debug"))
     c0 = compile_stage1(seed, b0_c, release=seed_release)
-    b0 = link(b0_c, os.path.join(BOOT, exe_name("stage1_b0")), cflags)
+    b0 = link(b0_c, os.path.join(BOOT, exe_name("stage1_b0")), cflags, opts.jobs)
     print("    B0: %s  (C %d bytes)" % (b0, len(c0)))
 
     # ── 自举：B(k-1) 编译 stage1 → B(k)；每轮比 C 文本 ──────────────────
@@ -215,7 +226,7 @@ def main(argv=None):
             print("    fixpoint: C 与前一轮逐字节相同")
         previous_c = c_text
         previous_exe = link(out_c, os.path.join(BOOT, exe_name("stage1_b%d" % k)),
-                            cflags)
+                            cflags, opts.jobs)
         print("    B%d: %s" % (k, previous_exe))
 
     # ── 模式无关性：编译器自己是哪种模式编出来的，不应影响它生成什么 ────
@@ -227,7 +238,7 @@ def main(argv=None):
     default_c = os.path.join(BOOT, "default_by_final.c")
     print("\n[*] 模式无关性：默认模式构建的自举版 vs release 模式构建的自举版")
     alt_exe = link(out_c, os.path.join(BOOT, exe_name("stage1_default")),
-                   [f for f in cflags if f != "--release"])
+                   [f for f in cflags if f != "--release"], opts.jobs)
     final_c = compile_stage1(previous_exe, default_c, release=False)
     alt_c = compile_stage1(alt_exe, default_c + ".alt", release=False)
     diff = first_diff(alt_c, final_c)
