@@ -862,43 +862,41 @@ let require_entry = lmb (let graph) {
 ;; 这个遍历与 stage0 的 _walk 等价（_walk 也是只对 dataclass 与 list 递归，
 ;; 而 Param/Arm/RecordField 都是带 line/col 的 dataclass）。
 ;;
-;; 收集"某种 k 的记录"：把节点树里所有 k == kind 的记录 push 进 out。
-;; 祖先先于后代（对应 _walk 的 yield 顺序），所以错误顺序也一致。
-let __walk_kind = lmb (let node, let kind, let out) {
+;; 单次反射遍历收集节点树里的 Import 与 Field 节点（import 位置校验与
+;; 跨模块字段校验原来各走一遍整棵 AST；合并成一遍，自编译省 ~9 ms）。
+;; 祖先先于后代（对应 stage0 _walk 的 yield 顺序），错误顺序与原来一致。
+let __walk_collect = lmb (let node, let imports, let fields) {
   let t = type.type_of(node);
   if t == "arr" {
     var i = 0;
     while i < array.len(node) {
-      __walk_kind(array.at(node, i), kind, out);
+      __walk_collect(array.at(node, i), imports, fields);
       i = i + 1
     }
   } else if t == "rec" {
     ;; 辅助记录（Arm/Param/RecField）不一定有 k，先 has_field 再取。
     if rec.has_field(node, "k") == 1 {
-      if rec.field(node, "k") == kind { vec.push(out, node) }
+      let kind = rec.field(node, "k");
+      if kind == "Import" { vec.push(imports, node) }
+      else if kind == "Field" { vec.push(fields, node) }
     };
     let ks = rec.keys(node);
     var j = 0;
     while j < array.len(ks) {
       let v = rec.field(node, array.at(ks, j));
       let vt = type.type_of(v);
-      if vt == "rec" or vt == "arr" { __walk_kind(v, kind, out) };
+      if vt == "rec" or vt == "arr" { __walk_collect(v, imports, fields) };
       j = j + 1
     }
   };
   null
 };
 
-;; import 位置校验（08 §4，stage0 _validate_imports）：
-;;   * 顶层 let 的 value 整个就是 Import → 合法；
-;;   * 顶层 var 的 value 是 Import → `import is only allowed in a
-;;     top-level 'let'`（位置在 var/let 语句上）；
-;;   * 顶层 let/var 的 value 不是 Import 但子树里有 → `import must be the
-;;     whole initializer of a top-level let`（位置在 Import 节点上）；
-;;   * 其它语句的子树里有 → `import is only allowed in a top-level 'let'`。
-;; 返回错误条数（stage0 是 messages.error 累积，最后统一看计数）。
-let validate_imports = lmb (let info) {
+;; 单模块的解析后校验（stage0 先 _validate_imports 再 _validate_cross_module）：
+;; import 位置错误先报，跨模块字段错误后报，顺序与 stage0 一致。
+let validate_module = lmb (let info, let name_to_info) {
   var errors = 0;
+  let fields = vec.new();
   let stmts = info.ast.statements;
   var i = 0;
   while i < array.len(stmts) {
@@ -918,7 +916,7 @@ let validate_imports = lmb (let info) {
         }
       } else {
         let imports = vec.new();
-        __walk_kind(value, "Import", imports);
+        __walk_collect(value, imports, fields);
         var j = 0;
         while j < vec.len(imports) {
           let node = vec.get(imports, j);
@@ -931,7 +929,7 @@ let validate_imports = lmb (let info) {
       }
     } else {
       let imports = vec.new();
-      __walk_kind(stmt, "Import", imports);
+      __walk_collect(stmt, imports, fields);
       var j = 0;
       while j < vec.len(imports) {
         let node = vec.get(imports, j);
@@ -944,49 +942,33 @@ let validate_imports = lmb (let info) {
     };
     i = i + 1
   };
-  errors
-};
-
-;; `mod.name` 的 name 必须是 mod 导出过的（08 §5.5，stage0
-;; _validate_cross_module）。name_to_info 由调用方建好，**包含别名**：
-;; 同一文件可能被不同模块用不同名字 import，跨模块校验要认得。
-;; 返回错误条数。
-let validate_cross_module = lmb (let info, let name_to_info) {
-  var errors = 0;
-  let stmts = info.ast.statements;
-  var i = 0;
-  while i < array.len(stmts) {
-    let fields = vec.new();
-    __walk_kind(array.at(stmts, i), "Field", fields);
-    var j = 0;
-    while j < vec.len(fields) {
-      let node = vec.get(fields, j);
-      let recv = rec.field(node, "recv");
-      let recv_is_sym = type.type_of(recv) == "rec"
-                        and rec.has_field(recv, "k") == 1
-                        and rec.field(recv, "k") == "Sym";
-      if recv_is_sym == 1 {
-        let local = rec.field(recv, "name");
-        let module_name = map.get(info.import_bindings, local);
-        if module_name != null {            ;; str 与 null 的 ==/!= 是安全的
-          let target = map.get(name_to_info, module_name);
-          ;; 依赖在扫描期已保证可达；取不到说明图有 bug（stage0 messages.panic）。
-          if target is null {
-            diag.panic(string.format("module {} missing from graph", [module_name]))
-          };
-          let field_name = rec.field(node, "name");
-          if __contains(target.exports, field_name) == 0 {
-            errors = errors + 1;
-            diag.report_at(info.display, rec.field(node, "line"),
-                           rec.field(node, "col"),
-                           string.format("module '{}' has no export: {}",
-                                         [module_name, field_name]))
-          }
+  var j = 0;
+  while j < vec.len(fields) {
+    let node = vec.get(fields, j);
+    let recv = rec.field(node, "recv");
+    let recv_is_sym = type.type_of(recv) == "rec"
+                      and rec.has_field(recv, "k") == 1
+                      and rec.field(recv, "k") == "Sym";
+    if recv_is_sym == 1 {
+      let local = rec.field(recv, "name");
+      let module_name = map.get(info.import_bindings, local);
+      if module_name != null {            ;; str 与 null 的 ==/!= 是安全的
+        let target = map.get(name_to_info, module_name);
+        ;; 依赖在扫描期已保证可达；取不到说明图有 bug（stage0 messages.panic）。
+        if target is null {
+          diag.panic(string.format("module {} missing from graph", [module_name]))
+        };
+        let field_name = rec.field(node, "name");
+        if __contains(target.exports, field_name) == 0 {
+          errors = errors + 1;
+          diag.report_at(info.display, rec.field(node, "line"),
+                         rec.field(node, "col"),
+                         string.format("module '{}' has no export: {}",
+                                       [module_name, field_name]))
         }
-      };
-      j = j + 1
+      }
     };
-    i = i + 1
+    j = j + 1
   };
   errors
 };
@@ -1028,9 +1010,8 @@ let validate = lmb (let graph, let order, let entry) {
   i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
-    ;; 顺序与 stage0 相同：先 import 位置，再跨模块字段。
-    errors = errors + validate_imports(info);
-    errors = errors + validate_cross_module(info, name_to_info);
+    ;; 顺序与 stage0 相同：先 import 位置，再跨模块字段（单遍遍历完成）。
+    errors = errors + validate_module(info, name_to_info);
     i = i + 1
   };
 

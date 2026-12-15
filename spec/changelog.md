@@ -1,3 +1,25 @@
+## v3.47 — 编译器源码去反射：解析后校验提速（自编译 0.176→0.160 s，46%→42%）
+
+T2a 之后按计划做不依赖全推断的编译器自身优化，两个纯编译器源码改动（语言、
+生成的 C、runtime ABI 均不变，`compare.py --ref old` 171 项 0 差异）：
+
+- **parser 整数越界检查**：原来 `__check_int_literals` 在解析后对整棵 AST 做
+  一遍 `record.keys` + `type_of` 反射遍历；改为解析期把创建的 Int 节点登记在
+  `st.ints`，解析完按登记顺序（=源码/前序顺序）检查 `big != 0`。一元负号折叠
+  `-9223372036854775808` 时把被折掉的旧节点 `big` 清 0，避免误报；`big=2`
+  不折仍报错。诊断位置/顺序与旧版逐字一致（合成用例对比过）。
+- **modules 解析后校验合并**：原来 `validate_imports` 与 `validate_cross_module`
+  各自对整棵 AST 反射遍历一遍；合并为单趟 `__walk_collect` 同时收集 Import 与
+  Field 节点，`validate_module` 先报 import 位置错误再报跨模块字段错误，
+  错误顺序与 stage0/旧版一致。`__walk_kind`、`validate_imports`、
+  `validate_cross_module` 删除（内部实现，未导出）。
+- parser 也不再依赖 `std/core/{record,type}`（少两个模块 init）。
+
+实测（Windows，同机 CPython 0.378 s）：自编译 **0.160 s（42%）**（原 0.176 s /
+46%），峰值 RSS **139 → 120 MB**（少两次整树反射：keys 数组/字段名字符串与
+临时记录），调用栈峰值 86→61 KB。`tests/run.py --nblc` 140 passed；stage0
+136+2 skipped；compare 171 项 0 差异；anchor 重封 + chain OK。
+
 ## v3.46 — T2a 解耦：类型推断移出默认编译路径
 
 v3.45 把 typecheck 编进 nblc 只增加了默认编译成本（源码 +1000 行 → 默认自编译

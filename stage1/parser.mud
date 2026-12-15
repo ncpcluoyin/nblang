@@ -22,9 +22,11 @@
 ;; 2. `for` 的循环变量与循环体局部名**共用一个块**（09 §5.8 的模板）：
 ;;    先 push 一层作用域，声明循环变量，然后解析块时**不再** push。`lmb`
 ;;    的形参与函数体同理。其余块（if/while/裸块）各 push 一层。
-;; 3. 整数越界不在这里逐字面量报，而是在整个模块解析完之后**泛型遍历一遍
-;;    AST**（对应 stage0 的 _check_int_literals）：解析期要允许 Int(2^63)
-;;    短暂存在，好让一元减号把它折成 INT_MIN（`-9223372036854775808`）。
+;; 3. 整数越界检查（对应 stage0 的 _check_int_literals）：解析期把创建的
+;;    Int 节点登记在 st.ints 里，整个模块解析完后按创建（=源码/遍历）顺序
+;;    检查 big != 0。解析期允许 Int(2^63) 短暂存在，好让一元减号把它折成
+;;    INT_MIN（`-9223372036854775808`）；折叠时把被折掉的旧节点 big 清 0。
+;;    这样不需要解析后再对整棵 AST 做一遍反射遍历（省 ~8 ms 自编译）。
 ;;
 ;; 依赖：stage1/diag、stage1/lexer、std/core/{array,string,vec,map,record,type}。
 ;; 没有单独的 ast.mud：节点形状就是 04 §2 的两张表，构造函数与解析器放在一起。
@@ -35,8 +37,6 @@ let array       = import("std/core/array");
 let string      = import("std/core/string");
 let vec         = import("std/core/vec");
 let map         = import("std/core/map");
-let record_mod  = import("std/core/record");
-let type        = import("std/core/type");
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 保留字与角色表
@@ -283,7 +283,7 @@ let __expr_stmt = lmb (let tok, let expr, let semi) {
 let __state = lmb (let tokens, let file) {
   record[ tokens: tokens, file: file, pos: 0,
           scopes: vec.new(), loop_depth: 0, lambda_depth: 0,
-          import_ok: 0, depth: 0 ]
+          import_ok: 0, depth: 0, ints: vec.new() ]
 };
 
 ;; 看第 offset 个 token。越界返回最后一个（永远是 EOF）——stage0 的 _peek
@@ -609,6 +609,7 @@ let __parse_unary = lmb (let st) {
     ;; 这样 9223372036854775808 这种"绝对值超 INT_MAX"的写法能表示 INT_MIN。
     ;; 越界状态 big=2 不折（它的值已经不可靠，留给 _check_int_literals 报）。
     if op == "-" and x.k == "Int" and x.big != 2 {
+      x.big = 0;
       return __int(tok, 0 - x.val, 0)
     };
     return __unary(tok, op, x)
@@ -663,7 +664,11 @@ let __parse_arguments = lmb (let st) {
 let __parse_primary = lmb (let st) {
   let tok = __peek(st, 0);
 
-  if tok.kind == lexer.TK_INT { return __int(__advance(st), tok.value, tok.big) };
+  if tok.kind == lexer.TK_INT {
+    let node = __int(__advance(st), tok.value, tok.big);
+    vec.push(st.ints, node);
+    return node
+  };
   if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.value) };
   if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.value) };
 
@@ -831,7 +836,11 @@ let __parse_match = lmb (let st) {
 ;; 模式只有三种：字面量、null、`_`（01 §4.3）。模式不引入任何名字。
 let __parse_pattern = lmb (let st) {
   let tok = __peek(st, 0);
-  if tok.kind == lexer.TK_INT { return __int(__advance(st), tok.value, tok.big) };
+  if tok.kind == lexer.TK_INT {
+    let node = __int(__advance(st), tok.value, tok.big);
+    vec.push(st.ints, node);
+    return node
+  };
   if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.value) };
   if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.value) };
   if tok.text == "-" {
@@ -841,10 +850,12 @@ let __parse_pattern = lmb (let st) {
       let minus = __advance(st);
       let num = __advance(st);
       if num.kind == lexer.TK_INT {
+        var node = __int(minus, 0 - num.value, 0);
         if num.big == 2 {
-          return __int(minus, 0 - num.value, 2)
+          node = __int(minus, 0 - num.value, 2)
         };
-        return __int(minus, 0 - num.value, 0)
+        vec.push(st.ints, node);
+        return node
       };
       return __float(minus, 0.0 - num.value)
     }
@@ -1342,37 +1353,20 @@ let __check_assign_target = lmb (let st, let target) {
 ;; 模块入口与整数越界检查
 ;; ═══════════════════════════════════════════════════════════════════════
 
-;; 泛型遍历 AST，把仍然越界的 Int 报出来（stage0 的 _check_int_literals）。
-;; 这里用 record.keys + type_of 做反射，而不是维护一张"哪个字段是子节点"
-;; 的手工表：以后加节点不会漏（与 stage0 用 dataclasses.fields 同理）。
-;;
-;; big 的三种状态见 lexer.mud 文件头：0 正常、1 正好 2^63、2 已越界。
-;; 解析期允许 big=1 存在，好让一元减号折叠；折不掉就说明确实越界。
-let __check_int_literals = lmb (let file, let value) {
-  let t = type.type_of(value);
-  if t == "arr" {
-    var i = 0;
-    while i < array.len(value) {
-      __check_int_literals(file, array.at(value, i));
-      i = i + 1
-    }
-  } else if t == "rec" {
-    if record_mod.has_field(value, "k") == 1 {
-      if value.k == "Int" and value.big != 0 {
-        diag.error_at(file, value.line, value.col,
-                      "integer literal out of range")
-      }
+;; 把仍然越界的 Int 报出来（stage0 的 _check_int_literals）。
+;; 节点在解析期按源码顺序登记在 st.ints 里（与 AST 前序遍历中 Int 叶子的
+;; 顺序一致：所有节点构造函数的字段顺序 = 源码顺序）；big 的三种状态见
+;; lexer.mud 文件头：0 正常、1 正好 2^63、2 已越界。折掉的负号字面量在
+;; __parse_unary 里已把旧节点 big 清 0。
+let __check_int_literals = lmb (let file, let ints) {
+  var i = 0;
+  while i < array.len(ints) {
+    let node = array.at(ints, i);
+    if node.big != 0 {
+      diag.error_at(file, node.line, node.col,
+                    "integer literal out of range")
     };
-    let keys = record_mod.keys(value);
-    var j = 0;
-    while j < array.len(keys) {
-      let field_value = record_mod.field(value, array.at(keys, j));
-      let ft = type.type_of(field_value);
-      if ft == "rec" or ft == "arr" {
-        __check_int_literals(file, field_value)
-      };
-      j = j + 1
-    }
+    i = i + 1
   };
   null
 };
@@ -1387,7 +1381,7 @@ let parse = lmb (let tokens, let file) {
     if stmt is not null { vec.push(stmts, stmt) }
   };
   let statements = vec.to_array(stmts);
-  __check_int_literals(file, statements);
+  __check_int_literals(file, vec.to_array(st.ints));
   record[ file: file, statements: statements ]
 };
 
