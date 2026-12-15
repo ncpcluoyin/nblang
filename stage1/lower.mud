@@ -230,17 +230,20 @@ let __is_temp = lmb (let value) { value.kind == "temp" };
 ;; `var` 可能被改写，闭包也可能被传出去，所以那种情况仍走 nb_call。
 ;; shape = `let r = record[...]` / `let a = r` 的已知字段名数组（否则 null）；
 ;; 字段顺序在构造时固定，字段读取可以编译期定址（v3.49）。
+;; local = 非捕获函数的顶层绑定用的 C 局部变量名（否则 null，走槽位）。
+;; checked = 1 时读局部变量不需要 uninit 检查（参数固定已初始化）。
 let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
-                   let direct, let shape) {
+                   let direct, let shape, let local, let checked) {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
-          direct: direct, shape: shape ]
+          direct: direct, shape: shape, local: local, checked: checked ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
 ;; count 是本块已分配的槽位数。注意 table 里同名覆盖与 stage0 的 dict 一致：
 ;; parser 已经在同一作用域拒绝重复绑定，正常语料走不到覆盖分支。
 let __frame_new = lmb () {
-  record[ entries: vec.new(), table: map.new(), count: 0 ]
+  record[ entries: vec.new(), table: map.new(), count: 0,
+          local_prefix: null ]
 };
 
 ;; 登记一个绑定并返回 Entry（stage0 Frame.declare）。
@@ -250,12 +253,17 @@ let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp,
   ;; getter 是 str 或 null（不是引用值），所以用 == / != 判空；用 is 会 panic
   ;; `is needs reference values`。
   if getter != null {
-    let entry = __entry(name, 1, -1, getter, imp, null, null);
+    let entry = __entry(name, 1, -1, getter, imp, null, null, null, 0);
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
     entry
   } else {
-    let entry = __entry(name, frozen, frame.count, null, imp, null, null);
+    var local = null;
+    if frame.local_prefix != null {
+      local = string.format("{}_{}", [frame.local_prefix, frame.count])
+    };
+    let entry = __entry(name, frozen, frame.count, null, imp, null, null,
+                        local, 0);
     frame.count = frame.count + 1;
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
@@ -280,7 +288,8 @@ let __ctx_new = lmb (let name) {
           argv: vec.new(), labels: 0, saves: 0,
           scopes: vec.new(), loops: vec.new(), saves_active: vec.new(),
           statics: vec.new(), decls: vec.new(),
-          tables: 0, stacked: 0, lits: 0, caches: 0, shapes: 0 ]
+          tables: 0, stacked: 0, lits: 0, caches: 0, shapes: 0,
+          localize: 0, local_blocks: 0 ]
 };
 
 ;; 一条 C 语句配一条 IR 行（stage0 FnCtx.emit）。stage0 允许 ir=None 只写 C，
@@ -581,6 +590,17 @@ let __table = lmb (let ctx, let frame) {
   record[ names: nm, frozen: fr ]
 };
 
+;; 本地化块用的空作用域：只为保持 depth 编号（槽位都在 C 局部变量里）。
+let __local_scope = lmb (let ctx, let parent) {
+  let idx = ctx.stacked;
+  ctx.stacked = ctx.stacked + 1;
+  let scope = string.format("nbx_sc_{}", [idx]);
+  vec.push(ctx.decls, string.format("NScope {};", [scope]));
+  record[ c: string.format("nb_scope_stack(&{}, {}, NULL, 0, NULL, NULL)",
+                           [scope, parent]),
+          ir: string.format("scope_stack {} 0", [parent]) ]
+};
+
 ;; 不逃逸的作用域放 C 栈上：函数头的自动变量（NScope + 槽位数组）。
 let __stack_scope = lmb (let ctx, let count) {
   let idx = ctx.stacked;
@@ -742,6 +762,15 @@ let __load_entry = lmb (let st, let ctx, let entry, let depth) {
     __emit(ctx, string.format("{} = {}();", [temp, entry.getter]),
            string.format("{} = {}", [temp, entry.getter]));
     __temp_value(temp)
+  } else if entry.local != null {
+    if entry.checked == 1 {
+      __atom(entry.local,
+             string.format("slot_get {} {}", [depth, entry.idx]))
+    } else {
+      __atom(string.format("nbx_lget(&{}, {})",
+                           [entry.local, __cstr(entry.name)]),
+             string.format("slot_get {} {}", [depth, entry.idx]))
+    }
   } else {
     ;; 下标来自帧表，编译期保证 0 <= idx < n，所以走免检变体（09 §2）。
     __atom(string.format("nbx_sget(cur, {}, {})", [depth, entry.idx]),
@@ -974,16 +1003,21 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
     if entry.idx >= 0 {
       let value = __lower_expr(st, ctx, stmt.value);
       ;; 新槽位刚分配（UNINIT），不可能触发 frozen 检查 —— 免检写。
-      __emit(ctx,
-             string.format("nbx_sset(cur, 0, {}, {});",
-                           [entry.idx, __c_of(value)]),
-             string.format("slot_set 0 {} {}",
-                           [entry.idx, __ir_of(value)]));
+      if entry.local != null {
+        __emit(ctx,
+               string.format("{} = {};", [entry.local, __c_of(value)]),
+               string.format("slot_set 0 {} {}",
+                             [entry.idx, __ir_of(value)]))
+      } else {
+        __emit(ctx,
+               string.format("nbx_sset(cur, 0, {}, {});",
+                             [entry.idx, __c_of(value)]),
+               string.format("slot_set 0 {} {}",
+                             [entry.idx, __ir_of(value)]))
+      };
       ;; `let f = c_bind_func(...)`：记下 glue 名，调用点可以直调（v3.42）。
       if stmt.k == "Let" and stmt.value.k == "BindFunc" {
-        map.put(frame.table, stmt.name,
-                __entry(entry.name, entry.frozen, entry.idx, entry.getter,
-                        entry.imp, st.last_glue, entry.shape))
+        entry.direct = st.last_glue
       };
       ;; v3.49：`let r = record[...]` 或 `let a = r` 记下字段形状。
       ;; 只对 let（不可改写）成立；var 可能被赋成别的形状，不记。
@@ -1004,9 +1038,7 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
           }
         };
         if shape_names is not null {
-          map.put(frame.table, stmt.name,
-                  __entry(entry.name, entry.frozen, entry.idx, entry.getter,
-                          entry.imp, entry.direct, shape_names))
+          entry.shape = shape_names
         }
       }
     };
@@ -1080,6 +1112,25 @@ let __lower_assign = lmb (let st, let ctx, let stmt) {
     let value = __lower_expr(st, ctx, stmt.value);
     ;; 给 `let` 赋值是**运行期** panic（panic_immutable 用例），所以 frozen
     ;; 槽位仍走带检查的版本；`var` 走免检写。
+    if found.entry.local != null {
+      if found.entry.frozen == 1 {
+        __emit(ctx,
+               string.format("nbx_lset_ro(&{}, {}, {});",
+                             [found.entry.local, __c_of(value),
+                              __cstr(target.name)]),
+               string.format("slot_set {} {} {}",
+                             [found.depth, found.entry.idx,
+                              __ir_of(value)]))
+      } else {
+        __emit(ctx,
+               string.format("{} = {};",
+                             [found.entry.local, __c_of(value)]),
+               string.format("slot_set {} {} {}",
+                             [found.depth, found.entry.idx,
+                              __ir_of(value)]))
+      };
+      return null
+    };
     var setter = "nbx_sset";
     if found.entry.frozen == 1 { setter = "nb_slot_set" };
     __emit(ctx,
@@ -1498,6 +1549,10 @@ let __block_tail = lmb (let st, let ctx, let block) {
 ;; 结果必须在恢复 cur 之前写进 t：尾表达式可能是 nb_slot_get(cur, …)。
 let __lower_block = lmb (let st, let ctx, let node) {
   let frame = __frame_new();
+  if ctx.localize == 1 {
+    frame.local_prefix = string.format("nbx_lb_{}", [ctx.local_blocks]);
+    ctx.local_blocks = ctx.local_blocks + 1
+  };
   let body = node.body;
   var i = 0;
   while i < array.len(body) {
@@ -1522,6 +1577,19 @@ let __lower_block = lmb (let st, let ctx, let node) {
            string.format("{} = {}", [result0, __ir_of(value0)]));
     return __temp_value(result0)
   };
+  if ctx.localize == 1 {
+    let le_arr = vec.to_array(frame.entries);
+    var li = 0;
+    while li < array.len(le_arr) {
+      let le = array.at(le_arr, li);
+      if le.local != null {
+        vec.push(ctx.decls,
+                 string.format("NbVal {} = {{NB_TAG_UNINIT, {{0}}}};",
+                               [le.local]))
+      };
+      li = li + 1
+    }
+  };
   let save = __new_save(ctx);
   let lambdas_before = st.lambdas;
   vec.push(ctx.scopes, frame);
@@ -1541,12 +1609,30 @@ let __lower_block = lmb (let st, let ctx, let node) {
   vec.pop(ctx.saves_active);
   vec.pop(ctx.scopes);
   ;; 块体里出现过 lmb → 可能被闭包捕获 → 只能放 arena。
-  var escape = 0;
-  if st.lambdas != lambdas_before { escape = 1 };
-  let enter = __scope_enter(ctx, frame, save, escape);
+  var enter = null;
+  if ctx.localize == 1 {
+    enter = __local_scope(ctx, save)
+  } else {
+    var escape = 0;
+    if st.lambdas != lambdas_before { escape = 1 };
+    enter = __scope_enter(ctx, frame, save, escape)
+  };
   __emit(ctx, string.format("NScope *{} = cur;", [save]),
          string.format("{} = cur", [save]));
   __emit(ctx, string.format("cur = {};", [enter.c]), enter.ir);
+  if ctx.localize == 1 {
+    let le_arr = vec.to_array(frame.entries);
+    var li = 0;
+    while li < array.len(le_arr) {
+      let le = array.at(le_arr, li);
+      if le.local != null {
+        __emit(ctx,
+               string.format("{}.tag = NB_TAG_UNINIT;", [le.local]),
+               string.format("local_reset {}", [le.local]))
+      };
+      li = li + 1
+    }
+  };
   __replay(ctx, body_cap);
   __emit(ctx, string.format("cur = {};", [save]),
          string.format("cur = {}", [save]));
@@ -1861,13 +1947,23 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   let fn_ctx = __ctx_new(string.format("fn_{}", [fn_id]));
 
   let frame = __frame_new();
+  ;; v3.51：函数体里没有嵌套 lmb 时，顶层绑定不会被闭包捕获，直接放 C 局部
+  ;; 变量（参数/顶层 let/var），省掉槽位寻址与 uninit 检查；外层 env 链保留
+  ;; 一个空 NScope 以保持 depth 编号不变。
+  var localized = 0;
+  if node.has_lmb == 0 {
+    localized = 1;
+    frame.local_prefix = string.format("nbx_lv_{}", [fn_id]);
+    fn_ctx.localize = 1
+  };
   let param_entries = vec.new();
   var i = 0;
   while i < array.len(node.params) {
     let param = array.at(node.params, i);
-    vec.push(param_entries,
-             __frame_declare(frame, param.name, param.mode == "let", null,
-                             null, null));
+    let pe = __frame_declare(frame, param.name, param.mode == "let", null,
+                             null, null);
+    pe.checked = 1;
+    vec.push(param_entries, pe);
     i = i + 1
   };
   let body = node.body.body;
@@ -1878,6 +1974,23 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
       __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value)
     };
     i = i + 1
+  };
+  if localized == 1 {
+    let le_arr = vec.to_array(frame.entries);
+    var li = 0;
+    while li < array.len(le_arr) {
+      let le = array.at(le_arr, li);
+      if le.local != null {
+        if le.checked == 1 {
+          vec.push(fn_ctx.decls, string.format("NbVal {};", [le.local]))
+        } else {
+          vec.push(fn_ctx.decls,
+                   string.format("NbVal {} = {{NB_TAG_UNINIT, {{0}}}};",
+                                 [le.local]))
+        }
+      };
+      li = li + 1
+    }
   };
 
   ;; 作用域链：外层 + 自己的块。fn_ctx.scopes 是独立 vec（stage0 用
@@ -1910,11 +2023,18 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   __capture_end(fn_ctx, body_cap);
   vec.pop(fn_ctx.scopes);
 
-  var escape = 0;
-  if st.lambdas != lambdas_before { escape = 1 };
-  let enter = __scope_enter(fn_ctx, frame, "env", escape);
-  __emit(fn_ctx, string.format("NScope *cur = {};", [enter.c]), enter.ir);
-  __emit(fn_ctx, "(void)cur;", "(void)cur");
+  if localized == 1 {
+    let escope = __local_scope(fn_ctx, "env");
+    __emit(fn_ctx,
+           string.format("NScope *cur = {};", [escope.c]), escope.ir);
+    __emit(fn_ctx, "(void)cur;", "(void)cur")
+  } else {
+    var escape = 0;
+    if st.lambdas != lambdas_before { escape = 1 };
+    let enter = __scope_enter(fn_ctx, frame, "env", escape);
+    __emit(fn_ctx, string.format("NScope *cur = {};", [enter.c]), enter.ir);
+    __emit(fn_ctx, "(void)cur;", "(void)cur")
+  };
   if array.len(node.params) == 0 {
     __emit(fn_ctx, "(void)argv;", "(void)argv")
   };
@@ -1925,9 +2045,15 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   i = 0;
   while i < array.len(entries) {
     let entry = array.at(entries, i);
-    __emit(fn_ctx,
-           string.format("nbx_sset(cur, 0, {}, argv[{}]);", [entry.idx, i]),
-           string.format("slot_set 0 {} argv {}", [entry.idx, i]));
+    if entry.local != null {
+      __emit(fn_ctx,
+             string.format("{} = argv[{}];", [entry.local, i]),
+             string.format("slot_set 0 {} argv {}", [entry.idx, i]))
+    } else {
+      __emit(fn_ctx,
+             string.format("nbx_sset(cur, 0, {}, argv[{}]);", [entry.idx, i]),
+             string.format("slot_set 0 {} argv {}", [entry.idx, i]))
+    };
     i = i + 1
   };
   __replay(fn_ctx, body_cap);

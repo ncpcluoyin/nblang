@@ -599,6 +599,18 @@ static inline NBX_UNUSED void nb_slot_set(NScope *s, int64_t depth, int64_t idx,
     s->slots[idx] = v;
 }
 
+NBX_LEAF NbVal nbx_lget(NbVal *p, const char *name) {
+    if (NBX_UNLIKELY(p->tag == NB_TAG_UNINIT))
+        nbx_panic_slot_name("uninitialized", name);
+    return *p;
+}
+
+NBX_LEAF void nbx_lset_ro(NbVal *p, NbVal v, const char *name) {
+    if (NBX_UNLIKELY(p->tag != NB_TAG_UNINIT))
+        nbx_panic_slot_name("immutable", name);
+    *p = v;
+}
+
 NBX_LEAF NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
     NbVal slot;
 

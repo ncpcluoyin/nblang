@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-16 v3.51：T3 起步——无嵌套 `lmb` 的函数把参数/顶层及块内绑定放 C
+  局部变量（保留 uninit/immutable 语义与 depth 链），消掉约 2/3 槽位访问；
+  自编译 0.164→0.133 s、CPython 34%（护栏 35%）；`VERSION` → `0.3.51`。
 - 2026-12-16 v3.50：`string.format` 扫描减半 `__at` 调用、内部直调
   `array.slice`；新增内部原语 `nb_join_n`，format 末尾不再 `array.slice`
   （峰值 RSS 119→107 MB，自编译 ~34% CPython）；`VERSION` → `0.3.50`。

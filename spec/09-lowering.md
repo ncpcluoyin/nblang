@@ -86,6 +86,19 @@ typedef struct NScope {
    "是否逃逸"由编译器判定，规则是**保守的**：块体内（含更深层）出现过任何
    `lmb` ⇒ 这个作用域的 `cur` 可能被闭包带走 ⇒ 走 arena。函数体本身同理。
    槽位数 > 64 的作用域一律走 arena，避免深递归时把 C 栈吃穿。
+4. **无嵌套 `lmb` 的函数把顶层与块内绑定放 C 局部变量（v3.51）。**
+   解析期在 `Lambda` 节点记 `has_lmb`（函数体里含不含嵌套 `lmb`）。`has_lmb=0`
+   时函数里没有任何闭包会捕获局部绑定，降级器把该函数顶层（参数 + 顶层
+   `let`/`var`）以及各块内的 `let`/`var` 都改成 C 局部变量
+   `NbVal nbx_lv_*` / `nbx_lvb_*`（唯一名，声明在函数头）：
+   - 参数直接 `v = argv[i];`；其他局部声明初始化成 `tag = NB_TAG_UNINIT`，
+     块入口再写一次 `v.tag = NB_TAG_UNINIT`（循环每轮语义同新槽位）；
+   - 读走 `nbx_lget(&v, "x")`（保留 `uninitialized: x`）；参数已知已初始化，
+     直接读 `v`；写 `v = e;`；给 `let` 赋值走 `nbx_lset_ro(&v, e, "x")`
+     （保留 `immutable: x`）；
+   - 运行期仍保留每层一个**空** `NScope`（`nb_scope_stack(..., NULL, 0, NULL, NULL)`），
+     只为了 `depth` 编号不变：外层闭包/模块绑定的 `nbx_sget(cur, depth, idx)`
+     规则完全不动。被闭包捕获的函数或块仍走上面 1–3 条。
 
 `nb_scope_new` / `nb_scope_stack` 的签名（§11 的私有契约）：
 
@@ -158,6 +171,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
 | 临时值 | `t0, t1, …` | **后序遍历**表达式树，每个非原子节点分配下一个号 |
 | 标签 | `L0, L1, …` | 每需要一个就取下一个号 |
 | 块作用域指针 | `cur` | 只有一个，进出块时改它 |
+| 本地绑定变量 | `nbx_lv_<fn>_<k>` / `nbx_lb_<block>_<k>` | v3.51：无嵌套 `lmb` 函数的栈上绑定；单射按函数/块 + 槽位序 |
 | 实参数组 | `a0, a1, …` | 每次调用一个新号 |
 
 **原子节点不分配临时变量**，内联使用：`Int` `Float` `Str` `Null` 字面量、`Sym`（直接 `nb_slot_get(cur, d, i)`）。
@@ -576,7 +590,9 @@ fn_3 @a:12
 
 - 缩进 2 空格。
 - 首行 `fn_<k> @<模块名>:<行>`（**模块名，不是路径**，见 `04` §1），`init_<mangled>` 同理——所以是 `init_std_S_core_S_array` 这种，`@std/core/array:1`。
-- 每条语句一行，操作名用 §5 里的短名，不带 `nb_` 前缀。
+- 每条语句一行，操作名用 §5 里的短名，不带 `nb_` 前缀；v3.51 的本地绑定仍
+  沿用 `slot_get`/`slot_set` 的 IR 短名（运行时无槽位，C 侧是局部变量），
+  块入口多一行 `local_reset <name>`。
 - 立即数的写法按 `04` §5.1：字符串用带引号的转义形式，浮点用 `%.17g` 并补 `.0`。所以是 `t1 = str "a\nb"`、`t1 = float 1.0`。
 - 这个格式**只给人看与比快照**，不参与 fixpoint（fixpoint 比的是 C）。
 

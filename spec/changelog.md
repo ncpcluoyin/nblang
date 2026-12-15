@@ -1,3 +1,24 @@
+## v3.51 — T3 起步：无嵌套闭包函数的局部绑定放 C 局部变量（自编译 0.164→0.133 s，~34% CPython）
+
+- **解析期**：`Lambda` 节点新增内部字段 `has_lmb`（函数体内含不含嵌套 `lmb`；
+  不改变 `-ast` 与语义），供降级器判断函数内绑定会不会被闭包捕获。
+- **降级器**：`has_lmb=0` 的函数，其参数、顶层 `let`/`var` 以及各块内绑定不再
+  走 `NScope` 槽位，直接声明为函数头 C 局部变量（`nbx_lv_*` / `nbx_lb_*`）：
+  - 参数 `v = argv[i]`，其它局部声明为先 `tag=NB_TAG_UNINIT`，块入口执行
+    `v.tag = NB_TAG_UNINIT`（循环多轮/重复执行语义与新槽位一致）；
+  - 读：参数直接读 `v`，其它 `nbx_lget(&v, "x")`（保留 `uninitialized: x`）；
+    写 `v = e`；给 `let` 赋值 `nbx_lset_ro(&v, e, "x")`（保留 `immutable: x`）；
+  - 运行期仍保留一层**空** `NScope`（`nb_scope_stack(..., NULL, 0, NULL, NULL)`）
+    以保持外层 `depth` 编号不变；含嵌套 `lmb` 的函数/块继续走原槽位/arena 规则。
+  - 这消掉了自编译里约 2/3 的 `nbx_sget`/`nbx_sset` 槽位访问。
+- **实测**（交错 A/B，v3.50→v3.51）：自编译 **0.164 → 0.133 s（−19%）**；
+  `tools/bench.py` vs CPython **0.383–0.389 s → 0.129–0.133 s = 34%**（min/median
+  均 34%，落在 35% 护栏内）；峰值 RSS 108 MB；产物 B0 1.57→1.37 MB。
+- **版本号**：stage1 `VERSION = "0.3.51"`（`nblc -v` = `nblc 0.3.51`）。
+- **文档/快照**：`spec/09` §2.0 规则 4、§4 命名表、§9 IR 注；`spec/04` Lambda
+  `has_lmb` 实现注；IR `basic`/`control`、golden `shapes`/`modules` 更新；
+  `tests/run.py --nblc` 140 passed；stage0 136+2 skipped；anchor 重封 + chain OK。
+
 ## v3.50 — `string.format` 减调用/减分配
 
 - **`format` 模板扫描**：字面片段循环每次 `__at` 只取一个字节（原条件对同位置

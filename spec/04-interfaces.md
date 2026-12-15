@@ -61,7 +61,7 @@ typedef struct Token {
 | `While` | `cond`, `body` | |
 | `For` | `mode: let/var`, `name: Sym`, `iter`, `body` | |
 | `Match` | `subject`, `arms: [(pattern, guard, expr)]` | 模式为 `Int`/`Float`/`Str`/`Null`/`Wild`；**不引入名字** |
-| `Lambda` | `params: [(mode, Sym)]`, `body: Block` | `lmb (let p, var q) { … }` |
+| `Lambda` | `params: [(mode, Sym)]`, `body: Block`（stage1 内部附 `has_lmb: 0/1`，见 `09` §2.0） | `lmb (let p, var q) { … }` |
 | `Record` | `pairs: [(name, expr)]` | `record[ x: 1 ]` |
 | `Array` | `elements: [expr]` | `[1, 2, 3]` |
 | `BindFunc` | `symbol: Str`, `params: [role]`, `ret: role` | `c_bind_func("…", [...], …)` |

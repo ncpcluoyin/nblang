@@ -202,9 +202,9 @@ let __match = lmb (let tok, let subject, let arms) {
 let __param = lmb (let mode, let name, let line, let col) {
   record[ mode: mode, name: name, line: line, col: col ]
 };
-let __lambda = lmb (let tok, let params, let body) {
+let __lambda = lmb (let tok, let params, let body, let has_lmb) {
   record[ k: "Lambda", line: tok.line, col: tok.col,
-          params: params, body: body ]
+          params: params, body: body, has_lmb: has_lmb ]
 };
 let __recfield = lmb (let name, let value, let line, let col) {
   record[ name: name, value: value, line: line, col: col ]
@@ -283,7 +283,7 @@ let __expr_stmt = lmb (let tok, let expr, let semi) {
 let __state = lmb (let tokens, let file) {
   record[ tokens: tokens, file: file, pos: 0,
           scopes: vec.new(), loop_depth: 0, lambda_depth: 0,
-          import_ok: 0, depth: 0, ints: vec.new() ]
+          import_ok: 0, depth: 0, ints: vec.new(), lmb_seen: 0 ]
 };
 
 ;; 看第 offset 个 token。越界返回最后一个（永远是 EOF）——stage0 的 _peek
@@ -962,11 +962,15 @@ let __parse_lambda = lmb (let st) {
   st.lambda_depth = st.lambda_depth + 1;
   let saved_import = st.import_ok;
   st.import_ok = 0;               ;; lambda 体里不允许 import
+  let before_lmb = st.lmb_seen;
+  st.lmb_seen = st.lmb_seen + 1;
   let body = __parse_block_no_scope(st);
+  var has_lmb = 0;
+  if st.lmb_seen > before_lmb + 1 { has_lmb = 1 };
   st.import_ok = saved_import;
   st.lambda_depth = st.lambda_depth - 1;
   __pop_scope(st);
-  __lambda(tok, vec.to_array(params), body)
+  __lambda(tok, vec.to_array(params), body, has_lmb)
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════

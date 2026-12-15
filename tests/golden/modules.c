@@ -600,6 +600,18 @@ static inline NBX_UNUSED void nb_slot_set(NScope *s, int64_t depth, int64_t idx,
     s->slots[idx] = v;
 }
 
+NBX_LEAF NbVal nbx_lget(NbVal *p, const char *name) {
+    if (NBX_UNLIKELY(p->tag == NB_TAG_UNINIT))
+        nbx_panic_slot_name("uninitialized", name);
+    return *p;
+}
+
+NBX_LEAF void nbx_lset_ro(NbVal *p, NbVal v, const char *name) {
+    if (NBX_UNLIKELY(p->tag != NB_TAG_UNINIT))
+        nbx_panic_slot_name("immutable", name);
+    *p = v;
+}
+
 NBX_LEAF NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
     NbVal slot;
 
@@ -659,19 +671,18 @@ static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
     static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
-    static const char *const nbx_nm_0[] = {"a", "b"};
-    static const uint8_t nbx_fr_0[] = {1, 1};
+    NbVal nbx_lv_0_0;
+    NbVal nbx_lv_0_1;
     NScope nbx_sc_0;
-    NbVal nbx_sl_0[2];
-    NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 2, nbx_nm_0, nbx_fr_0);
+    NScope *cur = nb_scope_stack(&nbx_sc_0, env, NULL, 0, NULL, NULL);
     (void)cur;
     nb_arity(argc, 2);
-    nbx_sset(cur, 0, 0, argv[0]);
-    nbx_sset(cur, 0, 1, argv[1]);
+    nbx_lv_0_0 = argv[0];
+    nbx_lv_0_1 = argv[1];
     nb_set_here(1, 3, 3);
     t1 = nb_rec_new_shape(&nbx_shd_0);
-    nb_rec_put(t1, 0, nbx_sget(cur, 0, 0));
-    nb_rec_put(t1, 1, nbx_sget(cur, 0, 1));
+    nb_rec_put(t1, 0, nbx_lv_0_0);
+    nb_rec_put(t1, 1, nbx_lv_0_1);
     t0 = t1;
     return t0;
 }
@@ -683,17 +694,15 @@ static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
     static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
-    static const char *const nbx_nm_0[] = {"p"};
-    static const uint8_t nbx_fr_0[] = {1};
+    NbVal nbx_lv_1_0;
     NScope nbx_sc_0;
-    NbVal nbx_sl_0[1];
-    NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 1, nbx_nm_0, nbx_fr_0);
+    NScope *cur = nb_scope_stack(&nbx_sc_0, env, NULL, 0, NULL, NULL);
     (void)cur;
     nb_arity(argc, 1);
-    nbx_sset(cur, 0, 0, argv[0]);
+    nbx_lv_1_0 = argv[0];
     nb_set_here(1, 7, 3);
-    t1 = nb_field_c(nbx_sget(cur, 0, 0), "second", 6, &nbx_fc_0);
-    t2 = nb_field_c(nbx_sget(cur, 0, 0), "first", 5, &nbx_fc_1);
+    t1 = nb_field_c(nbx_lv_1_0, "second", 6, &nbx_fc_0);
+    t2 = nb_field_c(nbx_lv_1_0, "first", 5, &nbx_fc_1);
     t3 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t3, 0, t1);
     nb_rec_put(t3, 1, t2);
@@ -734,17 +743,15 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
     static const char *const nbx_shn_0[] = {"first", "second"};
     static const int64_t nbx_shk_0[] = {5, 6};
     static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
-    static const char *const nbx_nm_0[] = {"p"};
-    static const uint8_t nbx_fr_0[] = {1};
+    NbVal nbx_lv_2_0;
     NScope nbx_sc_0;
-    NbVal nbx_sl_0[1];
-    NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 1, nbx_nm_0, nbx_fr_0);
+    NScope *cur = nb_scope_stack(&nbx_sc_0, env, NULL, 0, NULL, NULL);
     (void)cur;
     nb_arity(argc, 1);
-    nbx_sset(cur, 0, 0, argv[0]);
+    nbx_lv_2_0 = argv[0];
     nb_set_here(0, 8, 3);
-    t1 = nb_field_c(nbx_sget(cur, 0, 0), "first", 5, &nbx_fc_0);
-    t2 = nb_field_c(nbx_sget(cur, 0, 0), "second", 6, &nbx_fc_1);
+    t1 = nb_field_c(nbx_lv_2_0, "first", 5, &nbx_fc_0);
+    t2 = nb_field_c(nbx_lv_2_0, "second", 6, &nbx_fc_1);
     t3 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t3, 0, t1);
     nb_rec_put(t3, 1, t2);
@@ -760,11 +767,10 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     static const char *const nbx_shn_0[] = {"swapped", "tag", "original"};
     static const int64_t nbx_shk_0[] = {7, 3, 8};
     static const NbShape nbx_shd_0 = {3, nbx_shn_0, nbx_shk_0, 0};
-    static const char *const nbx_nm_0[] = {"a", "b"};
-    static const uint8_t nbx_fr_0[] = {1, 1};
+    NbVal nbx_lv_3_0 = {NB_TAG_UNINIT, {0}};
+    NbVal nbx_lv_3_1 = {NB_TAG_UNINIT, {0}};
     NScope nbx_sc_0;
-    NbVal nbx_sl_0[2];
-    NScope *cur = nb_scope_stack(&nbx_sc_0, env, nbx_sl_0, 2, nbx_nm_0, nbx_fr_0);
+    NScope *cur = nb_scope_stack(&nbx_sc_0, env, NULL, 0, NULL, NULL);
     (void)cur;
     (void)argv;
     nb_arity(argc, 0);
@@ -772,16 +778,16 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     a0[0] = nb_int(1LL);
     a0[1] = nb_int(2LL);
     t1 = nb_call(nbx_rec_at(nbx_sget(cur, 1, 0), 0), a0, 2);
-    nbx_sset(cur, 0, 0, t1);
+    nbx_lv_3_0 = t1;
     nb_set_here(0, 13, 3);
-    a1[0] = nbx_sget(cur, 0, 0);
+    a1[0] = nbx_lget(&nbx_lv_3_0, "a");
     t2 = nb_call(nbx_rec_at(nbx_sget(cur, 1, 0), 1), a1, 1);
-    nbx_sset(cur, 0, 1, t2);
+    nbx_lv_3_1 = t2;
     nb_set_here(0, 14, 3);
-    a2[0] = nbx_sget(cur, 0, 0);
+    a2[0] = nbx_lget(&nbx_lv_3_0, "a");
     t3 = nb_call(nbx_sget(cur, 1, 1), a2, 1);
     t4 = nb_rec_new_shape(&nbx_shd_0);
-    nb_rec_put(t4, 0, nbx_sget(cur, 0, 1));
+    nb_rec_put(t4, 0, nbx_lget(&nbx_lv_3_1, "b"));
     nb_rec_put(t4, 1, nbx_rec_at(nbx_sget(cur, 1, 0), 2));
     nb_rec_put(t4, 2, t3);
     t0 = t4;
