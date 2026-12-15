@@ -49,7 +49,7 @@ lmb (let n) { n * 2 }          ;; 函数值
 
 ```nblang
 let limit = 100;      ;; 只读，limit = 200 会 panic
-var i = 0;            ;; 可写
+var i = 0;            ;; 可写；类型固定为 int（var i = 0; i = "s" 是类型错误）
 i = i + 1;            ;; 赋值是语句，没有 +=、没有 ++
 
 let p = record[ x: 1 ];
@@ -219,7 +219,7 @@ p.z = 1;                                      ;; panic：字段集定死了，�
 let map = import("std/core/map");               ;; 动态键用库
 ```
 
-记录**没有类型身份**：`record[x:1]` 和 `record[u:2]` 都是 `rec`。要区分就加标签字段 `kind:`。
+记录**没有名义类型身份**，类型是字段名 → 类型的**结构形状**。要区分就加标签字段 `kind:`；动态键用 `map`。
 
 ## 6. match
 

@@ -1,4 +1,4 @@
-;; scopes.mud — 作用域遮蔽、块尾分号规则、引用语义、类型随赋值改变。
+;; scopes.mud — 作用域遮蔽、块尾分号规则、引用语义、var 同类型改值。
 let std = import("prelude");
 let say = std.say;
 let format = std.format;
@@ -15,9 +15,9 @@ let main = lmb () {
   };
   say(outer);
 
-  ;; let 只读、var 可写；var 可以换类型
+  ;; let 只读、var 可写；var 是固定类型的可变绑定（不能换类型）
   var x = 1;
-  x = "text";
+  x = 2;
   say(format("{} {}", [x, type_of(x)]));
 
   ;; 右侧可以引用自己（槽位先建立）

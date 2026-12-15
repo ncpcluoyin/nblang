@@ -16,7 +16,8 @@ nblang 是一门小语言，设计上只有几条硬规则：绑定只有 `let`�
 `tests/run.py` 调用。仓库里还有：
 
 - 冻结规范 [`spec/`](spec/)（`00`–`10` 冻结在 **v3.33**；`01`/`02` 随 **v3.35**
-  单独更新：新增原语 `from_bytes`，并把字符串构造的成本模型写死）；
+  单独更新：新增原语 `from_bytes`，并把字符串构造的成本模型写死；`11-types.md`
+  自 **v3.43** 起：绑定固定类型、`lmb` 箭头类型、record 结构形状）；
 - 标准库 `std/core/*`（薄绑定 + 纯 nblang 组合层）与 `std/c/*`（外部 C 库绑定，
   接口见 [`spec/10-std-c.md`](spec/10-std-c.md)）；
 - C 运行时 `runtime/nbrt.h` + `runtime/nbrt_*.c`（五个编译单元，编成静态库
@@ -461,8 +462,9 @@ tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快�
 docs/                bootstrap.md：自举链、stage0 冻结策略、两步走规则
                      perf-plan.md：性能方案（现状测量 + A~E 五个候选 + 预期）
                      memory-plan.md：内存回收方案（保守标记-清除 GC，默认关闭）
+                     types-plan.md：类型推断与 record 静态形状的落地计划
 tools/               prof.py + prof_shim.c / prof_trace.c：编译器自身的剖析器
-spec/                规范 00–10（活文档）+ changelog + guide
+spec/                规范 00–11（活文档）+ changelog + guide
 build.py             nblc + runtime + cc 的一站式脚本
 bootstrap.py         stage0 → stage1 → stage1 的自举链（--from 支持 N-1 自举）
 guess.mud            仓库根目录的猜数字程序
@@ -764,6 +766,7 @@ python editors/vscode/tests/check.py     # 静态自检（JSON、include、正�
 | `08` 模块系统/扫描期 | `stage0/modules.py` |
 | `09` 降级形状/确定性 | `stage0/lower.py`、`stage0/emit_c.py`、`tests/run.py` 的静态检查 |
 | `10` `std/c` 接口 | `std/c/*` |
+| `11` 类型/推断/record 形状 | 规范先行（见 `docs/types-plan.md`）；落地后归 `stage1/` 的推断 pass |
 
 ---
 
@@ -783,6 +786,10 @@ v3.34 的 map O(1) 要求）。v3.15–v3.35 已把 stage0 / S1 的反馈逐条
 原语表的“参数类型”列、浮点字面量越界、判重键的字符串规则、
 `duplicate module name`。
 
+`11-types.md`（v3.43）是**规范先行**：绑定固定类型、`lmb` 箭头类型、record
+结构形状；推断/检查 pass 的落地顺序在 `docs/types-plan.md`，落地之前 stage1
+行为不变（运行期 panic 照旧）。
+
 S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节相同；它自己那几处
 "语言层拿不到"的差异（着色、errno 文本、panic 的 `%r` 等）单独登记在
 [`stage1/README.md`](stage1/README.md) 的「已知差异」一节，不影响产出的 C。
@@ -797,6 +804,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-15 v3.43（规范先行）：新增 `11-types.md`——`var` 改为固定类型的
+  可变绑定（不再允许换类型）、`lmb` 绑定得到推断出的箭头类型 `(T…) -> R`、
+  record 是结构形状、动态键用 `map`；`00` §5–§7、`01` §2/§3.2/§3.3/§8、
+  `guide` 同步；`tests/cases/scopes.mud` 去掉换类型演示。实现路线见
+  `docs/types-plan.md`（T1 静态 shape record → T2 推断 pass → T3 去装箱）。
 - 2026-12-14 v3.35：新增原语 `from_bytes`（`at(str, i)` 的逆运算），并把
   字符串构造的成本模型写进 `02` §3.3.1——分配次数 O(1)、与输出长度无关，
   `join` 必须 O(总字节)。实现：`to_string(int)` 改成"模块级 scratch 字节

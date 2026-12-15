@@ -40,7 +40,7 @@ export main;
 | `handle` | 不透明 C 指针 | 6 |
 | `float` | IEEE 754 binary64 | 7 |
 
-无静态类型检查；类型不符在运行期 panic。
+类型由推断得到（`11-types.md`）：绑定有固定类型、`lmb` 有箭头类型；**静态已知**的类型不符是编译错误，推断不出的值（`?` / `lmb`）保留运行期 panic。`rec` 是结构形状（字段名 → 类型），没有名义身份。
 
 ```c
 typedef struct { int tag; union { long i; double f; void *p; } u; } NbVal;   /* 16 字节 */
@@ -79,7 +79,7 @@ typedef struct { int tag; union { long i; double f; void *p; } u; } NbVal;   /* 
   - `x = e` → `x` 在编译期已解析到槽位，只读槽 → panic `immutable: x`
   - `p.f = e` → 等价于 `set_field`；键不存在 → panic `no such field: f`
   - `a[i] = e` → 等价于 `set_at`；越界 → panic `index out of range`
-- 赋值可以换类型。变量无类型，语言不做跟踪。
+- **绑定有固定类型**（由初始化式推断，`11-types.md` §2）：`var x = 1; x = "s";` 是类型错误；赋值必须类型一致。只读位仍是运行时的（给 `let` 赋值照旧是运行期 panic `immutable: x`）。
 
 ### 3.3 闭包
 
@@ -88,6 +88,7 @@ typedef struct { int tag; union { long i; double f; void *p; } u; } NbVal;   /* 
 - **捕获是引用，不是值。** 循环里建的闭包看到变量的最终值。
 - `let` 的只读位跟着槽位走，闭包里依然生效。
 - 函数名就是普通名字。没有独立的函数命名空间，没有重载。
+- `lmb` 表达式的类型是推断出的箭头类型 `(T₁, …, Tₙ) -> R`：参数类型由函数体内的用法推断，返回类型由块尾值 / `return` 推断（`11-types.md` §3）。
 
 ### 3.4 递归
 
@@ -204,6 +205,7 @@ int → float 只在 `|x| ≤ 2^53` 时精确。float → int 需显式 `to_int`
 - 循环依赖
 - `c_header` / `c_link` / `c_bind_*` 的参数形态不对
 - 字面量越界
+- 类型错误：绑定类型不一致、静态可判定的运算符/内建参数类型不符、函数调用实参类型/元数与箭头类型不符（`11-types.md`；实施状态见 `06-roadmap.md` §3.2）
 - 括号、分号、逗号不配对等词法/语法错误
 
 原则：**能静态判定的，一律编译期报错。**
