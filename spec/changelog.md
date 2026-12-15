@@ -1,3 +1,23 @@
+## v3.60 — T3 c_bind 原语直调 + 裸下标访问（nbx_at_i/nbx_set_at_i）
+
+- **原语符号跟踪**：`Entry.cb_sym` 记录 `c_bind_func` 的原语名（仅全 `value`
+  参数且返回 `value` 的绑定，以及 `nb_set_at`）；模块导出表 `export_sym`
+  跨模块共享。`__all_value_params` 把含其它角色/返回值的绑定排除，保持
+  glue 做角色转换。
+- **direct call**：已知原语且实参个数匹配时，lower 直接发射
+  `result = nb_at(a, b);` 等 C 调用（或 `nb_set_at(a,b,c); result=nb_null()`），
+  省掉 `nb_c_..._gN` glue 包装、arity 检查与 `aN[]` 实参数组；arity 不匹配
+  回退 glue 保留原 `arity:` panic。
+- **裸下标快路径**：`nb_at` / `nb_set_at` 的第二实参若为裸 int（来自去装箱
+  局部量/字面量/裸算术），发射 `nbx_at_i(arr, idx)` / `nbx_set_at_i(arr, idx, v)`；
+  数组下标表达式 `a[i]` 同样。新增 inline 辅助函数，保持 tag/越界 panic
+  文本与原语一致。
+- **实测**：stage1 自编译 min 0.135→0.129 s、中位 0.137→0.132 s（约 -3.5%）；
+  生成 C 约 1.41 MB；RSS ~137 MB；`tests/run.py --nblc` 140 passed（4 个快照
+  更新）、stage0 136+2 skipped。
+- **版本号**：stage1 `VERSION = "0.3.60"`（`nblc -v` = `nblc 0.3.60`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`。
+
 ## v3.59 — T3 去装箱第一步：字面量初始化的局部 int/float 裸 C 类型
 
 - **lower 值带类型 `ty`**：`ty=0` boxed `NbVal`，`ty=1` `int64_t`，`ty=2`

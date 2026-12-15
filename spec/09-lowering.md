@@ -512,8 +512,18 @@ C 声明改用 `int64_t`/`double`（而非 `NbVal`），读写按裸 C 类型进
 `__box_value` 包回 `nb_int`/`nb_float`，写入去装箱绑定用 `nbx_unbox_i`/
 `nbx_unbox_f` 转换。`if`/`while` 条件若为裸 int 直接用 C 值判真。未初始化读
 仍发射 `nbx_lget_i(..., 0, name)` 以保留 `uninitialized` panic。当前限制：
-仅函数顶层字面量初始化的局部量；形参、返回值、跨函数去装箱和数组/调用边界
-仍保持 boxed。
+仅函数顶层字面量初始化的局部量；形参、返回值、跨函数去装箱仍保持 boxed。
+
+**c_bind 原语直调（v3.60，T3）**：lower 在 `Entry.cb_sym`/`export_sym` 记录
+`c_bind_func` 的原语符号（仅全部参数角色为 `value` 且返回 `value`，以及
+`nb_set_at`）；`__direct_glue` 之外的调用点若符号/实参个数匹配已知原语表
+（`nb_len/nb_at/nb_filled/nb_arr_grow/nb_slice/nb_keys/nb_join/nb_join_n/
+nb_character/nb_from_bytes/nb_parse_float/nb_to_string_float/nb_type_of/
+nb_to_float/nb_to_int/nb_file_exists/nb_read_fd/nb_isatty/nb_environment/
+nb_arguments/nb_set_at`），直接发射 `result = nb_at(a, b);` 等 C 调用，
+绕过 glue 包装与 `aN[]` 实参数组；`nb_at`/`nb_set_at` 下标参数为裸 int 时
+改用 `nbx_at_i`/`nbx_set_at_i`。arity 不匹配仍走原 glue 以保留 `arity:`
+panic 行为。
 
 ## 6. panic 位置插桩
 

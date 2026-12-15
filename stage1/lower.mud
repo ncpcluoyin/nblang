@@ -265,7 +265,7 @@ let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
           direct: direct, shape: shape, local: local, checked: checked,
           fn_id: -1, fn_ref: null, line: 0, col: 0, unbox: 0,
-          init_name: null ]
+          init_name: null, cb_sym: null ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -549,7 +549,8 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）；
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
 let __lowerer = lmb (let module, let fn_start, let release, let exports,
-                     let exports_direct, let field_types, let export_fn) {
+                     let exports_direct, let field_types, let export_fn,
+                     let export_sym) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           globals: vec.new(),
@@ -561,7 +562,8 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
           ;; 供 `mod.f(...)` 在调用点直调（绕过模块字段取值与闭包分派）。
           export_index: exports, export_direct: exports_direct,
           field_types: field_types, export_fn: export_fn,
-          last_glue: null, last_lambda: -1,
+          export_sym: export_sym,
+          last_glue: null, last_bind_sym: null, last_lambda: -1,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
 
@@ -998,6 +1000,7 @@ let __lower_module = lmb (let st) {
   let exports = st.module.exports;
   let mod_direct = map.new();
   let mod_fn = map.new();
+  let mod_sym = map.new();
   ;; 模块记录是不可变快照（v3.48）：shape 带 frozen=1，写字段运行期 panic。
   let shape = __shape(ctx, exports, 1);
   __emit(ctx,
@@ -1019,6 +1022,9 @@ let __lower_module = lmb (let st) {
     } else if found.entry.fn_ref != null {
       map.put(mod_fn, name, found.entry.fn_ref)
     };
+    if found.entry.cb_sym != null {
+      map.put(mod_sym, name, found.entry.cb_sym)
+    };
     let value = __load_entry(st, ctx, found.entry, found.depth);
     __emit(ctx,
            string.format("nb_rec_put({}, {}, {});",
@@ -1031,6 +1037,7 @@ let __lower_module = lmb (let st) {
   map.put(st.export_index, st.module.name, exports);
   map.put(st.export_direct, st.module.name, mod_direct);
   map.put(st.export_fn, st.module.name, mod_fn);
+  map.put(st.export_sym, st.module.name, mod_sym);
   let global_name = string.format("nb_mod_{}", [mangle(st.module.name)]);
   __emit(ctx, string.format("{} = {};", [global_name, record_name]),
          string.format("{} = {}", [global_name, record_name]));
@@ -1085,7 +1092,12 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
       };
       ;; `let f = c_bind_func(...)`：记下 glue 名，调用点可以直调（v3.42）。
       if stmt.k == "Let" and stmt.value.k == "BindFunc" {
-        entry.direct = st.last_glue
+        entry.direct = st.last_glue;
+        if __all_value_params(stmt.value) == 1
+           and (stmt.value.ret == "value"
+                or stmt.value.symbol == "nb_set_at") {
+          entry.cb_sym = st.last_bind_sym
+        }
       };
       ;; v3.55：模块顶层 `let f = lmb ...` 记下函数编号，调用点直调。
       if stmt.k == "Let" and stmt.value.k == "Lambda"
@@ -1355,7 +1367,15 @@ let __lower_expr_box = lmb (let st, let ctx, let node) {
   };
   if k == "Index" {
     let recv = __lower_expr(st, ctx, node.recv);
-    let index = __lower_expr(st, ctx, node.index);
+    let iv = __lower_typed(st, ctx, node.index);
+    if iv.ty == 1 {
+      return __emit_temp(ctx,
+                         string.format("nbx_at_i({}, {})",
+                                       [__c_of(recv), iv.c]),
+                         string.format("at {} {}",
+                                       [__ir_of(recv), iv.ir]))
+    };
+    let index = __box_value(iv);
     return __emit_temp(ctx,
                        string.format("nb_at({}, {})",
                                      [__c_of(recv), __c_of(index)]),
@@ -1706,6 +1726,24 @@ let __direct_glue = lmb (let st, let ctx, let callee) {
 ;; 不读 env 的模块槽位，因此直调可传 NULL env（与 c_bind glue 相同）。
 ;; 只记录模块顶层 let 直绑 lmb：局部 lmb 可能捕获外层局部变量、var 可能
 ;; 被改写，均退回 nb_call。
+let __direct_sym = lmb (let st, let ctx, let callee) {
+  if callee.k == "Sym" {
+    let found = __lookup(ctx, callee.name);
+    if found.entry is null { return null };
+    return found.entry.cb_sym
+  };
+  if callee.k == "Field" {
+    let slot = __module_of(st, ctx, callee.recv);
+    if slot.found == 1 {
+      let table = map.get(st.export_sym, slot.module);
+      if table is not null {
+        return map.get(table, callee.name)
+      }
+    }
+  };
+  null
+};
+
 let __direct_fn = lmb (let st, let ctx, let callee) {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
@@ -1739,13 +1777,91 @@ let __lower_call = lmb (let st, let ctx, let node) {
   if target == null {
     callee = __lower_expr(st, ctx, node.callee)
   };
+  let argc = array.len(node.args);
+  let sym = __direct_sym(st, ctx, node.callee);
   let args = vec.new();
+  var pre = 0;
+  if target != null and sym == "nb_at" and argc == 2 {
+    let recv = __lower_expr(st, ctx, array.at(node.args, 0));
+    let iv = __lower_typed(st, ctx, array.at(node.args, 1));
+    if iv.ty == 1 {
+      let result = __new_temp(ctx);
+      __emit(ctx,
+             string.format("{} = nbx_at_i({}, {});",
+                           [result, __c_of(recv), iv.c]),
+             string.format("{} = at {} {}", [result, __ir_of(recv), iv.ir]));
+      return __temp_value(result)
+    };
+    vec.push(args, recv);
+    vec.push(args, __box_value(iv));
+    pre = 1
+  };
+  if target != null and sym == "nb_set_at" and argc == 3 {
+    let recv = __lower_expr(st, ctx, array.at(node.args, 0));
+    let iv = __lower_typed(st, ctx, array.at(node.args, 1));
+    let vv = __lower_typed(st, ctx, array.at(node.args, 2));
+    let vb = __box_value(vv);
+    if iv.ty == 1 {
+      let result = __new_temp(ctx);
+      __emit(ctx,
+             string.format("{} = nbx_set_at_i({}, {}, {});",
+                           [result, __c_of(recv), iv.c, __c_of(vb)]),
+             string.format("{} = set_at {} {} {}",
+                           [result, __ir_of(recv), iv.ir, __ir_of(vb)]));
+      return __temp_value(result)
+    };
+    vec.push(args, recv);
+    vec.push(args, __box_value(iv));
+    vec.push(args, vb);
+    pre = 1
+  };
   var i = 0;
-  while i < array.len(node.args) {
-    vec.push(args, __lower_expr(st, ctx, array.at(node.args, i)));
-    i = i + 1
+  if pre == 0 {
+    while i < argc {
+      vec.push(args, __lower_expr(st, ctx, array.at(node.args, i)));
+      i = i + 1
+    }
   };
   let result = __new_temp(ctx);
+  if target != null and sym != null
+     and __builtin_arity(sym, argc) == 1 {
+    if sym == "nb_set_at" {
+      __emit(ctx,
+             string.format("nb_set_at({}, {}, {}); {} = nb_null();",
+                           [__c_of(vec.get(args, 0)),
+                            __c_of(vec.get(args, 1)),
+                            __c_of(vec.get(args, 2)), result]),
+             string.format("{} = set_at {} {} {}",
+                           [result, __ir_of(vec.get(args, 0)),
+                            __ir_of(vec.get(args, 1)),
+                            __ir_of(vec.get(args, 2))]))
+    } else if argc == 0 {
+      __emit(ctx, string.format("{} = {}();", [result, sym]),
+             string.format("{} = dcall {} NULL 0", [result, sym]))
+    } else {
+      var call_args = "";
+      var call_ir = "";
+      if argc == 1 {
+        call_args = __c_of(vec.get(args, 0));
+        call_ir = __ir_of(vec.get(args, 0))
+      } else if argc == 2 {
+        call_args = string.format("{}, {}", [__c_of(vec.get(args, 0)),
+                                              __c_of(vec.get(args, 1))]);
+        call_ir = string.format("{} {}", [__ir_of(vec.get(args, 0)),
+                                         __ir_of(vec.get(args, 1))])
+      } else {
+        call_args = string.format("{}, {}, {}", [__c_of(vec.get(args, 0)),
+                                                 __c_of(vec.get(args, 1)),
+                                                 __c_of(vec.get(args, 2))]);
+        call_ir = string.format("{} {} {}", [__ir_of(vec.get(args, 0)),
+                                           __ir_of(vec.get(args, 1)),
+                                           __ir_of(vec.get(args, 2))])
+      };
+      __emit(ctx, string.format("{} = {}({});", [result, sym, call_args]),
+             string.format("{} = dcall {} {}", [result, sym, call_ir]))
+    };
+    return __temp_value(result)
+  };
   if array.len(node.args) > 0 {
     let array_name = __new_argv_slot(ctx, array.len(node.args));
     i = 0;
@@ -2485,6 +2601,40 @@ let __append_vec = lmb (let dst, let src) {
   }
 };
 
+let __all_value_params = lmb (let node) {
+  var i = 0;
+  while i < array.len(node.params) {
+    if array.at(node.params, i) != "value" { return 0 };
+    i = i + 1
+  };
+  1
+};
+
+let __builtin_arity = lmb (let sym, let argc) {
+  if sym == "nb_len" and argc == 1 { return 1 };
+  if sym == "nb_at" and argc == 2 { return 1 };
+  if sym == "nb_filled" and argc == 2 { return 1 };
+  if sym == "nb_arr_grow" and argc == 2 { return 1 };
+  if sym == "nb_slice" and argc == 3 { return 1 };
+  if sym == "nb_keys" and argc == 1 { return 1 };
+  if sym == "nb_join" and argc == 2 { return 1 };
+  if sym == "nb_join_n" and argc == 3 { return 1 };
+  if sym == "nb_character" and argc == 1 { return 1 };
+  if sym == "nb_from_bytes" and argc == 3 { return 1 };
+  if sym == "nb_parse_float" and argc == 1 { return 1 };
+  if sym == "nb_to_string_float" and argc == 1 { return 1 };
+  if sym == "nb_type_of" and argc == 1 { return 1 };
+  if sym == "nb_to_float" and argc == 1 { return 1 };
+  if sym == "nb_to_int" and argc == 1 { return 1 };
+  if sym == "nb_file_exists" and argc == 1 { return 1 };
+  if sym == "nb_read_fd" and argc == 2 { return 1 };
+  if sym == "nb_isatty" and argc == 1 { return 1 };
+  if sym == "nb_environment" and argc == 1 { return 1 };
+  if sym == "nb_arguments" and argc == 0 { return 1 };
+  if sym == "nb_set_at" and argc == 3 { return 1 };
+  0
+};
+
 ;; 降级一个绑定表达式（stage0 lower_bind_func）：先生成 glue，再在当前位置
 ;; 建闭包。注意 glue 的生成是**副作用**（写 st.glue），返回的闭包只是引用
 ;; wrap 函数。
@@ -2492,6 +2642,9 @@ let __lower_bind_func = lmb (let st, let ctx, let node) {
   let made = __make_glue(st, node);
   ;; 记下来给 __lower_stmt 用：`let f = c_bind_func(...)` 的调用点可以直调。
   st.last_glue = made.glue;
+  if node.k == "BindFunc" { st.last_bind_sym = node.symbol } else {
+    st.last_bind_sym = null
+  };
   let closure = __new_temp(ctx);
   __emit(ctx,
          string.format("{} = nb_closure_new((void *){}, cur, {});",
@@ -3070,12 +3223,13 @@ let lower = lmb (let order, let release, let field_types) {
   let export_index = map.new();
   let export_direct = map.new();
   let export_fn = map.new();
+  let export_sym = map.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
     let st = __lowerer(info, next_fn, release, export_index, export_direct,
-                       field_types, export_fn);
+                       field_types, export_fn, export_sym);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);

@@ -483,6 +483,32 @@ static inline NBX_UNUSED NbVal nb_at(NbVal v, NbVal idx) {
     return nb_null();
 }
 
+static inline NBX_UNUSED NbVal nbx_at_i(NbVal v, int64_t i) {
+    if (v.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)v.u.p;
+        if (i < 0 || i >= s->len) nb_panic_msg("index out of range");
+        return nb_int((int64_t)(unsigned char)s->bytes[i]);
+    }
+    if (v.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)v.u.p;
+        if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
+        return a->items[i];
+    }
+    nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
+    return nb_null();
+}
+
+static inline NBX_UNUSED NbVal nbx_set_at_i(NbVal v, int64_t i, NbVal x) {
+    NbArr *a;
+
+    if (v.tag != NB_TAG_ARR)
+        nb_panic_fmt("set_at: want arr, got %s", nbx_tag_name(v.tag));
+    a = (NbArr *)v.u.p;
+    if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
+    a->items[i] = x;
+    return nb_null();
+}
+
 static inline NBX_UNUSED void nb_set_at(NbVal v, NbVal idx, NbVal x) {
     NbArr *a;
     int64_t i;
