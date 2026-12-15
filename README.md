@@ -804,6 +804,8 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-16 v3.64：T3 非逃逸 record 字面量栈分配（C 栈 `NbRec`+`NbVal[]`，
+  `__name_escapes` 逃逸扫描）；`VERSION` → `0.3.64`。
 - 2026-12-16 v3.63：`string.format` 快路径合并扫描、`type_of` 静态串缓存、
   map `nb_is_str` 私有原语、Record/Array 无预填构造；自编译 0.125 s；
   `VERSION` → `0.3.63`。

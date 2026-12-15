@@ -493,6 +493,14 @@ tag 比较和一次 load，而按名查找要比较 `klen`、指针、必要时 
 命中时同样发射 `nbx_rec_at(recv, k)`。module 字段与 v3.49 形状表仍优先于它；未
 命中保持 `nb_field_c`。
 
+**非逃逸 record 字面量栈分配（v3.64，T3）**：localized 函数里顶层
+`let r = record[...]` 且 `r` 的全部 Sym 使用都只作为 Field 的 receiver
+（`__scan_escape`/`__name_escapes` 通用 AST 遍历，出现任何传参/赋值/返回/
+容器/调用等使用即判逃逸）时，`r` 用 C 栈上的 `NbRec` + `NbVal[N]` 存放：
+函数开头声明结构，构造点写 shape/vals 并逐个字段赋值，再把 `NbVal` 绑定
+指向该栈结构（`nbx_rec_val(&r_r)`）；不分配 arena 内存。逃逸或 `var`
+仍走 `nb_rec_new_shape_u` 堆分配。
+
 **记录/数组字面量内联写入（v3.62）**：字面量刚 `nb_rec_new_shape`/`nb_arr_new`
 创建、下标编译期保证在范围内，字段/元素写入发射 inline 的
 `nbx_rec_put_u`/`nbx_arr_put_u`（直接写 `vals[i]`/`items[i]`），省掉外部

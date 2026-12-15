@@ -646,6 +646,13 @@ static inline NBX_UNUSED double nbx_lget_f(double v, uint8_t ok, const char *nam
     return v;
 }
 
+static inline NBX_UNUSED NbVal nbx_rec_val(NbRec *r) {
+    NbVal v;
+    v.tag = NB_TAG_REC;
+    v.u.p = r;
+    return v;
+}
+
 static inline NBX_UNUSED void nbx_rec_put_u(NbVal rec, int64_t k, NbVal v) {
     ((NbRec *)rec.u.p)->vals[k] = v;
 }

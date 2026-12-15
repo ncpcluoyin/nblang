@@ -58,6 +58,8 @@ let array  = import("std/core/array");
 let vec    = import("std/core/vec");
 let map    = import("std/core/map");
 let lexer  = import("lexer");
+let type   = import("std/core/type");
+let rec    = import("std/core/record");
 
 ;; 私有再绑定（02 §3.0）：c_float 要的是"纯 %.17g"，string.mud 内部虽然绑了
 ;; 同一个 runtime 符号，但按 02 的"唯一导出"它没有 export。这里做一次不导出
@@ -265,7 +267,8 @@ let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
           direct: direct, shape: shape, local: local, checked: checked,
           fn_id: -1, fn_ref: null, line: 0, col: 0, unbox: 0,
-          init_name: null, cb_sym: null ]
+          init_name: null, cb_sym: null, stack_rec: 0,
+          stack_shape: null, stack_n: 0 ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -1066,6 +1069,40 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
     };
     ;; c_bind_value：绑定本身不产生代码，读取点才调 getter（07 §8）。
     if entry.idx >= 0 {
+      if entry.stack_rec == 1 and stmt.value.k == "Record" {
+        let vals = vec.new();
+        var sfi = 0;
+        while sfi < array.len(stmt.value.fields) {
+          vec.push(vals, __lower_expr(st, ctx,
+                                      array.at(stmt.value.fields, sfi).value));
+          sfi = sfi + 1
+        };
+        var vals_c = "NULL";
+        if entry.stack_n > 0 {
+          vals_c = string.format("{}_v", [entry.local])
+        };
+        __emit(ctx,
+               string.format("{}_r.shape = &{}; {}_r.vals = {};",
+                             [entry.local, entry.stack_shape,
+                              entry.local, vals_c]),
+               string.format("stack_rec_new {} {}", [entry.local,
+                                                     entry.stack_n]));
+        sfi = 0;
+        while sfi < array.len(vals) {
+          __emit(ctx,
+                 string.format("{}_r.vals[{}] = {};",
+                               [entry.local, sfi, __c_of(vec.get(vals, sfi))]),
+                 string.format("stack_rec_put {} {} {}", [entry.local, sfi,
+                                                         __ir_of(vec.get(vals, sfi))]));
+          sfi = sfi + 1
+        };
+        __emit(ctx,
+               string.format("{} = nbx_rec_val(&{}_r);",
+                             [entry.local, entry.local]),
+               string.format("slot_set 0 {} stack_rec", [entry.idx]));
+        entry.checked = 1;
+        return null
+      };
       if entry.unbox > 0 {
         let tval = __lower_typed(st, ctx, stmt.value);
         var cval = "";
@@ -2422,6 +2459,52 @@ let __simple_expr_ty = lmb (let st, let ctx, let frame, let node) {
   0
 };
 
+;; v3.64：记录字面量栈分配（非逃逸 local let）——
+;; 通用 AST 遍历检查 name 的 Sym 使用是否只作为 Field 的 receiver。
+;; 只要有一次非 Field receiver 使用（传参/赋值/返回/容器/调用等）就视为逃逸。
+let __scan_escape = lmb (let node, let name, let state) {
+  let t = type.type_of(node);
+  if t == "arr" {
+    var i = 0;
+    while i < array.len(node) {
+      __scan_escape(array.at(node, i), name, state);
+      i = i + 1
+    };
+    return null
+  };
+  if t != "rec" { return null };
+  if rec.has_field(node, "k") == 1 {
+    let kind = rec.field(node, "k");
+    if kind == "Field" {
+      let recv = rec.field(node, "recv");
+      if type.type_of(recv) == "rec" and rec.has_field(recv, "k") == 1
+         and rec.field(recv, "k") == "Sym"
+         and rec.field(recv, "name") == name {
+        return null
+      }
+    };
+    if kind == "Sym" and rec.field(node, "name") == name {
+      state.escapes = 1;
+      return null
+    }
+  };
+  let ks = rec.keys(node);
+  var j = 0;
+  while j < array.len(ks) {
+    let v = rec.field(node, array.at(ks, j));
+    let vt = type.type_of(v);
+    if vt == "rec" or vt == "arr" { __scan_escape(v, name, state) };
+    j = j + 1
+  };
+  null
+};
+
+let __name_escapes = lmb (let body, let name) {
+  let state = record[ escapes: 0 ];
+  __scan_escape(body, name, state);
+  state.escapes
+};
+
 let __lower_lambda = lmb (let st, let ctx, let node) {
   let fn_id = st.next_fn;
   st.next_fn = st.next_fn + 1;
@@ -2473,11 +2556,42 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
       };
       i = i + 1
     };
+    ;; v3.64：非逃逸 record 字面量栈分配候选。
+    i = 0;
+    while i < array.len(body) {
+      let stmt = array.at(body, i);
+      if stmt.k == "Let" and stmt.value.k == "Record" {
+        if __name_escapes(node.body, stmt.name) == 0 {
+          let en = map.get(frame.table, stmt.name);
+          if en is not null and en.local != null {
+            let names = vec.new();
+            var fi = 0;
+            while fi < array.len(stmt.value.fields) {
+              vec.push(names, array.at(stmt.value.fields, fi).name);
+              fi = fi + 1
+            };
+            en.stack_rec = 1;
+            en.stack_n = array.len(stmt.value.fields);
+            en.stack_shape = __shape(fn_ctx, vec.to_array(names), 0)
+          }
+        }
+      };
+      i = i + 1
+    };
     let le_arr = vec.to_array(frame.entries);
     var li = 0;
     while li < array.len(le_arr) {
       let le = array.at(le_arr, li);
       if le.local != null {
+        if le.stack_rec == 1 {
+          vec.push(fn_ctx.decls,
+                   string.format("NbRec {}_r;", [le.local]));
+          if le.stack_n > 0 {
+            vec.push(fn_ctx.decls,
+                     string.format("NbVal {}_v[{}];",
+                                   [le.local, le.stack_n]))
+          }
+        };
         if le.unbox == 1 {
           vec.push(fn_ctx.decls,
                    string.format("int64_t {} = 0;", [le.local]))

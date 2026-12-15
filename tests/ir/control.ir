@@ -1847,19 +1847,19 @@ fn_28 @control:12
   L5:
   drop t10
   here 0 19 3
-  t11 = rec_new 2
-  t11 rec_put 0 int 1
-  t11 rec_put 1 int 2
-  slot_set 0 1 t11
+  stack_rec_new nbx_lv_28_1 2
+  stack_rec_put nbx_lv_28_1 0 int 1
+  stack_rec_put nbx_lv_28_1 1 int 2
+  slot_set 0 1 stack_rec
   here 0 20 3
-  t12 = add rec_at slot_get 0 1 0 int 1
-  rec_set slot_get 0 1 0 t12
+  t11 = add rec_at slot_get 0 1 0 int 1
+  rec_set slot_get 0 1 0 t11
   here 0 21 3
   a0[0] = rec_at slot_get 0 1 0
-  t13 = dcall fn_27 a0 1
-  a1[0] = t13
-  t14 = dcall fn_25 a1 1
-  t0 = t14
+  t12 = dcall fn_27 a0 1
+  a1[0] = t12
+  t13 = dcall fn_25 a1 1
+  t0 = t13
   ret t0
 
 init_control @control:1

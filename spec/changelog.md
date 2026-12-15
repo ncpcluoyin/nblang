@@ -1,3 +1,17 @@
+## v3.64 — T3 非逃逸 record 字面量栈分配
+
+- localized 函数顶层 `let r = record[...]` 且 `__name_escapes` 判定 `r` 只
+  作为 Field receiver 使用时，改为 C 栈上的 `NbRec` + `NbVal[N]` 布局
+  （`NbRec r_r; NbVal r_v[N];`），构造点直接写字段并令绑定 `NbVal` 指向
+  栈结构（`nbx_rec_val`），省掉 arena 分配；逃逸/var 仍走堆分配。
+- 通用 AST 逃逸扫描复用 `std/core/type`/`std/core/record`（与 modules 同一
+  套反射遍历）；出现任何非 Field receiver 的 Sym（传参、赋值、返回、容器、
+  调用等）即视为逃逸。
+- 实测：自编译耗时基本持平（0.121–0.127 s，栈分配命中点很少）；现有
+  record/shape 测试全过；`tests/run.py --nblc` 140 passed（3 个快照更新）。
+- **版本号**：stage1 `VERSION = "0.3.64"`（`nblc -v` = `nblc 0.3.64`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`。
+
 ## v3.63 — format 快路径单次校验 + type_of 缓存 + map 私有 is_str + 无预填构造
 
 - **format_fast 合并扫描**：`nb_format_fast` 把校验/占位符计数/总长度计算
