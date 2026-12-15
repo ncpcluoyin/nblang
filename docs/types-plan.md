@@ -139,12 +139,22 @@ types: errors=0 nodes=4993 concrete=1972 full=1177 fn=191/473 exprs=26799 ...
 其中 **191 个（40%）函数类型完全具体**；mismatches 2258（大多是单态推断对
 std 动态多态函数的正常保守退化，非错误）。
 
-**性能护栏**：推断 pass 跑一次约 +25 ms（`-c` 前端 0.099 → 0.124 s），若默认
-执行会把自编译推到 CPython 的 ~54%，违反 ≤50% 的约束；同时 typecheck 源码本身
-（+1000 行）已把默认自编译从 0.176 s 抬到 0.217 s（49%）。因此 T2a **默认
-不执行**（只在 `NBLANG_TYPES` 下运行），下一步需要先给编译器腾出时间余量
-（T3 的静态优化能把编译后的编译器变快，正好抵消推断成本），再把推断接进默认
-流水线并开 T2b 诊断。
+**性能护栏与解耦（v3.46 修正）**：T2a 单独**没有任何编译后优化**——它只是
+"类型信息"的生产者，消费方是 T3。如果把 `typecheck.mud` 编进 nblc，默认
+自编译要多编译 1000 行源码（0.176 → 0.205~0.217 s，约 48~49%；编译期 arena
+峰值 139 → ~164 MB），而换来的运行时收益为零，这是不该付的代价。因此 T2a
+已从默认编译器解耦：`nblc.mud` 不再 import typecheck，改为独立入口
+`stage1/tc.mud`：
+
+```sh
+./build/mainline/nblc.exe stage1/tc.mud -I . -o build/tc.c
+cc -std=c11 -O2 build/tc.c build/libnbrt.a -lm -o build/tc.exe
+./build/tc.exe stage1/nblc.mud -I .      # 或任意 .mud
+```
+
+默认自编译回到 **0.173 s（CPython 46%）/ 峰值 RSS ~139 MB**；推断仍约 +25 ms
+（`tc` 每次跑），只作为开发/分析工具存在。等 T3 真正消费类型并带来净收益后，
+再把 `typecheck` 接回默认流水线、开 T2b 诊断（届时用 T3 的加速抵消成本）。
 
 ### 3.1 形状
 

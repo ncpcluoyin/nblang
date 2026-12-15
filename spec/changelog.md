@@ -1,3 +1,14 @@
+## v3.46 — T2a 解耦：类型推断移出默认编译路径
+
+v3.45 把 typecheck 编进 nblc 只增加了默认编译成本（源码 +1000 行 → 默认自编译
+0.176→0.205~0.217 s、峰值 RSS 139→164 MB），**没有带来任何编译后优化**——类型
+信息还没有消费方。修正：`stage1/nblc.mud` 不再 import typecheck，新增独立
+入口 `stage1/tc.mud`（手动跑推断/统计/错误列表，不参与默认流水线）。
+默认自编译回到 **0.173 s（CPython 46%）**、峰值 RSS ~139 MB；`typecheck.mud`
+保留，待 T3（静态调用/字段常量偏移/去装箱/逃逸分析）消费后并回主流程再开 T2b
+诊断。`tests/run.py --nblc` 140 passed；stage0 136+2 skipped；compare 170 项
+0 差异；anchor 重封 + chain OK。
+
 ## v3.45 — T2a：整程序类型推断（推断 pass，灰度开关）
 
 新增 `stage1/typecheck.mud`：按 `spec/11-types.md` 做整程序约束推断（std 一起
