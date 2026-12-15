@@ -203,8 +203,15 @@ let __unify = lmb (let st, let node, let a, let b, let what) {
   __unify_d(st, node, a, b, what, 0)
 };
 
+let __poison = lmb (let st, let id) {
+  let n = vec.get(st.nodes, id);
+  if n.kind == "var" { n.a = T_UNKNOWN }
+};
+
 let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   if depth > 40 { return T_UNKNOWN };
+  let oa = a;
+  let ob = b;
   let ra = __resolve(st, a);
   let rb = __resolve(st, b);
   if ra == rb { return ra };
@@ -222,7 +229,10 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
       var m = na.b;
       if m == 0 { m = nb.b; } else { if nb.b != 0 { m = m & nb.b } };
       if m == 0 {
-        st.stats.mismatches = st.stats.mismatches + 1
+        st.stats.mismatches = st.stats.mismatches + 1;
+        __poison(st, oa);
+        __poison(st, ob);
+        return T_UNKNOWN
       };
       nb.b = m;
       na.a = rb;
@@ -230,10 +240,12 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     };
     if __mask_ok(na.b, kb) == 0 {
       st.stats.mismatches = st.stats.mismatches + 1;
+      na.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     if __occurs(st, ra, rb, 0) == 1 {
       st.stats.mismatches = st.stats.mismatches + 1;
+      na.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     na.a = rb;
@@ -243,10 +255,12 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   if kb == "var" {
     if __mask_ok(nb.b, ka) == 0 {
       st.stats.mismatches = st.stats.mismatches + 1;
+      nb.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     if __occurs(st, rb, ra, 0) == 1 {
       st.stats.mismatches = st.stats.mismatches + 1;
+      nb.a = T_UNKNOWN;
       return T_UNKNOWN
     };
     nb.a = ra;
@@ -255,6 +269,8 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
 
   if ka != kb {
     st.stats.mismatches = st.stats.mismatches + 1;
+    __poison(st, oa);
+    __poison(st, ob);
     return T_UNKNOWN
   };
 
@@ -288,6 +304,8 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     let names_b = nb.ys;
     if array.len(names_a) != array.len(names_b) {
       st.stats.mismatches = st.stats.mismatches + 1;
+      __poison(st, oa);
+      __poison(st, ob);
       return T_UNKNOWN
     };
     let types_a = na.xs;
@@ -297,6 +315,8 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     while i < array.len(names_a) {
       if array.at(names_a, i) != array.at(names_b, i) {
         st.stats.mismatches = st.stats.mismatches + 1;
+        __poison(st, oa);
+        __poison(st, ob);
         return T_UNKNOWN
       };
       vec.push(out, __unify_d(st, node, array.at(types_a, i), array.at(types_b, i),

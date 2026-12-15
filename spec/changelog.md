@@ -1,3 +1,20 @@
+## v3.56 — 推断约束冲突时清理变量类型（T3 字段定址健全性）
+
+- 背景：T2a 的 `__unify_d` 在 var 已绑定第一个具体 rec shape 后，后续赋值/
+  统一遇到不同字段顺序时只返回 `unknown`，但原 var 结点仍指向旧 shape；
+  T3 字段定址会据此把 `var r = record[x:1,y:2]; r = record[y:3,x:4]; r.x`
+  静态化成下标 0（读到 y 的值），而旧运行期按名查找会读 x。虽然这是
+  `11-types.md` 规定的类型错误（T2b 诊断未开启），但不应静默错编译。
+- 修复：新增 `__poison`，在 mask 冲突、occurs check、kind 冲突、rec 字段
+  数/字段名顺序不一致时，把参与冲突的 var 结点 `a` 置为 `T_UNKNOWN`；
+  var-var 掩码交集为 0 也返回 `unknown` 并清掉两边。
+- 效果：冲突后的字段访问退回运行期按名查找（语义与旧编译器一致）；
+  编译器自身可静态定址的字段略减（生成 C 1.39→1.41 MB），自编译耗时
+  0.134–0.137 s 与 v3.55 持平，RSS 约 129 MB；
+  `tests/run.py --nblc` 140 passed、stage0 136+2 skipped。
+- **版本号**：stage1 `VERSION = "0.3.56"`（`nblc -v` = `nblc 0.3.56`）。
+- 文档：`spec/11-types.md`、`spec/changelog.md`、`README.md`。
+
 ## v3.55 — T3 静态调用：模块顶层函数直调（去掉热路径 nb_call）
 
 - **lower 记录模块顶层 lambda 目标**：`Entry.fn_id` 记录模块顶层
