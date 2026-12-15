@@ -497,7 +497,8 @@ tag 比较和一次 load，而按名查找要比较 `klen`、指针、必要时 
 创建、下标编译期保证在范围内，字段/元素写入发射 inline 的
 `nbx_rec_put_u`/`nbx_arr_put_u`（直接写 `vals[i]`/`items[i]`），省掉外部
 `nb_rec_put`/`nb_arr_put` 调用与检查；模块初始化建导出记录同样改用
-`nbx_rec_put_u`。
+`nbx_rec_put_u`。v3.63 起构造器改用无预填变体 `nb_rec_new_shape_u`/
+`nb_arr_new_u`（所有元素随后都会被覆盖），省掉先写一遍 null 的扫描。
 
 **静态字段写（v3.62，T3）**：类型推断的 `Assign` Field 分支在接收者为
 具体 `rec` shape 时也按 `模块:行:列` 记录字段下标（未绑定 receiver 记入

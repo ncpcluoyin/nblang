@@ -113,9 +113,12 @@ void nb_arity(int64_t got, int64_t want);
 
 NbVal nb_rec_new(int64_t n);
 NbVal nb_rec_new_shape(const NbShape *shape);
+NbVal nb_rec_new_shape_u(const NbShape *shape);
 void nb_rec_key(NbVal rec, int64_t idx, const char *key, int64_t klen);
 void nb_rec_put(NbVal rec, int64_t idx, NbVal v);
 NbVal nb_arr_new(int64_t n);
+NbVal nb_arr_new_u(int64_t n);
+NbVal nb_is_str(NbVal v);
 void nb_arr_put(NbVal arr, int64_t idx, NbVal v);
 NbVal nb_arr_grow(NbVal arr, NbVal n);
 NbVal nb_has_field(NbVal rec, const char *key, int64_t klen);
@@ -803,7 +806,7 @@ static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
     nbx_lv_0_0 = argv[0];
     nbx_lv_0_1 = argv[1];
     nb_set_here(1, 3, 3);
-    t1 = nb_rec_new_shape(&nbx_shd_0);
+    t1 = nb_rec_new_shape_u(&nbx_shd_0);
     nbx_rec_put_u(t1, 0, nbx_lv_0_0);
     nbx_rec_put_u(t1, 1, nbx_lv_0_1);
     t0 = t1;
@@ -822,7 +825,7 @@ static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
     nb_arity(argc, 1);
     nbx_lv_1_0 = argv[0];
     nb_set_here(1, 7, 3);
-    t1 = nb_rec_new_shape(&nbx_shd_0);
+    t1 = nb_rec_new_shape_u(&nbx_shd_0);
     nbx_rec_put_u(t1, 0, nbx_rec_at(nbx_lv_1_0, 1));
     nbx_rec_put_u(t1, 1, nbx_rec_at(nbx_lv_1_0, 0));
     t0 = t1;
@@ -847,7 +850,7 @@ static NbVal init_lib_S_pair(void) {
     nbx_g_lib_S_pair_1 = t1;
     nb_set_here(1, 10, 1);
     nbx_g_lib_S_pair_2 = nb_str_ref(&nbx_lit_0);
-    t2 = nb_rec_new_shape(&nbx_shd_0);
+    t2 = nb_rec_new_shape_u(&nbx_shd_0);
     nbx_rec_put_u(t2, 0, nbx_g_lib_S_pair_0);
     nbx_rec_put_u(t2, 1, nbx_g_lib_S_pair_1);
     nbx_rec_put_u(t2, 2, nbx_g_lib_S_pair_2);
@@ -867,7 +870,7 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
     nb_arity(argc, 1);
     nbx_lv_2_0 = argv[0];
     nb_set_here(0, 8, 3);
-    t1 = nb_rec_new_shape(&nbx_shd_0);
+    t1 = nb_rec_new_shape_u(&nbx_shd_0);
     nbx_rec_put_u(t1, 0, nbx_rec_at(nbx_lv_2_0, 0));
     nbx_rec_put_u(t1, 1, nbx_rec_at(nbx_lv_2_0, 1));
     t0 = t1;
@@ -901,7 +904,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     nb_set_here(0, 14, 3);
     a2[0] = nbx_lv_3_0;
     t3 = fn_2(NULL, a2, 1);
-    t4 = nb_rec_new_shape(&nbx_shd_0);
+    t4 = nb_rec_new_shape_u(&nbx_shd_0);
     nbx_rec_put_u(t4, 0, nbx_lv_3_1);
     nbx_rec_put_u(t4, 1, nbx_rec_at(nbx_g_modules_0, 2));
     nbx_rec_put_u(t4, 2, t3);
@@ -926,7 +929,7 @@ static NbVal init_modules(void) {
     nb_set_here(0, 11, 1);
     t1 = nb_closure_new((void *)fn_3, cur, 0);
     nbx_g_modules_2 = t1;
-    t2 = nb_rec_new_shape(&nbx_shd_0);
+    t2 = nb_rec_new_shape_u(&nbx_shd_0);
     nbx_rec_put_u(t2, 0, nbx_g_modules_2);
     nbx_rec_put_u(t2, 1, nbx_g_modules_1);
     nb_mod_modules = t2;

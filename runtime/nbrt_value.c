@@ -300,11 +300,10 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
     int64_t argc;
     int64_t n;
     int64_t i;
-    int64_t count = 0;
     int64_t total = 0;
+    int64_t ai = 0;
     char *buf;
     char *p;
-    int64_t ai = 0;
 
     if (tplv.tag != NB_TAG_STR || argsv.tag != NB_TAG_ARR
         || argc_v.tag != NB_TAG_INT) return nb_null();
@@ -312,24 +311,34 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
     args = (NbArr *)argsv.u.p;
     argc = argc_v.u.i;
     if (argc < 0 || argc > args->len) return nb_null();
-    if (!nbx_fmt_valid(tpl, argc, &count)) return nb_null();
     n = tpl->len;
-    for (i = 0; i < argc; i++) {
-        if (args->items[i].tag != NB_TAG_STR) return nb_null();
-    }
-    for (i = 0; i < n;) {
+    i = 0;
+    while (i < n) {
         unsigned char c = (unsigned char)tpl->bytes[i];
-        if (c == 123 || c == 125) {
-            if (i + 1 < n && tpl->bytes[i + 1] == c) {
+        if (c == 123) {
+            if (i + 1 < n && tpl->bytes[i + 1] == 123) {
                 if (total >= INT64_MAX) nbx_oom();
                 total++;
                 i += 2;
-            } else {
-                NbStr *s = (NbStr *)args->items[ai].u.p;
+            } else if (i + 1 < n && tpl->bytes[i + 1] == 125) {
+                NbStr *s;
+                if (ai >= argc) return nb_null();
+                if (args->items[ai].tag != NB_TAG_STR) return nb_null();
+                s = (NbStr *)args->items[ai].u.p;
                 if (s->len > INT64_MAX - total) nbx_oom();
                 total += s->len;
                 ai++;
                 i += 2;
+            } else {
+                return nb_null();
+            }
+        } else if (c == 125) {
+            if (i + 1 < n && tpl->bytes[i + 1] == 125) {
+                if (total >= INT64_MAX) nbx_oom();
+                total++;
+                i += 2;
+            } else {
+                return nb_null();
             }
         } else {
             int64_t j = i + 1;
@@ -340,6 +349,7 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
             i = j;
         }
     }
+    if (ai != argc) return nb_null();
     buf = (char *)nbx_alloc_mul(total > 0 ? total : 1, 1);
     p = buf;
     ai = 0;
@@ -478,21 +488,28 @@ NbVal nb_to_int(NbVal v) {
 
 
 /* type_of：类型名。 */
-NbVal nb_type_of(NbVal v) {
-    const char *name = "value";
+static NbStr nbx_ton_int = {(char *)"int", 3};
+static NbStr nbx_ton_str = {(char *)"str", 3};
+static NbStr nbx_ton_arr = {(char *)"arr", 3};
+static NbStr nbx_ton_rec = {(char *)"rec", 3};
+static NbStr nbx_ton_function = {(char *)"function", 8};
+static NbStr nbx_ton_null = {(char *)"null", 4};
+static NbStr nbx_ton_handle = {(char *)"handle", 6};
+static NbStr nbx_ton_float = {(char *)"float", 5};
+static NbStr nbx_ton_value = {(char *)"value", 5};
 
+NbVal nb_type_of(NbVal v) {
     switch (v.tag) {
-    case NB_TAG_INT: name = "int"; break;
-    case NB_TAG_STR: name = "str"; break;
-    case NB_TAG_ARR: name = "arr"; break;
-    case NB_TAG_REC: name = "rec"; break;
-    case NB_TAG_FUNCTION: name = "function"; break;
-    case NB_TAG_NULL: name = "null"; break;
-    case NB_TAG_HANDLE: name = "handle"; break;
-    case NB_TAG_FLOAT: name = "float"; break;
-    default: name = "value"; break;
+    case NB_TAG_INT: return nb_str_ref(&nbx_ton_int);
+    case NB_TAG_STR: return nb_str_ref(&nbx_ton_str);
+    case NB_TAG_ARR: return nb_str_ref(&nbx_ton_arr);
+    case NB_TAG_REC: return nb_str_ref(&nbx_ton_rec);
+    case NB_TAG_FUNCTION: return nb_str_ref(&nbx_ton_function);
+    case NB_TAG_NULL: return nb_str_ref(&nbx_ton_null);
+    case NB_TAG_HANDLE: return nb_str_ref(&nbx_ton_handle);
+    case NB_TAG_FLOAT: return nb_str_ref(&nbx_ton_float);
+    default: return nb_str_ref(&nbx_ton_value);
     }
-    return nb_str(name, (int64_t)strlen(name));
 }
 
 /* match：类型 + 值，先比 tag 再比内容（01 §4.3）。 */

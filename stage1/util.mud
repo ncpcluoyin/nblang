@@ -6,6 +6,6 @@
 ;; 版本号随项目修订号更新（v3.44 → 0.3.44 …；stage0 冻结在 0.3.0 不再改）。
 ;; 04 §8 规定 `-v` 打印 `nblc <版本>`；stage0 与 stage1 的 -v 不再要求逐字
 ;; 一致（stage0 是冻结参考实现）。
-let VERSION = "0.3.62";
+let VERSION = "0.3.63";
 
 export VERSION;

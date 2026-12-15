@@ -98,6 +98,21 @@ NbVal nb_rec_new_shape(const NbShape *shape) {
     return v;
 }
 
+NbVal nb_rec_new_shape_u(const NbShape *shape) {
+    NbRec *r;
+    NbVal v;
+
+    if (shape == NULL) nb_panic_msg("record: null shape");
+    if (shape->n < 0)
+        nb_panic_fmt("record: negative field count: %lld", (long long)shape->n);
+    r = (NbRec *)nbx_arena_alloc(sizeof(NbRec));
+    r->shape = shape;
+    r->vals = (shape->n > 0) ? (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal)) : NULL;
+    v.tag = NB_TAG_REC;
+    v.u.p = r;
+    return v;
+}
+
 /* 旧接口（兼容 stage0 与旧编译器生成的 C）：n 个字段、名字由 nb_rec_key 填。
  * 建一个运行期 shape（名字/长度数组在 arena），对象布局与静态形状一致。 */
 NbVal nb_rec_new(int64_t n) {
@@ -181,6 +196,14 @@ NbVal nb_arr_new(int64_t n) {
 
     for (i = 0; i < n; i++) a->items[i] = nb_null();
     return nbx_arr_wrap(a);
+}
+
+NbVal nb_arr_new_u(int64_t n) {
+    return nbx_arr_wrap(nbx_arr_alloc(n));
+}
+
+NbVal nb_is_str(NbVal v) {
+    return nb_int(v.tag == NB_TAG_STR ? 1 : 0);
 }
 
 /* 写数组元素；idx 由 codegen 保证在范围内。 */

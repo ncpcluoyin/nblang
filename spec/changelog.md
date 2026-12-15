@@ -1,3 +1,21 @@
+## v3.63 — format 快路径单次校验 + type_of 缓存 + map 私有 is_str + 无预填构造
+
+- **format_fast 合并扫描**：`nb_format_fast` 把校验/占位符计数/总长度计算
+  合成一趟（再一趟拷贝），合法路径从多趟扫描降为两趟；非法模板仍回退原
+  nblang 实现。
+- **`type_of` 共享静态字符串**：`nb_type_of` 返回静态 `NbStr` 引用
+  （`nb_str_ref`），不再每次调用分配；`std/core/map.mud` 的 `__hashed`
+  改用私有原语 `nb_is_str`（直接判 tag），避免 map 每次操作都做
+  `type_of` + 字符串比较；`nb_is_str` 加入原语直调表。
+- **无预填字面量构造**：Record/Array 字面量与模块导出记录改用
+  `nb_rec_new_shape_u`/`nb_arr_new_u`（不先填 null），随后每个字段/元素
+  都会覆盖，省一轮初始化写。
+- **实测**：stage1 自编译 min 0.126→0.121 s、中位 0.128→0.125 s（约 -3%）；
+  生成 C 约 1.36 MB；`tests/run.py --nblc` 140 passed（2 个 golden 快照
+  更新）、stage0 136+2 skipped。
+- **版本号**：stage1 `VERSION = "0.3.63"`（`nblc -v` = `nblc 0.3.63`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`。
+
 ## v3.62 — T3 静态字段写 + 字面量内联写入 + nb_len/nb_to_int 裸返回
 
 - **静态字段写**：typecheck 在 `Assign` Field 接收者为具体 `rec` 时把字段

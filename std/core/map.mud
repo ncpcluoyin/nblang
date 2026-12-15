@@ -86,7 +86,7 @@ let __hash_str = lmb (let s) {
 
 ;; 键是否走哈希路径（只有 str 才算；见文件头"键类型"）。
 let __hashed = lmb (let k) {
-  if type.type_of(k) == "str" { 1 } else { 0 }
+  __is_str(k)
 };
 
 ;; 空映射：三个定长数组 + size。keys/vals 先给 0 长度，第一次 put 再扩。
@@ -229,3 +229,5 @@ let len = lmb (let m) {
 };
 
 export new, put, get, has, remove, keys, len;
+
+let __is_str = c_bind_func("nb_is_str", [value], value);

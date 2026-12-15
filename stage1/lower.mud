@@ -1004,7 +1004,8 @@ let __lower_module = lmb (let st) {
   ;; 模块记录是不可变快照（v3.48）：shape 带 frozen=1，写字段运行期 panic。
   let shape = __shape(ctx, exports, 1);
   __emit(ctx,
-         string.format("{} = nb_rec_new_shape(&{});", [record_name, shape]),
+         string.format("{} = nb_rec_new_shape_u(&{});",
+                       [record_name, shape]),
          string.format("{} = rec_new {}",
                        [record_name, array.len(exports)]));
   i = 0;
@@ -2602,7 +2603,7 @@ let __lower_record = lmb (let st, let ctx, let node) {
   let result = __new_temp(ctx);
   let shape = __shape(ctx, vec.to_array(names), 0);
   __emit(ctx,
-         string.format("{} = nb_rec_new_shape(&{});", [result, shape]),
+         string.format("{} = nb_rec_new_shape_u(&{});", [result, shape]),
          string.format("{} = rec_new {}", [result, array.len(node.fields)]));
   let value_list = vec.to_array(values);
   i = 0;
@@ -2629,7 +2630,7 @@ let __lower_array = lmb (let st, let ctx, let node) {
   };
   let result = __new_temp(ctx);
   __emit(ctx,
-         string.format("{} = nb_arr_new({});",
+         string.format("{} = nb_arr_new_u({});",
                        [result, array.len(node.elements)]),
          string.format("{} = arr_new {}", [result, array.len(node.elements)]));
   let value_list = vec.to_array(values);
@@ -2700,6 +2701,7 @@ let __builtin_arity = lmb (let sym, let argc) {
   if sym == "nb_arguments" and argc == 0 { return 1 };
   if sym == "nb_set_at" and argc == 3 { return 1 };
   if sym == "nb_vec_to_arr" and argc == 2 { return 1 };
+  if sym == "nb_is_str" and argc == 1 { return 1 };
   if sym == "nb_format_ok" and argc == 2 { return 1 };
   if sym == "nb_format_fast" and argc == 3 { return 1 };
   0
