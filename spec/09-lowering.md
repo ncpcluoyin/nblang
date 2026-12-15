@@ -503,6 +503,18 @@ tag 比较和一次 load，而按名查找要比较 `klen`、指针、必要时 
 `nb_call`。v3.58 起 `Entry.fn_ref` 还传播 `let g = f` / `let g = m.f` 这类
 `let` 别名（目标仍是模块顶层导出函数时），别名调用同样直调。
 
+**去装箱第一步（v3.59，T3）**：无嵌套 `lmb` 的函数（localized）里，顶层
+`let`/`var` 的初始化式若是整数字面量或浮点字面量，`Entry.unbox` 记为 1/2，
+C 声明改用 `int64_t`/`double`（而非 `NbVal`），读写按裸 C 类型进行。lower
+的表达式求值增加带 `ty` 的值：`ty=1` 为 `int64_t`、`ty=2` 为 `double`；
+`Int`/`Float` 字面量、已去装箱的 `Sym`、整数 `+ - *`、整数比较（含与 boxed
+值比较的 `nbx_cmp_ib`）、一元 `-` 可保持裸类型；其余需要 `NbVal` 的上下文由
+`__box_value` 包回 `nb_int`/`nb_float`，写入去装箱绑定用 `nbx_unbox_i`/
+`nbx_unbox_f` 转换。`if`/`while` 条件若为裸 int 直接用 C 值判真。未初始化读
+仍发射 `nbx_lget_i(..., 0, name)` 以保留 `uninitialized` panic。当前限制：
+仅函数顶层字面量初始化的局部量；形参、返回值、跨函数去装箱和数组/调用边界
+仍保持 boxed。
+
 ## 6. panic 位置插桩
 
 `01` §9 要求 panic 带 `文件:行:列`。做法：位置变量由 runtime 持有，每条语句一行写它。

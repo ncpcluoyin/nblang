@@ -207,11 +207,37 @@ let __sanitize = lmb (let name) {
 ;; ir 是 IR 表达式（例如 c = "nb_slot_get(cur, 0, 1)"，ir = "slot_get 0 1"）。
 
 let __atom = lmb (let c, let ir) {
-  record[ kind: "atom", c: c, ir: ir ]
+  record[ kind: "atom", c: c, ir: ir, ty: 0 ]
+};
+
+let __atom_t = lmb (let c, let ir, let ty) {
+  record[ kind: "atom", c: c, ir: ir, ty: ty ]
 };
 
 let __temp_value = lmb (let name) {
-  record[ kind: "temp", c: name, ir: name ]
+  record[ kind: "temp", c: name, ir: name, ty: 0 ]
+};
+
+;; 去装箱（v3.59）：ty=0 是 NbVal（boxed），1 是 C int64_t，2 是 C double。
+let __box_c = lmb (let value) {
+  if value.ty == 1 { return string.format("nb_int({})", [value.c]) };
+  if value.ty == 2 { return string.format("nb_float({})", [value.c]) };
+  value.c
+};
+
+let __box_value = lmb (let value) {
+  if value.ty == 0 { return value };
+  __atom(__box_c(value), value.ir)
+};
+
+let __coerce_i = lmb (let value) {
+  if value.ty == 1 { return value.c };
+  string.format("nbx_unbox_i({})", [value.c])
+};
+
+let __coerce_f = lmb (let value) {
+  if value.ty == 2 { return value.c };
+  string.format("nbx_unbox_f({})", [value.c])
 };
 
 let __c_of  = lmb (let value) { value.c };
@@ -238,7 +264,8 @@ let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
                    let direct, let shape, let local, let checked) {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
           direct: direct, shape: shape, local: local, checked: checked,
-          fn_id: -1, fn_ref: null ]
+          fn_id: -1, fn_ref: null, line: 0, col: 0, unbox: 0,
+          init_name: null ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -1031,6 +1058,17 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
     };
     ;; c_bind_value：绑定本身不产生代码，读取点才调 getter（07 §8）。
     if entry.idx >= 0 {
+      if entry.unbox > 0 {
+        let tval = __lower_typed(st, ctx, stmt.value);
+        var cval = "";
+        if entry.unbox == 1 { cval = __coerce_i(tval) } else {
+          cval = __coerce_f(tval)
+        };
+        __emit(ctx, string.format("{} = {};", [entry.local, cval]),
+               string.format("slot_set 0 {} {}", [entry.idx, __ir_of(tval)]));
+        entry.checked = 1;
+        return null
+      };
       let value = __lower_expr(st, ctx, stmt.value);
       ;; 新槽位刚分配（UNINIT），不可能触发 frozen 检查 —— 免检写。
       if entry.local != null {
@@ -1172,6 +1210,33 @@ let __lower_assign = lmb (let st, let ctx, let stmt) {
                     string.format("cannot assign to c_bind_value binding: {}",
                                   [target.name]))
     };
+    ;; v3.59：去装箱局部变量的赋值路径。
+    if found.entry.unbox > 0 and found.entry.local != null {
+      if found.entry.frozen == 1 and found.entry.checked == 1 {
+        let dummy = __lower_expr(st, ctx, stmt.value);
+        if __is_temp(dummy) == 1 {
+          __emit(ctx, string.format("(void){};", [dummy.c]),
+                 string.format("drop {}", [dummy.ir]))
+        };
+        __emit(ctx,
+               string.format("nb_panic_msg({});",
+                             [__cstr(string.format("immutable: {}",
+                                                   [target.name]))]),
+               string.format("slot_set {} {} {}",
+                             [found.depth, found.entry.idx, __ir_of(dummy)]));
+        return null
+      };
+      let tval = __lower_typed(st, ctx, stmt.value);
+      var cval = "";
+      if found.entry.unbox == 1 { cval = __coerce_i(tval) } else {
+        cval = __coerce_f(tval)
+      };
+      __emit(ctx, string.format("{} = {};", [found.entry.local, cval]),
+             string.format("slot_set {} {} {}",
+                           [found.depth, found.entry.idx, __ir_of(tval)]));
+      found.entry.checked = 1;
+      return null
+    };
     let value = __lower_expr(st, ctx, stmt.value);
     ;; 给 `let` 赋值是**运行期** panic（panic_immutable 用例），所以 frozen
     ;; 槽位仍走带检查的版本；`var` 走免检写。
@@ -1236,7 +1301,7 @@ let __lower_assign = lmb (let st, let ctx, let stmt) {
 ;; 否则 nb_field 会 panic（01 的记录字段语义）。顺序与 stage0 的 isinstance
 ;; 链一致：先字面量/符号，再运算，再调用/索引/成员，再复杂表达式，最后绑定。
 
-let __lower_expr = lmb (let st, let ctx, let node) {
+let __lower_expr_box = lmb (let st, let ctx, let node) {
   let k = node.k;
   if k == "Int" {
     ;; 原子：不分配临时变量，内联进使用处（09 §4）。
@@ -1404,6 +1469,119 @@ let __lower_expr = lmb (let st, let ctx, let node) {
   diag.panic("unknown expression")
 };
 
+let __lower_typed = lmb (let st, let ctx, let node) {
+  let k = node.k;
+  if k == "Int" {
+    return __atom_t(__c_int(node.val), string.format("int {}", [node.val]), 1)
+  };
+  if k == "Float" {
+    return __atom_t(__c_float(node.val),
+                    string.format("float {}", [__ir_float(node.val)]), 2)
+  };
+  if k == "Sym" {
+    let found = __resolve_symbol(st, ctx, node);
+    let entry = found.entry;
+    if entry.unbox > 0 and entry.local != null {
+      var c = entry.local;
+      if entry.checked == 0 {
+        if entry.unbox == 1 {
+          c = string.format("nbx_lget_i({}, 0, {})",
+                            [entry.local, __cstr(entry.name)])
+        } else {
+          c = string.format("nbx_lget_f({}, 0, {})",
+                            [entry.local, __cstr(entry.name)])
+        }
+      };
+      return __atom_t(c,
+                      string.format("slot_get {} {}", [found.depth, entry.idx]),
+                      entry.unbox)
+    };
+    return __box_value(__load_entry(st, ctx, entry, found.depth))
+  };
+  if k == "Unary" and node.op == "-" {
+    let x = __lower_typed(st, ctx, node.x);
+    if x.ty == 1 {
+      return __atom_t(string.format("((int64_t)(0u - (uint64_t)({})))", [x.c]),
+                      string.format("negate {}", [x.ir]), 1)
+    };
+    let xb = __box_value(x);
+    return __emit_temp(ctx, string.format("nb_negate({})", [__c_of(xb)]),
+                       string.format("negate {}", [__ir_of(xb)]))
+  };
+  if k == "Binary" {
+    let left = __lower_typed(st, ctx, node.l);
+    let right = __lower_typed(st, ctx, node.r);
+    let op = node.op;
+    if left.ty == 1 and right.ty == 1
+       and (op == "+" or op == "-" or op == "*") {
+      var expr = "";
+      if op == "+" {
+        expr = string.format("((int64_t)((uint64_t)({}) + (uint64_t)({})))",
+                             [left.c, right.c])
+      } else if op == "-" {
+        expr = string.format("((int64_t)((uint64_t)({}) - (uint64_t)({})))",
+                             [left.c, right.c])
+      } else {
+        expr = string.format("((int64_t)((uint64_t)({}) * (uint64_t)({})))",
+                             [left.c, right.c])
+      };
+      return __atom_t(expr, string.format("{} {} {}",
+                                          [__binary_ir(op), left.ir,
+                                           right.ir]), 1)
+    };
+    let lb = __box_value(left);
+    let rb = __box_value(right);
+    return __emit_temp(ctx,
+                       string.format("{}({}, {})",
+                                     [__binary_c(op), __c_of(lb), __c_of(rb)]),
+                       string.format("{} {} {}",
+                                     [__binary_ir(op), __ir_of(lb),
+                                      __ir_of(rb)]))
+  };
+  if k == "Compare" {
+    let left = __lower_typed(st, ctx, node.l);
+    let right = __lower_typed(st, ctx, node.r);
+    let op = node.op;
+    if (left.ty == 1 or right.ty == 1)
+       and (op == "<" or op == "<=" or op == ">" or op == ">="
+            or op == "==" or op == "!=") {
+      if left.ty == 1 and right.ty == 1 {
+        return __atom_t(string.format("((({}) {} ({})) ? 1LL : 0LL)",
+                                      [left.c, op, right.c]),
+                        string.format("{} {} {}",
+                                      [__compare_ir(op), left.ir, right.ir]), 1)
+      };
+      var opc = 0;
+      var swapc = 0;
+      if op == "<" { opc = 0; swapc = 2 } else if op == "<=" {
+        opc = 1; swapc = 3
+      } else if op == ">" { opc = 2; swapc = 0 } else if op == ">=" {
+        opc = 3; swapc = 1
+      } else if op == "==" { opc = 4; swapc = 4 } else {
+        opc = 5; swapc = 5
+      };
+      var expr = "";
+      if left.ty == 1 {
+        expr = string.format("nbx_cmp_ib({}, {}, {})",
+                             [opc, left.c, __c_of(__box_value(right))])
+      } else {
+        expr = string.format("nbx_cmp_ib({}, {}, {})",
+                             [swapc, right.c, __c_of(__box_value(left))])
+      };
+      return __atom_t(expr, string.format("{} {} {}",
+                                          [__compare_ir(op), left.ir,
+                                           right.ir]), 1)
+    };
+    return __lower_compare_vals(st, ctx, node, __box_value(left),
+                                __box_value(right))
+  };
+  __lower_expr_box(st, ctx, node)
+};
+
+let __lower_expr = lmb (let st, let ctx, let node) {
+  __box_value(__lower_typed(st, ctx, node))
+};
+
 ;; 分配一个临时变量并写 `t = <expr>;`（stage0 emit_temp）。
 let __emit_temp = lmb (let ctx, let c_expr, let ir_expr) {
   let temp = __new_temp(ctx);
@@ -1414,9 +1592,8 @@ let __emit_temp = lmb (let ctx, let c_expr, let ir_expr) {
 
 ;; 比较（stage0 lower_compare）。`not in` / `is not` 是两个节点：先算内层
 ;; 谓词到临时变量，再套 nb_not——临时变量编号因此比"直接取反"多一个。
-let __lower_compare = lmb (let st, let ctx, let node) {
-  let left = __lower_expr(st, ctx, node.l);
-  let right = __lower_expr(st, ctx, node.r);
+let __lower_compare_vals = lmb (let st, let ctx, let node, let left,
+                                 let right) {
   if node.op == "not in" {
     let inner = __emit_temp(ctx,
                             string.format("nb_in({}, {})",
@@ -1442,6 +1619,12 @@ let __lower_compare = lmb (let st, let ctx, let node) {
               string.format("{} {} {}",
                             [__compare_ir(node.op), __ir_of(left),
                              __ir_of(right)]))
+};
+
+let __lower_compare = lmb (let st, let ctx, let node) {
+  let left = __lower_expr(st, ctx, node.l);
+  let right = __lower_expr(st, ctx, node.r);
+  __lower_compare_vals(st, ctx, node, left, right)
 };
 
 ;; 短路逻辑（stage0 lower_logical）。形状见 09 §5.5：
@@ -1750,7 +1933,8 @@ let __lower_block = lmb (let st, let ctx, let node) {
 ;; 无 else 时：`t = nb_null();` 直接填在 else 位置（09 §5.6 的模板）。
 ;; 取号顺序：cond → then/else 内部 → result → l_else → l_end（照抄 stage0）。
 let __lower_if = lmb (let st, let ctx, let node) {
-  let cond = __lower_expr(st, ctx, node.cond);
+  var cond = __lower_typed(st, ctx, node.cond);
+  if cond.ty == 2 { cond = __box_value(cond) };
   let then_cap = __capture(ctx);
   let then_value = __lower_expr(st, ctx, node.then);
   __capture_end(ctx, then_cap);
@@ -1764,9 +1948,10 @@ let __lower_if = lmb (let st, let ctx, let node) {
   let result = __new_temp(ctx);
   let l_else = __new_label(ctx);
   let l_end = __new_label(ctx);
+  var cond_test = string.format("!nb_truth({})", [__c_of(cond)]);
+  if cond.ty == 1 { cond_test = string.format("!({})", [cond.c]) };
   __emit(ctx,
-         string.format("if (!nb_truth({})) goto {};",
-                       [__c_of(cond), l_else]),
+         string.format("if ({}) goto {};", [cond_test, l_else]),
          string.format("br_false {} {}", [__ir_of(cond), l_else]));
   __replay(ctx, then_cap);
   __emit(ctx, string.format("{} = {};", [result, __c_of(then_value)]),
@@ -1802,7 +1987,8 @@ let __lower_while = lmb (let st, let ctx, let node) {
   vec.push(ctx.loops, record[ brk: l_break, cont: l_start,
                               save_depth: vec.len(ctx.saves_active) ]);
   let cond_cap = __capture(ctx);
-  let cond = __lower_expr(st, ctx, node.cond);
+  var cond = __lower_typed(st, ctx, node.cond);
+  if cond.ty == 2 { cond = __box_value(cond) };
   __capture_end(ctx, cond_cap);
   let body_cap = __capture(ctx);
   let body_value = __lower_expr(st, ctx, node.body);
@@ -1814,8 +2000,10 @@ let __lower_while = lmb (let st, let ctx, let node) {
   __emit(ctx, string.format("{}:;", [l_start]),
          string.format("{}:", [l_start]));
   __replay(ctx, cond_cap);
+  var cond_test = string.format("!nb_truth({})", [__c_of(cond)]);
+  if cond.ty == 1 { cond_test = string.format("!({})", [cond.c]) };
   __emit(ctx,
-         string.format("if (!nb_truth({})) goto {};", [__c_of(cond), l_end]),
+         string.format("if ({}) goto {};", [cond_test, l_end]),
          string.format("br_false {} {}", [__ir_of(cond), l_end]));
   __replay(ctx, body_cap);
   if __is_temp(body_value) == 1 {
@@ -2069,6 +2257,8 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
     let pe = __frame_declare(frame, param.name, param.mode == "let", null,
                              null, null);
     pe.checked = 1;
+    pe.line = param.line;
+    pe.col = param.col;
     vec.push(param_entries, pe);
     i = i + 1
   };
@@ -2077,17 +2267,40 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   while i < array.len(body) {
     let stmt = array.at(body, i);
     if stmt.k == "Let" or stmt.k == "Var" {
-      __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value)
+      let de = __declare(st, frame, stmt.name, stmt.k == "Let", stmt.value);
+      de.line = stmt.line;
+      de.col = stmt.col
     };
     i = i + 1
   };
   if localized == 1 {
+    i = 0;
+    while i < array.len(body) {
+      let stmt = array.at(body, i);
+      if stmt.k == "Let" or stmt.k == "Var" {
+        var un = 0;
+        if stmt.value.k == "Int" { un = 1 } else if stmt.value.k == "Float" {
+          un = 2
+        };
+        if un > 0 {
+          let en = map.get(frame.table, stmt.name);
+          if en is not null { en.unbox = un }
+        }
+      };
+      i = i + 1
+    };
     let le_arr = vec.to_array(frame.entries);
     var li = 0;
     while li < array.len(le_arr) {
       let le = array.at(le_arr, li);
       if le.local != null {
-        if le.checked == 1 {
+        if le.unbox == 1 {
+          vec.push(fn_ctx.decls,
+                   string.format("int64_t {} = 0;", [le.local]))
+        } else if le.unbox == 2 {
+          vec.push(fn_ctx.decls,
+                   string.format("double {} = 0.0;", [le.local]))
+        } else if le.checked == 1 {
           vec.push(fn_ctx.decls, string.format("NbVal {};", [le.local]))
         } else {
           vec.push(fn_ctx.decls,
@@ -2152,9 +2365,21 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   while i < array.len(entries) {
     let entry = array.at(entries, i);
     if entry.local != null {
-      __emit(fn_ctx,
-             string.format("{} = argv[{}];", [entry.local, i]),
-             string.format("slot_set 0 {} argv {}", [entry.idx, i]))
+      if entry.unbox == 1 {
+        __emit(fn_ctx,
+               string.format("{} = nbx_unbox_i(argv[{}]);",
+                             [entry.local, i]),
+               string.format("slot_set 0 {} argv {}", [entry.idx, i]))
+      } else if entry.unbox == 2 {
+        __emit(fn_ctx,
+               string.format("{} = nbx_unbox_f(argv[{}]);",
+                             [entry.local, i]),
+               string.format("slot_set 0 {} argv {}", [entry.idx, i]))
+      } else {
+        __emit(fn_ctx,
+               string.format("{} = argv[{}];", [entry.local, i]),
+               string.format("slot_set 0 {} argv {}", [entry.idx, i]))
+      }
     } else {
       __emit(fn_ctx,
              string.format("nbx_sset(cur, 0, {}, argv[{}]);", [entry.idx, i]),

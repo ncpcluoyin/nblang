@@ -1,3 +1,25 @@
+## v3.59 — T3 去装箱第一步：字面量初始化的局部 int/float 裸 C 类型
+
+- **lower 值带类型 `ty`**：`ty=0` boxed `NbVal`，`ty=1` `int64_t`，`ty=2`
+  `double`；新增 `__lower_typed` + `__lower_expr` 包装（需要 `NbVal` 时由
+  `__box_value` 包回 `nb_int`/`nb_float`）。
+- **去装箱局部量**：localized 函数（无嵌套 `lmb`）里顶层 `let`/`var` 初始化
+  式为整/浮点字面量时，C 声明用 `int64_t`/`double`；读写裸值；未初始化读
+  保留 `nbx_lget_i/f(...,0,name)` panic；`let` 赋值仍 panic `immutable: name`。
+- **裸类型表达式**：整数 `+ - *`、一元 `-`、整数比较（嵌套/与 boxed 值比较
+  走 `nbx_cmp_ib`，保持混合数值/字符串/ref 的原有运行期语义）；`if`/`while`
+  裸 int 条件直接判真。赋值写入去装箱绑定经 `nbx_unbox_i/f`。
+- **实测**：stage1 自编译生成 C 有 168 个裸 int 局部、434 处裸运算；自编译
+  0.128–0.136 s 与 v3.58 基本持平；用户侧纯整数循环探针（20M 次 while）
+  运行 5.24→4.82 ms（约 -8%）；`tests/run.py --nblc` 140 passed（4 个快照
+  更新）、stage0 136+2 skipped。
+- 说明：当前只做局部量第一步，形参/返回值/跨函数/数组与调用边界仍 boxed；
+  `var` 换类型等类型错误程序在写入时会因解箱 panic（属于 `11-types.md`
+  规定的类型错误，T2b 诊断尚未开启）。
+- **版本号**：stage1 `VERSION = "0.3.59"`（`nblc -v` = `nblc 0.3.59`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`、
+  `docs/types-plan.md`。
+
 ## v3.58 — 静态函数别名传播（`let g = f` / `let g = m.f` 直调）
 
 - `Entry` 新增 `fn_ref`（字符串 `fn_<id>`，初始 null）；模块顶层 `let` 降级

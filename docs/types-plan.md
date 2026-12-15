@@ -242,3 +242,13 @@ cc -std=c11 -O2 build/tc.c build/libnbrt.a -lm -o build/tc.exe
   `__lower_call` 对同模块 Sym 与 `mod.f` 命中直接 `fn_<id>(NULL, argv, argc)`。
 - 自编译 0.141→0.131 s，生成 C 1.56→1.39 MB，`nb_call` 调用点 2831→311，
   vs CPython 28–29%。局部 lambda / var 仍动态调用；后续可做去装箱与更多静态定址。
+
+## v3.59 进展（T3 去装箱第一步）
+
+- localized 函数顶层字面量初始化的 int/float 绑定改裸 C 类型
+  （`int64_t`/`double`）；lower 值带 `ty`，裸整数 `+ - *`、比较、一元负、
+  `if`/`while` 裸条件；跨 boxed 边界用 `nbx_unbox_i/f` / `nb_int`/`nb_float`。
+- stage1 自编译：168 个裸局部、434 处裸运算；自编译耗时持平；20M 次整数
+  while 探针 5.24→4.82 ms（-8%）；测试 140/136 全过。
+- 待办：形参/返回值/跨函数去装箱、数组与调用边界特化（如 `nbx_at_i`）、
+  用类型推断扩大去装箱绑定范围（当前仅字面量初始化）。

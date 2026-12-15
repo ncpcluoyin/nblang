@@ -548,6 +548,54 @@ NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
     r->vals[i] = v;
 }
 
+static inline NBX_UNUSED int64_t nbx_cmp_ib(int64_t op, int64_t a, NbVal b) {
+    if (b.tag == NB_TAG_INT) {
+        int64_t bi = b.u.i;
+        if (op == 0) return a < bi;
+        if (op == 1) return a <= bi;
+        if (op == 2) return a > bi;
+        if (op == 3) return a >= bi;
+        return (op == 4) ? (a == bi) : (a != bi);
+    }
+    if (b.tag == NB_TAG_FLOAT) {
+        double ad = (double)a;
+        double bf = b.u.f;
+        if (op == 0) return ad < bf;
+        if (op == 1) return ad <= bf;
+        if (op == 2) return ad > bf;
+        if (op == 3) return ad >= bf;
+        return (op == 4) ? (ad == bf) : (ad != bf);
+    }
+    if (op == 4 || op == 5) {
+        if (nbx_is_ref(b.tag)) nb_panic_msg("use is");
+        return (op == 5) ? 1 : 0;
+    }
+    nbx_panic_compare(nb_int(a), b);
+    return 0;
+}
+
+static inline NBX_UNUSED int64_t nbx_unbox_i(NbVal v) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_INT))
+        nb_panic_fmt("want int, got %s", nbx_tag_name(v.tag));
+    return v.u.i;
+}
+
+static inline NBX_UNUSED double nbx_unbox_f(NbVal v) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_FLOAT))
+        nb_panic_fmt("want float, got %s", nbx_tag_name(v.tag));
+    return v.u.f;
+}
+
+static inline NBX_UNUSED int64_t nbx_lget_i(int64_t v, uint8_t ok, const char *name) {
+    if (NBX_UNLIKELY(!ok)) nb_panic_fmt("uninitialized: %s", name);
+    return v;
+}
+
+static inline NBX_UNUSED double nbx_lget_f(double v, uint8_t ok, const char *name) {
+    if (NBX_UNLIKELY(!ok)) nb_panic_fmt("uninitialized: %s", name);
+    return v;
+}
+
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
     NbRec *r;
 
