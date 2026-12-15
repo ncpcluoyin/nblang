@@ -35,16 +35,15 @@ typedef struct {
     NbVal *items;
 } NbArr;
 
-typedef struct {
-    char *key;
-    int64_t klen;
-    NbVal v;
-} NbField;
+typedef struct NbShape {
+    int64_t n;
+    const char *const *names;
+    const int64_t *klens;
+} NbShape;
 
 typedef struct {
-    int64_t n;
-    NbField *f;
-    int64_t hint;
+    const NbShape *shape;
+    NbVal *vals;
 } NbRec;
 
 typedef struct {
@@ -112,6 +111,7 @@ NbVal nb_closure_new(void *code, NScope *env, int64_t arity);
 void nb_arity(int64_t got, int64_t want);
 
 NbVal nb_rec_new(int64_t n);
+NbVal nb_rec_new_shape(const NbShape *shape);
 void nb_rec_key(NbVal rec, int64_t idx, const char *key, int64_t klen);
 void nb_rec_put(NbVal rec, int64_t idx, NbVal v);
 NbVal nb_arr_new(int64_t n);
@@ -254,12 +254,15 @@ static inline NBX_UNUSED void nbx_panic_compare(NbVal a, NbVal b) {
 }
 
 static inline NBX_UNUSED int64_t nbx_field_index(NbRec *r, const char *key, int64_t klen) {
+    const NbShape *sh = r->shape;
     int64_t i;
 
-    for (i = 0; i < r->n; i++) {
-        if (r->f[i].klen == klen
+    if (sh == NULL) return -1;
+    for (i = 0; i < sh->n; i++) {
+        if (sh->klens[i] == klen
             && (klen == 0
-                || memcmp(r->f[i].key, key, (size_t)klen) == 0)) {
+                || (sh->names[i] != NULL
+                    && memcmp(sh->names[i], key, (size_t)klen) == 0))) {
             return i;
         }
     }
@@ -274,14 +277,9 @@ static inline NBX_UNUSED void nbx_panic_no_field(const char *key, int64_t klen) 
 }
 
 static inline NBX_UNUSED int64_t nbx_field_slot(NbRec *r, const char *key, int64_t klen) {
-    int64_t i = r->hint;
+    int64_t i = nbx_field_index(r, key, klen);
 
-    if (NBX_LIKELY(i >= 0 && i < r->n) && r->f[i].klen == klen
-        && (klen == 0 || memcmp(r->f[i].key, key, (size_t)klen) == 0))
-        return i;
-    i = nbx_field_index(r, key, klen);
     if (i < 0) nbx_panic_no_field(key, klen);
-    r->hint = i;
     return i;
 }
 
@@ -497,48 +495,53 @@ static inline NBX_UNUSED void nb_set_at(NbVal v, NbVal idx, NbVal x) {
     a->items[i] = x;
 }
 
-NBX_LEAF int nbx_key_eq(const NbField *f, const char *key,
-                                        int64_t klen) {
-    if (f->klen != klen) return 0;
+NBX_LEAF int nbx_key_eq(const NbShape *sh, int64_t i,
+                        const char *key, int64_t klen) {
+    if (sh->klens[i] != klen) return 0;
     if (klen == 0) return 1;
-    if (f->key == key) return 1;
-    return memcmp(f->key, key, (size_t)klen) == 0;
+    if (sh->names[i] == NULL) return 0;
+    if (sh->names[i] == key) return 1;
+    return memcmp(sh->names[i], key, (size_t)klen) == 0;
 }
 
 NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
                                           int64_t klen, int64_t *cache) {
     NbRec *r = nbx_rec(rec, "field");
+    const NbShape *sh = r->shape;
     int64_t i;
 
     if (klen < 0)
         nb_panic_fmt("field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
+    if (NBX_UNLIKELY(sh == NULL)) nbx_panic_no_field(key, klen);
     i = *cache;
-    if (NBX_LIKELY(i >= 0 && i < r->n) && nbx_key_eq(&r->f[i], key, klen))
-        return r->f[i].v;
+    if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen))
+        return r->vals[i];
     i = nbx_field_index(r, key, klen);
     if (i < 0) nbx_panic_no_field(key, klen);
     *cache = i;
-    return r->f[i].v;
+    return r->vals[i];
 }
 
 NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
                                              int64_t klen, NbVal v,
                                              int64_t *cache) {
     NbRec *r = nbx_rec(rec, "set_field");
+    const NbShape *sh = r->shape;
     int64_t i;
 
     if (klen < 0)
         nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
+    if (NBX_UNLIKELY(sh == NULL)) nbx_panic_no_field(key, klen);
     i = *cache;
-    if (NBX_LIKELY(i >= 0 && i < r->n) && nbx_key_eq(&r->f[i], key, klen)) {
-        r->f[i].v = v;
+    if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen)) {
+        r->vals[i] = v;
         return;
     }
     i = nbx_field_slot(r, key, klen);
     *cache = i;
-    r->f[i].v = v;
+    r->vals[i] = v;
 }
 
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
@@ -547,9 +550,9 @@ static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
     if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
         nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
     r = (NbRec *)rec.u.p;
-    if (NBX_UNLIKELY(k < 0 || k >= r->n))
+    if (NBX_UNLIKELY(r->shape == NULL || k < 0 || k >= r->shape->n))
         nb_panic_msg("no such field:");
-    return r->f[k].v;
+    return r->vals[k];
 }
 
 NBX_LEAF NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
@@ -559,7 +562,7 @@ NBX_LEAF NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
     if (klen < 0) nb_panic_fmt("field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
     i = nbx_field_slot(r, key, klen);
-    return r->f[i].v;
+    return r->vals[i];
 }
 
 NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
@@ -569,7 +572,7 @@ NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
     if (klen < 0) nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
     i = nbx_field_slot(r, key, klen);
-    r->f[i].v = v;
+    r->vals[i] = v;
 }
 
 static inline NBX_UNUSED NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx) {
@@ -609,7 +612,7 @@ NBX_LEAF void nbx_sset(NScope *s, int64_t depth, int64_t idx, NbVal v) {
 NBX_LEAF NbVal nb_len(NbVal v) {
     if (NBX_LIKELY(v.tag == NB_TAG_ARR)) return nb_int(((NbArr *)v.u.p)->len);
     if (v.tag == NB_TAG_STR) return nb_int(((NbStr *)v.u.p)->len);
-    if (v.tag == NB_TAG_REC) return nb_int(((NbRec *)v.u.p)->n);
+    if (v.tag == NB_TAG_REC) return nb_int(((NbRec *)v.u.p)->shape->n);
     nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(v.tag));
 }
 
@@ -647,6 +650,9 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc);
 
 static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
     NbVal t0, t1;
+    static const char *const nbx_shn_0[] = {"first", "second"};
+    static const int64_t nbx_shk_0[] = {5, 6};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
     static const char *const nbx_nm_0[] = {"a", "b"};
     static const uint8_t nbx_fr_0[] = {1, 1};
     NScope nbx_sc_0;
@@ -657,9 +663,7 @@ static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
     nbx_sset(cur, 0, 0, argv[0]);
     nbx_sset(cur, 0, 1, argv[1]);
     nb_set_here(1, 3, 3);
-    t1 = nb_rec_new(2);
-    nb_rec_key(t1, 0, "first", 5);
-    nb_rec_key(t1, 1, "second", 6);
+    t1 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t1, 0, nbx_sget(cur, 0, 0));
     nb_rec_put(t1, 1, nbx_sget(cur, 0, 1));
     t0 = t1;
@@ -670,6 +674,9 @@ static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
     NbVal t0, t1, t2, t3;
     static int64_t nbx_fc_0 = -1;
     static int64_t nbx_fc_1 = -1;
+    static const char *const nbx_shn_0[] = {"first", "second"};
+    static const int64_t nbx_shk_0[] = {5, 6};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
     static const char *const nbx_nm_0[] = {"p"};
     static const uint8_t nbx_fr_0[] = {1};
     NScope nbx_sc_0;
@@ -681,9 +688,7 @@ static NbVal fn_1(NScope *env, NbVal *argv, int64_t argc) {
     nb_set_here(1, 7, 3);
     t1 = nb_field_c(nbx_sget(cur, 0, 0), "second", 6, &nbx_fc_0);
     t2 = nb_field_c(nbx_sget(cur, 0, 0), "first", 5, &nbx_fc_1);
-    t3 = nb_rec_new(2);
-    nb_rec_key(t3, 0, "first", 5);
-    nb_rec_key(t3, 1, "second", 6);
+    t3 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t3, 0, t1);
     nb_rec_put(t3, 1, t2);
     t0 = t3;
@@ -695,6 +700,9 @@ static NbVal init_lib_S_pair(void) {
     static const char *const nbx_nm_0[] = {"make", "swap", "tag"};
     static const uint8_t nbx_fr_0[] = {1, 1, 1};
     static NbStr nbx_lit_0 = {(char *)"pair", 4};
+    static const char *const nbx_shn_0[] = {"make", "swap", "tag"};
+    static const int64_t nbx_shk_0[] = {4, 4, 3};
+    static const NbShape nbx_shd_0 = {3, nbx_shn_0, nbx_shk_0};
     NScope *cur = nb_scope_new(NULL, 3, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_set_here(1, 2, 1);
@@ -705,12 +713,9 @@ static NbVal init_lib_S_pair(void) {
     nbx_sset(cur, 0, 1, t1);
     nb_set_here(1, 10, 1);
     nbx_sset(cur, 0, 2, nb_str_ref(&nbx_lit_0));
-    t2 = nb_rec_new(3);
-    nb_rec_key(t2, 0, "make", 4);
+    t2 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t2, 0, nbx_sget(cur, 0, 0));
-    nb_rec_key(t2, 1, "swap", 4);
     nb_rec_put(t2, 1, nbx_sget(cur, 0, 1));
-    nb_rec_key(t2, 2, "tag", 3);
     nb_rec_put(t2, 2, nbx_sget(cur, 0, 2));
     nb_mod_lib_S_pair = t2;
     return t2;
@@ -720,6 +725,9 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
     NbVal t0, t1, t2, t3;
     static int64_t nbx_fc_0 = -1;
     static int64_t nbx_fc_1 = -1;
+    static const char *const nbx_shn_0[] = {"first", "second"};
+    static const int64_t nbx_shk_0[] = {5, 6};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
     static const char *const nbx_nm_0[] = {"p"};
     static const uint8_t nbx_fr_0[] = {1};
     NScope nbx_sc_0;
@@ -731,9 +739,7 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc) {
     nb_set_here(0, 8, 3);
     t1 = nb_field_c(nbx_sget(cur, 0, 0), "first", 5, &nbx_fc_0);
     t2 = nb_field_c(nbx_sget(cur, 0, 0), "second", 6, &nbx_fc_1);
-    t3 = nb_rec_new(2);
-    nb_rec_key(t3, 0, "first", 5);
-    nb_rec_key(t3, 1, "second", 6);
+    t3 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t3, 0, t1);
     nb_rec_put(t3, 1, t2);
     t0 = t3;
@@ -745,6 +751,9 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     NbVal a0[2];
     NbVal a1[1];
     NbVal a2[1];
+    static const char *const nbx_shn_0[] = {"swapped", "tag", "original"};
+    static const int64_t nbx_shk_0[] = {7, 3, 8};
+    static const NbShape nbx_shd_0 = {3, nbx_shn_0, nbx_shk_0};
     static const char *const nbx_nm_0[] = {"a", "b"};
     static const uint8_t nbx_fr_0[] = {1, 1};
     NScope nbx_sc_0;
@@ -765,10 +774,7 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     nb_set_here(0, 14, 3);
     a2[0] = nbx_sget(cur, 0, 0);
     t3 = nb_call(nbx_sget(cur, 1, 1), a2, 1);
-    t4 = nb_rec_new(3);
-    nb_rec_key(t4, 0, "swapped", 7);
-    nb_rec_key(t4, 1, "tag", 3);
-    nb_rec_key(t4, 2, "original", 8);
+    t4 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t4, 0, nbx_sget(cur, 0, 1));
     nb_rec_put(t4, 1, nbx_rec_at(nbx_sget(cur, 1, 0), 2));
     nb_rec_put(t4, 2, t3);
@@ -780,6 +786,9 @@ static NbVal init_modules(void) {
     NbVal t0, t1, t2;
     static const char *const nbx_nm_0[] = {"pair", "describe", "main"};
     static const uint8_t nbx_fr_0[] = {1, 1, 1};
+    static const char *const nbx_shn_0[] = {"main", "describe"};
+    static const int64_t nbx_shk_0[] = {4, 8};
+    static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
     NScope *cur = nb_scope_new(NULL, 3, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_set_here(0, 4, 1);
@@ -790,10 +799,8 @@ static NbVal init_modules(void) {
     nb_set_here(0, 11, 1);
     t1 = nb_closure_new((void *)fn_3, cur, 0);
     nbx_sset(cur, 0, 2, t1);
-    t2 = nb_rec_new(2);
-    nb_rec_key(t2, 0, "main", 4);
+    t2 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t2, 0, nbx_sget(cur, 0, 2));
-    nb_rec_key(t2, 1, "describe", 8);
     nb_rec_put(t2, 1, nbx_sget(cur, 0, 1));
     nb_mod_modules = t2;
     return t2;

@@ -79,51 +79,77 @@ static NbArr *nbx_arr(NbVal v, const char *who) {
     return (NbArr *)v.u.p;
 }
 
-/* 新建记录：字段全为 key=NULL/klen=0/v=null，字段集按构造顺序。 */
+/* 新建记录（v3.43 静态形状）：字段名/长度来自编译期静态表，对象只留值。
+ * 字段值先填 null，与旧语义一致（构造后未填的字段读到 null）。 */
+NbVal nb_rec_new_shape(const NbShape *shape) {
+    NbRec *r;
+    NbVal v;
+    int64_t i;
+
+    if (shape == NULL) nb_panic_msg("record: null shape");
+    if (shape->n < 0)
+        nb_panic_fmt("record: negative field count: %lld", (long long)shape->n);
+    r = (NbRec *)nbx_arena_alloc(sizeof(NbRec));
+    r->shape = shape;
+    r->vals = (shape->n > 0) ? (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal)) : NULL;
+    for (i = 0; i < shape->n; i++) r->vals[i] = nb_null();
+    v.tag = NB_TAG_REC;
+    v.u.p = r;
+    return v;
+}
+
+/* 旧接口（兼容 stage0 与旧编译器生成的 C）：n 个字段、名字由 nb_rec_key 填。
+ * 建一个运行期 shape（名字/长度数组在 arena），对象布局与静态形状一致。 */
 NbVal nb_rec_new(int64_t n) {
+    NbShape *sh;
     NbRec *r;
     NbVal v;
     int64_t i;
 
     if (n < 0) nb_panic_fmt("record: negative field count: %lld", (long long)n);
     r = (NbRec *)nbx_arena_alloc(sizeof(NbRec));
-    r->n = n;
-    r->f = (n > 0) ? (NbField *)nbx_alloc_mul(n, sizeof(NbField)) : NULL;
-    r->hint = 0;
+    sh = (NbShape *)nbx_arena_alloc(sizeof(NbShape));
+    sh->n = n;
+    sh->names = (n > 0) ? (const char *const *)nbx_alloc_mul(n, sizeof(char *)) : NULL;
+    sh->klens = (n > 0) ? (const int64_t *)nbx_alloc_mul(n, sizeof(int64_t)) : NULL;
+    r->shape = sh;
+    r->vals = (n > 0) ? (NbVal *)nbx_alloc_mul(n, sizeof(NbVal)) : NULL;
     for (i = 0; i < n; i++) {
-        r->f[i].key = NULL;
-        r->f[i].klen = 0;
-        r->f[i].v = nb_null();
+        ((const char **)sh->names)[i] = NULL;
+        ((int64_t *)sh->klens)[i] = 0;
+        r->vals[i] = nb_null();
     }
     v.tag = NB_TAG_REC;
     v.u.p = r;
     return v;
 }
 
-/* 写字段名（拷贝进 arena）并清空该字段值。 */
+/* 旧接口：写字段名（拷贝进 arena）并清空该字段值。只用于 nb_rec_new 建的
+ * 动态形状记录。 */
 void nb_rec_key(NbVal rec, int64_t idx, const char *key, int64_t klen) {
     NbRec *r = nbx_rec(rec, "rec_key");
+    NbShape *sh = (NbShape *)r->shape;
     char *copy;
     int64_t i;
 
-    if (idx < 0 || idx >= r->n)
+    if (idx < 0 || idx >= sh->n)
         nb_panic_fmt("rec_key: index out of range: %lld", (long long)idx);
     if (klen < 0) nb_panic_fmt("rec_key: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("rec_key: null key");
     copy = (char *)nbx_alloc_mul(klen > 0 ? klen : 1, 1);
     for (i = 0; i < klen; i++) copy[i] = key[i];
-    r->f[idx].key = copy;
-    r->f[idx].klen = klen;
-    r->f[idx].v = nb_null();
+    ((const char **)sh->names)[idx] = copy;
+    ((int64_t *)sh->klens)[idx] = klen;
+    r->vals[idx] = nb_null();
 }
 
 /* 写字段值；idx 由 codegen 保证在范围内。 */
 void nb_rec_put(NbVal rec, int64_t idx, NbVal v) {
     NbRec *r = nbx_rec(rec, "rec_put");
 
-    if (idx < 0 || idx >= r->n)
+    if (r->shape == NULL || idx < 0 || idx >= r->shape->n)
         nb_panic_fmt("rec_put: index out of range: %lld", (long long)idx);
-    r->f[idx].v = v;
+    r->vals[idx] = v;
 }
 
 /* 只分配、不填元素：内部用（新建后一定会覆盖全部元素的那种）。
@@ -208,14 +234,17 @@ NbVal nb_has_field(NbVal rec, const char *key, int64_t klen) {
     return nb_int(nbx_field_index(r, key, klen) >= 0 ? 1 : 0);
 }
 
-/* keys：字段名数组，保持插入序。 */
+/* keys：字段名数组，保持插入序（名字来自 shape 静态表）。 */
 NbVal nb_keys(NbVal rec) {
     NbRec *r = nbx_rec(rec, "keys");
-    NbVal out = nb_arr_new(r->n);
+    const NbShape *sh = r->shape;
+    NbVal out;
     int64_t i;
 
-    for (i = 0; i < r->n; i++)
-        nb_arr_put(out, i, nb_str(r->f[i].key, r->f[i].klen));
+    if (sh == NULL) nb_panic_msg("keys: record has no shape");
+    out = nb_arr_new(sh->n);
+    for (i = 0; i < sh->n; i++)
+        nb_arr_put(out, i, nb_str(sh->names[i], sh->klens[i]));
     return out;
 }
 

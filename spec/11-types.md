@@ -123,8 +123,9 @@ str|arr(T), int -> int|T`、`filled: int, T -> arr(T)`）是重载表本身。
 - **动态键**（键在运行期才知道）用 `std/core/map`，不用 record；map 是
   字符串键哈希表，与 record 职责不重叠（map 自己的内部状态是一个已知形状的
   record）。
-- 实现方向（不属于本规范）：字段名元数据从每个对象搬到编译期静态 shape
-  描述符；对象只留字段值数组（`docs/types-plan.md` §2）。
+- 实现（v3.43/v3.44 已落地，`docs/types-plan.md` §2）：字段名元数据在编译期
+  静态 shape 描述符里（`NbShape { n, names, klens }`），对象只留 `{shape, vals}`；
+  旧 `nb_rec_new`/`nb_rec_key` 接口保留给冻结 stage0 与旧编译器产物。
 
 ## 6. FFI 与 `c_bind_*`
 

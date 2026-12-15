@@ -278,7 +278,7 @@ let __ctx_new = lmb (let name) {
           argv: vec.new(), labels: 0, saves: 0,
           scopes: vec.new(), loops: vec.new(), saves_active: vec.new(),
           statics: vec.new(), decls: vec.new(),
-          tables: 0, stacked: 0, lits: 0, caches: 0 ]
+          tables: 0, stacked: 0, lits: 0, caches: 0, shapes: 0 ]
 };
 
 ;; 一条 C 语句配一条 IR 行（stage0 FnCtx.emit）。stage0 允许 ir=None 只写 C，
@@ -634,6 +634,41 @@ let __literal = lmb (let ctx, let data) {
   name
 };
 
+;; 记录形状描述符（v3.43，09 §5.12）：字段名与长度放编译期静态表，对象只存
+;; 字段值（NbRec = {shape*, vals}）。每种形状一份静态描述符，函数内声明。
+let __shape = lmb (let ctx, let names) {
+  let idx = ctx.shapes;
+  ctx.shapes = ctx.shapes + 1;
+  let cd = string.format("nbx_shd_{}", [idx]);
+  let n = array.len(names);
+  if n == 0 {
+    vec.push(ctx.statics,
+             string.format("static const NbShape {} = {{0, NULL, NULL}};", [cd]));
+    return cd
+  };
+  let cn = string.format("nbx_shn_{}", [idx]);
+  let ck = string.format("nbx_shk_{}", [idx]);
+  let nm = array.filled(n, "");
+  let kl = array.filled(n, "");
+  var i = 0;
+  while i < n {
+    let name = array.at(names, i);
+    array.set_at(nm, i, __cstr(name));
+    array.set_at(kl, i, string.format("{}", [array.len(name)]));
+    i = i + 1
+  };
+  vec.push(ctx.statics,
+           string.format("static const char *const {}[] = {{{}}};",
+                         [cn, string.join(nm, ", ")]));
+  vec.push(ctx.statics,
+           string.format("static const int64_t {}[] = {{{}}};",
+                         [ck, string.join(kl, ", ")]));
+  vec.push(ctx.statics,
+           string.format("static const NbShape {} = {{{}, {}, {}}};",
+                         [cd, n, cn, ck]));
+  cd
+};
+
 ;; 建作用域那一行：不逃逸且槽位不多 → 栈；否则 arena。
 ;; 返回值是 record[ c: C 表达式, ir: IR 行 ]。
 let __scope_enter = lmb (let ctx, let frame, let parent, let escape) {
@@ -877,9 +912,9 @@ let __lower_module = lmb (let st) {
   ;; 引用，模块记录本身是个静态值）。
   let record_name = __new_temp(ctx);
   let exports = st.module.exports;
+  let shape = __shape(ctx, exports);
   __emit(ctx,
-         string.format("{} = nb_rec_new({});",
-                       [record_name, array.len(exports)]),
+         string.format("{} = nb_rec_new_shape(&{});", [record_name, shape]),
          string.format("{} = rec_new {}",
                        [record_name, array.len(exports)]));
   i = 0;
@@ -889,11 +924,6 @@ let __lower_module = lmb (let st) {
     if found.entry is null {
       diag.panic(string.format("export '{}' missing from frame", [name]))
     };
-    ;; 键是编译期常量，直接按 (const char*, len) 传（09 §5.13）。
-    __emit(ctx,
-           string.format("nb_rec_key({}, {}, {}, {});",
-                         [record_name, i, __cstr(name), array.len(name)]),
-           string.format("{} rec_key {} {}", [record_name, i, name]));
     let value = __load_entry(st, ctx, found.entry, found.depth);
     __emit(ctx,
            string.format("nb_rec_put({}, {}, {});",
@@ -1846,27 +1876,19 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
 ;; new，再 key，再 put。注意顺序：值在前（临时变量编号决定于此），new 在后。
 let __lower_record = lmb (let st, let ctx, let node) {
   let values = vec.new();
+  let names = vec.new();
   var i = 0;
   while i < array.len(node.fields) {
+    vec.push(names, array.at(node.fields, i).name);
     vec.push(values,
              __lower_expr(st, ctx, array.at(node.fields, i).value));
     i = i + 1
   };
   let result = __new_temp(ctx);
+  let shape = __shape(ctx, vec.to_array(names));
   __emit(ctx,
-         string.format("{} = nb_rec_new({});",
-                       [result, array.len(node.fields)]),
+         string.format("{} = nb_rec_new_shape(&{});", [result, shape]),
          string.format("{} = rec_new {}", [result, array.len(node.fields)]));
-  i = 0;
-  while i < array.len(node.fields) {
-    let field = array.at(node.fields, i);
-    __emit(ctx,
-           string.format("nb_rec_key({}, {}, {}, {});",
-                         [result, i, __cstr(field.name),
-                          array.len(field.name)]),
-           string.format("{} rec_key {} {}", [result, i, field.name]));
-    i = i + 1
-  };
   let value_list = vec.to_array(values);
   i = 0;
   while i < array.len(value_list) {

@@ -804,6 +804,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-15 v3.44：T1 record 静态形状落地——字段名进编译期 `NbShape` 描述符，
+  对象 `{shape*, vals}`；旧 `nb_rec_new/rec_key` 保留兼容冻结 stage0。自编译
+  0.183 → 0.176 s（CPython 的 39%），峰值 RSS 162 → 139 MB；140 + 136 passed，
+  compare 0 差异，种子重封、anchor chain 通过。详见 `spec/changelog.md`。
 - 2026-12-15 v3.43（规范先行）：新增 `11-types.md`——`var` 改为固定类型的
   可变绑定（不再允许换类型）、`lmb` 绑定得到推断出的箭头类型 `(T…) -> R`、
   record 是结构形状、动态键用 `map`；`00` §5–§7、`01` §2/§3.2/§3.3/§8、

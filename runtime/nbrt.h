@@ -34,16 +34,15 @@ typedef struct {
     NbVal *items;
 } NbArr;
 
-typedef struct {
-    char *key;
-    int64_t klen;
-    NbVal v;
-} NbField;
+typedef struct NbShape {
+    int64_t n;
+    const char *const *names;
+    const int64_t *klens;
+} NbShape;
 
 typedef struct {
-    int64_t n;
-    NbField *f;
-    int64_t hint;
+    const NbShape *shape;
+    NbVal *vals;
 } NbRec;
 
 typedef struct {
@@ -111,6 +110,7 @@ NbVal nb_closure_new(void *code, NScope *env, int64_t arity);
 void nb_arity(int64_t got, int64_t want);
 
 NbVal nb_rec_new(int64_t n);
+NbVal nb_rec_new_shape(const NbShape *shape);
 void nb_rec_key(NbVal rec, int64_t idx, const char *key, int64_t klen);
 void nb_rec_put(NbVal rec, int64_t idx, NbVal v);
 NbVal nb_arr_new(int64_t n);
@@ -253,12 +253,15 @@ static inline NBX_UNUSED void nbx_panic_compare(NbVal a, NbVal b) {
 }
 
 static inline NBX_UNUSED int64_t nbx_field_index(NbRec *r, const char *key, int64_t klen) {
+    const NbShape *sh = r->shape;
     int64_t i;
 
-    for (i = 0; i < r->n; i++) {
-        if (r->f[i].klen == klen
+    if (sh == NULL) return -1;
+    for (i = 0; i < sh->n; i++) {
+        if (sh->klens[i] == klen
             && (klen == 0
-                || memcmp(r->f[i].key, key, (size_t)klen) == 0)) {
+                || (sh->names[i] != NULL
+                    && memcmp(sh->names[i], key, (size_t)klen) == 0))) {
             return i;
         }
     }
@@ -273,14 +276,9 @@ static inline NBX_UNUSED void nbx_panic_no_field(const char *key, int64_t klen) 
 }
 
 static inline NBX_UNUSED int64_t nbx_field_slot(NbRec *r, const char *key, int64_t klen) {
-    int64_t i = r->hint;
+    int64_t i = nbx_field_index(r, key, klen);
 
-    if (NBX_LIKELY(i >= 0 && i < r->n) && r->f[i].klen == klen
-        && (klen == 0 || memcmp(r->f[i].key, key, (size_t)klen) == 0))
-        return i;
-    i = nbx_field_index(r, key, klen);
     if (i < 0) nbx_panic_no_field(key, klen);
-    r->hint = i;
     return i;
 }
 
@@ -496,48 +494,53 @@ static inline NBX_UNUSED void nb_set_at(NbVal v, NbVal idx, NbVal x) {
     a->items[i] = x;
 }
 
-NBX_LEAF int nbx_key_eq(const NbField *f, const char *key,
-                                        int64_t klen) {
-    if (f->klen != klen) return 0;
+NBX_LEAF int nbx_key_eq(const NbShape *sh, int64_t i,
+                        const char *key, int64_t klen) {
+    if (sh->klens[i] != klen) return 0;
     if (klen == 0) return 1;
-    if (f->key == key) return 1;
-    return memcmp(f->key, key, (size_t)klen) == 0;
+    if (sh->names[i] == NULL) return 0;
+    if (sh->names[i] == key) return 1;
+    return memcmp(sh->names[i], key, (size_t)klen) == 0;
 }
 
 NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
                                           int64_t klen, int64_t *cache) {
     NbRec *r = nbx_rec(rec, "field");
+    const NbShape *sh = r->shape;
     int64_t i;
 
     if (klen < 0)
         nb_panic_fmt("field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
+    if (NBX_UNLIKELY(sh == NULL)) nbx_panic_no_field(key, klen);
     i = *cache;
-    if (NBX_LIKELY(i >= 0 && i < r->n) && nbx_key_eq(&r->f[i], key, klen))
-        return r->f[i].v;
+    if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen))
+        return r->vals[i];
     i = nbx_field_index(r, key, klen);
     if (i < 0) nbx_panic_no_field(key, klen);
     *cache = i;
-    return r->f[i].v;
+    return r->vals[i];
 }
 
 NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
                                              int64_t klen, NbVal v,
                                              int64_t *cache) {
     NbRec *r = nbx_rec(rec, "set_field");
+    const NbShape *sh = r->shape;
     int64_t i;
 
     if (klen < 0)
         nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
+    if (NBX_UNLIKELY(sh == NULL)) nbx_panic_no_field(key, klen);
     i = *cache;
-    if (NBX_LIKELY(i >= 0 && i < r->n) && nbx_key_eq(&r->f[i], key, klen)) {
-        r->f[i].v = v;
+    if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen)) {
+        r->vals[i] = v;
         return;
     }
     i = nbx_field_slot(r, key, klen);
     *cache = i;
-    r->f[i].v = v;
+    r->vals[i] = v;
 }
 
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
@@ -546,9 +549,9 @@ static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
     if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
         nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
     r = (NbRec *)rec.u.p;
-    if (NBX_UNLIKELY(k < 0 || k >= r->n))
+    if (NBX_UNLIKELY(r->shape == NULL || k < 0 || k >= r->shape->n))
         nb_panic_msg("no such field:");
-    return r->f[k].v;
+    return r->vals[k];
 }
 
 NBX_LEAF NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
@@ -558,7 +561,7 @@ NBX_LEAF NbVal nb_field(NbVal rec, const char *key, int64_t klen) {
     if (klen < 0) nb_panic_fmt("field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
     i = nbx_field_slot(r, key, klen);
-    return r->f[i].v;
+    return r->vals[i];
 }
 
 NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
@@ -568,7 +571,7 @@ NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
     if (klen < 0) nb_panic_fmt("set_field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("set_field: null key");
     i = nbx_field_slot(r, key, klen);
-    r->f[i].v = v;
+    r->vals[i] = v;
 }
 
 static inline NBX_UNUSED NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx) {
@@ -608,7 +611,7 @@ NBX_LEAF void nbx_sset(NScope *s, int64_t depth, int64_t idx, NbVal v) {
 NBX_LEAF NbVal nb_len(NbVal v) {
     if (NBX_LIKELY(v.tag == NB_TAG_ARR)) return nb_int(((NbArr *)v.u.p)->len);
     if (v.tag == NB_TAG_STR) return nb_int(((NbStr *)v.u.p)->len);
-    if (v.tag == NB_TAG_REC) return nb_int(((NbRec *)v.u.p)->n);
+    if (v.tag == NB_TAG_REC) return nb_int(((NbRec *)v.u.p)->shape->n);
     nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(v.tag));
 }
 

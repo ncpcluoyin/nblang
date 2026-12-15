@@ -1,3 +1,18 @@
+## v3.44 — T1：record 静态形状
+
+按 `docs/types-plan.md` §2 落地：字段名/长度进入编译期静态 shape 描述符
+（`NbShape { n, names, klens }`），对象只留 `{shape*, vals}`。新编译器发
+`nb_rec_new_shape(&nbx_shd_K)` + `nb_rec_put`，不再逐字段 `nb_rec_key`（一次
+自编译少 68 万次名字复制与 arena 分配）；`NbField` / `NbRec.hint` 删除，
+`nb_field_c` 的每调用点缓存判定改为比较 shape 名字表。
+
+- 兼容：`nb_rec_new(n)` + `nb_rec_key` 保留，建运行期 shape——冻结 stage0 与
+  旧编译器产物仍可链新 runtime（`tests/run.py` 默认路径 136 passed + 2 skipped）；
+- 产物：golden/`-ir` 快照更新（去 `rec_key` 行、加形状描述符）；
+- 数据：自编译 0.183 → **0.176 s**（同机 CPython 0.450，51% → 39%）、峰值 RSS
+  162 → **139 MB**；`spec/09` §1/§5.12/§5.13/§11 更新；anchor 种子重封，
+  `anchor.py chain` 从种子自举通过，`compare.py` 4 项 0 差异。
+
 ## v3.43 — 类型语义修订（规范先行）
 
 绑定与函数类型改了两条规则，新增 `11-types.md`，并给出实现路线

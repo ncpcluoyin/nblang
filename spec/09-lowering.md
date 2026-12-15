@@ -24,14 +24,21 @@ typedef struct { int64_t tag; union { int64_t i; double f; void *p; } u; } NbVal
 ```c
 typedef struct { char *bytes; int64_t len; } NbStr;
 typedef struct { int64_t len; NbVal *items; } NbArr;
-typedef struct { char *key; int64_t klen; NbVal v; } NbField;
-typedef struct { int64_t n; NbField *f; int64_t hint; } NbRec;   /* 字段按构造顺序；hint 见下 */
+typedef struct { int64_t n; const char *const *names; const int64_t *klens; } NbShape;
+typedef struct { const NbShape *shape; NbVal *vals; } NbRec;
 typedef struct { void *code; NScope *env; int64_t arity; } NbClosure;
 ```
 
-`NbRec.hint` 是**纯缓存**，不改变任何可观察行为：`keys` 的插入序、字段名匹配、`nb_field` 的结果与错误都一样。初值 0；`nb_field` / `nb_set_field` 先试 `f[hint]`，键匹配就直接返回，否则线性扫一遍并把命中的下标写回 `hint`。
+**记录的静态形状（v3.43）**：字段名与长度在**编译期**（`lower`）生成静态表
+（`static const char *const nbx_shn_K[]` / `static const int64_t nbx_shk_K[]` /
+`static const NbShape nbx_shd_K`），对象只留 `shape` 指针与 `n*16` 字节的值数组
+（`vals`）。字段名不再按对象复制、字段区不再带 `key/klen`（每个字段 32 B → 16 B）。
+`nb_field_c` 的每调用点下标缓存仍然保留，判定从"比较字段的 klen/key"改成
+"比较 shape 里的名字表"。
 
-它不参与产物文本（布局在 `runtime/nbrt.h` 里），所以不影响 fixpoint。加它是因为按名字线性扫字段在编译器里是最高频的操作之一，一次命中就能省掉 4~6 次 `memcmp`。
+`NbRec.hint` 与 `NbField` 已删（v3.43）。旧接口 `nb_rec_new(n)` + `nb_rec_key`
+仍保留在 runtime 里（建一个运行期 shape）——冻结的 stage0 与旧编译器产出的 C
+还在用它们；新编译器只发 `nb_rec_new_shape(&nbx_shd_K)`。
 
 `null` 用 tag 单独表示，不用 NULL 指针。
 
@@ -380,13 +387,20 @@ t8 = nb_c_std_S_core_S_string_g6(NULL, a3, 2);   /* 而不是 nb_call(...) */
 ### 5.12 record / array
 
 ```c
-t0 = nb_rec_new(2);
-nb_rec_key(t0, 0, "x", 1);
-nb_rec_key(t0, 1, "y", 1);
+/* 函数内静态形状（v3.43）：字段名/长度/描述符各一份，按字面量出现顺序编号 */
+static const char *const nbx_shn_0[] = {"x", "y"};
+static const int64_t nbx_shk_0[] = {1, 1};
+static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0};
+
 <各字段值的降级>
+t0 = nb_rec_new_shape(&nbx_shd_0);
 nb_rec_put(t0, 0, t1);
 nb_rec_put(t0, 1, t2);
 ```
+
+字段名不再逐条发 `nb_rec_key`：它们已经在前面的静态描述符里。值仍然先降级
+（保证左到右求值），再 `new_shape`，再逐个 `nb_rec_put`。模块记录同理
+（导出名单就是 shape），`init` 里只发 `nb_rec_new_shape` + `nb_rec_put`。
 
 ```c
 t0 = nb_arr_new(3);
@@ -411,8 +425,8 @@ nb_set_field(t0, "x", 1, t1);       /* 写，键不存在即 panic */
 注意：语法里的 `a[i]` / `p.x` **直接**降级成 `nb_at` / `nb_field`，与 `std/core/array` 导出的 `at`、`field` 是同一个符号的两条入口。数据结构的访问不该经过模块记录绕一圈。
 
 **模块字段定址（v3.39）**：`recv` 若是"某个模块的记录"，字段下标在编译期就是常量——
-模块记录由 `init` 按 `export` 的顺序逐个 `nb_rec_key` / `nb_rec_put` 建立，所以第 `k` 个
-export 就是第 `k` 个字段。降级器因此发射：
+模块记录由 `init` 按 `export` 的顺序（即 shape 的字段顺序）逐个 `nb_rec_put`
+建立，所以第 `k` 个 export 就是第 `k` 个字段。降级器因此发射：
 
 ```c
 t1 = nbx_rec_at(t0, 3);   /* 而不是 nb_field(t0, "at", 2) + 线性查找 */
@@ -576,7 +590,7 @@ S1 开工前逐条过。任何一条不满足，fixpoint 会以"很难看出原�
 | 算术 / 位 / 比较 | `nb_add` `nb_sub` `nb_mul` `nb_div` `nb_mod` `nb_negate` `nb_and` `nb_or` `nb_xor` `nb_not_bits` `nb_shl` `nb_shr` `nb_lt` `nb_le` `nb_gt` `nb_ge` `nb_eq` `nb_ne` `nb_is` `nb_in` `nb_not` `nb_truth` |
 | 作用域 | `nb_scope_new` `nb_scope_stack` `nb_slot_get` `nb_slot_set` |
 | 调用 | `nb_closure_new` `nb_call` `nb_arity` |
-| 数据 | `nb_rec_new` `nb_rec_key` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_arr_grow` `nb_at` `nb_set_at` `nb_field` `nb_set_field` |
+| 数据 | `nb_rec_new_shape` `nb_rec_put` `nb_arr_new` `nb_arr_put` `nb_arr_grow` `nb_at` `nb_set_at` `nb_field` `nb_set_field`（旧接口 `nb_rec_new` `nb_rec_key` 保留兼容旧产物） |
 | 迭代 | `nb_iter_len` `nb_iter_at` |
 | 匹配 | `nb_match_int` `nb_match_float` `nb_match_str` `nb_match_null` |
 | 位置 | `nb_here` `nb_set_here` `nb_panic` `nb_panic_msg` `nb_panic_fmt` |

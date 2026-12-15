@@ -29,7 +29,15 @@
 - 推断 pass 是整程序的约束求解，工作量大、需要先用「只优化不拒绝」的灰度
   模式跑通全量测试；把形状化先落，推断可专注在类型流上，两者互不阻塞。
 
-## 2. T1：record 静态形状
+## 2. T1：record 静态形状（✅ 已实现，v3.44）
+
+实现结果（Windows / gcc 16.2 / CPython 3.14，交错 12 次取 median）：
+字段名进编译期静态描述符，对象 `{shape*, vals}`，`nb_rec_key` 从新产物消失；
+`tests/run.py --nblc` 140 passed、stage0（旧 codegen + 新 runtime 动态形状兼容）
+136 passed + 2 skipped；`compare.py` 4 项全 0 差异；anchor 种子重封 + chain OK。
+自编译 **0.183 s → 0.176 s**，相对 stage0（CPython 0.450 s）从 51% → **39%**；
+峰值 RSS **162 MB → 139 MB**（约 −23 MB，与估算一致）；`nb_field_c` 占比降到 5%。
+下面保留原设计与验收记录供后续 T2/T3 对照。
 
 ### 2.1 现状与代价（实测/估算）
 
