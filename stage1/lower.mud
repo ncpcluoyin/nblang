@@ -1027,7 +1027,7 @@ let __lower_module = lmb (let st) {
     };
     let value = __load_entry(st, ctx, found.entry, found.depth);
     __emit(ctx,
-           string.format("nb_rec_put({}, {}, {});",
+           string.format("nbx_rec_put_u({}, {}, {});",
                          [record_name, i, __c_of(value)]),
            string.format("{} rec_put {} {}",
                          [record_name, i, __ir_of(value)]));
@@ -1283,6 +1283,19 @@ let __lower_assign = lmb (let st, let ctx, let stmt) {
   if target.k == "Field" {
     let recv = __lower_expr(st, ctx, target.recv);
     let value = __lower_expr(st, ctx, stmt.value);
+    if st.field_types is not null {
+      let fkey = string.format("{}:{}:{}",
+                               [st.module.name, target.line, target.col]);
+      let fi = map.get(st.field_types, fkey);
+      if fi != null {
+        __emit(ctx,
+               string.format("nbx_rec_set_at({}, {}, {});",
+                             [__c_of(recv), fi, __c_of(value)]),
+               string.format("rec_set {} {} {}",
+                             [__ir_of(recv), fi, __ir_of(value)]));
+        return null
+      }
+    };
     __emit(ctx,
            string.format("nb_set_field_c({}, {}, {}, {}, &{});",
                          [__c_of(recv), __cstr(target.name),
@@ -1594,6 +1607,18 @@ let __lower_typed = lmb (let st, let ctx, let node) {
     };
     return __lower_compare_vals(st, ctx, node, __box_value(left),
                                 __box_value(right))
+  };
+  if k == "Call" and array.len(node.args) == 1 {
+    let sym = __direct_sym(st, ctx, node.callee);
+    if sym == "nb_len" or sym == "nb_to_int" {
+      let a = __lower_expr(st, ctx, array.at(node.args, 0));
+      if sym == "nb_len" {
+        return __atom_t(string.format("nbx_len_i({})", [__c_of(a)]),
+                        string.format("dcall nb_len {}", [__ir_of(a)]), 1)
+      };
+      return __atom_t(string.format("nbx_to_int_i({})", [__c_of(a)]),
+                      string.format("dcall nb_to_int {}", [__ir_of(a)]), 1)
+    }
   };
   __lower_expr_box(st, ctx, node)
 };
@@ -2584,7 +2609,7 @@ let __lower_record = lmb (let st, let ctx, let node) {
   while i < array.len(value_list) {
     let value = array.at(value_list, i);
     __emit(ctx,
-           string.format("nb_rec_put({}, {}, {});",
+           string.format("nbx_rec_put_u({}, {}, {});",
                          [result, i, __c_of(value)]),
            string.format("{} rec_put {} {}", [result, i, __ir_of(value)]));
     i = i + 1
@@ -2612,7 +2637,7 @@ let __lower_array = lmb (let st, let ctx, let node) {
   while i < array.len(value_list) {
     let value = array.at(value_list, i);
     __emit(ctx,
-           string.format("nb_arr_put({}, {}, {});",
+           string.format("nbx_arr_put_u({}, {}, {});",
                          [result, i, __c_of(value)]),
            string.format("{} arr_put {} {}", [result, i, __ir_of(value)]));
     i = i + 1

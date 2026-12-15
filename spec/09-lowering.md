@@ -493,6 +493,20 @@ tag 比较和一次 load，而按名查找要比较 `klen`、指针、必要时 
 命中时同样发射 `nbx_rec_at(recv, k)`。module 字段与 v3.49 形状表仍优先于它；未
 命中保持 `nb_field_c`。
 
+**记录/数组字面量内联写入（v3.62）**：字面量刚 `nb_rec_new_shape`/`nb_arr_new`
+创建、下标编译期保证在范围内，字段/元素写入发射 inline 的
+`nbx_rec_put_u`/`nbx_arr_put_u`（直接写 `vals[i]`/`items[i]`），省掉外部
+`nb_rec_put`/`nb_arr_put` 调用与检查；模块初始化建导出记录同样改用
+`nbx_rec_put_u`。
+
+**静态字段写（v3.62，T3）**：类型推断的 `Assign` Field 分支在接收者为
+具体 `rec` shape 时也按 `模块:行:列` 记录字段下标（未绑定 receiver 记入
+`pending_fields`）；lower 命中时发射 `nbx_rec_set_at(recv, k, val)`（校验
+rec tag、下标、frozen 后直接写 `vals[k]`），未命中仍走 `nb_set_field_c`。
+读路径的 `nb_len`/`nb_to_int` 原语直调在类型化表达式里返回裸 int
+（`nbx_len_i`/`nbx_to_int_i`），让 `i < array.len(xs)` 等循环条件完全脱离
+boxed 比较。
+
 **模块顶层函数直调（v3.55）**：模块顶层 `let f = lmb (...) { ... }` 的函数编号在
 该绑定项上记录（`Entry.fn_id`），导出表同时收集 `export_fn`。调用点若 callee 是
 同一模块的这类符号，或 `m.f` 指向某个模块导出的这类函数，直接发射

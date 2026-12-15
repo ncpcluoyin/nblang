@@ -1,9 +1,9 @@
 # 自举种子（tools/anchor.py seal 生成，勿手改）
 compiler: nblc
 source: stage1/nblc.mud
-c_bytes: 1523303
-c_sha256: c2c17c8eb8090555ea679520fd64468aacf21e39e1821fcc9cca96c20cad7aac
-gz_bytes: 208368
-git: v3.44-record-shape-17-g63c33d5
+c_bytes: 1527949
+c_sha256: 913fb78ce5239b0060ad7c4d53b9ffa43e4341d1c327c7e8d887ab9ca44d0408
+gz_bytes: 208010
+git: v3.44-record-shape-19-g46d58bf
 
 重建：python tools/anchor.py build   （只需要一个 C 编译器）

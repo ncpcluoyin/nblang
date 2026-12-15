@@ -604,6 +604,25 @@ static inline NBX_UNUSED int64_t nbx_cmp_ib(int64_t op, int64_t a, NbVal b) {
     return 0;
 }
 
+static inline NBX_UNUSED int64_t nbx_len_i(NbVal v) {
+    if (NBX_LIKELY(v.tag == NB_TAG_ARR)) return ((NbArr *)v.u.p)->len;
+    if (v.tag == NB_TAG_STR) return ((NbStr *)v.u.p)->len;
+    if (v.tag == NB_TAG_REC) return ((NbRec *)v.u.p)->shape->n;
+    nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(v.tag));
+    return 0;
+}
+
+static inline NBX_UNUSED int64_t nbx_to_int_i(NbVal v) {
+    double x;
+    if (v.tag == NB_TAG_INT) return v.u.i;
+    if (v.tag != NB_TAG_FLOAT)
+        nb_panic_fmt("to_int: want int or float, got %s", nbx_tag_name(v.tag));
+    x = v.u.f;
+    if (!(x >= -9223372036854775808.0 && x < 9223372036854775808.0))
+        nb_panic_msg("to_int: float out of int range");
+    return (int64_t)x;
+}
+
 static inline NBX_UNUSED int64_t nbx_unbox_i(NbVal v) {
     if (NBX_UNLIKELY(v.tag != NB_TAG_INT))
         nb_panic_fmt("want int, got %s", nbx_tag_name(v.tag));
@@ -624,6 +643,26 @@ static inline NBX_UNUSED int64_t nbx_lget_i(int64_t v, uint8_t ok, const char *n
 static inline NBX_UNUSED double nbx_lget_f(double v, uint8_t ok, const char *name) {
     if (NBX_UNLIKELY(!ok)) nb_panic_fmt("uninitialized: %s", name);
     return v;
+}
+
+static inline NBX_UNUSED void nbx_rec_put_u(NbVal rec, int64_t k, NbVal v) {
+    ((NbRec *)rec.u.p)->vals[k] = v;
+}
+
+static inline NBX_UNUSED void nbx_arr_put_u(NbVal arr, int64_t k, NbVal v) {
+    ((NbArr *)arr.u.p)->items[k] = v;
+}
+
+static inline NBX_UNUSED void nbx_rec_set_at(NbVal rec, int64_t k, NbVal v) {
+    NbRec *r;
+    if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
+        nb_panic_fmt("set_field: want rec, got %s", nbx_tag_name(rec.tag));
+    r = (NbRec *)rec.u.p;
+    if (NBX_UNLIKELY(r->shape == NULL || k < 0 || k >= r->shape->n))
+        nb_panic_msg("no such field:");
+    if (NBX_UNLIKELY(r->shape->frozen != 0))
+        nb_panic_msg("immutable: module record");
+    r->vals[k] = v;
 }
 
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
@@ -850,12 +889,12 @@ static NbVal init_std_S_core_S_array(void) {
     t5 = nb_closure_new((void *)nb_c_std_S_core_S_array_g5, cur, 2);
     nbx_g_std_S_core_S_array_5 = t5;
     t6 = nb_rec_new_shape(&nbx_shd_0);
-    nb_rec_put(t6, 0, nbx_g_std_S_core_S_array_0);
-    nb_rec_put(t6, 1, nbx_g_std_S_core_S_array_1);
-    nb_rec_put(t6, 2, nbx_g_std_S_core_S_array_2);
-    nb_rec_put(t6, 3, nbx_g_std_S_core_S_array_3);
-    nb_rec_put(t6, 4, nbx_g_std_S_core_S_array_4);
-    nb_rec_put(t6, 5, nbx_g_std_S_core_S_array_5);
+    nbx_rec_put_u(t6, 0, nbx_g_std_S_core_S_array_0);
+    nbx_rec_put_u(t6, 1, nbx_g_std_S_core_S_array_1);
+    nbx_rec_put_u(t6, 2, nbx_g_std_S_core_S_array_2);
+    nbx_rec_put_u(t6, 3, nbx_g_std_S_core_S_array_3);
+    nbx_rec_put_u(t6, 4, nbx_g_std_S_core_S_array_4);
+    nbx_rec_put_u(t6, 5, nbx_g_std_S_core_S_array_5);
     nb_mod_std_S_core_S_array = t6;
     return t6;
 }
@@ -932,7 +971,6 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     static const char *const nbx_shn_0[] = {"name", "value"};
     static const int64_t nbx_shk_0[] = {4, 5};
     static const NbShape nbx_shd_0 = {2, nbx_shn_0, nbx_shk_0, 0};
-    static int64_t nbx_fc_0 = -1;
     static const char *const nbx_nm_0[] = {"x"};
     static const uint8_t nbx_fr_0[] = {1};
     static const char *const nbx_shn_1[] = {"a", "b", "c", "d", "e", "f", "g", "h", "i"};
@@ -976,12 +1014,12 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     nbx_lv_3_1 = t2;
     nb_set_here(0, 53, 3);
     t4 = nb_rec_new_shape(&nbx_shd_0);
-    nb_rec_put(t4, 0, nb_str_ref(&nbx_lit_0));
-    nb_rec_put(t4, 1, nb_int(7LL));
+    nbx_rec_put_u(t4, 0, nb_str_ref(&nbx_lit_0));
+    nbx_rec_put_u(t4, 1, nb_int(7LL));
     nbx_lv_3_2 = t4;
     nb_set_here(0, 54, 3);
     t5 = nb_add(nbx_rec_at(nbx_lv_3_2, 1), nb_int(1LL));
-    nb_set_field_c(nbx_lv_3_2, "value", 5, t5, &nbx_fc_0);
+    nbx_rec_set_at(nbx_lv_3_2, 1, t5);
     nb_set_here(0, 57, 3);
     nbx_lv_3_3 = 0LL;
     nb_set_here(0, 58, 3);
@@ -1030,15 +1068,15 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     a5[0] = nb_float(9);
     t18 = nb_c_shapes_g0(NULL, a5, 1);
     t19 = nb_rec_new_shape(&nbx_shd_1);
-    nb_rec_put(t19, 0, nbx_lv_3_0);
-    nb_rec_put(t19, 1, nbx_lv_3_1);
-    nb_rec_put(t19, 2, nbx_lv_3_2);
-    nb_rec_put(t19, 3, nb_int(nbx_lv_3_3));
-    nb_rec_put(t19, 4, nbx_lv_3_4);
-    nb_rec_put(t19, 5, t16);
-    nb_rec_put(t19, 6, t17);
-    nb_rec_put(t19, 7, t18);
-    nb_rec_put(t19, 8, nbx_g_shapes_4);
+    nbx_rec_put_u(t19, 0, nbx_lv_3_0);
+    nbx_rec_put_u(t19, 1, nbx_lv_3_1);
+    nbx_rec_put_u(t19, 2, nbx_lv_3_2);
+    nbx_rec_put_u(t19, 3, nb_int(nbx_lv_3_3));
+    nbx_rec_put_u(t19, 4, nbx_lv_3_4);
+    nbx_rec_put_u(t19, 5, t16);
+    nbx_rec_put_u(t19, 6, t17);
+    nbx_rec_put_u(t19, 7, t18);
+    nbx_rec_put_u(t19, 8, nbx_g_shapes_4);
     t0 = t19;
     return t0;
 }
@@ -1066,9 +1104,9 @@ static NbVal init_shapes(void) {
     nbx_g_shapes_4 = nb_str_ref(&nbx_lit_0);
     nb_set_here(0, 22, 1);
     t1 = nb_arr_new(3);
-    nb_arr_put(t1, 0, nb_int(1LL));
-    nb_arr_put(t1, 1, nb_int(2LL));
-    nb_arr_put(t1, 2, nb_int(3LL));
+    nbx_arr_put_u(t1, 0, nb_int(1LL));
+    nbx_arr_put_u(t1, 1, nb_int(2LL));
+    nbx_arr_put_u(t1, 2, nb_int(3LL));
     nbx_g_shapes_5 = t1;
     nb_set_here(0, 25, 1);
     t2 = nb_closure_new((void *)fn_0, cur, 1);
@@ -1080,9 +1118,9 @@ static NbVal init_shapes(void) {
     t4 = nb_closure_new((void *)fn_3, cur, 0);
     nbx_g_shapes_8 = t4;
     t5 = nb_rec_new_shape(&nbx_shd_0);
-    nb_rec_put(t5, 0, nbx_g_shapes_8);
-    nb_rec_put(t5, 1, nbx_g_shapes_4);
-    nb_rec_put(t5, 2, nbx_g_shapes_7);
+    nbx_rec_put_u(t5, 0, nbx_g_shapes_8);
+    nbx_rec_put_u(t5, 1, nbx_g_shapes_4);
+    nbx_rec_put_u(t5, 2, nbx_g_shapes_7);
     nb_mod_shapes = t5;
     return t5;
 }

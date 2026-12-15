@@ -971,6 +971,9 @@ let __stmt = lmb (let st, let ctx, let s) {
           if array.at(names, i) == target.name {
             __unify(st, s, array.at(n.xs, i), vt,
                     string.format("field '{}'", [target.name]));
+            map.put(st.fmap, string.format("{}:{}:{}",
+                                           [st.mod_name, target.line,
+                                            target.col]), i);
             found = 1;
             i = array.len(names)
           } else {
@@ -981,7 +984,10 @@ let __stmt = lmb (let st, let ctx, let s) {
           st.stats.mismatches = st.stats.mismatches + 1
         }
       } else if n.kind == "var" {
-        __constrain(st, r, B_REC, target, "field receiver")
+        __constrain(st, r, B_REC, target, "field receiver");
+        vec.push(st.pending_fields,
+                 record[ recv: r, name: target.name, mod: st.mod_name,
+                         line: target.line, col: target.col ])
       } else if n.kind != "unknown" {
         st.stats.mismatches = st.stats.mismatches + 1
       }

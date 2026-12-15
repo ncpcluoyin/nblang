@@ -1,3 +1,20 @@
+## v3.62 — T3 静态字段写 + 字面量内联写入 + nb_len/nb_to_int 裸返回
+
+- **静态字段写**：typecheck 在 `Assign` Field 接收者为具体 `rec` 时把字段
+  下标记入 `field_types`（未绑定 receiver 进 `pending_fields`）；lower
+  命中发射 `nbx_rec_set_at(recv, k, val)`（检查 tag/下标/frozen），未命中
+  仍走 `nb_set_field_c`。
+- **字面量内联写入**：Record/Array 字面量与模块导出记录构造改用 inline
+  `nbx_rec_put_u`/`nbx_arr_put_u`（直接写槽位，省外部调用与边界检查）。
+- **裸 int 原语返回**：类型化表达式对 `nb_len`/`nb_to_int` 单参直调返回
+  裸 int（`nbx_len_i`/`nbx_to_int_i`），`i < array.len(xs)` 等比较/循环
+  条件全程裸整数。
+- **实测**：stage1 自编译 min 0.130→0.125 s、中位 0.137→0.131 s（约 -4.5%）；
+  生成 C 约 1.36 MB；`tests/run.py --nblc` 140 passed（4 快照更新）、
+  stage0 136+2 skipped。
+- **版本号**：stage1 `VERSION = "0.3.62"`（`nblc -v` = `nblc 0.3.62`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`。
+
 ## v3.61 — T3 去装箱范围扩展 + vec.to_array / string.format 私有原语
 
 - **扩展局部去装箱**：`__simple_expr_ty` 识别字面量、已去装箱局部 Sym、

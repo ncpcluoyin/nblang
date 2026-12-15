@@ -602,6 +602,25 @@ static inline NBX_UNUSED int64_t nbx_cmp_ib(int64_t op, int64_t a, NbVal b) {
     return 0;
 }
 
+static inline NBX_UNUSED int64_t nbx_len_i(NbVal v) {
+    if (NBX_LIKELY(v.tag == NB_TAG_ARR)) return ((NbArr *)v.u.p)->len;
+    if (v.tag == NB_TAG_STR) return ((NbStr *)v.u.p)->len;
+    if (v.tag == NB_TAG_REC) return ((NbRec *)v.u.p)->shape->n;
+    nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(v.tag));
+    return 0;
+}
+
+static inline NBX_UNUSED int64_t nbx_to_int_i(NbVal v) {
+    double x;
+    if (v.tag == NB_TAG_INT) return v.u.i;
+    if (v.tag != NB_TAG_FLOAT)
+        nb_panic_fmt("to_int: want int or float, got %s", nbx_tag_name(v.tag));
+    x = v.u.f;
+    if (!(x >= -9223372036854775808.0 && x < 9223372036854775808.0))
+        nb_panic_msg("to_int: float out of int range");
+    return (int64_t)x;
+}
+
 static inline NBX_UNUSED int64_t nbx_unbox_i(NbVal v) {
     if (NBX_UNLIKELY(v.tag != NB_TAG_INT))
         nb_panic_fmt("want int, got %s", nbx_tag_name(v.tag));
@@ -622,6 +641,26 @@ static inline NBX_UNUSED int64_t nbx_lget_i(int64_t v, uint8_t ok, const char *n
 static inline NBX_UNUSED double nbx_lget_f(double v, uint8_t ok, const char *name) {
     if (NBX_UNLIKELY(!ok)) nb_panic_fmt("uninitialized: %s", name);
     return v;
+}
+
+static inline NBX_UNUSED void nbx_rec_put_u(NbVal rec, int64_t k, NbVal v) {
+    ((NbRec *)rec.u.p)->vals[k] = v;
+}
+
+static inline NBX_UNUSED void nbx_arr_put_u(NbVal arr, int64_t k, NbVal v) {
+    ((NbArr *)arr.u.p)->items[k] = v;
+}
+
+static inline NBX_UNUSED void nbx_rec_set_at(NbVal rec, int64_t k, NbVal v) {
+    NbRec *r;
+    if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
+        nb_panic_fmt("set_field: want rec, got %s", nbx_tag_name(rec.tag));
+    r = (NbRec *)rec.u.p;
+    if (NBX_UNLIKELY(r->shape == NULL || k < 0 || k >= r->shape->n))
+        nb_panic_msg("no such field:");
+    if (NBX_UNLIKELY(r->shape->frozen != 0))
+        nb_panic_msg("immutable: module record");
+    r->vals[k] = v;
 }
 
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
