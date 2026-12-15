@@ -174,6 +174,7 @@ void nb_panic_status(const char *who, int64_t code);
 NbVal nb_filled(NbVal n, NbVal v);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);
 NbVal nb_join(NbVal arr, NbVal sep);
+NbVal nb_join_n(NbVal arr, NbVal count, NbVal sep);
 NbVal nb_character(NbVal n);
 NbVal nb_from_bytes(NbVal arr, NbVal from, NbVal to);
 NbVal nb_parse_float(NbVal s);

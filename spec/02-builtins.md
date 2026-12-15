@@ -339,6 +339,7 @@ let grow = c_bind_func("nb_arr_grow", [value, value], value);  ;; ✓ 类型在 
 | 名 | 符号 | 参数类型 → 返回 | 语义 | panic |
 |---|---|---|---|---|
 | `join` | `nb_join` | `arr, str → str` | **元素必须都是 str**，一次分配拼完（唯一的高效字符串构建手段） | 非 arr、元素非 str、分隔符非 str |
+| `join_n`（内部） | `nb_join_n` | `arr, int, str → str` | 只连接前 `count` 个元素；`std/core/string` 的 `format` 私有绑定用它，省掉末尾 `array.slice` 的数组分配（v3.50，不导出） | 同 `join`；`count` 非 int 或越界 |
 | `character` | `nb_character` | `int → str` | 0..255 的一个字节 | 越界、非 int |
 | `from_bytes` | `nb_from_bytes` | `arr, int, int → str` | 半开区间 `[from, to)` 的字节拷进一个新 str；元素必须是 0..255 的 int | 越界、元素越出 0..255、非 arr |
 | `parse_float` | `nb_parse_float` | `str → float` | 可选 `-` 与首尾空白，等价 `strtod` | 格式不符、非 str |

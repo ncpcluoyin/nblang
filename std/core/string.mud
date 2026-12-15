@@ -44,7 +44,7 @@ let panic = c_bind_func("nb_panic", [value], none);
 ;; 仍然是唯一的对外名字（02 §3.0 允许私有再绑定，理由同 panic）。
 let __at  = c_bind_func("nb_at",  [value, value], value);
 let __len = c_bind_func("nb_len", [value], value);
-
+let __join_n = c_bind_func("nb_join_n", [value, value, value], value);
 ;; ── 转发 / 极薄层（02 §3.3）──────────────────────────────────────────────
 
 ;; 字节长度：内部转发 nb_len（同时接受 str/arr/rec），**不导出**。
@@ -127,10 +127,10 @@ let split = lmb (let s, let sep) {
   while k < count {
     let idx = find(s, sep, start);
     if idx < 0 {
-      array.set_at(parts, k, slice(s, start, n));
+      array.set_at(parts, k, array.slice(s, start, n));
       k = k + 1
     } else {
-      array.set_at(parts, k, slice(s, start, idx));
+      array.set_at(parts, k, array.slice(s, start, idx));
       start = idx + m;
       k = k + 1
     }
@@ -305,16 +305,22 @@ let format = lmb (let tpl, let args) {
         panic("format: unbalanced braces")
       }
     } else {
-      ;; 一整段不含花括号的字面片段，一次 slice（引用模板字节，不拷贝）。
+      ;; 一整段不含花括号的字面片段，一次 array.slice（引用模板字节，不拷贝）。
+      ;; 每次 __at 只取一个字节（v3.50）：原条件对同一位置读两遍。
       var j = i;
-      while j < n and __at(tpl, j) != 123 and __at(tpl, j) != 125 { j = j + 1 };
-      array.set_at(__fmt_parts, count, slice(tpl, i, j));
+      var ch = __at(tpl, j);
+      while ch != 123 and ch != 125 {
+        j = j + 1;
+        if j >= n { break };
+        ch = __at(tpl, j)
+      };
+      array.set_at(__fmt_parts, count, array.slice(tpl, i, j));
       count = count + 1;
       i = j
     }
   };
   if argi != argc { panic("format: too many arguments") };
-  join(slice(__fmt_parts, 0, count), "")
+  __join_n(__fmt_parts, count, "")
 };
 
 export format, join, find, split, character_code, character, from_bytes,

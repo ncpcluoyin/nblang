@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-16 v3.50：`string.format` 扫描减半 `__at` 调用、内部直调
+  `array.slice`；新增内部原语 `nb_join_n`，format 末尾不再 `array.slice`
+  （峰值 RSS 119→107 MB，自编译 ~34% CPython）；`VERSION` → `0.3.50`。
 - 2026-12-15 v3.49：已知形状 record（`let r = record[...]` 及其别名）字段访问
   改编译期静态下标 `nbx_rec_at`；`record.keys` 按 shape 缓存字段名字符串；
   `VERSION` → `0.3.49`。

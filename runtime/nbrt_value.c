@@ -191,9 +191,11 @@ NbVal nb_in(NbVal a, NbVal b) {
  * 11. 字符串/数字原语
  * -------------------------------------------------------------- */
 
-/* join：元素必须都是 str；一次分配拼完。sep 走 value 角色，由这里查类型。 */
-NbVal nb_join(NbVal arr, NbVal sepv) {
-    NbArr *a;
+/* join / join_n：元素必须都是 str；一次分配拼完。sep 走 value 角色，由这里
+ * 查类型。join_n 只连接前 count 个元素（std/core/string 的 format 用它，
+ * 省掉最终 array.slice 的数组分配）。 */
+static NbVal nbx_join_count(NbVal arr, int64_t count, NbVal sepv) {
+    NbArr *a = (NbArr *)arr.u.p;
     NbStr *seps;
     const char *sep;
     int64_t seplen;
@@ -202,14 +204,11 @@ NbVal nb_join(NbVal arr, NbVal sepv) {
     char *buf;
     char *p;
 
-    if (arr.tag != NB_TAG_ARR)
-        nb_panic_fmt("join: want arr, got %s", nbx_tag_name(arr.tag));
     seps = nbx_str_arg(sepv, "join");
     sep = seps->bytes;
     seplen = seps->len;
 
-    a = (NbArr *)arr.u.p;
-    for (i = 0; i < a->len; i++) {
+    for (i = 0; i < count; i++) {
         NbStr *s;
         if (a->items[i].tag != NB_TAG_STR)
             nb_panic_fmt("join: want str element, got %s",
@@ -217,7 +216,7 @@ NbVal nb_join(NbVal arr, NbVal sepv) {
         s = (NbStr *)a->items[i].u.p;
         if (s->len > INT64_MAX - total) nbx_oom();
         total += s->len;
-        if (i + 1 < a->len) {
+        if (i + 1 < count) {
             if (seplen > INT64_MAX - total) nbx_oom();
             total += seplen;
         }
@@ -225,18 +224,37 @@ NbVal nb_join(NbVal arr, NbVal sepv) {
 
     buf = (char *)nbx_alloc_mul(total > 0 ? total : 1, 1);
     p = buf;
-    for (i = 0; i < a->len; i++) {
+    for (i = 0; i < count; i++) {
         NbStr *s = (NbStr *)a->items[i].u.p;
         if (s->len > 0) {
             memcpy(p, s->bytes, (size_t)s->len);
             p += s->len;
         }
-        if (i + 1 < a->len && seplen > 0) {
+        if (i + 1 < count && seplen > 0) {
             memcpy(p, sep, (size_t)seplen);
             p += seplen;
         }
     }
     return nb_str(buf, total);
+}
+
+NbVal nb_join(NbVal arr, NbVal sepv) {
+    if (arr.tag != NB_TAG_ARR)
+        nb_panic_fmt("join: want arr, got %s", nbx_tag_name(arr.tag));
+    return nbx_join_count(arr, ((NbArr *)arr.u.p)->len, sepv);
+}
+
+NbVal nb_join_n(NbVal arr, NbVal countv, NbVal sepv) {
+    int64_t count;
+
+    if (arr.tag != NB_TAG_ARR)
+        nb_panic_fmt("join: want arr, got %s", nbx_tag_name(arr.tag));
+    if (countv.tag != NB_TAG_INT)
+        nb_panic_fmt("join: want int, got %s", nbx_tag_name(countv.tag));
+    count = countv.u.i;
+    if (count < 0 || count > ((NbArr *)arr.u.p)->len)
+        nb_panic_msg("join: count out of range");
+    return nbx_join_count(arr, count, sepv);
 }
 
 /* character：0..255 的一个字节。 */

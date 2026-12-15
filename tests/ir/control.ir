@@ -268,7 +268,7 @@ fn_5 @std/core/string:101
   a2[0] = slot_get 1 0
   a2[1] = slot_get 1 1
   a2[2] = slot_get 1 4
-  t5 = call slot_get 2 14 a2 3
+  t5 = call slot_get 2 15 a2 3
   slot_set 0 0 t5
   here 2 108 5
   t6 = lt slot_get 0 0 int 0
@@ -332,7 +332,7 @@ fn_6 @std/core/string:119
   here 2 123 3
   a3[0] = slot_get 0 0
   a3[1] = slot_get 0 1
-  t7 = call slot_get 1 15 a3 2
+  t7 = call slot_get 1 16 a3 2
   slot_set 0 4 t7
   here 2 124 3
   a4[0] = slot_get 0 4
@@ -354,7 +354,7 @@ fn_6 @std/core/string:119
   a5[0] = slot_get 1 0
   a5[1] = slot_get 1 1
   a5[2] = slot_get 1 6
-  t11 = call slot_get 2 14 a5 3
+  t11 = call slot_get 2 15 a5 3
   slot_set 0 0 t11
   here 2 129 5
   t12 = lt slot_get 0 0 int 0
@@ -363,7 +363,7 @@ fn_6 @std/core/string:119
   a6[0] = slot_get 1 0
   a6[1] = slot_get 1 6
   a6[2] = slot_get 1 2
-  t13 = call slot_get 2 11 a6 3
+  t13 = dcall nb_c_std_S_core_S_array_g4 a6 3
   a7[0] = slot_get 1 5
   a7[1] = slot_get 1 7
   a7[2] = t13
@@ -380,7 +380,7 @@ fn_6 @std/core/string:119
   a8[0] = slot_get 1 0
   a8[1] = slot_get 1 6
   a8[2] = slot_get 0 0
-  t17 = call slot_get 2 11 a8 3
+  t17 = dcall nb_c_std_S_core_S_array_g4 a8 3
   a9[0] = slot_get 1 5
   a9[1] = slot_get 1 7
   a9[2] = t17
@@ -483,7 +483,7 @@ fn_8 @std/core/string:156
   a1[1] = slot_get 0 2
   t3 = dcall nb_c_std_S_core_S_string_g6 a1 2
   a2[0] = t3
-  t4 = call slot_get 1 17 a2 1
+  t4 = call slot_get 1 18 a2 1
   t5 = t4
   t5 = norm t5
   L3:
@@ -509,7 +509,7 @@ fn_8 @std/core/string:156
   a3[1] = t10
   t11 = dcall nb_c_std_S_core_S_string_g6 a3 2
   a4[0] = t11
-  t12 = call slot_get 1 17 a4 1
+  t12 = call slot_get 1 18 a4 1
   t13 = t12
   t13 = norm t13
   L7:
@@ -739,13 +739,13 @@ fn_9 @std/core/string:214
   t5 = sub slot_get 0 1 int 1
   slot_set 0 1 t5
   here 2 224 5
-  a0[0] = slot_get 1 19
+  a0[0] = slot_get 1 20
   a0[1] = slot_get 0 1
   a0[2] = int 48
   t6 = dcall nb_c_std_S_core_S_array_g3 a0 3
   drop t6
   here 2 225 5
-  a1[0] = slot_get 1 19
+  a1[0] = slot_get 1 20
   a1[1] = slot_get 0 1
   a1[2] = int 24
   t7 = dcall nb_c_std_S_core_S_string_g2 a1 3
@@ -785,7 +785,7 @@ fn_9 @std/core/string:214
   slot_set 1 1 t17
   here 2 231 5
   t18 = add int 48 slot_get 0 0
-  a2[0] = slot_get 2 19
+  a2[0] = slot_get 2 20
   a2[1] = slot_get 1 1
   a2[2] = t18
   t19 = dcall nb_c_std_S_core_S_array_g3 a2 3
@@ -806,7 +806,7 @@ fn_9 @std/core/string:214
   t23 = sub slot_get 0 1 int 1
   slot_set 0 1 t23
   here 2 236 5
-  a3[0] = slot_get 1 19
+  a3[0] = slot_get 1 20
   a3[1] = slot_get 0 1
   a3[2] = int 45
   t24 = dcall nb_c_std_S_core_S_array_g3 a3 3
@@ -818,7 +818,7 @@ fn_9 @std/core/string:214
   L10:
   drop t26
   here 2 238 3
-  a4[0] = slot_get 1 19
+  a4[0] = slot_get 1 20
   a4[1] = slot_get 0 1
   a4[2] = int 24
   t27 = dcall nb_c_std_S_core_S_string_g2 a4 3
@@ -839,7 +839,7 @@ fn_10 @std/core/string:241
   br_false t2 L0
   here 2 243 21
   a1[0] = slot_get 0 0
-  t3 = call slot_get 1 20 a1 1
+  t3 = call slot_get 1 21 a1 1
   ret t3
   t4 = null
   t5 = t4
@@ -911,7 +911,7 @@ fn_11 @std/core/string:274
   t4 = add t3 int 1
   slot_set 0 4 t4
   here 2 279 3
-  a2[0] = slot_get 1 22
+  a2[0] = slot_get 1 23
   t5 = dcall nb_c_std_S_core_S_array_g1 a2 1
   t6 = lt t5 slot_get 0 4
   br_false t6 L0
@@ -919,7 +919,7 @@ fn_11 @std/core/string:274
   a3[0] = slot_get 0 4
   a3[1] = str ""
   t7 = dcall nb_c_std_S_core_S_array_g0 a3 2
-  slot_set 1 22 t7
+  slot_set 1 23 t7
   t8 = null
   t9 = t8
   goto L1
@@ -934,7 +934,7 @@ fn_11 @std/core/string:274
   here 2 282 3
   slot_set 0 7 int 0
   here 2 283 3
-  t77 = null
+  t78 = null
   L2:
   t10 = lt slot_get 0 5 slot_get 0 2
   br_false t10 L3
@@ -947,7 +947,7 @@ fn_11 @std/core/string:274
   slot_set 0 0 t12
   here 2 285 5
   t13 = eq slot_get 0 0 int 123
-  br_false t13 L23
+  br_false t13 L24
   here 2 286 7
   t14 = add slot_get 1 5 int 1
   t15 = lt t14 slot_get 1 2
@@ -963,7 +963,7 @@ fn_11 @std/core/string:274
   L5:
   br_false t19 L11
   here 2 287 9
-  a6[0] = slot_get 2 22
+  a6[0] = slot_get 2 23
   a6[1] = slot_get 1 6
   a6[2] = str "{"
   t20 = dcall nb_c_std_S_core_S_array_g3 a6 3
@@ -1009,8 +1009,8 @@ fn_11 @std/core/string:274
   a9[1] = slot_get 1 7
   t34 = dcall nb_c_std_S_core_S_array_g2 a9 2
   a10[0] = t34
-  t35 = call slot_get 2 21 a10 1
-  a11[0] = slot_get 2 22
+  t35 = call slot_get 2 22 a10 1
+  a11[0] = slot_get 2 23
   a11[1] = slot_get 1 6
   a11[2] = t35
   t36 = dcall nb_c_std_S_core_S_array_g3 a11 3
@@ -1037,11 +1037,11 @@ fn_11 @std/core/string:274
   t44 = t43
   L12:
   t45 = t44
-  t76 = t45
-  goto L24
-  L23:
+  t77 = t45
+  goto L25
+  L24:
   t46 = eq slot_get 0 0 int 125
-  br_false t46 L21
+  br_false t46 L22
   here 2 300 7
   t47 = add slot_get 1 5 int 1
   t48 = lt t47 slot_get 1 2
@@ -1057,7 +1057,7 @@ fn_11 @std/core/string:274
   L13:
   br_false t52 L14
   here 2 301 9
-  a14[0] = slot_get 2 22
+  a14[0] = slot_get 2 23
   a14[1] = slot_get 1 6
   a14[2] = str "}"
   t53 = dcall nb_c_std_S_core_S_array_g3 a14 3
@@ -1079,97 +1079,105 @@ fn_11 @std/core/string:274
   t59 = t58
   L15:
   t60 = t59
-  t75 = t60
-  goto L22
-  L21:
+  t76 = t60
+  goto L23
+  L22:
   save1 = cur
-  scope_stack save1 1
-  here 2 309 7
-  slot_set 0 0 slot_get 2 5
+  scope_stack save1 2
   here 2 310 7
-  t71 = null
-  L16:
-  t62 = lt slot_get 0 0 slot_get 2 2
-  t65 = t62
-  br_false t65 L19
+  slot_set 0 0 slot_get 2 5
+  here 2 311 7
   a16[0] = slot_get 2 0
   a16[1] = slot_get 0 0
-  t63 = dcall nb_c_std_S_core_S_string_g6 a16 2
-  t64 = ne t63 int 123
+  t62 = dcall nb_c_std_S_core_S_string_g6 a16 2
+  slot_set 0 1 t62
+  here 2 312 7
+  t72 = null
+  L16:
+  t63 = ne slot_get 0 1 int 123
+  t65 = t63
+  br_false t65 L19
+  t64 = ne slot_get 0 1 int 125
   t65 = t64
   t65 = norm t65
   L19:
-  t68 = t65
-  br_false t68 L20
+  br_false t65 L17
+  here 2 313 9
+  t66 = add slot_get 0 0 int 1
+  slot_set 0 0 t66
+  here 2 314 9
+  t67 = ge slot_get 0 0 slot_get 2 2
+  br_false t67 L20
+  here 2 314 21
+  goto L18
+  t68 = null
+  t69 = t68
+  goto L21
+  L20:
+  t69 = null
+  L21:
+  drop t69
+  here 2 315 9
   a17[0] = slot_get 2 0
   a17[1] = slot_get 0 0
-  t66 = dcall nb_c_std_S_core_S_string_g6 a17 2
-  t67 = ne t66 int 125
-  t68 = t67
-  t68 = norm t68
-  L20:
-  br_false t68 L17
-  here 2 310 69
-  t69 = add slot_get 0 0 int 1
-  slot_set 0 0 t69
-  t70 = null
-  drop t70
+  t70 = dcall nb_c_std_S_core_S_string_g6 a17 2
+  slot_set 0 1 t70
+  t71 = null
+  drop t71
   goto L16
   L17:
-  drop t71
-  here 2 311 7
+  L18:
+  drop t72
+  here 2 317 7
   a18[0] = slot_get 2 0
   a18[1] = slot_get 2 5
   a18[2] = slot_get 0 0
-  t72 = call slot_get 3 11 a18 3
-  a19[0] = slot_get 3 22
+  t73 = dcall nb_c_std_S_core_S_array_g4 a18 3
+  a19[0] = slot_get 3 23
   a19[1] = slot_get 2 6
-  a19[2] = t72
-  t73 = dcall nb_c_std_S_core_S_array_g3 a19 3
-  drop t73
-  here 2 312 7
-  t74 = add slot_get 2 6 int 1
-  slot_set 2 6 t74
-  here 2 313 7
+  a19[2] = t73
+  t74 = dcall nb_c_std_S_core_S_array_g3 a19 3
+  drop t74
+  here 2 318 7
+  t75 = add slot_get 2 6 int 1
+  slot_set 2 6 t75
+  here 2 319 7
   slot_set 2 5 slot_get 0 0
   t61 = null
   cur = save1
-  t75 = t61
-  L22:
-  t76 = t75
-  L24:
-  t11 = t76
+  t76 = t61
+  L23:
+  t77 = t76
+  L25:
+  t11 = t77
   cur = save0
   drop t11
   goto L2
   L3:
-  drop t77
-  here 2 316 3
-  t78 = ne slot_get 0 7 slot_get 0 3
-  br_false t78 L25
-  here 2 316 21
+  drop t78
+  here 2 322 3
+  t79 = ne slot_get 0 7 slot_get 0 3
+  br_false t79 L26
+  here 2 322 21
   a20[0] = str "format: too many arguments"
-  t79 = dcall nb_c_std_S_core_S_string_g5 a20 1
-  t80 = t79
+  t80 = dcall nb_c_std_S_core_S_string_g5 a20 1
   t81 = t80
-  goto L26
-  L25:
-  t81 = null
+  t82 = t81
+  goto L27
   L26:
-  drop t81
-  here 2 317 3
-  a21[0] = slot_get 1 22
-  a21[1] = int 0
-  a21[2] = slot_get 0 6
-  t82 = call slot_get 1 11 a21 3
-  a22[0] = t82
-  a22[1] = str ""
-  t83 = dcall nb_c_std_S_core_S_string_g0 a22 2
+  t82 = null
+  L27:
+  drop t82
+  here 2 323 3
+  a21[0] = slot_get 1 23
+  a21[1] = slot_get 0 6
+  a21[2] = str ""
+  t83 = dcall nb_c_std_S_core_S_string_g8 a21 3
   t0 = t83
   ret t0
 
 init_std_S_core_S_string @std/core/string:1
-  scope_new NULL 24
+  scope_new NULL 25
   (void)cur
   here 2 22 1
   slot_set 0 0 mod std_S_core_S_array
@@ -1199,66 +1207,69 @@ init_std_S_core_S_string @std/core/string:1
   here 2 46 1
   t7 = closure nb_c_std_S_core_S_string_g7 1
   slot_set 0 9 t7
-  here 2 52 1
-  t8 = closure fn_0 1
+  here 2 47 1
+  t8 = closure nb_c_std_S_core_S_string_g8 3
   slot_set 0 10 t8
-  here 2 57 1
-  t9 = closure fn_1 3
+  here 2 52 1
+  t9 = closure fn_0 1
   slot_set 0 11 t9
-  here 2 63 1
-  t10 = closure fn_2 2
+  here 2 57 1
+  t10 = closure fn_1 3
   slot_set 0 12 t10
-  here 2 68 1
-  t11 = closure fn_3 1
+  here 2 63 1
+  t11 = closure fn_2 2
   slot_set 0 13 t11
-  here 2 75 1
-  t12 = closure fn_4 3
+  here 2 68 1
+  t12 = closure fn_3 1
   slot_set 0 14 t12
-  here 2 101 1
-  t13 = closure fn_5 2
+  here 2 75 1
+  t13 = closure fn_4 3
   slot_set 0 15 t13
-  here 2 119 1
-  t14 = closure fn_6 2
+  here 2 101 1
+  t14 = closure fn_5 2
   slot_set 0 16 t14
-  here 2 148 1
-  t15 = closure fn_7 1
+  here 2 119 1
+  t15 = closure fn_6 2
   slot_set 0 17 t15
-  here 2 156 1
-  t16 = closure fn_8 1
+  here 2 148 1
+  t16 = closure fn_7 1
   slot_set 0 18 t16
+  here 2 156 1
+  t17 = closure fn_8 1
+  slot_set 0 19 t17
   here 2 212 1
   a0[0] = int 24
   a0[1] = int 0
-  t17 = dcall nb_c_std_S_core_S_array_g0 a0 2
-  slot_set 0 19 t17
-  here 2 214 1
-  t18 = closure fn_9 1
+  t18 = dcall nb_c_std_S_core_S_array_g0 a0 2
   slot_set 0 20 t18
-  here 2 241 1
-  t19 = closure fn_10 1
+  here 2 214 1
+  t19 = closure fn_9 1
   slot_set 0 21 t19
+  here 2 241 1
+  t20 = closure fn_10 1
+  slot_set 0 22 t20
   here 2 272 1
   a1[0] = int 0
   a1[1] = str ""
-  t20 = dcall nb_c_std_S_core_S_array_g0 a1 2
-  slot_set 0 22 t20
-  here 2 274 1
-  t21 = closure fn_11 2
+  t21 = dcall nb_c_std_S_core_S_array_g0 a1 2
   slot_set 0 23 t21
-  t22 = rec_new 11
-  t22 rec_put 0 slot_get 0 23
-  t22 rec_put 1 slot_get 0 2
-  t22 rec_put 2 slot_get 0 14
-  t22 rec_put 3 slot_get 0 16
-  t22 rec_put 4 slot_get 0 13
-  t22 rec_put 5 slot_get 0 3
-  t22 rec_put 6 slot_get 0 4
-  t22 rec_put 7 slot_get 0 18
-  t22 rec_put 8 slot_get 0 5
-  t22 rec_put 9 slot_get 0 21
-  t22 rec_put 10 slot_get 0 11
-  nb_mod_std_S_core_S_string = t22
-  ret t22
+  here 2 274 1
+  t22 = closure fn_11 2
+  slot_set 0 24 t22
+  t23 = rec_new 11
+  t23 rec_put 0 slot_get 0 24
+  t23 rec_put 1 slot_get 0 2
+  t23 rec_put 2 slot_get 0 15
+  t23 rec_put 3 slot_get 0 17
+  t23 rec_put 4 slot_get 0 14
+  t23 rec_put 5 slot_get 0 3
+  t23 rec_put 6 slot_get 0 4
+  t23 rec_put 7 slot_get 0 19
+  t23 rec_put 8 slot_get 0 5
+  t23 rec_put 9 slot_get 0 22
+  t23 rec_put 10 slot_get 0 12
+  nb_mod_std_S_core_S_string = t23
+  ret t23
 
 fn_12 @std/core/vec:34
   scope_new env 0

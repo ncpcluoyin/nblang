@@ -1,3 +1,19 @@
+## v3.50 — `string.format` 减调用/减分配
+
+- **`format` 模板扫描**：字面片段循环每次 `__at` 只取一个字节（原条件对同位置
+  读两遍）；内部 `slice(...)` 包装改为直接 `array.slice(...)`（v3.48 后是
+  `dcall` glue），去掉一层 `nb_call`（自编译 profile 里 `fn_1`/slice 消失）。
+- **`nb_join_n`（新 runtime 原语，私有）**：`join_n(arr, count, sep)` 只连接
+  前 `count` 个元素；`std/core/string.format` 末尾从
+  `join(array.slice(__fmt_parts,0,count), "")` 改为 `__join_n(__fmt_parts, count, "")`，
+  省掉每次 format 的数组分配/拷贝（自编译 18 万次 format 调用）。类型层面
+  `typecheck.mud` 增加 `nb_join_n` 签名；规范 `02` §3.3 表加内部原语一行。
+- **实测**：峰值 RSS **119 → 107 MB**（format 临时 slice 数组消失）；自编译
+  相对 CPython 约 **34%**（min 34%/median 34%，0.155–0.163 s vs 0.459–0.479 s）。
+- **版本号**：stage1 `VERSION = "0.3.50"`（`nblc -v` = `nblc 0.3.50`）。
+- 快照：IR `basic`/`control`、golden `shapes`/`modules` 更新；`tests/run.py
+  --nblc` 140 passed；stage0 136+2 skipped；anchor 重封 + chain OK。
+
 ## v3.49 — 已知形状 record 的字段静态下标 + `record.keys` shape 缓存
 
 - **已知形状字段静态下标**：lowerer 在 `Entry.shape` 记下 `let r = record[...]`

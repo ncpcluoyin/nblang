@@ -489,6 +489,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_join" {
     return __fn(st, [__arr(st, T_STR), T_STR], T_STR, 0)
   };
+  if sym == "nb_join_n" {
+    return __fn(st, [__arr(st, T_STR), T_INT, T_STR], T_STR, 0)
+  };
   if sym == "nb_to_string_float" {
     return __fn(st, [T_FLOAT], T_STR, 0)
   };
