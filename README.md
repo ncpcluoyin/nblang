@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-16 v3.54：T3 首个消费方——类型推断默认接入，推断出具体 rec shape
+  的字段访问降级为 `nbx_rec_at(常量下标)`；自编译 0.145 s、CPython 27–30%；
+  RSS 130 MB；`VERSION` → `0.3.54`。
 - 2026-12-16 v3.53：构建工具多线程拆分编译（`tools/split_c.py`，nblc 仍只产
   单 C 保持 fixpoint 不变）：generated C gcc 18 s→2 s；bootstrap ~10 s；
   split 后的 nblc 自编译 0.106 s、CPython 25%；`VERSION` → `0.3.53`。

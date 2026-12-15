@@ -1,3 +1,27 @@
+## v3.54 — T3 首个消费方：类型推断字段静态定址（推断默认接入编译流水线）
+
+- **类型推断默认接入**：`stage1/nblc.mud` 重新 import `typecheck`，前端
+  validate 之后运行 `typecheck.analyze(order)`（摘要挂在 `front.types`；`-V` 输出
+  `types: ...` debug 行）。`lower.lower(order, release, field_types)` 接收推断
+  产出的字段下标表。
+- **字段静态定址（T3.2 第一步）**：`typecheck.__field` 在接收者类型解析为具体
+  `rec` shape（含跨函数返回值的结构形状）时，按 `模块:行:列` 把字段下标记进
+  `summary.field_types`；lower Field 分支查表命中即发射
+  `nbx_rec_at(recv, k)`，跳过 `nb_field_c` 按名查找。例：
+  `let make = lmb(){ record[a:1,b:2,c:3] }; let r = make(); r.c` 从
+  `nb_field_c(r,"c",1,&cache)` 变成 `nbx_rec_at(r,2)`。未命中仍按名查找。
+- **前提说明**：优化假设程序类型正确（`var` 换类型等是 `11-types.md` 规定的
+  类型错误）；T2b 静态诊断尚未开启，T2a 遇到不匹配统一降级 unknown，不误用
+  错误形状。
+- **实测**：生成 C 体积（stage1 自编译）1.62→1.56 MB；自编译耗时
+  0.122→0.145 s（+18%，推断运行 + typecheck 模块源码编译成本），
+  `bench.py` vs CPython **27–30%**（35% 护栏内）；峰值 RSS 105→130 MB；
+  `tests/run.py --nblc` 140 passed、stage0 136+2 skipped（生成 C/IR 快照未变）；
+  anchor 重封 + chain OK。
+- **版本号**：stage1 `VERSION = "0.3.54"`（`nblc -v` = `nblc 0.3.54`）。
+- 文档：`spec/11-types.md`、`spec/09-lowering.md` §5.13、`README.md`、
+  `docs/types-plan.md`。
+
 ## v3.53 — 构建工具多线程拆分编译（gcc 单文件 18 s → ~2 s；自编译 25% CPython）
 
 - **不改 nblc 产物/接口**：nblc 仍然只生成单一 C 文本（fixpoint、golden、

@@ -31,6 +31,7 @@ let parser  = import("parser");
 let lower   = import("lower");
 let emit_c  = import("emit_c");
 let util    = import("util");
+let typecheck = import("typecheck");
 
 ;; 与 stage0 共用版本号（04 §8 的 -v 输出必须能对上），源头是 stage0/util.py
 ;; 的 VERSION；stage0 升版本时这里跟着改。
@@ -335,8 +336,11 @@ let run_frontend = lmb (let source, let includes) {
     i = i + 1
   };
   modules.validate(graph, order, entry);
-  diag.debug("validate: ok");
-  record[ order: order, entry: entry ]
+  let tinfo = typecheck.analyze(order);
+  diag.debug(string.format("types: {} nodes, {} concrete, {} fn {}/{}",
+                           [tinfo.node_count, tinfo.concrete_nodes,
+                            tinfo.full_nodes, tinfo.fn_full, tinfo.fn_all]));
+  record[ order: order, entry: entry, types: tinfo ]
 };
 
 ;; 写 C 输出：给了 -o 写文件（并写 `<输出>.libs`），否则写 stdout（04 §8）。
@@ -405,7 +409,7 @@ let run_check = lmb (let source, let includes) {
 ;; 做降级快照；04 §8 的 -ir 就是"供快照测试"。）
 let run_ir = lmb (let source, let includes, let release) {
   let front = run_frontend(source, includes);
-  let lowered = lower.lower(front.order, release);
+  let lowered = lower.lower(front.order, release, front.types.field_types);
   let text = emit_c.generate_ir(front.order, lowered);
   io.write(io.stdout, text);
   diag.debug(string.format("ir: {} chars", [array.len(text)]));
@@ -419,7 +423,7 @@ let run_compile = lmb (let source, let includes, let output, let release) {
   let front = run_frontend(source, includes);
   diag.debug(string.format("lower: {} module(s), release={}",
                            [array.len(front.order), release]));
-  let lowered = lower.lower(front.order, release);
+  let lowered = lower.lower(front.order, release, front.types.field_types);
   let emitted = emit_c.generate_c(front.order, lowered, search_paths);
   write_c(emitted.text, output, emitted.links);
   diag.summary()

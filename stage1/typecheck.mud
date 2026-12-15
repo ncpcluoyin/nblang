@@ -53,6 +53,7 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
+                   fmap: map.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
                                   lams: 0, unknowns: 0, mismatches: 0 ] ];
   ;; 0..5 固定顺序，必须与常量 id 对齐。
@@ -715,6 +716,8 @@ let __field = lmb (let st, let ctx, let node) {
     var i = 0;
     while i < array.len(names) {
       if array.at(names, i) == node.name {
+        map.put(st.fmap, string.format("{}:{}:{}",
+                                       [st.mod_name, node.line, node.col]), i);
         return array.at(n.xs, i)
       };
       i = i + 1
@@ -1075,7 +1078,8 @@ let __summary = lmb (let st) {
     errors: vec.len(st.errors), exprs: st.stats.exprs, binds: st.stats.binds,
     calls: st.stats.calls, fields: st.stats.fields, lams: st.stats.lams,
     mismatches: st.stats.mismatches,
-    error_lines: vec.to_array(st.errors)
+    error_lines: vec.to_array(st.errors),
+    field_types: st.fmap
   ]
 };
 

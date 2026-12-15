@@ -126,6 +126,12 @@ str|arr(T), int -> int|T`、`filled: int, T -> arr(T)`）是重载表本身。
 - 实现（v3.43/v3.44 已落地，`docs/types-plan.md` §2）：字段名元数据在编译期
   静态 shape 描述符里（`NbShape { n, names, klens }`），对象只留 `{shape, vals}`；
   旧 `nb_rec_new`/`nb_rec_key` 接口保留给冻结 stage0 与旧编译器产物。
+- **T3 首个消费方（v3.54）**：typecheck 在 `__field` 解析出接收者为具体
+  `rec` 类型（含跨函数返回值的结构形状）时，按 `模块:行:列` 记下字段在
+  shape 里的下标（`field_types`）；lower 对对应字段访问直接降级成
+  `nbx_rec_at(recv, k)`，跳过运行期按名查找。类型未知/不具体的字段仍走
+  `nb_field_c` 按名查找；该优化以类型正确的程序为前提（`var` 换类型等
+  类型错误属于 `11` 规定的编译错误，T2b 诊断尚未开启）。
 
 ## 6. FFI 与 `c_bind_*`
 

@@ -121,7 +121,7 @@ typedef struct NbRec {
 
 ## 3. T2：整程序类型推断（规范 `11-types.md`）
 
-### 3.0 T2a 进展（✅ 推断 pass 已落地，灰度开关）
+### 3.0 T2a 进展（✅ 推断 pass 已落地；v3.54 起默认接入流水线）
 
 `stage1/typecheck.mud`（约 1000 行 nblang）实现：类型节点表 + 变量约束/统一
 （含 occurs check 防递归类型）、重载运算符的延迟规则（`+`/`at`/`slice`）、

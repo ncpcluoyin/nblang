@@ -487,6 +487,12 @@ tag 比较和一次 load，而按名查找要比较 `klen`、指针、必要时 
 不追踪（可能被赋成别的 shape），找不到字段名时退回 `nb_field_c` 按名查找。字段
 赋值仍走 `nb_set_field_c`（写路径还会检查 `frozen`，见 §5.12 与 `01`）。
 
+**类型推断字段定址（v3.54，T3）**：类型推断（`11-types.md`）在字段访问的接收者
+类型解析为具体 `rec` shape 时，记录该节点字段在 shape 中的下标（key 为
+`模块名:行:列`，存在 `summary.field_types` map）；lower 的 Field 分支先查该表，
+命中时同样发射 `nbx_rec_at(recv, k)`。module 字段与 v3.49 形状表仍优先于它；未
+命中保持 `nb_field_c`。
+
 ## 6. panic 位置插桩
 
 `01` §9 要求 panic 带 `文件:行:列`。做法：位置变量由 runtime 持有，每条语句一行写它。

@@ -519,7 +519,7 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）；
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
 let __lowerer = lmb (let module, let fn_start, let release, let exports,
-                     let exports_direct) {
+                     let exports_direct, let field_types) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           globals: vec.new(),
@@ -529,7 +529,8 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
           ;; 模块名 → exports 数组（依赖在前，所以总能查到）。
           ;; v3.48 exports_direct：模块名 → (export 名 → c_bind_func 的 glue)，
           ;; 供 `mod.f(...)` 在调用点直调（绕过模块字段取值与闭包分派）。
-          export_index: exports, export_direct: exports_direct, last_glue: null,
+          export_index: exports, export_direct: exports_direct,
+          field_types: field_types, last_glue: null,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
 
@@ -1274,6 +1275,17 @@ let __lower_expr = lmb (let st, let ctx, let node) {
     if at >= 0 {
       return __atom(string.format("nbx_rec_at({}, {})", [__c_of(recv), at]),
                     string.format("rec_at {} {}", [__ir_of(recv), at]))
+    };
+    ;; v3.53（T3）：类型推断给出接收者是具体 rec shape 时，字段下标编译期确定。
+    if st.field_types is not null {
+      let fkey = string.format("{}:{}:{}",
+                               [st.module.name, node.line, node.col]);
+      let fi = map.get(st.field_types, fkey);
+      if fi != null {
+        return __atom(string.format("nbx_rec_at({}, {})",
+                                    [__c_of(recv), fi]),
+                      string.format("rec_at {} {}", [__ir_of(recv), fi]))
+      }
     };
     ;; v3.49：已知形状的 record（let r = record[...]）字段下标编译期确定。
     if node.recv.k == "Sym" {
@@ -2754,7 +2766,7 @@ let __compare_ir = lmb (let op) {
 ;;
 ;; release = 1 时走 09 §6.1 的 release 模式：不生成 nb_set_here 插桩。默认为 0，
 ;; 也就是与 stage0 完全一致的 debug 产物（fixpoint 只在同一模式内比较）。
-let lower = lmb (let order, let release) {
+let lower = lmb (let order, let release, let field_types) {
   let result = vec.new();
   ;; 模块名 → 该模块 export 顺序（= 模块记录里的字段下标）。
   let export_index = map.new();
@@ -2763,7 +2775,8 @@ let lower = lmb (let order, let release) {
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
-    let st = __lowerer(info, next_fn, release, export_index, export_direct);
+    let st = __lowerer(info, next_fn, release, export_index, export_direct,
+                       field_types);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);
