@@ -1,3 +1,20 @@
+## v3.55 — T3 静态调用：模块顶层函数直调（去掉热路径 nb_call）
+
+- **lower 记录模块顶层 lambda 目标**：`Entry.fn_id` 记录模块顶层
+  `let f = lmb ...` 的函数编号；`__lower_module` 建 `export_fn` 表（模块名 →
+  export 名 → `fn_<id>`）；lower 跨模块共享该表，依赖在前所以总能查到。
+- **直调**：`__lower_call` 在 `__direct_glue` 未命中时查 `__direct_fn`：同模块
+  Sym（顶层 let lambda）或 `m.f`（模块导出顶层 lambda）直接发射
+  `fn_<id>(NULL, aN, argc)`，IR 用既有 `dcall` 形式。依据 v3.52 模块绑定都是
+  C 全局、顶层闭包不需要 env；局部 lmb / var 仍走 `nb_call`。
+- **实测**：自编译 0.141→0.131 s（-7%，min），`bench.py` vs CPython
+  **28–29%**；生成 C（stage1 自编译）1.56→1.39 MB；源码里 `nb_call` 调用点
+  2831→311；`tests/run.py --nblc` 140 passed（4 个基本/控制/golden 快照因
+  codegen 改变已更新）；峰值 RSS 约 129 MB。
+- **版本号**：stage1 `VERSION = "0.3.55"`（`nblc -v` = `nblc 0.3.55`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`、
+  `docs/types-plan.md`。
+
 ## v3.54 — T3 首个消费方：类型推断字段静态定址（推断默认接入编译流水线）
 
 - **类型推断默认接入**：`stage1/nblc.mud` 重新 import `typecheck`，前端

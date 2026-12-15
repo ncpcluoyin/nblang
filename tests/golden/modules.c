@@ -784,15 +784,15 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     nb_set_here(0, 12, 3);
     a0[0] = nb_int(1LL);
     a0[1] = nb_int(2LL);
-    t1 = nb_call(nbx_rec_at(nbx_g_modules_0, 0), a0, 2);
+    t1 = fn_0(NULL, a0, 2);
     nbx_lv_3_0 = t1;
     nb_set_here(0, 13, 3);
     a1[0] = nbx_lv_3_0;
-    t2 = nb_call(nbx_rec_at(nbx_g_modules_0, 1), a1, 1);
+    t2 = fn_1(NULL, a1, 1);
     nbx_lv_3_1 = t2;
     nb_set_here(0, 14, 3);
     a2[0] = nbx_lv_3_0;
-    t3 = nb_call(nbx_g_modules_1, a2, 1);
+    t3 = fn_2(NULL, a2, 1);
     t4 = nb_rec_new_shape(&nbx_shd_0);
     nb_rec_put(t4, 0, nbx_lv_3_1);
     nb_rec_put(t4, 1, nbx_rec_at(nbx_g_modules_0, 2));

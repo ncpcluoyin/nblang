@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-16 v3.55：T3 静态调用——模块顶层 `let f = lmb` 及 `mod.f` 导出函数
+  直调 `fn_N(NULL, argv, argc)`，跳过 `nb_call`；自编译 0.131 s、CPython 28–29%，
+  生成 C 1.56→1.39 MB；`VERSION` → `0.3.55`。
 - 2026-12-16 v3.54：T3 首个消费方——类型推断默认接入，推断出具体 rec shape
   的字段访问降级为 `nbx_rec_at(常量下标)`；自编译 0.145 s、CPython 27–30%；
   RSS 130 MB；`VERSION` → `0.3.54`。

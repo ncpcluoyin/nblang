@@ -232,10 +232,13 @@ let __is_temp = lmb (let value) { value.kind == "temp" };
 ;; 字段顺序在构造时固定，字段读取可以编译期定址（v3.49）。
 ;; local = 非捕获函数的顶层绑定用的 C 局部变量名（否则 null，走槽位）。
 ;; checked = 1 时读局部变量不需要 uninit 检查（参数固定已初始化）。
+;; fn_id = 该绑定是模块顶层 `let f = lmb ...` 时的函数编号（否则 -1）；
+;; 调用点可直调 fn_<id>(NULL, argv, argc)（v3.55）。
 let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
                    let direct, let shape, let local, let checked) {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
-          direct: direct, shape: shape, local: local, checked: checked ]
+          direct: direct, shape: shape, local: local, checked: checked,
+          fn_id: -1 ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -519,7 +522,7 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）；
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
 let __lowerer = lmb (let module, let fn_start, let release, let exports,
-                     let exports_direct, let field_types) {
+                     let exports_direct, let field_types, let export_fn) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           globals: vec.new(),
@@ -530,7 +533,8 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
           ;; v3.48 exports_direct：模块名 → (export 名 → c_bind_func 的 glue)，
           ;; 供 `mod.f(...)` 在调用点直调（绕过模块字段取值与闭包分派）。
           export_index: exports, export_direct: exports_direct,
-          field_types: field_types, last_glue: null,
+          field_types: field_types, export_fn: export_fn,
+          last_glue: null, last_lambda: -1,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
 
@@ -966,6 +970,7 @@ let __lower_module = lmb (let st) {
   let record_name = __new_temp(ctx);
   let exports = st.module.exports;
   let mod_direct = map.new();
+  let mod_fn = map.new();
   ;; 模块记录是不可变快照（v3.48）：shape 带 frozen=1，写字段运行期 panic。
   let shape = __shape(ctx, exports, 1);
   __emit(ctx,
@@ -982,6 +987,9 @@ let __lower_module = lmb (let st) {
     if found.entry.direct != null {
       map.put(mod_direct, name, found.entry.direct)
     };
+    if found.entry.fn_id >= 0 {
+      map.put(mod_fn, name, string.format("fn_{}", [found.entry.fn_id]))
+    };
     let value = __load_entry(st, ctx, found.entry, found.depth);
     __emit(ctx,
            string.format("nb_rec_put({}, {}, {});",
@@ -993,6 +1001,7 @@ let __lower_module = lmb (let st) {
   ;; 后面的模块要靠这张表把 `m.f` 定址成 nb_rec_at(rec, k)。
   map.put(st.export_index, st.module.name, exports);
   map.put(st.export_direct, st.module.name, mod_direct);
+  map.put(st.export_fn, st.module.name, mod_fn);
   let global_name = string.format("nb_mod_{}", [mangle(st.module.name)]);
   __emit(ctx, string.format("{} = {};", [global_name, record_name]),
          string.format("{} = {}", [global_name, record_name]));
@@ -1037,6 +1046,11 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
       ;; `let f = c_bind_func(...)`：记下 glue 名，调用点可以直调（v3.42）。
       if stmt.k == "Let" and stmt.value.k == "BindFunc" {
         entry.direct = st.last_glue
+      };
+      ;; v3.55：模块顶层 `let f = lmb ...` 记下函数编号，调用点直调。
+      if stmt.k == "Let" and stmt.value.k == "Lambda"
+         and vec.len(ctx.scopes) == 1 {
+        entry.fn_id = st.last_lambda
       };
       ;; v3.49：`let r = record[...]` 或 `let a = r` 记下字段形状。
       ;; 只对 let（不可改写）成立；var 可能被赋成别的形状，不记。
@@ -1478,8 +1492,37 @@ let __direct_glue = lmb (let st, let ctx, let callee) {
   null
 };
 
+;; v3.55：静态函数调用。模块顶层 `let f = lmb ...` 的闭包环境只可能是
+;; 模块初始化作用域；v3.52 之后模块顶层绑定全部是文件级 C 全局，函数体
+;; 不读 env 的模块槽位，因此直调可传 NULL env（与 c_bind glue 相同）。
+;; 只记录模块顶层 let 直绑 lmb：局部 lmb 可能捕获外层局部变量、var 可能
+;; 被改写，均退回 nb_call。
+let __direct_fn = lmb (let st, let ctx, let callee) {
+  if callee.k == "Sym" {
+    let found = __lookup(ctx, callee.name);
+    if found.entry is null { return null };
+    if found.entry.fn_id >= 0 {
+      return string.format("fn_{}", [found.entry.fn_id])
+    };
+    return null
+  };
+  if callee.k == "Field" {
+    let slot = __module_of(st, ctx, callee.recv);
+    if slot.found == 1 {
+      let table = map.get(st.export_fn, slot.module);
+      if table is not null {
+        return map.get(table, callee.name)
+      }
+    }
+  };
+  null
+};
+
 let __lower_call = lmb (let st, let ctx, let node) {
-  let target = __direct_glue(st, ctx, node.callee);
+  var target = __direct_glue(st, ctx, node.callee);
+  if target == null {
+    target = __direct_fn(st, ctx, node.callee)
+  };
   var callee = null;
   if target == null {
     callee = __lower_expr(st, ctx, node.callee)
@@ -2103,6 +2146,7 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
                        [closure, fn_id, array.len(node.params)]),
          string.format("{} = closure fn_{} {}",
                        [closure, fn_id, array.len(node.params)]));
+  st.last_lambda = fn_id;
   __temp_value(closure)
 };
 
@@ -2771,12 +2815,13 @@ let lower = lmb (let order, let release, let field_types) {
   ;; 模块名 → 该模块 export 顺序（= 模块记录里的字段下标）。
   let export_index = map.new();
   let export_direct = map.new();
+  let export_fn = map.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
     let st = __lowerer(info, next_fn, release, export_index, export_direct,
-                       field_types);
+                       field_types, export_fn);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);

@@ -235,3 +235,10 @@ cc -std=c11 -O2 build/tc.c build/libnbrt.a -lm -o build/tc.exe
   头部注释同步。
 - `README.md`：规范清单/目录补 `11-types.md` 与 `docs/types-plan.md`，
   修订记录补 v3.43。
+
+## v3.55 进展（T3 静态调用）
+
+- lower 记录模块顶层 `let f = lmb` 的 `Entry.fn_id`，导出时建 `export_fn` 表；
+  `__lower_call` 对同模块 Sym 与 `mod.f` 命中直接 `fn_<id>(NULL, argv, argc)`。
+- 自编译 0.141→0.131 s，生成 C 1.56→1.39 MB，`nb_call` 调用点 2831→311，
+  vs CPython 28–29%。局部 lambda / var 仍动态调用；后续可做去装箱与更多静态定址。

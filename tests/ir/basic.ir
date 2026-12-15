@@ -270,7 +270,7 @@ fn_5 @std/core/string:101
   a2[0] = slot_get 1 0
   a2[1] = slot_get 1 1
   a2[2] = slot_get 1 4
-  t5 = call slot_get 2 15 a2 3
+  t5 = dcall fn_4 a2 3
   slot_set 0 0 t5
   here 2 108 5
   t6 = lt slot_get 0 0 int 0
@@ -334,7 +334,7 @@ fn_6 @std/core/string:119
   here 2 123 3
   a3[0] = slot_get 0 0
   a3[1] = slot_get 0 1
-  t7 = call slot_get 1 16 a3 2
+  t7 = dcall fn_5 a3 2
   slot_set 0 4 t7
   here 2 124 3
   a4[0] = slot_get 0 4
@@ -357,7 +357,7 @@ fn_6 @std/core/string:119
   a5[0] = slot_get 1 0
   a5[1] = slot_get 1 1
   a5[2] = slot_get 1 6
-  t11 = call slot_get 2 15 a5 3
+  t11 = dcall fn_4 a5 3
   slot_set 0 0 t11
   here 2 129 5
   t12 = lt slot_get 0 0 int 0
@@ -486,7 +486,7 @@ fn_8 @std/core/string:156
   a1[1] = slot_get 0 2
   t3 = dcall nb_c_std_S_core_S_string_g6 a1 2
   a2[0] = t3
-  t4 = call slot_get 1 18 a2 1
+  t4 = dcall fn_7 a2 1
   t5 = t4
   t5 = norm t5
   L3:
@@ -512,7 +512,7 @@ fn_8 @std/core/string:156
   a3[1] = t10
   t11 = dcall nb_c_std_S_core_S_string_g6 a3 2
   a4[0] = t11
-  t12 = call slot_get 1 18 a4 1
+  t12 = dcall fn_7 a4 1
   t13 = t12
   t13 = norm t13
   L7:
@@ -846,7 +846,7 @@ fn_10 @std/core/string:241
   br_false t2 L0
   here 2 243 21
   a1[0] = slot_get 0 0
-  t3 = call slot_get 1 21 a1 1
+  t3 = dcall fn_9 a1 1
   ret t3
   t4 = null
   t5 = t4
@@ -1017,7 +1017,7 @@ fn_11 @std/core/string:274
   a9[1] = slot_get 1 7
   t34 = dcall nb_c_std_S_core_S_array_g2 a9 2
   a10[0] = t34
-  t35 = call slot_get 2 22 a10 1
+  t35 = dcall fn_10 a10 1
   a11[0] = slot_get 2 23
   a11[1] = slot_get 1 6
   a11[2] = t35
@@ -1342,7 +1342,7 @@ fn_14 @std/core/vec:47
   br_false t6 L0
   here 5 48 47
   a1[0] = slot_get 0 0
-  t7 = call slot_get 1 9 a1 1
+  t7 = dcall fn_13 a1 1
   t8 = t7
   t9 = t8
   goto L1
@@ -1704,7 +1704,7 @@ fn_21 @std/core/io:40
   L0:
   here 1 42 44
   a2[0] = slot_get 0 1
-  t5 = call rec_at slot_get 1 0 4 a2 1
+  t5 = dcall fn_3 a2 1
   t6 = t5
   t7 = t6
   L1:
@@ -1717,7 +1717,7 @@ fn_22 @std/core/io:53
   arity 1
   slot_set 0 0 argv 0
   here 1 54 3
-  t1 = call rec_at slot_get 1 1 0 NULL 0
+  t1 = dcall fn_12 NULL 0
   slot_set 0 1 t1
   here 1 55 3
   slot_set 0 2 int 0
@@ -1760,7 +1760,7 @@ fn_22 @std/core/io:53
   local_reset nbx_lb_2_0
   here 1 63 7
   a2[0] = slot_get 1 0
-  t11 = call rec_at slot_get 3 0 4 a2 1
+  t11 = dcall fn_3 a2 1
   slot_set 0 0 t11
   here 1 64 7
   t12 = eq slot_get 0 0 int 10
@@ -1774,7 +1774,7 @@ fn_22 @std/core/io:53
   here 1 67 9
   a3[0] = slot_get 2 1
   a3[1] = slot_get 1 0
-  t14 = call rec_at slot_get 3 1 1 a3 2
+  t14 = dcall fn_14 a3 2
   drop t14
   here 1 68 9
   slot_set 2 4 int 1
@@ -1793,23 +1793,23 @@ fn_22 @std/core/io:53
   drop t18
   here 1 74 3
   a4[0] = slot_get 0 1
-  t19 = call rec_at slot_get 1 1 5 a4 1
+  t19 = dcall fn_18 a4 1
   t20 = gt t19 int 0
   br_false t20 L10
   here 1 75 5
   a5[0] = slot_get 0 1
-  t21 = call rec_at slot_get 1 1 5 a5 1
+  t21 = dcall fn_18 a5 1
   t22 = sub t21 int 1
   a6[0] = slot_get 0 1
   a6[1] = t22
-  t23 = call rec_at slot_get 1 1 3 a6 2
+  t23 = dcall fn_16 a6 2
   a7[0] = t23
-  t24 = call rec_at slot_get 1 0 4 a7 1
+  t24 = dcall fn_3 a7 1
   t25 = eq t24 int 13
   br_false t25 L8
   here 1 76 7
   a8[0] = slot_get 0 1
-  t26 = call rec_at slot_get 1 1 2 a8 1
+  t26 = dcall fn_15 a8 1
   drop t26
   t27 = null
   t28 = t27
@@ -1840,7 +1840,7 @@ fn_22 @std/core/io:53
   L13:
   here 1 79 45
   a9[0] = slot_get 0 1
-  t35 = call rec_at slot_get 1 1 7 a9 1
+  t35 = dcall fn_20 a9 1
   a10[0] = t35
   a10[1] = str ""
   t36 = dcall nb_c_std_S_core_S_string_g0 a10 2
@@ -1856,7 +1856,7 @@ fn_23 @std/core/io:83
   arity 1
   slot_set 0 0 argv 0
   here 1 84 3
-  t1 = call rec_at slot_get 1 1 0 NULL 0
+  t1 = dcall fn_12 NULL 0
   slot_set 0 1 t1
   here 1 85 3
   a0[0] = slot_get 0 0
@@ -1873,7 +1873,7 @@ fn_23 @std/core/io:83
   here 1 87 5
   a2[0] = slot_get 0 1
   a2[1] = slot_get 0 2
-  t5 = call rec_at slot_get 1 1 1 a2 2
+  t5 = dcall fn_14 a2 2
   drop t5
   here 1 88 5
   a3[0] = slot_get 0 0
@@ -1887,7 +1887,7 @@ fn_23 @std/core/io:83
   drop t8
   here 1 90 3
   a4[0] = slot_get 0 1
-  t9 = call rec_at slot_get 1 1 7 a4 1
+  t9 = dcall fn_20 a4 1
   a5[0] = t9
   a5[1] = str ""
   t10 = dcall nb_c_std_S_core_S_string_g0 a5 2
@@ -1914,15 +1914,15 @@ fn_25 @std/core/io:103
   slot_set 0 0 argv 0
   here 1 104 3
   a0[0] = slot_get 0 0
-  t1 = call rec_at slot_get 1 0 9 a0 1
+  t1 = dcall fn_10 a0 1
   a1[0] = slot_get 1 13
   a1[1] = t1
-  t2 = call slot_get 1 18 a1 2
+  t2 = dcall fn_24 a1 2
   drop t2
   here 1 105 3
   a2[0] = slot_get 1 13
   a2[1] = str "\n"
-  t3 = call slot_get 1 18 a2 2
+  t3 = dcall fn_24 a2 2
   t0 = t3
   ret t0
 
@@ -1933,10 +1933,10 @@ fn_26 @std/core/io:109
   slot_set 0 0 argv 0
   here 1 110 3
   a0[0] = slot_get 0 0
-  t1 = call rec_at slot_get 1 0 9 a0 1
+  t1 = dcall fn_10 a0 1
   a1[0] = slot_get 1 13
   a1[1] = t1
-  t2 = call slot_get 1 18 a1 2
+  t2 = dcall fn_24 a1 2
   t0 = t2
   ret t0
 
@@ -2041,9 +2041,9 @@ fn_28 @basic:8
   here 0 9 3
   a0[0] = int 1
   a0[1] = int 2
-  t1 = call slot_get 1 1 a0 2
+  t1 = dcall fn_27 a0 2
   a1[0] = t1
-  t2 = call rec_at slot_get 1 0 13 a1 1
+  t2 = dcall fn_25 a1 1
   t0 = t2
   ret t0
 

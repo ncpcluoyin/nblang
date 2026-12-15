@@ -947,13 +947,13 @@ static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc) {
     nbx_lv_3_4 = t15;
     nb_set_here(0, 63, 3);
     a2[0] = nb_int(5LL);
-    t16 = nb_call(nbx_g_shapes_6, a2, 1);
+    t16 = fn_0(NULL, a2, 1);
     nbx_lv_3_5 = t16;
     nb_set_here(0, 64, 3);
     a3[0] = nb_int(1LL);
     t17 = nb_call(nbx_lv_3_5, a3, 1);
     a4[0] = nb_int(4LL);
-    t18 = nb_call(nbx_g_shapes_7, a4, 1);
+    t18 = fn_2(NULL, a4, 1);
     a5[0] = nb_float(9);
     t19 = nb_c_shapes_g0(NULL, a5, 1);
     t20 = nb_rec_new_shape(&nbx_shd_1);
