@@ -1,3 +1,19 @@
+## v3.49 — 已知形状 record 的字段静态下标 + `record.keys` shape 缓存
+
+- **已知形状字段静态下标**：lowerer 在 `Entry.shape` 记下 `let r = record[...]`
+  的字段名数组，`let a = r` 别名继承；读取 `r.f` 时字段下标编译期确定，直接
+  降级成 `nbx_rec_at(r, k)`（跳过 `nb_field_c` 名字比较/缓存），找不到字段名或
+  `var` 接收者退回原来的按名查找。字段赋值/模块记录路径不变。
+- **`record.keys` shape 缓存**：`nb_keys` 按 shape 缓存字段名 `NbStr`（str 不可变，
+  只建一次），每次仍返回新数组（只拷贝元素指针），消除 modules 反射遍历里
+  重复构造字段名字符串的分配。若未来实现 GC，此静态缓存需登记为根。
+- 版本号随步骤更新：stage1 `VERSION = "0.3.49"`；`nblc -v` 输出 `nblc 0.3.49`。
+- 快照：IR `control.ir`、golden `shapes.c` 更新（生成 C 形状变但语义不变；
+  用户确认 C 产物可以不同，只要最终效果一致）。
+- 文档：`spec/09-lowering.md` §5.13 补充已知形状定址；README 修订记录。
+- 验证：`tests/run.py --nblc` 140 passed；stage0 136+2 skipped；anchor 重封 +
+  chain OK。
+
 ## v3.48 — 跨模块 c_bind 直调 + 模块记录冻结 + 版本号随修订更新
 
 - **跨模块 `c_bind_func` 直调**（`09` §5.11）：lower 按依赖顺序记录每个模块

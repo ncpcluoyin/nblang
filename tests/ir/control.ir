@@ -2080,16 +2080,14 @@ fn_28 @control:12
   t14 rec_put 1 int 2
   slot_set 0 1 t14
   here 0 20 3
-  t15 = field slot_get 0 1 x
-  t16 = add t15 int 1
-  set_field slot_get 0 1 x t16
+  t15 = add rec_at slot_get 0 1 0 int 1
+  set_field slot_get 0 1 x t15
   here 0 21 3
-  t17 = field slot_get 0 1 x
-  a0[0] = t17
-  t18 = call slot_get 1 1 a0 1
-  a1[0] = t18
-  t19 = call rec_at slot_get 1 0 13 a1 1
-  t0 = t19
+  a0[0] = rec_at slot_get 0 1 0
+  t16 = call slot_get 1 1 a0 1
+  a1[0] = t16
+  t17 = call rec_at slot_get 1 0 13 a1 1
+  t0 = t17
   ret t0
 
 init_control @control:1

@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-15 v3.49：已知形状 record（`let r = record[...]` 及其别名）字段访问
+  改编译期静态下标 `nbx_rec_at`；`record.keys` 按 shape 缓存字段名字符串；
+  `VERSION` → `0.3.49`。
 - 2026-12-15 v3.48：跨模块 `c_bind_func` 直调（`mod.at(...)`/`mod.type_of(...)`
   直接 `dcall` glue，产物 B0 1.62→1.52 MB）；模块记录改为不可变快照（写字段
   panic `immutable: module record`）；`VERSION` 起步进到 `0.3.48`。

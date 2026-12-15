@@ -228,10 +228,12 @@ let __is_temp = lmb (let value) { value.kind == "temp" };
 ;; direct = 该绑定直接绑到哪个 c_bind_func 的 glue（否则 null）。调用点可以
 ;; 直接调 glue，省掉"读记录字段 → 取闭包 → 间接跳转"。只对 `let` 成立：
 ;; `var` 可能被改写，闭包也可能被传出去，所以那种情况仍走 nb_call。
+;; shape = `let r = record[...]` / `let a = r` 的已知字段名数组（否则 null）；
+;; 字段顺序在构造时固定，字段读取可以编译期定址（v3.49）。
 let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
-                   let direct) {
+                   let direct, let shape) {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
-          direct: direct ]
+          direct: direct, shape: shape ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -248,12 +250,12 @@ let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp,
   ;; getter 是 str 或 null（不是引用值），所以用 == / != 判空；用 is 会 panic
   ;; `is needs reference values`。
   if getter != null {
-    let entry = __entry(name, 1, -1, getter, imp, null);
+    let entry = __entry(name, 1, -1, getter, imp, null, null);
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
     entry
   } else {
-    let entry = __entry(name, frozen, frame.count, null, imp, null);
+    let entry = __entry(name, frozen, frame.count, null, imp, null, null);
     frame.count = frame.count + 1;
     map.put(frame.table, name, entry);
     vec.push(frame.entries, entry);
@@ -981,7 +983,31 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
       if stmt.k == "Let" and stmt.value.k == "BindFunc" {
         map.put(frame.table, stmt.name,
                 __entry(entry.name, entry.frozen, entry.idx, entry.getter,
-                        entry.imp, st.last_glue))
+                        entry.imp, st.last_glue, entry.shape))
+      };
+      ;; v3.49：`let r = record[...]` 或 `let a = r` 记下字段形状。
+      ;; 只对 let（不可改写）成立；var 可能被赋成别的形状，不记。
+      if stmt.k == "Let" {
+        var shape_names = null;
+        if stmt.value.k == "Record" {
+          let names = vec.new();
+          var fi = 0;
+          while fi < array.len(stmt.value.fields) {
+            vec.push(names, array.at(stmt.value.fields, fi).name);
+            fi = fi + 1
+          };
+          shape_names = vec.to_array(names)
+        } else if stmt.value.k == "Sym" {
+          let vfound = __lookup(ctx, stmt.value.name);
+          if vfound.entry is not null {
+            shape_names = vfound.entry.shape
+          }
+        };
+        if shape_names is not null {
+          map.put(frame.table, stmt.name,
+                  __entry(entry.name, entry.frozen, entry.idx, entry.getter,
+                          entry.imp, entry.direct, shape_names))
+        }
       }
     };
     return null
@@ -1175,6 +1201,27 @@ let __lower_expr = lmb (let st, let ctx, let node) {
     if at >= 0 {
       return __atom(string.format("nbx_rec_at({}, {})", [__c_of(recv), at]),
                     string.format("rec_at {} {}", [__ir_of(recv), at]))
+    };
+    ;; v3.49：已知形状的 record（let r = record[...]）字段下标编译期确定。
+    if node.recv.k == "Sym" {
+      let rfound = __lookup(ctx, node.recv.name);
+      if rfound.entry is not null {
+        let shp = rfound.entry.shape;
+        if shp is not null {
+          var at2 = -1;
+          var si = 0;
+          while si < array.len(shp) and at2 < 0 {
+            if array.at(shp, si) == node.name { at2 = si };
+            si = si + 1
+          };
+          if at2 >= 0 {
+            return __atom(string.format("nbx_rec_at({}, {})",
+                                        [__c_of(recv), at2]),
+                          string.format("rec_at {} {}",
+                                        [__ir_of(recv), at2]))
+          }
+        }
+      }
     };
     return __emit_temp(ctx,
                        string.format("nb_field_c({}, {}, {}, &{})",

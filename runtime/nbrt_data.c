@@ -236,16 +236,37 @@ NbVal nb_has_field(NbVal rec, const char *key, int64_t klen) {
 }
 
 /* keys：字段名数组，保持插入序（名字来自 shape 静态表）。 */
+/* keys 缓存（v3.49）：同一 shape 的字段名 NbStr 只建一次（str 不可变），
+ * 每次返回新数组但只拷贝指针。若以后实现 GC，这里需要登记为根。 */
+#define NBX_KEYCACHE_SIZE 64
+typedef struct {
+    const NbShape *shape;
+    NbVal master;
+} NbxKeyCache;
+static NbxKeyCache nbx_keycache[NBX_KEYCACHE_SIZE];
+
 NbVal nb_keys(NbVal rec) {
     NbRec *r = nbx_rec(rec, "keys");
     const NbShape *sh = r->shape;
+    NbxKeyCache *slot;
     NbVal out;
     int64_t i;
 
     if (sh == NULL) nb_panic_msg("keys: record has no shape");
+    slot = &nbx_keycache[((uintptr_t)sh >> 4) & (NBX_KEYCACHE_SIZE - 1)];
+    if (slot->shape != sh) {
+        NbVal master = nb_arr_new(sh->n);
+        for (i = 0; i < sh->n; i++)
+            nb_arr_put(master, i, nb_str(sh->names[i], sh->klens[i]));
+        slot->shape = sh;
+        slot->master = master;
+    };
     out = nb_arr_new(sh->n);
-    for (i = 0; i < sh->n; i++)
-        nb_arr_put(out, i, nb_str(sh->names[i], sh->klens[i]));
+    if (sh->n > 0) {
+        NbArr *dst = (NbArr *)out.u.p;
+        NbArr *src = (NbArr *)slot->master.u.p;
+        for (i = 0; i < sh->n; i++) dst->items[i] = src->items[i];
+    };
     return out;
 }
 
