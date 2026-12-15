@@ -1,3 +1,16 @@
+## v3.58 — 静态函数别名传播（`let g = f` / `let g = m.f` 直调）
+
+- `Entry` 新增 `fn_ref`（字符串 `fn_<id>`，初始 null）；模块顶层 `let` 降级
+  时若初始化式是 `Sym`（同模块顶层函数）或 `Field`（`m.f` 模块导出顶层
+  函数），传播 `fn_id`/`fn_ref`；`__direct_fn` 命中 `fn_ref` 同样直调
+  `fn_<id>(NULL, argv, argc)`；模块导出收集 `export_fn` 时也传播别名。
+- 例：`let say = io.say; say(...)` 现在生成 `fn_24(NULL, a2, 2)` 而不是
+  `nb_call(...)`。仅 `let` 别名传播，`var` 与局部 lambda 仍走 `nb_call`。
+- 实测：自编译 min 0.126→0.125 s、中位 0.136→0.134 s（约 -1.5~2%），
+  `tests/run.py --nblc` 140 passed（无快照 diff），stage0 136+2 skipped。
+- **版本号**：stage1 `VERSION = "0.3.58"`（`nblc -v` = `nblc 0.3.58`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`。
+
 ## v3.57 — 延迟字段定址（pending_fields）+ 收窄冲突清理范围
 
 - **延迟字段定址**：`__field` 遇到接收者类型仍是未绑定 var 时（典型是

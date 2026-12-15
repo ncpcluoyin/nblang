@@ -238,7 +238,7 @@ let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
                    let direct, let shape, let local, let checked) {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
           direct: direct, shape: shape, local: local, checked: checked,
-          fn_id: -1 ]
+          fn_id: -1, fn_ref: null ]
 };
 
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
@@ -989,6 +989,8 @@ let __lower_module = lmb (let st) {
     };
     if found.entry.fn_id >= 0 {
       map.put(mod_fn, name, string.format("fn_{}", [found.entry.fn_id]))
+    } else if found.entry.fn_ref != null {
+      map.put(mod_fn, name, found.entry.fn_ref)
     };
     let value = __load_entry(st, ctx, found.entry, found.depth);
     __emit(ctx,
@@ -1051,6 +1053,30 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
       if stmt.k == "Let" and stmt.value.k == "Lambda"
          and vec.len(ctx.scopes) == 1 {
         entry.fn_id = st.last_lambda
+      };
+      ;; v3.58：let 别名传播静态函数目标（同模块顶层函数 / 模块导出函数）。
+      if stmt.k == "Let" and entry.fn_id < 0 and entry.fn_ref == null {
+        if stmt.value.k == "Sym" {
+          let vf = __lookup(ctx, stmt.value.name);
+          if vf.entry is not null {
+            if vf.entry.fn_id >= 0 {
+              entry.fn_id = vf.entry.fn_id
+            } else if vf.entry.fn_ref != null {
+              entry.fn_ref = vf.entry.fn_ref
+            }
+          }
+        } else if stmt.value.k == "Field" {
+          let slot = __module_of(st, ctx, stmt.value.recv);
+          if slot.found == 1 {
+            let ftable = map.get(st.export_fn, slot.module);
+            if ftable is not null {
+              let fref = map.get(ftable, stmt.value.name);
+              if fref != null {
+                entry.fn_ref = fref
+              }
+            }
+          }
+        }
       };
       ;; v3.49：`let r = record[...]` 或 `let a = r` 记下字段形状。
       ;; 只对 let（不可改写）成立；var 可能被赋成别的形状，不记。
@@ -1503,6 +1529,9 @@ let __direct_fn = lmb (let st, let ctx, let callee) {
     if found.entry is null { return null };
     if found.entry.fn_id >= 0 {
       return string.format("fn_{}", [found.entry.fn_id])
+    };
+    if found.entry.fn_ref != null {
+      return found.entry.fn_ref
     };
     return null
   };
