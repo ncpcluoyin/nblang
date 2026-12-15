@@ -37,6 +37,18 @@ int main(void){
   BENCH("nb_slot_set depth=6", N, { nb_slot_set(s6, 5, 1, nb_int(1)); });
   BENCH("ideal: raw array read", N, { sink += (&s1->slots[0])->u.i; });
 
+  /* 块作用域：v3.36 之后不逃逸的块放在 C 栈上，一次"建作用域"就是
+   * 5 个字段赋值 + n 个槽位 memset。一次自举要建 810 万个。 */
+  {
+    NScope sc;
+    NbVal sl2[2], sl4[4], sl8[8];
+    static const char *const nm[] = {"a","b","c","d","e","f","g","h"};
+    static const uint8_t fz[] = {0,0,0,0,0,0,0,0};
+    BENCH("nb_scope_stack n=2", N, { sink += nb_scope_stack(&sc, NULL, sl2, 2, nm, fz) != NULL; });
+    BENCH("nb_scope_stack n=4", N, { sink += nb_scope_stack(&sc, NULL, sl4, 4, nm, fz) != NULL; });
+    BENCH("nb_scope_stack n=8", N, { sink += nb_scope_stack(&sc, NULL, sl8, 8, nm, fz) != NULL; });
+  }
+
   NbVal rec = nb_rec_new(6);
   for (int i=0;i<6;i++) nb_rec_key(rec, i, names6[i], 1);
   for (int i=0;i<6;i++) nb_rec_put(rec, i, nb_int(i));

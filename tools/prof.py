@@ -189,7 +189,7 @@ def build_instrumented_win(nblc, source, out_exe, cflags, release):
     run(argv + [source, "-I", ROOT] + (["--release"] if release else [])
         + ["-o", c_path])
     run([CC] + cflags + ["-g", c_path, win_obj] + objs
-        + ["-lm", "-lwinmm", "-o", out_exe])
+        + ["-lm", "-lwinmm", "-lpsapi", "-o", out_exe])
     return out_exe
 
 
@@ -224,6 +224,8 @@ def win_profile(binary, input_path, runs, top):
     env = dict(os.environ, NB_PROF_OUT=dump)
     raw = []
     delta = 0
+    stack_base = stack_limit = stack_low = stack_reserved = 0
+    rss = None
     for _ in range(runs):
         if os.path.isfile(dump):
             os.remove(dump)
@@ -232,7 +234,7 @@ def win_profile(binary, input_path, runs, top):
                               stderr=subprocess.DEVNULL)
         if proc.returncode != 0 or not os.path.isfile(dump):
             sys.stderr.write("prof: winsample run failed (%d)\n" % proc.returncode)
-            return [], 0
+            return [], 0, {}
         anchor = None
         anchor_name = None
         pcs = []
@@ -244,7 +246,18 @@ def win_profile(binary, input_path, runs, top):
                 continue
             if len(parts) == 2 and parts[0] == "#base":
                 continue
-            if len(parts) == 1 and parts[0]:
+            if len(parts) == 5 and parts[0] == "#stack":
+                stack_base = int(parts[1], 16)
+                stack_limit = int(parts[2], 16)
+                stack_low = int(parts[3], 16)
+                stack_reserved = int(parts[4], 16)
+                continue
+            if len(parts) >= 3 and parts[0] == "#rss":
+                rss = (int(parts[1]) / (1024.0 * 1024.0),
+                       int(parts[2]) / (1024.0 * 1024.0),
+                       int(parts[3]) / (1024.0 * 1024.0))
+                continue
+            if len(parts) >= 1 and parts[0]:
                 pcs.append(int(parts[0], 16))
         if anchor and anchor_name:
             for start, _end, name in symbols(binary):
@@ -261,7 +274,10 @@ def win_profile(binary, input_path, runs, top):
             continue
         counter[name] += 1
         total += 1
-    return counter.most_common(top), total
+    stats = {"stack_base": stack_base, "stack_limit": stack_limit,
+             "stack_low": stack_low, "stack_reserved": stack_reserved,
+             "rss": rss}
+    return counter.most_common(top), total, stats
 
 
 def trace_profile(binary, input_path, top):
@@ -428,17 +444,28 @@ def main(argv=None):
     input_path = opts.input if os.path.isabs(opts.input) else os.path.join(ROOT, opts.input)
     print("prof: %d runs on %s" % (opts.runs, os.path.relpath(input_path, ROOT)))
     if mode == "winsample":
-        rows, total = win_profile(target, input_path, opts.runs, opts.top)
+        rows, total, stats = win_profile(target, input_path, opts.runs,
+                                         opts.top)
         if not rows:
             return 1
         print("\n%d samples\n" % total)
         print("%8s %8s  %s" % ("self%", "samples", "function"))
         for name, hits in rows:
             print("%7.2f%% %8d  %s" % (100.0 * hits / total, hits, name))
-        if opts.rss:
-            rss = peak_rss(target, input_path)
-            if rss is not None:
-                print("\n峰值 RSS: %.0f MB" % rss)
+        base = stats.get("stack_base") or 0
+        limit = stats.get("stack_limit") or 0
+        low = stats.get("stack_low") or 0
+        reserved = stats.get("stack_reserved") or 0
+        if base and low:
+            print("\n栈：最深用了 %.1f KB / 保留 %.1f KB（%.1f%%；"
+                  "已提交下界距底 %.1f KB）"
+                  % ((base - low) / 1024.0, reserved / 1024.0,
+                     100.0 * (base - low) / max(reserved, 1),
+                     (base - limit) / 1024.0))
+        mem = stats.get("rss")
+        if mem is not None:
+            print("内存：峰值 RSS %.0f MB（当前 %.0f MB，提交峰值 %.0f MB）"
+                  % mem)
         return 0
 
     if mode == "trace":

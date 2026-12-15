@@ -705,7 +705,7 @@ O(n²) 退化）、`bootstrap.py` 自举 < 1.2 s（报警线 2 s）。
 （`nb_scope_new` 31 % / `nb_str` 11.6 % / `nb_field` 11.3 %）。
 
 ```sh
-python tools/prof.py --runs 6 --top 20 --rss
+python tools/prof.py --runs 6 --top 20 --rss   # 顺带报栈峰值 / 峰值 RSS
 python tools/prof.py --mode posix --input std/core/string.mud
 gcc -std=c11 -O2 -I runtime tools/microbench.c build/nbrt_*.o -lm -o build/microbench  # 单点原语成本
 python tools/bench.py --reps 12 --mode default   # 自编译耗时（交错测量，抗机器漂移）

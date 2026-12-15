@@ -20,6 +20,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>
+#include <psapi.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,9 +28,14 @@
 #define PROF_MAX (1 << 20)
 
 static uintptr_t prof_pc[PROF_MAX];
+/* 除了 RIP 还记 RSP：栈用了多少是"数据放栈上"这条路的真实代价指标
+ * （栈基址 - 观测到的最小 RSP）。 */
+static uintptr_t prof_sp[PROF_MAX];
 static volatile LONG prof_n;
 static volatile LONG prof_on = 1;
 static DWORD prof_tid;
+static uintptr_t prof_stack_base;
+static uintptr_t prof_stack_limit;
 
 static DWORD WINAPI prof_watch(LPVOID unused) {
     (void)unused;
@@ -42,7 +48,10 @@ static DWORD WINAPI prof_watch(LPVOID unused) {
                 ctx.ContextFlags = CONTEXT_CONTROL;
                 if (GetThreadContext(thread, &ctx)) {
                     LONG i = InterlockedIncrement(&prof_n) - 1;
-                    if (i >= 0 && i < PROF_MAX) prof_pc[i] = (uintptr_t)ctx.Rip;
+                    if (i >= 0 && i < PROF_MAX) {
+                        prof_pc[i] = (uintptr_t)ctx.Rip;
+                        prof_sp[i] = (uintptr_t)ctx.Rsp;
+                    }
                 }
                 ResumeThread(thread);
             }
@@ -63,6 +72,14 @@ __attribute__((constructor)) static void prof_init(void) {
     /* 默认定时器精度是 ~15.6 ms；不抬高的话 Sleep(1) 一睡就是 16 ms，
      * 0.6 s 的编译只能采到几十个样本。 */
     timeBeginPeriod(1);
+    /* TEB 在 gs:0x30；NT_TIB 的 StackBase 在 +0x08、StackLimit 在 +0x10。
+     * mingw 的 winternl.h 里 struct _TEB 不暴露 NtTib，所以直接读偏移。 */
+    {
+        void *teb;
+        __asm__ volatile("movq %%gs:0x30, %0" : "=r"(teb));
+        prof_stack_base = *(uintptr_t *)((char *)teb + 0x08);
+        prof_stack_limit = *(uintptr_t *)((char *)teb + 0x10);
+    }
     thread = CreateThread(NULL, 0, prof_watch, NULL, 0, NULL);
     if (thread != NULL) CloseHandle(thread);
 }
@@ -83,7 +100,47 @@ __attribute__((destructor)) static void prof_dump(void) {
             (unsigned long long)(uintptr_t)GetModuleHandleA(NULL));
     fprintf(out, "#anchor %llx prof_win_anchor\n",
             (unsigned long long)(uintptr_t)&prof_win_anchor);
-    for (LONG i = 0; i < count && i < PROF_MAX; i++)
-        fprintf(out, "%llx\n", (unsigned long long)prof_pc[i]);
+    {
+        /* 栈：基址与观测到的最低 RSP（= 最深用过的地方）。 */
+        uintptr_t low = prof_stack_base;
+        for (LONG i = 0; i < count && i < PROF_MAX; i++) {
+            if (prof_sp[i] != 0 && prof_sp[i] < low) low = prof_sp[i];
+        }
+        /* TEB.StackLimit 只是当前已提交的下界，不是栈的总保留量。
+         * 真正的栈分配范围要用 VirtualQuery 问 AllocationBase。 */
+        uintptr_t region = 0, region_size = 0;
+        MEMORY_BASIC_INFORMATION mbi;
+        if (VirtualQuery((LPCVOID)low, &mbi, sizeof mbi) != 0) {
+            region = (uintptr_t)mbi.AllocationBase;
+            region_size = (uintptr_t)mbi.RegionSize;
+            if (VirtualQuery((LPCVOID)(region + region_size), &mbi,
+                             sizeof mbi) != 0
+                && (uintptr_t)mbi.AllocationBase == region)
+                region_size = (uintptr_t)((char *)mbi.BaseAddress
+                                          + mbi.RegionSize
+                                          - (char *)region);
+        }
+        fprintf(out, "#stack %llx %llx %llx %llx\n",
+                (unsigned long long)prof_stack_base,
+                (unsigned long long)prof_stack_limit,
+                (unsigned long long)low,
+                (unsigned long long)(prof_stack_base - region));
+    }
+    {
+        PROCESS_MEMORY_COUNTERS pmc;
+        if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof pmc)) {
+            fprintf(out, "#rss %llu %llu %llu\n",
+                    (unsigned long long)pmc.PeakWorkingSetSize,
+                    (unsigned long long)pmc.WorkingSetSize,
+                    (unsigned long long)pmc.PeakPagefileUsage);
+        }
+    }
+    for (LONG i = 0; i < count && i < PROF_MAX; i++) {
+        if (prof_sp[i] != 0)
+            fprintf(out, "%llx %llx\n", (unsigned long long)prof_pc[i],
+                    (unsigned long long)prof_sp[i]);
+        else
+            fprintf(out, "%llx\n", (unsigned long long)prof_pc[i]);
+    }
     fclose(out);
 }
