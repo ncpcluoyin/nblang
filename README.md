@@ -460,6 +460,7 @@ tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快�
   golden/            codegen 形状快照（整份生成的 C；--update 重新生成）
 docs/                bootstrap.md：自举链、stage0 冻结策略、两步走规则
                      perf-plan.md：性能方案（现状测量 + A~E 五个候选 + 预期）
+                     memory-plan.md：内存回收方案（保守标记-清除 GC，默认关闭）
 tools/               prof.py + prof_shim.c / prof_trace.c：编译器自身的剖析器
 spec/                规范 00–10（活文档）+ changelog + guide
 build.py             nblc + runtime + cc 的一站式脚本
