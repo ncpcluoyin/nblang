@@ -212,6 +212,30 @@ NbVal nb_arr_grow(NbVal arr, NbVal n) {
     return nbx_arr_wrap(dst);
 }
 
+NbVal nb_vec_to_arr(NbVal blocksv, NbVal sizev) {
+    NbArr *blocks = nbx_arr(blocksv, "to_array");
+    int64_t n = nbx_int_arg(sizev, "to_array");
+    NbArr *dst;
+    int64_t i;
+
+    if (n < 0) nb_panic_fmt("array: negative size: %lld", (long long)n);
+    dst = nbx_arr_alloc(n);
+    for (i = 0; i < n; i++) {
+        int64_t bi = i / 32;
+        int64_t bj = i % 32;
+        NbVal blkv;
+        NbArr *blk;
+        if (bi >= blocks->len) nb_panic_msg("index out of range");
+        blkv = blocks->items[bi];
+        if (blkv.tag != NB_TAG_ARR)
+            nb_panic_fmt("to_array: want arr, got %s", nbx_tag_name(blkv.tag));
+        blk = (NbArr *)blkv.u.p;
+        if (bj >= blk->len) nb_panic_msg("index out of range");
+        dst->items[i] = blk->items[bj];
+    }
+    return nbx_arr_wrap(dst);
+}
+
 /* n 个 v 的新数组；n < 0 panic。 */
 NbVal nb_filled(NbVal n, NbVal v) {
     NbVal arr;

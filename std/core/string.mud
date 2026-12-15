@@ -274,6 +274,15 @@ var __fmt_parts = array.filled(0, "");
 let format = lmb (let tpl, let args) {
   let n = __len(tpl);
   let argc = array.len(args);
+  if __fmt_ok(tpl, argc) == 1 {
+    if array.len(__fmt_strs) < argc { __fmt_strs = array.filled(argc, "") };
+    var __ai = 0;
+    while __ai < argc {
+      array.set_at(__fmt_strs, __ai, to_string(array.at(args, __ai)));
+      __ai = __ai + 1
+    };
+    return __fmt_fast(tpl, __fmt_strs, argc)
+  };
   ;; 每个字符最多贡献一个片段、每个占位符再一个，再加 1：n + argc + 1 一定够。
   let cap = n + argc + 1;
   if array.len(__fmt_parts) < cap { __fmt_parts = array.filled(cap, "") };
@@ -325,3 +334,7 @@ let format = lmb (let tpl, let args) {
 
 export format, join, find, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;
+
+let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
+let __fmt_fast = c_bind_func("nb_format_fast", [value, value, value], value);
+var __fmt_strs = array.filled(0, "");

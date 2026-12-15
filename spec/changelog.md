@@ -1,3 +1,21 @@
+## v3.61 — T3 去装箱范围扩展 + vec.to_array / string.format 私有原语
+
+- **扩展局部去装箱**：`__simple_expr_ty` 识别字面量、已去装箱局部 Sym、
+  裸算术/一元负/比较/逻辑，以及已知返回 int/float 的原语调用；编译器自编译
+  裸 int 局部量 168→215。
+- **vec.to_array C 原语**：`std/core/vec.mud` 私有绑定 `nb_vec_to_arr`，
+  runtime 一次循环拷贝 blocks[bi][bj]（越界/tag 检查保留），去掉 nblang
+  双层 `__at`/`__set_at` 循环。
+- **string.format 快路径**：新增私有原语 `nb_format_ok`（模板结构+占位符数
+  校验）与 `nb_format_fast`（C 单次扫描拼装，支持 `{{`/`}}`/`{}`），合法时
+  先 `to_string` 实参再快路径；非法模板回退原 nblang 实现保留 panic 语义。
+  `nb_vec_to_arr`/`nb_format_ok`/`nb_format_fast` 加入原语直调表。
+- **实测**：stage1 自编译中位 0.145→0.142 s（约 -2%），生成 C 约 1.42 MB；
+  `tests/run.py --nblc` 140 passed（4 个快照 + `panic_format.err` 行号更新）、
+  stage0 136+2 skipped。
+- **版本号**：stage1 `VERSION = "0.3.61"`（`nblc -v` = `nblc 0.3.61`）。
+- 文档：`spec/09-lowering.md` §5.13、`spec/changelog.md`、`README.md`。
+
 ## v3.60 — T3 c_bind 原语直调 + 裸下标访问（nbx_at_i/nbx_set_at_i）
 
 - **原语符号跟踪**：`Entry.cb_sym` 记录 `c_bind_func` 的原语名（仅全 `value`

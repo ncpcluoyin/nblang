@@ -525,6 +525,19 @@ nb_arguments/nb_set_at`），直接发射 `result = nb_at(a, b);` 等 C 调用�
 改用 `nbx_at_i`/`nbx_set_at_i`。arity 不匹配仍走原 glue 以保留 `arity:`
 panic 行为。
 
+**去装箱范围扩展与 std 私有原语（v3.61，T3）**：
+- localized 函数顶层局部量的类型不再只看字面量，`__simple_expr_ty` 还识别
+  已去装箱局部 Sym、裸算术/一元负/比较/逻辑，以及已知返回 int/float 的原语
+  直调（`nb_len`→int、`nb_to_int`→int、`nb_to_float`/`nb_parse_float`→float）；
+  编译器自编译中裸 int 局部量从 168 增至 215。
+- `vec.to_array` 改为私有 runtime 原语 `nb_vec_to_arr(blocks, size)`，C 中
+  一次循环拷贝，替代 nblang 双层索引循环。
+- `string.format` 增加私有原语 `nb_format_ok(tpl, argc)` +
+  `nb_format_fast(tpl, str_args, argc)`：模板结构/占位符数合法时先
+  `to_string` 实参，再由 C 一次扫描拷贝生成结果；非法模板仍走原 nblang
+  慢路径以保留原 panic 文本与位置（`panic_format.err` 行号随 format 源码
+  行数更新为 300）。新增原语均加入 `__builtin_arity` 以走原语直调。
+
 ## 6. panic 位置插桩
 
 `01` §9 要求 panic 带 `文件:行:列`。做法：位置变量由 runtime 持有，每条语句一行写它。

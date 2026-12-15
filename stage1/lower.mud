@@ -2351,6 +2351,51 @@ let __lower_match = lmb (let st, let ctx, let node) {
 ;;     的块在 parent 链上，09 §2）；
 ;;   * 实参在块入口先 def 后 set（值来自 argv[i]）；
 ;;   * 没有形参时补一行 (void)argv; 消 warning。
+let __builtin_ret_ty = lmb (let sym) {
+  if sym == "nb_len" or sym == "nb_to_int" { return 1 };
+  if sym == "nb_to_float" or sym == "nb_parse_float" { return 2 };
+  0
+};
+
+;; 安全简单类型：只接受字面量 / 已去装箱局部 Sym / 纯算术 / 比较 / 逻辑 /
+;; 已知返回 int/float 的原语直调。用于解决局部量初始化式类型（v3.61）。
+let __simple_expr_ty = lmb (let st, let ctx, let frame, let node) {
+  let k = node.k;
+  if k == "Int" { return 1 };
+  if k == "Float" { return 2 };
+  if k == "Sym" {
+    let en = map.get(frame.table, node.name);
+    if en is not null { return en.unbox };
+    return 0
+  };
+  if k == "Unary" {
+    if node.op == "-" { return __simple_expr_ty(st, ctx, frame, node.x) };
+    if node.op == "not" or node.op == "~" { return 1 };
+    return 0
+  };
+  if k == "Binary" {
+    let op = node.op;
+    let lt = __simple_expr_ty(st, ctx, frame, node.l);
+    let rt = __simple_expr_ty(st, ctx, frame, node.r);
+    if (op == "+" or op == "-" or op == "*") and lt > 0 and rt > 0 {
+      if lt == 2 or rt == 2 { return 2 };
+      return 1
+    };
+    return 0
+  };
+  if k == "Compare" or k == "Logical" { return 1 };
+  if k == "Call" {
+    let sym = __direct_sym(st, ctx, node.callee);
+    if sym != null {
+      if __builtin_arity(sym, array.len(node.args)) == 1 {
+        return __builtin_ret_ty(sym)
+      }
+    };
+    return 0
+  };
+  0
+};
+
 let __lower_lambda = lmb (let st, let ctx, let node) {
   let fn_id = st.next_fn;
   st.next_fn = st.next_fn + 1;
@@ -2394,10 +2439,7 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
     while i < array.len(body) {
       let stmt = array.at(body, i);
       if stmt.k == "Let" or stmt.k == "Var" {
-        var un = 0;
-        if stmt.value.k == "Int" { un = 1 } else if stmt.value.k == "Float" {
-          un = 2
-        };
+        let un = __simple_expr_ty(st, ctx, frame, stmt.value);
         if un > 0 {
           let en = map.get(frame.table, stmt.name);
           if en is not null { en.unbox = un }
@@ -2632,6 +2674,9 @@ let __builtin_arity = lmb (let sym, let argc) {
   if sym == "nb_environment" and argc == 1 { return 1 };
   if sym == "nb_arguments" and argc == 0 { return 1 };
   if sym == "nb_set_at" and argc == 3 { return 1 };
+  if sym == "nb_vec_to_arr" and argc == 2 { return 1 };
+  if sym == "nb_format_ok" and argc == 2 { return 1 };
+  if sym == "nb_format_fast" and argc == 3 { return 1 };
   0
 };
 

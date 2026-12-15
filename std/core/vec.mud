@@ -90,14 +90,9 @@ let reserve = lmb (let v, let n) {
 
 ;; 截到 size 的新数组：string.join(vec.to_array(v), "") 靠它。
 let to_array = lmb (let v) {
-  let out = __filled(v.size, null);
-  var i = 0;
-  while i < v.size {
-    __set_at(out, i,
-                 __at(__at(v.blocks, i / __block), i % __block));
-    i = i + 1
-  };
-  out
+  __to_arr(v.blocks, v.size)
 };
 
 export new, push, pop, get, set, len, reserve, to_array;
+
+let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);

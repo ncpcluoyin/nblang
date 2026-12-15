@@ -258,6 +258,120 @@ NbVal nb_join_n(NbVal arr, NbVal countv, NbVal sepv) {
 }
 
 /* character：0..255 的一个字节。 */
+static int64_t nbx_fmt_valid(const NbStr *tpl, int64_t argc, int64_t *out_count) {
+    int64_t i = 0;
+    int64_t count = 0;
+    int64_t n = tpl->len;
+
+    while (i < n) {
+        unsigned char c = (unsigned char)tpl->bytes[i];
+        if (c == 123) {
+            if (i + 1 < n && tpl->bytes[i + 1] == 123) {
+                i += 2;
+            } else if (i + 1 < n && tpl->bytes[i + 1] == 125) {
+                count++;
+                i += 2;
+            } else {
+                return 0;
+            }
+        } else if (c == 125) {
+            if (i + 1 < n && tpl->bytes[i + 1] == 125) {
+                i += 2;
+            } else {
+                return 0;
+            }
+        } else {
+            i++;
+        }
+    }
+    if (out_count != NULL) *out_count = count;
+    return count == argc;
+}
+
+NbVal nb_format_ok(NbVal tplv, NbVal argc_v) {
+    if (tplv.tag != NB_TAG_STR || argc_v.tag != NB_TAG_INT) return nb_int(0);
+    if (argc_v.u.i < 0) return nb_int(0);
+    return nb_int(nbx_fmt_valid((NbStr *)tplv.u.p, argc_v.u.i, NULL));
+}
+
+NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
+    NbStr *tpl;
+    NbArr *args;
+    int64_t argc;
+    int64_t n;
+    int64_t i;
+    int64_t count = 0;
+    int64_t total = 0;
+    char *buf;
+    char *p;
+    int64_t ai = 0;
+
+    if (tplv.tag != NB_TAG_STR || argsv.tag != NB_TAG_ARR
+        || argc_v.tag != NB_TAG_INT) return nb_null();
+    tpl = (NbStr *)tplv.u.p;
+    args = (NbArr *)argsv.u.p;
+    argc = argc_v.u.i;
+    if (argc < 0 || argc > args->len) return nb_null();
+    if (!nbx_fmt_valid(tpl, argc, &count)) return nb_null();
+    n = tpl->len;
+    for (i = 0; i < argc; i++) {
+        if (args->items[i].tag != NB_TAG_STR) return nb_null();
+    }
+    for (i = 0; i < n;) {
+        unsigned char c = (unsigned char)tpl->bytes[i];
+        if (c == 123 || c == 125) {
+            if (i + 1 < n && tpl->bytes[i + 1] == c) {
+                if (total >= INT64_MAX) nbx_oom();
+                total++;
+                i += 2;
+            } else {
+                NbStr *s = (NbStr *)args->items[ai].u.p;
+                if (s->len > INT64_MAX - total) nbx_oom();
+                total += s->len;
+                ai++;
+                i += 2;
+            }
+        } else {
+            int64_t j = i + 1;
+            while (j < n && (unsigned char)tpl->bytes[j] != 123
+                   && (unsigned char)tpl->bytes[j] != 125) j++;
+            if (j - i > INT64_MAX - total) nbx_oom();
+            total += j - i;
+            i = j;
+        }
+    }
+    buf = (char *)nbx_alloc_mul(total > 0 ? total : 1, 1);
+    p = buf;
+    ai = 0;
+    for (i = 0; i < n;) {
+        unsigned char c = (unsigned char)tpl->bytes[i];
+        if (c == 123 || c == 125) {
+            if (i + 1 < n && tpl->bytes[i + 1] == c) {
+                *p++ = (char)c;
+                i += 2;
+            } else {
+                NbStr *s = (NbStr *)args->items[ai].u.p;
+                if (s->len > 0) {
+                    memcpy(p, s->bytes, (size_t)s->len);
+                    p += s->len;
+                }
+                ai++;
+                i += 2;
+            }
+        } else {
+            int64_t j = i + 1;
+            while (j < n && (unsigned char)tpl->bytes[j] != 123
+                   && (unsigned char)tpl->bytes[j] != 125) j++;
+            if (j > i) {
+                memcpy(p, tpl->bytes + i, (size_t)(j - i));
+                p += (j - i);
+            }
+            i = j;
+        }
+    }
+    return nb_str(buf, total);
+}
+
 NbVal nb_character(NbVal nv) {
     char *buf;
     int64_t n = nbx_int_arg(nv, "character");
