@@ -804,6 +804,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-15 v3.45：T2a 整程序类型推断落地（`stage1/typecheck.mud`，推断 pass
+  灰度开关 `NBLANG_TYPES=1`，默认不执行）；自编译 429 lambda 中 40% 函数类型
+  完全具体；推断一次 +25 ms，默认自编译 0.217 s（CPython 49%）。详见
+  `docs/types-plan.md` §3.0。
 - 2026-12-15 v3.44：T1 record 静态形状落地——字段名进编译期 `NbShape` 描述符，
   对象 `{shape*, vals}`；旧 `nb_rec_new/rec_key` 保留兼容冻结 stage0。自编译
   0.183 → 0.176 s（CPython 的 39%），峰值 RSS 162 → 139 MB；140 + 136 passed，

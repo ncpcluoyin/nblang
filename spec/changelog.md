@@ -1,3 +1,18 @@
+## v3.45 — T2a：整程序类型推断（推断 pass，灰度开关）
+
+新增 `stage1/typecheck.mud`：按 `spec/11-types.md` 做整程序约束推断（std 一起
+分析）。类型节点表 + 变量约束/统一（occurs check 防递归类型）、重载运算符
+延迟规则（`+` `at` `slice`）、`lmb` 箭头类型（参数/返回变量参与统一）、
+record 结构类型、模块记录类型、`c_bind_*` 角色→类型 + 特殊原语表。**只推断
+不拒绝**：失配只计数；`NBLANG_TYPES=1` 环境变量打开时在 stderr 打印摘要，默认
+不执行、不改变编译行为。
+
+自编译实测：26799 表达式 / 429 lambda / 473 函数类型节点，191 个（40%）函数
+类型完全具体。推断一次约 +25 ms（会违反 ≤50% 护栏）；typecheck 源码本身
+（+1000 行）把默认自编译从 0.176 s 抬到 0.217 s（同机 CPython 0.446 s，
+**49%**）。下一步先靠 T3 条件优化腾时间余量，再接入默认流水线并开 T2b 诊断。
+`tests/run.py --nblc` 140 passed；`compare.py` 0 差异；anchor 重封 + chain OK。
+
 ## v3.44 — T1：record 静态形状
 
 按 `docs/types-plan.md` §2 落地：字段名/长度进入编译期静态 shape 描述符

@@ -31,6 +31,7 @@ let parser  = import("parser");
 let lower   = import("lower");
 let emit_c  = import("emit_c");
 let util    = import("util");
+let typecheck = import("typecheck");
 
 ;; 与 stage0 共用版本号（04 §8 的 -v 输出必须能对上），源头是 stage0/util.py
 ;; 的 VERSION；stage0 升版本时这里跟着改。
@@ -336,6 +337,22 @@ let run_frontend = lmb (let source, let includes) {
   };
   modules.validate(graph, order, entry);
   diag.debug("validate: ok");
+  ;; T2a（只推断不拒绝）：NBLANG_TYPES 环境变量打开时跑整程序推断并打印摘要，
+  ;; 不改变编译行为（诊断落地是 T2b）；未打开时不跑，编译耗时不受影响。
+  let tyenv = io.environment("NBLANG_TYPES");
+  if tyenv != null {
+    let res = typecheck.analyze(order);
+    io.write(io.stderr, string.format(
+      "types: errors={} nodes={} concrete={} full={} fn={}/{} exprs={} binds={} calls={} fields={} lams={} mismatches={}\n",
+      [res.errors, res.node_count, res.concrete_nodes, res.full_nodes,
+       res.fn_full, res.fn_all, res.exprs, res.binds,
+       res.calls, res.fields, res.lams, res.mismatches]));
+    var e = 0;
+    while e < array.len(res.error_lines) and e < 20 {
+      io.write(io.stderr, string.format("  {}\n", [array.at(res.error_lines, e)]));
+      e = e + 1
+    }
+  };
   record[ order: order, entry: entry ]
 };
 

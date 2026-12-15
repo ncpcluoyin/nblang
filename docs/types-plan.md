@@ -121,6 +121,31 @@ typedef struct NbRec {
 
 ## 3. T2：整程序类型推断（规范 `11-types.md`）
 
+### 3.0 T2a 进展（✅ 推断 pass 已落地，灰度开关）
+
+`stage1/typecheck.mud`（约 1000 行 nblang）实现：类型节点表 + 变量约束/统一
+（含 occurs check 防递归类型）、重载运算符的延迟规则（`+`/`at`/`slice`）、
+`lmb` 箭头类型（参数/返回变量，体内使用与调用点统一）、record 结构类型、
+模块记录类型、`c_bind_*` 角色→类型与特殊原语表（`nb_len`/`nb_at`/`nb_filled`/
+`nb_arr_grow`/`nb_slice`/`nb_keys`…）。**T2a 只推断不拒绝**：失配计数不报错，
+通过 `NBLANG_TYPES=1` 环境变量触发并在 stderr 打印摘要：
+
+```
+NBLANG_TYPES=1 build/dbg/nblc.exe -c stage1/nblc.mud -I .
+types: errors=0 nodes=4993 concrete=1972 full=1177 fn=191/473 exprs=26799 ...
+```
+
+自编译规模实测：26799 个表达式、1742 个绑定、429 个 lambda、473 个函数类型节点，
+其中 **191 个（40%）函数类型完全具体**；mismatches 2258（大多是单态推断对
+std 动态多态函数的正常保守退化，非错误）。
+
+**性能护栏**：推断 pass 跑一次约 +25 ms（`-c` 前端 0.099 → 0.124 s），若默认
+执行会把自编译推到 CPython 的 ~54%，违反 ≤50% 的约束；同时 typecheck 源码本身
+（+1000 行）已把默认自编译从 0.176 s 抬到 0.217 s（49%）。因此 T2a **默认
+不执行**（只在 `NBLANG_TYPES` 下运行），下一步需要先给编译器腾出时间余量
+（T3 的静态优化能把编译后的编译器变快，正好抵消推断成本），再把推断接进默认
+流水线并开 T2b 诊断。
+
 ### 3.1 形状
 
 - 位置：stage1 新增 pass（建议放 `stage1/typecheck.mud` 或扩展
