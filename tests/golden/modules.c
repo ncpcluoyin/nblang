@@ -303,7 +303,7 @@ static inline NBX_UNUSED const char *nbx_slot_name(NScope *s, int64_t idx) {
     return s->names != NULL ? s->names[idx] : NULL;
 }
 
-static inline NBX_UNUSED NScope *nbx_scope_at(NScope *s, int64_t depth) {
+NBX_LEAF NScope *nbx_scope_at(NScope *s, int64_t depth) {
     while (depth > 0) {
         if (s == NULL) nb_panic_msg("scope: null parent");
         s = s->parent;
