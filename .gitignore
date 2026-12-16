@@ -4,7 +4,6 @@ __pycache__/
 build/
 *.o
 *.exe
-*.vsix
 *.libs
 
 # 旧版直接把 C 输出到仓库根时留下的生成物（历史残留，非源码）。
