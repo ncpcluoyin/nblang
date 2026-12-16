@@ -14,6 +14,7 @@ let io = import("std/core/io");
 let string = import("std/core/string");
 let array = import("std/core/array");
 let mem = import("std/c/stdlib");
+let ctype = import("std/c/ctype");
 
 let say = io.say;
 let write = io.write;
@@ -37,19 +38,16 @@ let is_number = lmb (let text) {
   var ok = 1;
   while i < n {
     let code = at(text, i);
-    if code < 48 or code > 57 { ok = 0 };
+    if not ctype.isdigit(code) { ok = 0 }; ;;数字的ascii编码从48-57
     i = i + 1
   };
   ok
 };
 
 let main = lmb () {
-  ;; 种子：第一个命令行参数；缺省 1，所以默认答案序列是固定的。
+  ;; 种子：从time读取时间戳
   let args = io.arguments();
-  var seed = time(null);
-  if len(args) > 0 {
-    if is_number(args[0]) == 1 { seed = parse_int(args[0]) }
-  };
+  let seed = time(null);
   mem.srand(seed);
   let secret = (mem.rand() % 100) + 1;
 
