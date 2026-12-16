@@ -15,7 +15,7 @@ let f = lmb(let x){x * x * x};
 let main = lmb(){
     var i = 0;
     var inner = 0;
-    var outter = 0;
+    var outer = 0;
     let upper = 100;
     let downer = 0;
     let left = 0;
@@ -30,11 +30,11 @@ let main = lmb(){
         if f(x) > y {
             inner = inner + 1;
         }else{
-            outter = outter + 1;
+            outer = outer + 1;
         };
         i = i + 1;
     };
-    let ratio = to_float(inner) / to_float(inner + outter);
+    let ratio = to_float(inner) / to_float(inner + outer);
     let result = ratio * (upper - downer) * (right - left);
     say(string.format("ratio:{},result:{}",[ratio,result]));
 };
