@@ -103,6 +103,21 @@ let main = lmb () { add("x", 1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("nullable", """
+let main = lmb () {
+  let s<str?> = null;
+  let t<str?> = "ok";
+  let u = s;
+  0
+};
+export main;
+""", 0)
+
+    check("bad_nullable", """
+let main = lmb () { let x<int?> = null; 0 };
+export main;
+""", 1, want_err="only reference types")
+
     check("gc", """
 let io = import("std/core/io");
 let string = import("std/core/string");

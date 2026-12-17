@@ -48,8 +48,10 @@ TypeSet ::= < Type (, Type)* >
 ```
 
 - `T?` 为可空引用：`str?` / `arr<T>?` / `record[...]?` / `fn(...) -> T?` /
-  `handle?`。
-- `null` 字面量只能赋给可空引用；`int` / `float` 不允许 null。
+  `handle?`；`int?` / `float?` / `null?` 在 parser 直接报错。
+- `null` 字面量只能赋给可空引用；`int` / `float` 不允许 null。类型检查器
+  支持 nullable 类型节点：非空引用可提升为可空引用，`null` 与 `T?` 统一为
+  可空，`T?` 与不相关具体类型产生编译错误。
 - 首版禁止异质容器：`arr<T>` / `map<K,V>` 均为同质参数化容器；异质值需要
   后续显式 `enum`/tagged union。
 

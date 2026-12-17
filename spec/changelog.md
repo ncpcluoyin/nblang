@@ -1,3 +1,12 @@
+## v4.0 可空引用 — T? 类型检查
+
+- `stage1b/parser.mud`：可空类型只允许引用类型（`str?` / `arr<T>?` /
+  `record[...]?` / `fn...?` / `handle?`），`int?`/`float?`/`null?` 报语法错误。
+- `stage1b/typecheck.mud`：新增 `nullable` 类型节点、引用提升/与 null 统一、
+  `__fully` 递归支持；标注绑定可检查 `str? = null` / `str? = "ok"`，
+  非引用/null 不匹配为硬错误。
+- `tests/v4` 增加 nullable 与 bad_nullable 用例；seed 重新生成并验证 fixpoint。
+
 ## v4.0 单态化 — 有限类型集合按调用点特化
 
 - `stage1b/typecheck.mud`：类型集合形参按允许类型集合检查实参（不再把第一个

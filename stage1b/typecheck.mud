@@ -107,7 +107,18 @@ let __rec = lmb (let st, let names, let types) {
   __new_node(st, "rec", 0, 0, types, names)
 };
 
+let __nullable = lmb (let st, let inner) {
+  __new_node(st, "nullable", inner, 0, [], [])
+};
+
+let __is_ref_kind = lmb (let kind) {
+  if kind == "str" or kind == "arr" or kind == "rec"
+     or kind == "fn" or kind == "handle" { return 1 };
+  0
+};
+
 let __kbit = lmb (let kind) {
+  if kind == "nullable" { return B_NULL };
   if kind == "int" { return B_INT };
   if kind == "float" { return B_FLOAT };
   if kind == "str" { return B_STR };
@@ -271,6 +282,16 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   };
 
   if ka != kb {
+    if ka == "nullable" and kb == "null" { return ra };
+    if kb == "nullable" and ka == "null" { return rb };
+    if ka == "nullable" and __is_ref_kind(kb) == 1 {
+      let inner = __unify_d(st, node, na.a, rb, what, depth + 1);
+      return __nullable(st, inner)
+    };
+    if kb == "nullable" and __is_ref_kind(ka) == 1 {
+      let inner = __unify_d(st, node, nb.a, ra, what, depth + 1);
+      return __nullable(st, inner)
+    };
     st.stats.mismatches = st.stats.mismatches + 1;
     if ka == "rec" or kb == "rec" {
       __poison(st, oa);
@@ -282,6 +303,11 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   if ka == "arr" {
     let e = __unify_d(st, node, na.a, nb.a, "array element", depth + 1);
     return __arr(st, e)
+  };
+
+  if ka == "nullable" {
+    let e = __unify_d(st, node, na.a, nb.a, "nullable", depth + 1);
+    return __nullable(st, e)
   };
 
   if ka == "fn" {
@@ -573,8 +599,7 @@ let __bind_type = lmb (let st, let node) {
 
 ;; ── v4 类型标注解析 ───────────────────────────────────────────────────
 
-let __ann_type = lmb (let st, let ty) {
-  if ty.nullable == 1 { return T_UNKNOWN };
+let __ann_type_base = lmb (let st, let ty) {
   if ty.name == "int" { return T_INT };
   if ty.name == "float" { return T_FLOAT };
   if ty.name == "str" { return T_STR };
@@ -608,13 +633,25 @@ let __ann_type = lmb (let st, let ty) {
   T_UNKNOWN
 };
 
+let __ann_type = lmb (let st, let ty) {
+  let base = __ann_type_base(st, ty);
+  if ty.nullable == 1 { return __nullable(st, base) };
+  base
+};
+
 let __unify_hard = lmb (let st, let node, let a, let b, let what) {
   let ra = __resolve(st, a);
   let rb = __resolve(st, b);
   let ka = __kind(st, ra);
   let kb = __kind(st, rb);
+  var ok = 1;
   if ka != "unknown" and kb != "unknown"
      and ka != "var" and kb != "var" and ka != kb {
+    ok = 0;
+    if ka == "nullable" and (kb == "null" or __is_ref_kind(kb) == 1) { ok = 1 };
+    if kb == "nullable" and (ka == "null" or __is_ref_kind(ka) == 1) { ok = 1 }
+  };
+  if ok == 0 {
     __hard(st, node, string.format("type mismatch: {} ({} vs {})",
                                    [what, ka, kb]))
   };
@@ -1253,6 +1290,9 @@ let __fully_d = lmb (let st, let id, let depth) {
       i = i + 1
     };
     return 1
+  };
+  if k == "nullable" {
+    return __fully_d(st, n.a, depth + 1)
   };
   if k == "fn" {
     if __fully_d(st, n.a, depth + 1) == 0 { return 0 };

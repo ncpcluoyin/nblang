@@ -681,7 +681,10 @@ let __parse_type = lmb (let st) {
   var nullable = 0;
   if __at_text(st, "?") == 1 {
     __advance(st);
-    nullable = 1
+    nullable = 1;
+    if name == "int" or name == "float" or name == "null" {
+      __error_at(st, "only reference types can be nullable", tok)
+    }
   };
   __type_node(name, args, fields, nullable)
 };
