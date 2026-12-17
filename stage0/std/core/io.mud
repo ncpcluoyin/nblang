@@ -26,6 +26,7 @@ let close       = c_bind_func("nb_close",       [value], none);
 let isatty      = c_bind_func("nb_isatty",      [value], value);
 let environment = c_bind_func("nb_environment", [value], value);
 let arguments   = c_bind_func("nb_arguments",   [], value);
+let executable_path = c_bind_func("nb_executable_path", [], value);
 let exit        = c_bind_func("nb_exit",        [value], none);
 let panic       = c_bind_func("nb_panic",       [value], none);
 
@@ -112,4 +113,4 @@ let print = lmb (let x) {
 
 export read_fd, write_fd, open, close, isatty, environment, arguments, exit,
        panic, read_byte, read_line, read_all, write, say, print,
-       stdin, stdout, stderr;
+       executable_path, stdin, stdout, stderr;

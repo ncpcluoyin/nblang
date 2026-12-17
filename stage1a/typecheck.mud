@@ -1,0 +1,1144 @@
+;; stage1/typecheck.mud — 整程序类型推断（spec/11-types.md，T2a：只推断）
+;;
+;; 输入：modules.resolve 排好的模块数组（依赖在前；每个 info 有 name / ast /
+;;       exports）。输出：record[ errors: [str], counts: record[...], ... ]。
+;;
+;; 这一阶段**只推断、不拒绝**（T2a）：错误记进 errors 供调试/统计，调用方
+;; （nblc）在 NBLANG_TYPES 环境变量打开时打印摘要，不改变编译行为。诊断
+;; （把 errors 变成编译错误）是下一步 T2b。
+;;
+;; 类型表示：所有类型都是 nodes 里的一条记录，id 是下标：
+;;   kind ∈ { int, float, str, null, handle, unknown, var, arr, fn, rec }
+;;   var: a = 绑定的类型 id（-1 未绑定）, b = 允许的 kind 位掩码（0=任意）
+;;   arr: a = 元素类型 id
+;;   fn:  a = 返回类型 id, b = rest 标志, xs = 参数类型 id 数组
+;;   rec: xs = 字段类型 id 数组, ys = 字段名数组（一一对应，构造顺序）
+;; 固定 id 0..5：int float str null handle unknown。
+;;
+;; 单态 + 保守：解不回具体类型的槽位保持 var / unknown；重载（+ 等）用
+;; 延迟规则（rules）在全部模块扫完后回填结果类型；不在 T2a 做类型收窄。
+
+let io     = import("std/core/io");
+let string = import("std/core/string");
+let array  = import("std/core/array");
+let vec    = import("std/core/vec");
+let map    = import("std/core/map");
+
+;; 常量类型 id
+let T_INT = 0;
+let T_FLOAT = 1;
+let T_STR = 2;
+let T_NULL = 3;
+let T_HANDLE = 4;
+let T_UNKNOWN = 5;
+
+;; kind 位掩码（变量约束用）
+let B_INT = 1;
+let B_FLOAT = 2;
+let B_STR = 4;
+let B_NULL = 8;
+let B_HANDLE = 16;
+let B_ARR = 32;
+let B_REC = 64;
+let B_FN = 128;
+let B_NUM = 3;          ;; B_INT | B_FLOAT
+
+;; ── 类型节点 ──────────────────────────────────────────────────────────
+
+let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
+  vec.push(st.nodes, record[ kind: kind, a: a, b: b, xs: xs, ys: ys ]);
+  vec.len(st.nodes) - 1
+};
+
+let __state = lmb () {
+  let st = record[ nodes: vec.new(), errors: vec.new(), rules: vec.new(),
+                   mods: map.new(), mod_name: "", sigs: map.new(),
+                   fmap: map.new(), pending_fields: vec.new(),
+                   stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
+                                  lams: 0, unknowns: 0, mismatches: 0 ] ];
+  ;; 0..5 固定顺序，必须与常量 id 对齐。
+  __new_node(st, "int", 0, 0, [], []);
+  __new_node(st, "float", 0, 0, [], []);
+  __new_node(st, "str", 0, 0, [], []);
+  __new_node(st, "null", 0, 0, [], []);
+  __new_node(st, "handle", 0, 0, [], []);
+  __new_node(st, "unknown", 0, 0, [], []);
+  st
+};
+
+let __resolve = lmb (let st, let id) {
+  var cur = id;
+  var guard = 0;
+  while guard < 10000 {
+    let n = vec.get(st.nodes, cur);
+    if n.kind == "var" and n.a >= 0 {
+      cur = n.a;
+      guard = guard + 1
+    } else {
+      return cur
+    }
+  };
+  cur
+};
+
+let __kind = lmb (let st, let id) {
+  vec.get(st.nodes, __resolve(st, id)).kind
+};
+
+let __node = lmb (let st, let id) {
+  vec.get(st.nodes, __resolve(st, id))
+};
+
+let __var = lmb (let st) {
+  __new_node(st, "var", -1, 0, [], [])
+};
+
+let __arr = lmb (let st, let elem) {
+  __new_node(st, "arr", elem, 0, [], [])
+};
+
+let __fn = lmb (let st, let params, let ret, let rest) {
+  __new_node(st, "fn", ret, rest, params, [])
+};
+
+let __rec = lmb (let st, let names, let types) {
+  __new_node(st, "rec", 0, 0, types, names)
+};
+
+let __kbit = lmb (let kind) {
+  if kind == "int" { return B_INT };
+  if kind == "float" { return B_FLOAT };
+  if kind == "str" { return B_STR };
+  if kind == "null" { return B_NULL };
+  if kind == "handle" { return B_HANDLE };
+  if kind == "arr" { return B_ARR };
+  if kind == "rec" { return B_REC };
+  if kind == "fn" { return B_FN };
+  B_FN
+};
+
+let __mask_ok = lmb (let mask, let kind) {
+  if mask == 0 { return 1 };
+  if kind == "unknown" or kind == "var" { return 1 };
+  if mask & __kbit(kind) != 0 { 1 } else { 0 }
+};
+
+let __err = lmb (let st, let ctx, let line, let col, let msg) {
+  if vec.len(st.errors) < 500 {
+    vec.push(st.errors,
+             string.format("{}:{}:{}: {}",
+                           [st.mod_name, line, col, msg]))
+  }
+};
+
+let __err_node = lmb (let st, let node, let msg) {
+  __err(st, null, node.line, node.col, msg)
+};
+
+;; 给一个类型（可能是未绑定变量）加"允许 kind"约束。
+let __constrain = lmb (let st, let id, let mask, let node, let what) {
+  let r = __resolve(st, id);
+  let n = vec.get(st.nodes, r);
+  if n.kind == "var" {
+    if n.b == 0 {
+      n.b = mask
+    } else {
+      n.b = n.b & mask;
+      if n.b == 0 {
+        st.stats.mismatches = st.stats.mismatches + 1;
+        n.b = 0
+      }
+    }
+  } else {
+    if __mask_ok(mask, n.kind) == 0 {
+      st.stats.mismatches = st.stats.mismatches + 1
+    }
+  };
+  null
+};
+
+let __mask_name = lmb (let mask) {
+  if mask == B_NUM { return "int or float" };
+  if mask == B_STR { return "str" };
+  if mask == B_INT { return "int" };
+  if mask == B_REC { return "rec" };
+  if mask == B_ARR { return "arr" };
+  if mask == B_FN { return "function" };
+  if mask == (B_STR | B_ARR) { return "str or arr" };
+  if mask == (B_STR | B_ARR | B_REC) { return "str, arr or rec" };
+  if mask == (B_ARR | B_STR) { return "str or arr" };
+  "value"
+};
+
+;; ── 统一 ──────────────────────────────────────────────────────────────
+;; 成功返回统一后的类型 id；失配记一条错误并返回 unknown（避免级联误报）。
+;; 递归类型（var 绑定到含自己的类型）在 occurs check 处打断，避免构造环。
+
+let __occurs = lmb (let st, let needle, let t, let depth) {
+  if depth > 40 { return 0 };
+  let r = __resolve(st, t);
+  if r == needle { return 1 };
+  let n = vec.get(st.nodes, r);
+  if n.kind == "arr" { return __occurs(st, needle, n.a, depth + 1) };
+  if n.kind == "fn" {
+    var i = 0;
+    while i < array.len(n.xs) {
+      if __occurs(st, needle, array.at(n.xs, i), depth + 1) == 1 { return 1 };
+      i = i + 1
+    };
+    return __occurs(st, needle, n.a, depth + 1)
+  };
+  if n.kind == "rec" {
+    var i = 0;
+    while i < array.len(n.xs) {
+      if __occurs(st, needle, array.at(n.xs, i), depth + 1) == 1 { return 1 };
+      i = i + 1
+    };
+    return 0
+  };
+  0
+};
+
+let __unify = lmb (let st, let node, let a, let b, let what) {
+  __unify_d(st, node, a, b, what, 0)
+};
+
+let __poison = lmb (let st, let id) {
+  let n = vec.get(st.nodes, id);
+  if n.kind == "var" { n.a = T_UNKNOWN }
+};
+
+let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
+  if depth > 40 { return T_UNKNOWN };
+  let oa = a;
+  let ob = b;
+  let ra = __resolve(st, a);
+  let rb = __resolve(st, b);
+  if ra == rb { return ra };
+  let na = vec.get(st.nodes, ra);
+  let nb = vec.get(st.nodes, rb);
+  let ka = na.kind;
+  let kb = nb.kind;
+
+  ;; unknown 是"没有信息"：与谁统一都不改变对方。
+  if ka == "unknown" { return rb };
+  if kb == "unknown" { return ra };
+
+  if ka == "var" {
+    if kb == "var" {
+      var m = na.b;
+      if m == 0 { m = nb.b; } else { if nb.b != 0 { m = m & nb.b } };
+      if m == 0 {
+        st.stats.mismatches = st.stats.mismatches + 1;
+        return T_UNKNOWN
+      };
+      nb.b = m;
+      na.a = rb;
+      return rb
+    };
+    if __mask_ok(na.b, kb) == 0 {
+      st.stats.mismatches = st.stats.mismatches + 1;
+      return T_UNKNOWN
+    };
+    if __occurs(st, ra, rb, 0) == 1 {
+      st.stats.mismatches = st.stats.mismatches + 1;
+      return T_UNKNOWN
+    };
+    na.a = rb;
+    return rb
+  };
+
+  if kb == "var" {
+    if __mask_ok(nb.b, ka) == 0 {
+      st.stats.mismatches = st.stats.mismatches + 1;
+      return T_UNKNOWN
+    };
+    if __occurs(st, rb, ra, 0) == 1 {
+      st.stats.mismatches = st.stats.mismatches + 1;
+      return T_UNKNOWN
+    };
+    nb.a = ra;
+    return ra
+  };
+
+  if ka != kb {
+    st.stats.mismatches = st.stats.mismatches + 1;
+    if ka == "rec" or kb == "rec" {
+      __poison(st, oa);
+      __poison(st, ob)
+    };
+    return T_UNKNOWN
+  };
+
+  if ka == "arr" {
+    let e = __unify_d(st, node, na.a, nb.a, "array element", depth + 1);
+    return __arr(st, e)
+  };
+
+  if ka == "fn" {
+    let rest_a = na.b;
+    let rest_b = nb.b;
+    if rest_a != 0 or rest_b != 0 { return T_UNKNOWN };
+    let pa = na.xs;
+    let pb = nb.xs;
+    if array.len(pa) != array.len(pb) {
+      st.stats.mismatches = st.stats.mismatches + 1;
+      return T_UNKNOWN
+    };
+    let out = vec.new();
+    var i = 0;
+    while i < array.len(pa) {
+      let p = __unify_d(st, node, array.at(pa, i), array.at(pb, i),
+                      string.format("{} param {}", [what, i]), depth + 1);
+      vec.push(out, p);
+      i = i + 1
+    };
+    let rt = __unify_d(st, node, na.a, nb.a, string.format("{} return", [what]), depth + 1);
+    __fn(st, vec.to_array(out), rt, 0)
+  } else if ka == "rec" {
+    let names_a = na.ys;
+    let names_b = nb.ys;
+    if array.len(names_a) != array.len(names_b) {
+      st.stats.mismatches = st.stats.mismatches + 1;
+      __poison(st, oa);
+      __poison(st, ob);
+      return T_UNKNOWN
+    };
+    let types_a = na.xs;
+    let types_b = nb.xs;
+    let out = vec.new();
+    var i = 0;
+    while i < array.len(names_a) {
+      if array.at(names_a, i) != array.at(names_b, i) {
+        st.stats.mismatches = st.stats.mismatches + 1;
+        __poison(st, oa);
+        __poison(st, ob);
+        return T_UNKNOWN
+      };
+      vec.push(out, __unify_d(st, node, array.at(types_a, i), array.at(types_b, i),
+                            string.format("{}.{}", [what, array.at(names_a, i)]), depth + 1));
+      i = i + 1
+    };
+    __rec(st, names_a, vec.to_array(out))
+  } else {
+    ra
+  }
+};
+
+;; 分支合并：相同/可合并才合并，否则 unknown（T2a 不建并集）。
+let __join = lmb (let st, let a, let b) {
+  let ra = __resolve(st, a);
+  let rb = __resolve(st, b);
+  if ra == rb { return ra };
+  let na = vec.get(st.nodes, ra);
+  let nb = vec.get(st.nodes, rb);
+  if na.kind == "unknown" or nb.kind == "unknown" { return T_UNKNOWN };
+  if na.kind != nb.kind { return T_UNKNOWN };
+  if na.kind == "arr" {
+    let e = __join(st, na.a, nb.a);
+    return __arr(st, e)
+  };
+  if na.kind == "rec" {
+    let names = na.ys;
+    if array.len(names) != array.len(nb.ys) { return T_UNKNOWN };
+    var i = 0;
+    let out = vec.new();
+    while i < array.len(names) {
+      if array.at(names, i) != array.at(nb.ys, i) { return T_UNKNOWN };
+      vec.push(out, __join(st, array.at(na.xs, i), array.at(nb.xs, i)));
+      i = i + 1
+    };
+    return __rec(st, names, vec.to_array(out))
+  };
+  T_UNKNOWN
+};
+
+;; ── 延迟规则（重载运算符/索引的结果类型）──────────────────────────────
+
+let __rule = lmb (let st, let kind, let op, let a, let b, let out) {
+  vec.push(st.rules, record[ kind: kind, op: op, a: a, b: b, out: out ]);
+  out
+};
+
+;; 把一个结果变量设为具体类型（已有值则不动）。
+let __set_out = lmb (let st, let out, let t) {
+  let r = __resolve(st, out);
+  let n = vec.get(st.nodes, r);
+  if n.kind == "var" and n.a < 0 {
+    n.a = __resolve(st, t)
+  };
+  null
+};
+
+let __solve_rules = lmb (let st) {
+  var pass = 0;
+  while pass < 3 {
+    var i = 0;
+    while i < vec.len(st.rules) {
+      let rule = vec.get(st.rules, i);
+      let ka = __kind(st, rule.a);
+      if rule.kind == "arith" {
+        let kb = __kind(st, rule.b);
+        if ka == "float" or kb == "float" {
+          __set_out(st, rule.out, T_FLOAT)
+        } else if ka == "int" and kb == "int" {
+          __set_out(st, rule.out, T_INT)
+        }
+      } else if rule.kind == "at" {
+        if ka == "str" {
+          __set_out(st, rule.out, T_INT)
+        } else if ka == "arr" {
+          let n = __node(st, rule.a);
+          __set_out(st, rule.out, n.a)
+        }
+      } else if rule.kind == "slice" {
+        if ka == "str" {
+          __set_out(st, rule.out, T_STR)
+        } else if ka == "arr" {
+          let n = __node(st, rule.a);
+          __set_out(st, rule.out, __arr(st, n.a))
+        }
+      };
+      i = i + 1
+    };
+    pass = pass + 1
+  };
+  null
+};
+
+;; ── 作用域 ────────────────────────────────────────────────────────────
+
+let __ctx = lmb (let mod_name, let ret) {
+  record[ scopes: vec.new(), ret: ret ]
+};
+
+let __push_scope = lmb (let ctx) {
+  vec.push(ctx.scopes, map.new())
+};
+
+let __pop_scope = lmb (let ctx) {
+  vec.pop(ctx.scopes)
+};
+
+let __scope_top = lmb (let ctx) {
+  vec.get(ctx.scopes, vec.len(ctx.scopes) - 1)
+};
+
+let __declare = lmb (let ctx, let name, let tid) {
+  map.put(__scope_top(ctx), name, tid)
+};
+
+let __lookup = lmb (let ctx, let name) {
+  var i = vec.len(ctx.scopes) - 1;
+  while i >= 0 {
+    let frame = vec.get(ctx.scopes, i);
+    if map.has(frame, name) == 1 {
+      return map.get(frame, name)
+    };
+    i = i - 1
+  };
+  -1
+};
+
+;; ── 角色与 c_bind ─────────────────────────────────────────────────────
+
+let __role_type = lmb (let role) {
+  if role == "int" { return T_INT };
+  if role == "float" { return T_FLOAT };
+  if role == "str" or role == "cstr" { return T_STR };
+  if role == "handle" or role == "handle!" { return T_HANDLE };
+  if role == "none" { return T_NULL };
+  if role == "status" { return T_INT };
+  if role == "bytes" { return T_STR };
+  if role == "int_ptr" { return T_INT };
+  if role == "float_ptr" { return T_FLOAT };
+  if role == "out_bytes" or role == "out_buf" { return T_INT };
+  T_UNKNOWN
+};
+
+;; c_bind_func 的类型：先查特殊原语表（02 §3 的"参数类型 → 返回"），
+;; 其余用角色表；value 角色是 unknown。
+let __bind_func_type = lmb (let st, let node) {
+  let sym = node.symbol;
+  if sym == "nb_len" {
+    let p = __new_node(st, "var", -1, B_STR | B_ARR | B_REC, [], []);
+    return __fn(st, [p], T_INT, 0)
+  };
+  if sym == "nb_at" {
+    let p = __new_node(st, "var", -1, B_STR | B_ARR, [], []);
+    let out = __var(st);
+    __rule(st, "at", sym, p, -1, out);
+    return __fn(st, [p, T_INT], out, 0)
+  };
+  if sym == "nb_set_at" {
+    let elem = __var(st);
+    let r = __new_node(st, "var", -1, B_ARR, [], []);
+    let a = __arr(st, elem);
+    __unify(st, node, r, a, "set_at");
+    return __fn(st, [a, T_INT, elem], T_NULL, 0)
+  };
+  if sym == "nb_filled" {
+    let elem = __var(st);
+    return __fn(st, [T_INT, elem], __arr(st, elem), 0)
+  };
+  if sym == "nb_arr_grow" {
+    let elem = __var(st);
+    let a = __arr(st, elem);
+    return __fn(st, [a, T_INT], a, 0)
+  };
+  if sym == "nb_slice" {
+    let v = __new_node(st, "var", -1, B_STR | B_ARR, [], []);
+    let out = __var(st);
+    __rule(st, "slice", sym, v, -1, out);
+    return __fn(st, [v, T_INT, T_INT], out, 0)
+  };
+  if sym == "nb_keys" {
+    let r = __new_node(st, "var", -1, B_REC, [], []);
+    return __fn(st, [r], __arr(st, T_STR), 0)
+  };
+  if sym == "nb_has_field" {
+    let r = __new_node(st, "var", -1, B_REC, [], []);
+    return __fn(st, [r, T_STR], T_INT, 0)
+  };
+  if sym == "nb_from_bytes" {
+    return __fn(st, [__arr(st, T_INT), T_INT, T_INT], T_STR, 0)
+  };
+  if sym == "nb_join" {
+    return __fn(st, [__arr(st, T_STR), T_STR], T_STR, 0)
+  };
+  if sym == "nb_join_n" {
+    return __fn(st, [__arr(st, T_STR), T_INT, T_STR], T_STR, 0)
+  };
+  if sym == "nb_to_string_float" {
+    return __fn(st, [T_FLOAT], T_STR, 0)
+  };
+  if sym == "nb_parse_float" {
+    return __fn(st, [T_STR], T_FLOAT, 0)
+  };
+  if sym == "nb_character" {
+    return __fn(st, [T_INT], T_STR, 0)
+  };
+  if sym == "nb_panic" {
+    return __fn(st, [T_UNKNOWN], T_NULL, 0)
+  };
+  if sym == "nb_type_of" {
+    return __fn(st, [T_UNKNOWN], T_STR, 0)
+  };
+  if sym == "nb_arguments" {
+    return __fn(st, [], __arr(st, T_STR), 0)
+  };
+  ;; 通用：按角色表；rest 记 rest 标志（任意元数）。
+  let params = vec.new();
+  var rest = 0;
+  var i = 0;
+  while i < array.len(node.params) {
+    let role = array.at(node.params, i);
+    if role == "rest" {
+      rest = 1
+    } else {
+      vec.push(params, __role_type(role))
+    };
+    i = i + 1
+  };
+  __fn(st, vec.to_array(params), __role_type(node.ret), rest)
+};
+
+let __bind_type = lmb (let st, let node) {
+  let k = node.k;
+  if k == "BindFunc" { return __bind_func_type(st, node) };
+  if k == "BindValue" { return __role_type(node.ret) };
+  if k == "BindField" {
+    return __fn(st, [T_HANDLE], __role_type(node.role), 0)
+  };
+  if k == "BindFieldSet" {
+    return __fn(st, [T_HANDLE, __role_type(node.role)], T_NULL, 0)
+  };
+  if k == "BindDeref" {
+    return __fn(st, [T_HANDLE], __role_type(node.role), 0)
+  };
+  if k == "BindDerefSet" {
+    return __fn(st, [T_HANDLE, __role_type(node.role)], T_NULL, 0)
+  };
+  __fn(st, [], T_HANDLE, 0)
+};
+
+;; ── lambda 签名与预声明 ───────────────────────────────────────────────
+
+let __pos_key = lmb (let node) {
+  string.format("{}:{}", [node.line, node.col])
+};
+
+let __make_sig = lmb (let st, let node) {
+  let params = vec.new();
+  var i = 0;
+  while i < array.len(node.params) {
+    vec.push(params, __var(st));
+    i = i + 1
+  };
+  let ret = __var(st);
+  __fn(st, vec.to_array(params), ret, 0)
+};
+
+;; 块/模块入口的预声明：Let/Var 先建类型变量（递归/相互递归可见）；
+;; `let x = lmb...` 预先造出箭头类型（参数/返回是变量，体内使用再约束）；
+;; `let m = import(...)` 直接用已知模块记录类型。
+let __predeclare = lmb (let st, let ctx, let body) {
+  var i = 0;
+  while i < array.len(body) {
+    let s = array.at(body, i);
+    if s.k == "Let" or s.k == "Var" {
+      let value = s.value;
+      if value.k == "Lambda" {
+        let fn = __make_sig(st, value);
+        map.put(st.sigs, __pos_key(value), fn);
+        __declare(ctx, s.name, fn)
+      } else if value.k == "Import" {
+        let m = map.get(st.mods, value.module);
+        if m == null { __declare(ctx, s.name, __var(st)) } else {
+          __declare(ctx, s.name, m)
+        }
+      } else {
+        __declare(ctx, s.name, __var(st))
+      }
+    };
+    i = i + 1
+  };
+  null
+};
+
+;; ── 表达式分析 ────────────────────────────────────────────────────────
+
+let __expr = lmb (let st, let ctx, let node) {
+  st.stats.exprs = st.stats.exprs + 1;
+  let k = node.k;
+  if k == "Int" { return T_INT };
+  if k == "Float" { return T_FLOAT };
+  if k == "Str" { return T_STR };
+  if k == "Null" { return T_NULL };
+  if k == "Sym" {
+    let t = __lookup(ctx, node.name);
+    if t < 0 {
+      __err_node(st, node, string.format("unbound symbol: {}", [node.name]));
+      return T_UNKNOWN
+    };
+    return t
+  };
+  if k == "Call" { return __call(st, ctx, node) };
+  if k == "Index" { return __index(st, ctx, node) };
+  if k == "Field" { return __field(st, ctx, node) };
+  if k == "Unary" { return __unary(st, ctx, node) };
+  if k == "Binary" { return __binary(st, ctx, node) };
+  if k == "Logical" {
+    let l = __expr(st, ctx, node.l);
+    let r = __expr(st, ctx, node.r);
+    __constrain(st, l, B_INT, node, "and/or operand");
+    __constrain(st, r, B_INT, node, "and/or operand");
+    return T_INT
+  };
+  if k == "Compare" { return __compare(st, ctx, node) };
+  if k == "Block" { return __block(st, ctx, node) };
+  if k == "If" { return __if(st, ctx, node) };
+  if k == "While" { return __while(st, ctx, node) };
+  if k == "For" { return __for(st, ctx, node) };
+  if k == "Match" { return __match(st, ctx, node) };
+  if k == "Lambda" { return __lambda(st, ctx, node) };
+  if k == "Record" { return __record(st, ctx, node) };
+  if k == "Array" { return __array(st, ctx, node) };
+  if k == "Import" {
+    let m = map.get(st.mods, node.module);
+    if m == null {
+      __err_node(st, node, string.format("unknown module: {}", [node.module]));
+      return T_UNKNOWN
+    };
+    return m
+  };
+  if k == "BindFunc" or k == "BindValue" or k == "BindField"
+     or k == "BindFieldSet" or k == "BindDeref" or k == "BindDerefSet"
+     or k == "BindAlloc" {
+    return __bind_type(st, node)
+  };
+  __err_node(st, node, string.format("typecheck: unhandled expr {}", [k]));
+  T_UNKNOWN
+};
+
+let __binary = lmb (let st, let ctx, let node) {
+  let lt = __expr(st, ctx, node.l);
+  let rt = __expr(st, ctx, node.r);
+  let op = node.op;
+  if op == "+" or op == "-" or op == "*" or op == "/" {
+    __constrain(st, lt, B_NUM, node, "arithmetic operand");
+    __constrain(st, rt, B_NUM, node, "arithmetic operand");
+    let out = __var(st);
+    __rule(st, "arith", op, lt, rt, out);
+    return out
+  };
+  __constrain(st, lt, B_INT, node, op);
+  __constrain(st, rt, B_INT, node, op);
+  T_INT
+};
+
+let __unary = lmb (let st, let ctx, let node) {
+  let xt = __expr(st, ctx, node.x);
+  let op = node.op;
+  if op == "-" {
+    __constrain(st, xt, B_NUM, node, "unary -");
+    return xt
+  };
+  __constrain(st, xt, B_INT, node, op);
+  T_INT
+};
+
+let __compare = lmb (let st, let ctx, let node) {
+  let lt = __expr(st, ctx, node.l);
+  let rt = __expr(st, ctx, node.r);
+  let op = node.op;
+  if op == "==" or op == "!=" or op == "is" or op == "is not" {
+    return T_INT
+  };
+  if op == "in" or op == "not in" {
+    __constrain(st, rt, B_ARR, node, "in");
+    return T_INT
+  };
+  ;; < <= > >=：数值或 str。
+  let kl = __kind(st, lt);
+  let kr = __kind(st, rt);
+  if kl == "str" or kr == "str" {
+    __constrain(st, lt, B_STR, node, op);
+    __constrain(st, rt, B_STR, node, op);
+  } else if kl == "int" or kr == "int" or kl == "float" or kr == "float" {
+    __constrain(st, lt, B_NUM, node, op);
+    __constrain(st, rt, B_NUM, node, op);
+  };
+  T_INT
+};
+
+let __index = lmb (let st, let ctx, let node) {
+  let recv = __expr(st, ctx, node.recv);
+  let idx = __expr(st, ctx, node.index);
+  __constrain(st, idx, B_INT, node, "index");
+  __constrain(st, recv, B_STR | B_ARR, node, "index receiver");
+  let out = __var(st);
+  __rule(st, "at", "[]", recv, idx, out);
+  out
+};
+
+let __field = lmb (let st, let ctx, let node) {
+  st.stats.fields = st.stats.fields + 1;
+  let recv = __expr(st, ctx, node.recv);
+  let r = __resolve(st, recv);
+  let n = vec.get(st.nodes, r);
+  if n.kind == "rec" {
+    let names = n.ys;
+    var i = 0;
+    while i < array.len(names) {
+      if array.at(names, i) == node.name {
+        map.put(st.fmap, string.format("{}:{}:{}",
+                                       [st.mod_name, node.line, node.col]), i);
+        return array.at(n.xs, i)
+      };
+      i = i + 1
+    };
+    st.stats.mismatches = st.stats.mismatches + 1;
+    return T_UNKNOWN
+  };
+  if n.kind == "var" {
+    __constrain(st, r, B_REC, node, "field receiver");
+    vec.push(st.pending_fields,
+             record[ recv: r, name: node.name, mod: st.mod_name,
+                     line: node.line, col: node.col ]);
+    return T_UNKNOWN
+  };
+  if n.kind == "unknown" { return T_UNKNOWN };
+  st.stats.mismatches = st.stats.mismatches + 1;
+  T_UNKNOWN
+};
+
+let __record = lmb (let st, let ctx, let node) {
+  let names = vec.new();
+  let types = vec.new();
+  var i = 0;
+  while i < array.len(node.fields) {
+    let f = array.at(node.fields, i);
+    vec.push(names, f.name);
+    vec.push(types, __expr(st, ctx, f.value));
+    i = i + 1
+  };
+  __rec(st, vec.to_array(names), vec.to_array(types))
+};
+
+let __array = lmb (let st, let ctx, let node) {
+  let elems = node.elements;
+  if array.len(elems) == 0 {
+    return __arr(st, T_UNKNOWN)
+  };
+  let first = __expr(st, ctx, array.at(elems, 0));
+  var acc = first;
+  var i = 1;
+  while i < array.len(elems) {
+    let t = __expr(st, ctx, array.at(elems, i));
+    acc = __join(st, acc, t);
+    i = i + 1
+  };
+  __arr(st, acc)
+};
+
+let __call = lmb (let st, let ctx, let node) {
+  st.stats.calls = st.stats.calls + 1;
+  let callee = __expr(st, ctx, node.callee);
+  let args = vec.new();
+  var i = 0;
+  while i < array.len(node.args) {
+    vec.push(args, __expr(st, ctx, array.at(node.args, i)));
+    i = i + 1
+  };
+  let r = __resolve(st, callee);
+  let n = vec.get(st.nodes, r);
+  let kind = n.kind;
+  if kind == "unknown" { return T_UNKNOWN };
+  if kind == "var" {
+    __constrain(st, r, B_FN, node, "call target");
+    return T_UNKNOWN
+  };
+  if kind != "fn" {
+    st.stats.mismatches = st.stats.mismatches + 1;
+    return T_UNKNOWN
+  };
+  let ps = n.xs;
+  let rest = n.b;
+  if rest == 0 {
+    if array.len(ps) != array.len(node.args) {
+      st.stats.mismatches = st.stats.mismatches + 1;
+      return n.a
+    };
+    i = 0;
+    while i < array.len(ps) {
+      __unify(st, node, array.at(ps, i), vec.get(args, i),
+              string.format("arg {}", [i]));
+      i = i + 1
+    }
+  } else {
+    ;; rest：参数类型按位置对齐前 n 个，剩余忽略；返回照常。
+    var lim = array.len(ps);
+    if array.len(node.args) < lim { lim = array.len(node.args) };
+    i = 0;
+    while i < lim {
+      __unify(st, node, array.at(ps, i), vec.get(args, i),
+              string.format("arg {}", [i]));
+      i = i + 1
+    }
+  };
+  n.a
+};
+
+let __lambda = lmb (let st, let ctx, let node) {
+  st.stats.lams = st.stats.lams + 1;
+  let key = __pos_key(node);
+  var fn = map.get(st.sigs, key);
+  if fn == null {
+    fn = __make_sig(st, node)
+  } else {
+    map.remove(st.sigs, key)
+  };
+  let n = vec.get(st.nodes, __resolve(st, fn));
+  let params = n.xs;
+  let old_ret = ctx.ret;
+  ctx.ret = n.a;
+  __push_scope(ctx);
+  var i = 0;
+  while i < array.len(node.params) {
+    let p = array.at(node.params, i);
+    __declare(ctx, p.name, array.at(params, i));
+    i = i + 1
+  };
+  let body_t = __block_inner(st, ctx, node.body);
+  __pop_scope(ctx);
+  __unify(st, node, n.a, body_t, "return");
+  ctx.ret = old_ret;
+  fn
+};
+
+let __if = lmb (let st, let ctx, let node) {
+  let cond = __expr(st, ctx, node.cond);
+  __constrain(st, cond, B_INT, node, "if condition");
+  let then_t = __expr(st, ctx, node.then);
+  if node.els is null { return __join(st, then_t, T_NULL) };
+  let else_t = __expr(st, ctx, node.els);
+  __join(st, then_t, else_t)
+};
+
+let __while = lmb (let st, let ctx, let node) {
+  let cond = __expr(st, ctx, node.cond);
+  __constrain(st, cond, B_INT, node, "while condition");
+  __expr(st, ctx, node.body);
+  T_NULL
+};
+
+let __for = lmb (let st, let ctx, let node) {
+  let iter_t = __expr(st, ctx, node.iter);
+  __constrain(st, iter_t, B_STR | B_ARR, node, "for iterable");
+  let elem = __var(st);
+  __rule(st, "at", "for", iter_t, T_INT, elem);
+  __push_scope(ctx);
+  __declare(ctx, node.name, elem);
+  let body_t = __expr(st, ctx, node.body);
+  __pop_scope(ctx);
+  T_NULL
+};
+
+let __match = lmb (let st, let ctx, let node) {
+  __expr(st, ctx, node.subject);
+  let arms = node.arms;
+  if array.len(arms) == 0 { return T_NULL };
+  var acc = T_UNKNOWN;
+  var first = 1;
+  var i = 0;
+  while i < array.len(arms) {
+    let arm = array.at(arms, i);
+    if arm.guard is not null {
+      let g = __expr(st, ctx, arm.guard);
+      __constrain(st, g, B_INT, arm.guard, "match guard")
+    };
+    let bt = __expr(st, ctx, arm.body);
+    if first == 1 { acc = bt; first = 0 } else { acc = __join(st, acc, bt) };
+    i = i + 1
+  };
+  acc
+};
+
+;; ── 语句与块 ──────────────────────────────────────────────────────────
+
+;; 分析一个块（自己 push/pop 作用域、预声明）。
+let __block = lmb (let st, let ctx, let node) {
+  __push_scope(ctx);
+  let t = __block_inner(st, ctx, node);
+  __pop_scope(ctx);
+  t
+};
+
+;; 已在当前作用域里（lambda 体等）：只预声明 + 逐条分析，不 push/pop。
+let __block_inner = lmb (let st, let ctx, let node) {
+  let body = node.body;
+  __predeclare(st, ctx, body);
+  var result = T_NULL;
+  let n = array.len(body);
+  var i = 0;
+  while i < n {
+    let s = array.at(body, i);
+    if i == n - 1 and s.k == "ExprStmt" and s.semi == 0 {
+      result = __expr(st, ctx, s.expr)
+    } else {
+      __stmt(st, ctx, s)
+    };
+    i = i + 1
+  };
+  result
+};
+
+let __stmt = lmb (let st, let ctx, let s) {
+  let k = s.k;
+  if k == "ExprStmt" {
+    __expr(st, ctx, s.expr);
+    return T_NULL
+  };
+  if k == "Let" or k == "Var" {
+    st.stats.binds = st.stats.binds + 1;
+    let tid = __lookup(ctx, s.name);
+    let vt = __expr(st, ctx, s.value);
+    if tid >= 0 {
+      __unify(st, s, tid, vt, string.format("binding '{}'", [s.name]))
+    };
+    return T_NULL
+  };
+  if k == "Assign" {
+    let target = s.target;
+    let vt = __expr(st, ctx, s.value);
+    if target.k == "Sym" {
+      let tid = __lookup(ctx, target.name);
+      if tid < 0 {
+        __err_node(st, target, string.format("unbound symbol: {}", [target.name]))
+      } else {
+        __unify(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+      }
+    } else if target.k == "Field" {
+      let rt = __expr(st, ctx, target.recv);
+      let r = __resolve(st, rt);
+      let n = vec.get(st.nodes, r);
+      if n.kind == "rec" {
+        let names = n.ys;
+        var i = 0;
+        var found = 0;
+        while i < array.len(names) {
+          if array.at(names, i) == target.name {
+            __unify(st, s, array.at(n.xs, i), vt,
+                    string.format("field '{}'", [target.name]));
+            map.put(st.fmap, string.format("{}:{}:{}",
+                                           [st.mod_name, target.line,
+                                            target.col]), i);
+            found = 1;
+            i = array.len(names)
+          } else {
+            i = i + 1
+          }
+        };
+        if found == 0 {
+          st.stats.mismatches = st.stats.mismatches + 1
+        }
+      } else if n.kind == "var" {
+        __constrain(st, r, B_REC, target, "field receiver");
+        vec.push(st.pending_fields,
+                 record[ recv: r, name: target.name, mod: st.mod_name,
+                         line: target.line, col: target.col ])
+      } else if n.kind != "unknown" {
+        st.stats.mismatches = st.stats.mismatches + 1
+      }
+    } else if target.k == "Index" {
+      let rt = __expr(st, ctx, target.recv);
+      let it = __expr(st, ctx, target.index);
+      __constrain(st, it, B_INT, target, "index");
+      __constrain(st, rt, B_ARR, target, "index receiver");
+      let e = __var(st);
+      __rule(st, "at", "[]", rt, it, e);
+      __unify(st, s, e, vt, "index assign")
+    };
+    return T_NULL
+  };
+  if k == "Return" {
+    if s.value is null {
+      if ctx.ret >= 0 { __unify(st, s, ctx.ret, T_NULL, "return") }
+    } else {
+      let vt = __expr(st, ctx, s.value);
+      if ctx.ret >= 0 { __unify(st, s, ctx.ret, vt, "return") }
+    };
+    return T_NULL
+  };
+  if k == "Break" or k == "Continue" { return T_NULL };
+  __err_node(st, s, string.format("typecheck: unhandled stmt {}", [k]));
+  T_NULL
+};
+
+;; ── 模块与入口 ────────────────────────────────────────────────────────
+
+let __analyze_module = lmb (let st, let info) {
+  st.mod_name = info.name;
+  st.sigs = map.new();
+  let ctx = __ctx(info.name, -1);
+  __push_scope(ctx);
+  let body = info.ast.statements;
+  __predeclare(st, ctx, body);
+  var i = 0;
+  while i < array.len(body) {
+    __stmt(st, ctx, array.at(body, i));
+    i = i + 1
+  };
+  ;; 模块记录：exports 顺序的字段名 → 顶层绑定类型。
+  let exports = info.exports;
+  let types = vec.new();
+  i = 0;
+  while i < array.len(exports) {
+    let name = array.at(exports, i);
+    let tid = __lookup(ctx, name);
+    if tid < 0 { vec.push(types, T_UNKNOWN) } else { vec.push(types, tid) };
+    i = i + 1
+  };
+  let record_t = __rec(st, exports, vec.to_array(types));
+  map.put(st.mods, info.name, record_t);
+  __pop_scope(ctx);
+  null
+};
+
+;; 一个类型是否"完全具体"（递归：arr 元素、rec 字段、fn 参数与返回都具体）。
+let __fully = lmb (let st, let id) {
+  __fully_d(st, id, 0)
+};
+
+let __fully_d = lmb (let st, let id, let depth) {
+  if depth > 25 { return 0 };
+  let r = __resolve(st, id);
+  let n = vec.get(st.nodes, r);
+  let k = n.kind;
+  if k == "unknown" or k == "var" { return 0 };
+  if k == "arr" {
+    return __fully_d(st, n.a, depth + 1)
+  };
+  if k == "rec" {
+    var i = 0;
+    while i < array.len(n.xs) {
+      if __fully_d(st, array.at(n.xs, i), depth + 1) == 0 { return 0 };
+      i = i + 1
+    };
+    return 1
+  };
+  if k == "fn" {
+    if __fully_d(st, n.a, depth + 1) == 0 { return 0 };
+    var i = 0;
+    while i < array.len(n.xs) {
+      if __fully_d(st, array.at(n.xs, i), depth + 1) == 0 { return 0 };
+      i = i + 1
+    };
+    return 1
+  };
+  1
+};
+
+let __summary = lmb (let st) {
+  var concrete = 0;
+  var full = 0;
+  var fn_full = 0;
+  var fn_all = 0;
+  var i = 0;
+  while i < vec.len(st.nodes) {
+    let nd = vec.get(st.nodes, i);
+    let k = nd.kind;
+    if k == "arr" or k == "rec" or k == "fn" { concrete = concrete + 1 };
+    if k == "fn" { fn_all = fn_all + 1 };
+    if (k == "arr" or k == "rec" or k == "fn") and __fully(st, i) == 1 {
+      full = full + 1;
+      if k == "fn" { fn_full = fn_full + 1 }
+    };
+    i = i + 1
+  };
+  record[
+    node_count: vec.len(st.nodes), concrete_nodes: concrete,
+    full_nodes: full, fn_all: fn_all, fn_full: fn_full,
+    errors: vec.len(st.errors), exprs: st.stats.exprs, binds: st.stats.binds,
+    calls: st.stats.calls, fields: st.stats.fields, lams: st.stats.lams,
+    mismatches: st.stats.mismatches,
+    error_lines: vec.to_array(st.errors),
+    field_types: st.fmap
+  ]
+};
+
+;; 对外入口：order 是 modules.resolve 的模块数组（依赖在前）。
+let analyze = lmb (let order) {
+  let st = __state();
+  var i = 0;
+  while i < array.len(order) {
+    __analyze_module(st, array.at(order, i));
+    i = i + 1
+  };
+  __solve_rules(st);
+  let pf = vec.to_array(st.pending_fields);
+  var pi = 0;
+  while pi < array.len(pf) {
+    let item = array.at(pf, pi);
+    let r = __resolve(st, item.recv);
+    let n = vec.get(st.nodes, r);
+    if n.kind == "rec" {
+      let names = n.ys;
+      var fi = 0;
+      while fi < array.len(names) {
+        if array.at(names, fi) == item.name {
+          map.put(st.fmap, string.format("{}:{}:{}",
+                                         [item.mod, item.line, item.col]), fi);
+          fi = array.len(names)
+        } else {
+          fi = fi + 1
+        }
+      }
+    };
+    pi = pi + 1
+  };
+  __summary(st)
+};
+
+export analyze;

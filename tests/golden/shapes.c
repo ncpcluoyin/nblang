@@ -197,6 +197,7 @@ void nb_close(NbVal fd);
 NbVal nb_isatty(NbVal fd);
 NbVal nb_environment(NbVal p);
 NbVal nb_arguments(void);
+NbVal nb_executable_path(void);
 void nb_exit(NbVal code);
 void nb_panic(NbVal v);
 NbVal nb_type_of(NbVal v);
@@ -636,6 +637,29 @@ static inline NBX_UNUSED double nbx_unbox_f(NbVal v) {
     if (NBX_UNLIKELY(v.tag != NB_TAG_FLOAT))
         nb_panic_fmt("want float, got %s", nbx_tag_name(v.tag));
     return v.u.f;
+}
+
+static inline NBX_UNUSED int64_t nbx_cast_fi(double x) {
+    if (!(x >= -9223372036854775808.0 && x < 9223372036854775808.0))
+        nb_panic_msg("cast: float out of int range");
+    return (int64_t)x;
+}
+
+static inline NBX_UNUSED double nbx_cast_if(int64_t x) {
+    return (double)x;
+}
+
+static inline NBX_UNUSED double nbx_to_float_d(NbVal v) {
+    if (v.tag == NB_TAG_FLOAT) return v.u.f;
+    if (v.tag == NB_TAG_INT) return (double)v.u.i;
+    nb_panic_fmt("cast: want int or float, got %s", nbx_tag_name(v.tag));
+    return 0.0;
+}
+
+static inline NBX_UNUSED NbVal nbx_cast_tag(NbVal v, int64_t tag, const char *want) {
+    if (v.tag == NB_TAG_NULL) return v;
+    if (v.tag != tag) nb_panic_fmt("cast: want %s, got %s", want, nbx_tag_name(v.tag));
+    return v;
 }
 
 static inline NBX_UNUSED int64_t nbx_lget_i(int64_t v, uint8_t ok, const char *name) {

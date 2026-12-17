@@ -54,7 +54,7 @@ NBLC = os.path.join(STAGE0, "nblc.py")
 NBLC_CMD = None
 # 形状快照（-ir / golden）是否参与：只有显式 --nblc 指定"当前编译器"时才跑。
 SHAPE_SNAPSHOTS = False
-STD_DIR = ROOT
+STD_DIR = os.path.join(STAGE0)
 CASES = os.path.join(ROOT, "tests", "cases")
 COMPILE_ERRORS = os.path.join(ROOT, "tests", "compile_errors")
 CLI_CASES = os.path.join(ROOT, "tests", "cli")
@@ -159,11 +159,21 @@ def build_runtime(results):
 
 def set_nblc(path):
     """选定被测编译器：.py 用当前解释器跑，其余当可执行文件直接跑。"""
-    global NBLC_CMD
+    global NBLC_CMD, STD_DIR
+    path = os.path.abspath(path)
     if path.endswith(".py"):
         NBLC_CMD = [sys.executable, path]
     else:
         NBLC_CMD = [path]
+    p = path.replace("\\", "/")
+    STD_DIR = None
+    for name in ("stage1b", "stage1a", "stage0"):
+        if ("/" + name + "/") in p:
+            STD_DIR = os.path.join(ROOT, name)
+            break
+    if STD_DIR is None:
+        # build/mainline 等产物默认按新 stage1b 的 std 跑
+        STD_DIR = os.path.join(ROOT, "stage1b")
 
 
 def nblc_cmd(source, extra):
@@ -444,8 +454,14 @@ def check_contract(results):
         return
 
     missing = []
-    for source in glob.glob(os.path.join(ROOT, "std", "**", "*.mud"),
-                            recursive=True):
+    std_files = []
+    for stage_name in ("stage0", "stage1a", "stage1b"):
+        std_files += glob.glob(os.path.join(ROOT, stage_name, "std", "**", "*.mud"),
+                               recursive=True)
+    if not std_files:
+        std_files = glob.glob(os.path.join(ROOT, "std", "**", "*.mud"),
+                              recursive=True)
+    for source in std_files:
         text = read_text(source)
         for symbol in re.findall(r'c_bind_(?:func|value)\("([^"]+)"', text):
             if symbol.startswith("nb_") and symbol not in declared:

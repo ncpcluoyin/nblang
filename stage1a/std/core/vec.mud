@@ -1,0 +1,98 @@
+;; std/core/vec.mud — 可增长数组：分块布局（spec/02-builtins.md §3.2.1）
+;;
+;; 形状（规范的一部分，keys(v) 与字段访问可观察）：
+;;
+;;     record[ blocks: [], size: 0 ]
+;;
+;; `blocks` 是块指针数组，每块固定 32 个元素；元素 i 在 blocks[i / 32][i % 32]。
+;; `blocks` 的长度是高水位（pop 不缩回）。分块是为了让扩容只复制块指针，
+;; 而不是像连续数组那样每次翻倍都留下整份旧缓冲区。
+;;
+;; 职责：new / push / pop / get / set / len / reserve / to_array。
+;; 依赖：std/core/array（filled/len/at/set_at/grow）、runtime 的 nb_panic
+;;       （本地私有绑定，不 import io，避免 io -> vec 与 vec -> io 成环）。
+;; 对应规范：02 §3.2.1 的四条行为要点。
+
+let array = import("std/core/array");
+
+;; 私有 panic：vec 不 import io（io 反过来要 import vec），所以本地绑一个
+;; 不导出的 nb_panic。与 string.mud 同一处理，理由见该文件头。
+let panic = c_bind_func("nb_panic", [value], none);
+
+;; 私有不导出的数据原语（v3.42，理由同 string.mud）：push/get/set 的内层
+;; 循环每次都要读一块、写一个元素，绕道 array.at 就是每元素多两趟闭包调用。
+let __at      = c_bind_func("nb_at",      [value, value], value);
+let __set_at  = c_bind_func("nb_set_at",  [value, value, value], none);
+let __len     = c_bind_func("nb_len",     [value], value);
+let __filled  = c_bind_func("nb_filled",  [value, value], value);
+let __grow    = c_bind_func("nb_arr_grow", [value, value], value);
+
+;; 块大小固定 32（02 §3.2.1）。
+let __block = 32;
+
+;; 空向量：blocks 是高水位块数组，size 是逻辑元素数。
+let new = lmb () {
+  record[ blocks: [], size: 0 ]
+};
+
+;; 追加一块（高水位 +1）；新块用 32 个 null 填满。
+let __grow_blocks = lmb (let v) {
+  let n = __len(v.blocks);
+  let bigger = __grow(v.blocks, n + 1);
+  __set_at(bigger, n, __filled(__block, null));
+  v.blocks = bigger
+};
+
+;; 追加：只在跨块时追加一块，然后写 size 位置并递增。
+let push = lmb (let v, let x) {
+  if v.size / __block + 1 > __len(v.blocks) { __grow_blocks(v) };
+  __set_at(__at(v.blocks, v.size / __block), v.size % __block, x);
+  v.size = v.size + 1
+};
+
+;; 弹出最后一个元素；空向量 panic `vec: pop from empty`（02 §3.2.1）。
+let pop = lmb (let v) {
+  if v.size == 0 { panic("vec: pop from empty") };
+  v.size = v.size - 1;
+  __at(__at(v.blocks, v.size / __block), v.size % __block)
+};
+
+;; 读：自己查 [0, size)。不能指望 array.at：块内越界处是 null，会静默返回。
+let get = lmb (let v, let i) {
+  if i < 0 or i >= v.size { panic("vec: index out of range") };
+  __at(__at(v.blocks, i / __block), i % __block)
+};
+
+;; 写：同样只允许 [0, size)。
+let set = lmb (let v, let i, let x) {
+  if i < 0 or i >= v.size { panic("vec: index out of range") };
+  __set_at(__at(v.blocks, i / __block), i % __block, x)
+};
+
+let len = lmb (let v) {
+  v.size
+};
+
+;; 保证后续 n 次 push 不分配；容量已经够时什么都不做（02 §3.2.1）。
+let reserve = lmb (let v, let n) {
+  let need = (v.size + n + (__block - 1)) / __block;
+  var have = __len(v.blocks);
+  if have < need {
+    let blocks = __grow(v.blocks, need);
+    var i = have;
+    while i < need {
+      __set_at(blocks, i, __filled(__block, null));
+      i = i + 1
+    };
+    v.blocks = blocks
+  }
+};
+
+;; 截到 size 的新数组：string.join(vec.to_array(v), "") 靠它。
+let to_array = lmb (let v) {
+  __to_arr(v.blocks, v.size)
+};
+
+export new, push, pop, get, set, len, reserve, to_array;
+
+let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);

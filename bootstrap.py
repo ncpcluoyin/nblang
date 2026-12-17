@@ -49,7 +49,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import split_c  # noqa: E402
 STAGE0_NBLC = os.path.join(ROOT, "stage0", "nblc.py")
-STAGE1_ENTRY = os.path.join(ROOT, "stage1", "nblc.mud")
+STAGE1_ENTRY = os.path.join(ROOT, "stage1b", "nblc.mud")
+STAGE1_ROOT = os.path.join(ROOT, "stage1b")
 BUILD = os.path.join(ROOT, "build")
 BOOT = os.path.join(BUILD, "bootstrap")
 RUNTIME_DIR = os.path.join(ROOT, "runtime")
@@ -98,7 +99,7 @@ def compile_stage1(compiler, out_c, release):
     """用 compiler 编译 stage1 源码，返回 C 文本。compiler 可以是 .py 或可执行文件。"""
     argv = ([sys.executable, compiler] if compiler.endswith(".py") else [compiler])
     extra = ["--release"] if release else []
-    run(argv + [STAGE1_ENTRY, "-I", ROOT] + extra + ["-o", out_c], quiet=True)
+    run(argv + [STAGE1_ENTRY, "-I", STAGE1_ROOT] + extra + ["-o", out_c], quiet=True)
     with open(out_c, "rb") as f:
         return f.read()
 

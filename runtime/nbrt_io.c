@@ -88,6 +88,26 @@ NbVal nb_environment(NbVal p) {
     return nbx_str_copy(value, (int64_t)strlen(value));
 }
 
+/* 可执行文件路径：尽量给绝对路径，失败退回 argv[0]。 */
+NbVal nb_executable_path(void) {
+    char buf[4096];
+    const char *raw = (nbx_argc > 0 && nbx_argv != NULL && nbx_argv[0] != NULL)
+        ? nbx_argv[0] : "";
+    buf[0] = '\0';
+#if defined(_WIN32)
+    if (raw[0] != '\0' && _fullpath(buf, raw, sizeof buf) == NULL) buf[0] = '\0';
+#else
+    if (raw[0] != '\0' && realpath(raw, buf) == NULL) buf[0] = '\0';
+#endif
+    if (buf[0] == '\0') {
+        size_t n = strlen(raw);
+        if (n >= sizeof buf) n = sizeof buf - 1;
+        memcpy(buf, raw, n);
+        buf[n] = '\0';
+    }
+    return nbx_str_copy(buf, (int64_t)strlen(buf));
+}
+
 /* 命令行实参（不含程序名）。 */
 NbVal nb_arguments(void) {
     NbVal arr;

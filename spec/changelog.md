@@ -1,3 +1,28 @@
+## v4.0 基础（stage1b）— 静态类型语法、显式转换、stage std 与 C 种子
+
+- 新增 `spec/12-v4-static.md`：类型后缀 `<T>` / 类型集合、`lmb` 三括号任意
+  顺序、有限类型集合按调用点特化（规范）、无 Any/可空引用/C 风格转换、
+  GC 设计、stage 目录与默认搜索路径、C 种子构建链。
+- `stage1a/` 冻结旧动态实现；`stage1b/` 为 v4 演进目录；`std/` 移入
+  `stage0/std`、`stage1a/std`、`stage1b/std`。`stage1b` 编译器默认按自身
+  可执行路径推导 stage 根并搜索其 `std/`，另加 `runtime/nbrt.h` 所在父目录。
+- 新增 runtime 原语 `nb_executable_path` 与 `io.executable_path`。
+- `stage1b/lexer.mud` 支持 `?`；`stage1b/parser.mud` 支持：
+  - `let/var/param` 后缀类型标注、记录/数组/map/fn/可空类型语法；
+  - `lmb` 的 `()`、`{}`、`<>` 三段任意顺序；
+  - 表达式后缀显式转换 `expr<T>` 及 `<...>` 与比较的上下文消歧；
+  - AST `Cast`、`Type` 节点与格式化输出。
+- `stage1b/typecheck.mud` 对固定标注做静态检查（绑定/参数/返回/调用实参/
+  转换）；新增 `hard_errors` 并在 `stage1b/nblc.mud` 转为编译错误；未标注
+  代码保持 T2a 推断、不启用拒绝。
+- `stage1b/lower.mud` 支持 `Cast`（int/float 去装箱转换 + 引用 tag 检查），
+  并利用单类型 `int`/`float` 标注对 localized 参数/局部量去装箱。
+- 新增 `stage1b/build_seed.py` 与提交的 `stage1b/seed/nclc.c`；种子可独立
+  用 cc + runtime 构建并自编译复现同一 C 文本。
+- 版本号：stage1b `VERSION = "0.4.0"`；stage0/stage1a 保持旧版本。
+- 注：v4 的完整有限类型集合单态化、全量无 Any 迁移与 GC 尚未在本轮完成；
+  当前实现是 v4 语法/前端/类型检查/去装箱基础，旧动态后端仍用于未标注代码。
+
 ## v3.64 — T3 非逃逸 record 字面量栈分配
 
 - localized 函数顶层 `let r = record[...]` 且 `__name_escapes` 判定 `r` 只

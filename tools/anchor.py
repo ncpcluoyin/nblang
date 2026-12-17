@@ -6,7 +6,7 @@
 `stage0`（Python），于是：
 
   * 一旦 stage0 真的跑不动了（新机器、没有 Python、语义被新语法甩开），
-    整条链就断了，因为 `stage1/nblc.mud` 的最新版可能已经用了 stage0 不认识的
+    整条链就断了，因为 `stage1b/nblc.mud` 的最新版可能已经用了 stage0 不认识的
     语法。
 
 封存一个 **种子**（seed）就解掉这个依赖：种子是"某一版 stage1 源码生成的 C"，
@@ -36,7 +36,7 @@ import split_c  # noqa: E402
 VENDOR = os.path.join(ROOT, "vendor", "genesis")
 SEED_GZ = os.path.join(VENDOR, "nblc.c.gz")
 MANIFEST = os.path.join(VENDOR, "MANIFEST")
-SOURCE = os.path.join(ROOT, "stage1", "nblc.mud")
+SOURCE = os.path.join(ROOT, "stage1b", "nblc.mud")
 BUILD = os.path.join(ROOT, "build", "genesis")
 RUNTIME = ("nbrt_core", "nbrt_data", "nbrt_ffi", "nbrt_io", "nbrt_value")
 
@@ -73,7 +73,8 @@ def compiler_argv(path):
 def generate_c(compiler, out_c):
     argv = compiler_argv(compiler)
     extra = [] if compiler.endswith(".py") else ["--release"]
-    run(argv + [SOURCE, "-I", ROOT] + extra + ["-o", out_c])
+    root = os.path.join(ROOT, "stage0" if compiler.endswith(".py") else "stage1b")
+    run(argv + [SOURCE, "-I", root] + extra + ["-o", out_c])
     with open(out_c, "rb") as f:
         return f.read()
 
@@ -143,7 +144,7 @@ def cmd_seal(opts):
     lines = [
         "# 自举种子（tools/anchor.py seal 生成，勿手改）",
         "compiler: %s" % os.path.basename(compiler),
-        "source: stage1/nblc.mud",
+        "source: stage1b/nblc.mud",
         "c_bytes: %d" % len(c_text),
         "c_sha256: %s" % hashlib.sha256(c_text).hexdigest(),
         "gz_bytes: %d" % os.path.getsize(SEED_GZ),
@@ -205,14 +206,14 @@ def cmd_chain(opts):
     first = os.path.join(BUILD, "mainline.c")
     second = os.path.join(BUILD, "mainline2.c")
     third = os.path.join(BUILD, "mainline3.c")
-    run([genesis, SOURCE, "-I", ROOT, "--release", "-o", first])
+    run([genesis, SOURCE, "-I", os.path.join(ROOT, "stage1b"), "--release", "-o", first])
     mainline = os.path.join(BUILD, exe("mainline"))
     objs = build_runtime()
     link_exe(first, mainline, objs)
-    run([mainline, SOURCE, "-I", ROOT, "--release", "-o", second])
+    run([mainline, SOURCE, "-I", os.path.join(ROOT, "stage1b"), "--release", "-o", second])
     mainline2 = os.path.join(BUILD, exe("mainline2"))
     link_exe(second, mainline2, objs)
-    run([mainline2, SOURCE, "-I", ROOT, "--release", "-o", third])
+    run([mainline2, SOURCE, "-I", os.path.join(ROOT, "stage1b"), "--release", "-o", third])
     a = open(second, "rb").read()
     b = open(third, "rb").read()
     if a != b:

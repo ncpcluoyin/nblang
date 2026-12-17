@@ -1,0 +1,95 @@
+# -*- coding: utf-8 -*-
+"""v4 语法/静态检查/显式转换的最小回归。"""
+import os
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BUILD = os.path.join(ROOT, "build", "v4tests")
+CC = os.environ.get("CC", "gcc")
+
+
+def run(cmd, cwd=ROOT):
+    p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+
+
+def main():
+    nblc = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        ROOT, "stage1b", "bin", "nblc.exe" if os.name == "nt" else "nblc")
+    os.makedirs(BUILD, exist_ok=True)
+    fails = []
+
+    def check(name, src, want_rc, want_out=None, want_err=None, run_it=False):
+        path = os.path.join(BUILD, name + ".mud")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(src)
+        if run_it:
+            exe = os.path.join(BUILD, name + ".exe" if os.name == "nt" else name)
+            rc, out, err = run([sys.executable, os.path.join(ROOT, "build.py"),
+                                path, "--nblc", nblc, "-o", exe, "--run"])
+        else:
+            rc, out, err = run([nblc, os.path.basename(path), "-I",
+                                os.path.join(ROOT, "stage1b"), "-c"],
+                               cwd=BUILD)
+        if rc != want_rc:
+            fails.append("%s: rc=%d want %d\nstdout=%s\nstderr=%s" %
+                         (name, rc, want_rc, out, err))
+            return
+        if want_out is not None and out != want_out:
+            fails.append("%s: stdout=%r want %r" % (name, out, want_out))
+        if want_err is not None and want_err not in err:
+            fails.append("%s: stderr=%r missing %r" % (name, err, want_err))
+        print("PASS v4/%s" % name)
+
+    check("syntax", """
+let a<int> = 1;
+let b<float> = 123<float>;
+let c = 1.0e3<int>;
+let f = lmb { x + 1 }<int>(let x<int>);
+let g = lmb<int>(let y<int>){ y };
+let h = (a)<float>;
+let main = lmb () { 0 };
+export main;
+""", 0)
+
+    check("run", """
+let io = import("std/core/io");
+let add = lmb(let a<int,float>, let b<int,float>)<int,float> { a + b };
+let main = lmb () {
+  io.say(add(1, 2));
+  io.say(add(1, 2.5));
+  io.say(7.9<int>);
+  io.say(3<float>);
+  0
+};
+export main;
+""", 0, want_out="3\n3.5\n7\n3\n", run_it=True)
+
+    check("bad_annot", """
+let main = lmb () { let x<int> = "s"; x };
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_call", """
+let f = lmb(let a<int>){ a };
+let main = lmb () { f("x") };
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_cast", """
+let main = lmb () { "x"<int> };
+export main;
+""", 1, want_err="invalid cast")
+
+    if fails:
+        for f in fails:
+            print("FAIL " + f)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

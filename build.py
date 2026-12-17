@@ -37,7 +37,16 @@ import split_c  # noqa: E402
 STAGE0 = os.path.join(ROOT, "stage0")
 NBLC = os.path.join(STAGE0, "nblc.py")
 BUILD_DIR = os.path.join(ROOT, "build")
-STD_DIR = ROOT                      # std/ 在仓库根目录下
+
+def stage_root_for(compiler_path):
+    """按编译器路径选对应 stage 的自带 std 根。"""
+    p = os.path.abspath(compiler_path).replace("\\", "/")
+    for name in ("stage1b", "stage1a", "stage0"):
+        if ("/" + name + "/") in p:
+            return os.path.join(ROOT, name)
+    return os.path.join(ROOT, "stage1b")
+
+STD_DIR = stage_root_for(NBLC)
 # runtime 的物理划分（02 §3 v3.33）：多个 .c 编译成 build/libnbrt.a，
 # 链接时只拉真正用到的成员。编译器只按符号名引用，划分不影响产物。
 RUNTIME_DIR = os.path.join(ROOT, "runtime")
@@ -199,7 +208,8 @@ def main(argv=None):
             "is frozen without it. Build stage1 first and pass it with "
             "--nblc build/stage1-nblc.exe\n")
         return 1
-    nblc_cmd += [source, "-I", STD_DIR, "-o", c_path]
+    std_dir = stage_root_for(nblc)
+    nblc_cmd += [source, "-I", std_dir, "-o", c_path]
     if opts.verbose:
         nblc_cmd.append("-V")
     if opts.release:

@@ -804,6 +804,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-16 v4.0 基础（stage1b）：类型后缀 `<T>` / 类型集合 / `expr<T>`
+  转换 / `lmb` 三括号任意顺序；stage0/stage1a/stage1b 各自携带 `std/`；
+  新增 stage1b C 种子与 `build_seed.py`；`stage1a` 冻结旧动态实现。
+  v4 完整单态化/无 Any 迁移/GC 仍在推进。
 - 2026-12-16 v3.64：T3 非逃逸 record 字面量栈分配（C 栈 `NbRec`+`NbVal[]`，
   `__name_escapes` 逃逸扫描）；`VERSION` → `0.3.64`。
 - 2026-12-16 v3.63：`string.format` 快路径合并扫描、`type_of` 静态串缓存、

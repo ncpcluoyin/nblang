@@ -18,7 +18,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE = os.path.join(ROOT, "stage1", "nblc.mud")
+SOURCE = os.path.join(ROOT, "stage1b", "nblc.mud")
 
 
 def exe(path):
@@ -36,9 +36,9 @@ def argv_for(path, out_c, release):
     """
     path = exe(path)
     if path.endswith(".py"):
-        return [sys.executable, path, SOURCE, "-I", ROOT, "-o", out_c], "stage0"
+        return [sys.executable, path, SOURCE, "-I", os.path.join(ROOT, "stage0"), "-o", out_c], "stage0"
     extra = ["--release"] if release else []
-    return ([path, SOURCE, "-I", ROOT] + extra + ["-o", out_c],
+    return ([path, SOURCE, "-I", os.path.join(ROOT, "stage1b")] + extra + ["-o", out_c],
             os.path.basename(path) + (" --release" if release else ""))
 
 
