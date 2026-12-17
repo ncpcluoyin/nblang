@@ -556,7 +556,7 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
                      let export_sym) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
-          globals: vec.new(),
+          globals: vec.new(), global_names: vec.new(),
           glue_indices: map.new(), value_symbols: map.new(),
           ;; v3.39 模块字段定址（09 §5.5）：module_refs 记"哪些绑定是
           ;; import(...) 的结果"；export_index 是跨模块共享的
@@ -978,7 +978,8 @@ let __lower_module = lmb (let st) {
     if me.local != null {
       vec.push(st.globals,
                string.format("static NbVal {} = {{NB_TAG_UNINIT, {{0}}}};",
-                             [me.local]))
+                             [me.local]));
+      vec.push(st.global_names, me.local)
     };
     mi = mi + 1
   };
@@ -1051,7 +1052,8 @@ let __lower_module = lmb (let st) {
   record[ name: st.module.name, mangled: mangle(st.module.name),
           file_id: st.module.file_id, init: __finish(ctx),
           fns: vec.to_array(st.fns), glue: vec.to_array(st.glue),
-          globals: vec.to_array(st.globals) ]
+          globals: vec.to_array(st.globals),
+          global_names: vec.to_array(st.global_names) ]
 };
 
 ;; 单条语句（stage0 lower_stmt）。每条语句（含模块顶层）先写一行 nb_set_here；

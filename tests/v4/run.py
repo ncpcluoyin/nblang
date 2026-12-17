@@ -84,6 +84,28 @@ let main = lmb () { "x"<int> };
 export main;
 """, 1, want_err="invalid cast")
 
+    check("gc", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let gc = import("std/core/gc");
+let main = lmb () {
+  gc.enable();
+  gc.limit(100000);
+  let keep = string.format("keep {}", [123]);
+  gc.collect();
+  io.say(keep);
+  var i = 0;
+  while i < 20000 {
+    let tmp = string.format("x{}", [i]);
+    i = i + 1
+  };
+  io.say(gc.collect() > 0);
+  io.say(gc.live() < 100000);
+  0
+};
+export main;
+""", 0, want_out="keep 123\n1\n1\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

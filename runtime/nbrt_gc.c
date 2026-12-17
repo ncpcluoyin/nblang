@@ -1,0 +1,259 @@
+#include "nbrt_internal.h"
+
+#include <setjmp.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct NbxGcHdr {
+    struct NbxGcHdr *next;
+    size_t size;
+    uint32_t mark;
+    uint32_t magic;
+    uint64_t pad;
+} NbxGcHdr;
+
+#define NBX_GC_MAGIC 0x47434844u
+#define NBX_GC_DEFAULT_LIMIT ((size_t)64 * 1024 * 1024)
+
+int nbx_gc_on;
+void *nbx_stack_base;
+static NbxGcHdr *nbx_gc_list;
+static size_t nbx_gc_since;
+static size_t nbx_gc_limit = NBX_GC_DEFAULT_LIMIT;
+static size_t nbx_gc_live;
+static int64_t nbx_gc_count;
+static int nbx_gc_in_gc;
+
+static NbVal **nbx_gc_roots;
+static int64_t nbx_gc_root_count;
+static int64_t nbx_gc_root_cap;
+
+static NbxGcHdr **nbx_gc_sorted;
+static size_t nbx_gc_sorted_n;
+
+static NbxGcHdr **nbx_gc_stack;
+static size_t nbx_gc_stack_n;
+static size_t nbx_gc_stack_cap;
+
+static int gc_cmp(const void *a, const void *b) {
+    uintptr_t pa = (uintptr_t)(*(NbxGcHdr *const *)a + 1);
+    uintptr_t pb = (uintptr_t)(*(NbxGcHdr *const *)b + 1);
+    if (pa < pb) return -1;
+    if (pa > pb) return 1;
+    return 0;
+}
+
+static void gc_push(NbxGcHdr *h) {
+    if (h == NULL || h->mark) return;
+    h->mark = 1;
+    if (nbx_gc_stack_n == nbx_gc_stack_cap) {
+        size_t nc = nbx_gc_stack_cap ? nbx_gc_stack_cap * 2 : 1024;
+        NbxGcHdr **ns = (NbxGcHdr **)realloc(nbx_gc_stack, nc * sizeof(*ns));
+        if (ns == NULL) nbx_oom();
+        nbx_gc_stack = ns;
+        nbx_gc_stack_cap = nc;
+    }
+    nbx_gc_stack[nbx_gc_stack_n++] = h;
+}
+
+static void gc_mark_ptr(uintptr_t w) {
+    size_t lo = 0, hi = nbx_gc_sorted_n;
+    if (w == 0 || nbx_gc_sorted_n == 0) return;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        uintptr_t a = (uintptr_t)(nbx_gc_sorted[mid] + 1);
+        if (a <= w) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo == 0) return;
+    {
+        NbxGcHdr *h = nbx_gc_sorted[lo - 1];
+        uintptr_t a = (uintptr_t)(h + 1);
+        if (w >= a && w < a + h->size) gc_push(h);
+    }
+}
+
+void nbx_gc_mark_word(uintptr_t w) {
+    gc_mark_ptr(w);
+}
+
+static void gc_scan_words(uintptr_t *p, uintptr_t *end) {
+    while (p < end) {
+        gc_mark_ptr((uintptr_t)*p);
+        p++;
+    }
+}
+
+static void gc_scan_stack(void) {
+    jmp_buf jb;
+    volatile char marker = 0;
+    uintptr_t ma = (uintptr_t)&marker & ~(uintptr_t)(sizeof(uintptr_t) - 1);
+    uintptr_t ba = (uintptr_t)nbx_stack_base & ~(uintptr_t)(sizeof(uintptr_t) - 1);
+    uintptr_t *cur = (uintptr_t *)ma;
+    uintptr_t *base = (uintptr_t *)ba;
+    if (ma == 0 || ba == 0) return;
+    if (cur <= base) {
+        gc_scan_words(cur, (uintptr_t *)((char *)base + sizeof(uintptr_t)));
+    } else {
+        gc_scan_words(base, (uintptr_t *)((char *)cur + sizeof(uintptr_t)));
+    }
+    (void)setjmp(jb);
+    gc_scan_words((uintptr_t *)&jb, (uintptr_t *)((char *)&jb + sizeof(jb)));
+}
+
+static void gc_scan_globals(void) {
+    int64_t i = 0;
+    while (i < nbx_gc_root_count) {
+        NbVal *v = nbx_gc_roots[i];
+        if (v != NULL) {
+            uintptr_t *p = (uintptr_t *)v;
+            gc_scan_words(p, (uintptr_t *)((char *)v + sizeof(NbVal)));
+        }
+        i++;
+    }
+}
+
+static size_t gc_env_limit(const char *s) {
+    size_t n = 0;
+    while (*s >= '0' && *s <= '9') {
+        n = n * 10 + (size_t)(*s - '0');
+        s++;
+    }
+    if (*s == 'k' || *s == 'K') n *= 1024;
+    else if (*s == 'm' || *s == 'M') n *= 1024 * 1024;
+    else if (*s == 'g' || *s == 'G') n *= 1024 * 1024 * 1024;
+    return n;
+}
+
+void nbx_gc_init_env(void) {
+    const char *s = getenv("NB_GC");
+    if (s == NULL || *s == '\0') return;
+    if (strcmp(s, "0") == 0 || strcmp(s, "off") == 0) return;
+    nbx_gc_on = 1;
+    if (*s >= '0' && *s <= '9') {
+        size_t lim = gc_env_limit(s);
+        if (lim > 0) nbx_gc_limit = lim;
+    }
+}
+
+void nb_gc_enable(void) {
+    nbx_gc_on = 1;
+}
+
+void nb_gc_limit(int64_t bytes) {
+    if (bytes > 0) nbx_gc_limit = (size_t)bytes;
+}
+
+int64_t nb_gc_on(void) {
+    return nbx_gc_on ? 1 : 0;
+}
+
+int64_t nb_gc_live_bytes(void) {
+    return (int64_t)nbx_gc_live;
+}
+
+int64_t nb_gc_collections(void) {
+    return nbx_gc_count;
+}
+
+void nb_gc_set_stack_base(void *p) {
+    nbx_stack_base = p;
+}
+
+void nb_gc_add_globals(NbVal *const *roots, int64_t n) {
+    int64_t i = 0;
+    if (n <= 0) return;
+    if (nbx_gc_root_count + n > nbx_gc_root_cap) {
+        int64_t nc = nbx_gc_root_cap ? nbx_gc_root_cap * 2 : 128;
+        while (nc < nbx_gc_root_count + n) nc *= 2;
+        {
+            NbVal **nr = (NbVal **)realloc(nbx_gc_roots, (size_t)nc * sizeof(*nr));
+            if (nr == NULL) nbx_oom();
+            nbx_gc_roots = nr;
+            nbx_gc_root_cap = nc;
+        }
+    }
+    while (i < n) {
+        nbx_gc_roots[nbx_gc_root_count++] = (NbVal *)roots[i];
+        i++;
+    }
+}
+
+void *nbx_gc_alloc(size_t n) {
+    NbxGcHdr *h;
+    if (n > SIZE_MAX - 16) nbx_oom();
+    n = (n + 15) & ~(size_t)15;
+    if (n == 0) n = 16;
+    if (nbx_gc_in_gc == 0) {
+#ifdef NBX_GC_STRESS
+        nb_gc_collect();
+#else
+        if (nbx_gc_since >= nbx_gc_limit) nb_gc_collect();
+#endif
+    }
+    h = (NbxGcHdr *)malloc(sizeof(NbxGcHdr) + n);
+    if (h == NULL) nbx_oom();
+    h->next = nbx_gc_list;
+    h->size = n;
+    h->mark = 0;
+    h->magic = NBX_GC_MAGIC;
+    nbx_gc_list = h;
+    nbx_gc_since += n;
+    nbx_gc_live += n;
+    return (void *)(h + 1);
+}
+
+int64_t nb_gc_collect(void) {
+    NbxGcHdr *h;
+    size_t n = 0, i;
+    int64_t freed = 0;
+    if (!nbx_gc_on || nbx_gc_in_gc) return 0;
+    nbx_gc_in_gc = 1;
+    h = nbx_gc_list;
+    while (h != NULL) { n++; h = h->next; }
+    nbx_gc_sorted = (NbxGcHdr **)malloc((n ? n : 1) * sizeof(*nbx_gc_sorted));
+    if (nbx_gc_sorted == NULL) nbx_oom();
+    nbx_gc_sorted_n = n;
+    i = 0;
+    h = nbx_gc_list;
+    while (h != NULL) { nbx_gc_sorted[i++] = h; h = h->next; }
+    qsort(nbx_gc_sorted, n, sizeof(*nbx_gc_sorted), gc_cmp);
+    nbx_gc_stack_n = 0;
+    gc_scan_stack();
+    gc_scan_globals();
+    nbx_gc_scan_arena(gc_mark_ptr);
+    i = 0;
+    while (i < nbx_gc_stack_n) {
+        NbxGcHdr *cur = nbx_gc_stack[i++];
+        uintptr_t *p = (uintptr_t *)(cur + 1);
+        size_t words = cur->size / sizeof(uintptr_t);
+        size_t j = 0;
+        while (j < words) {
+            gc_mark_ptr((uintptr_t)p[j]);
+            j++;
+        }
+    }
+    {
+        NbxGcHdr **pp = &nbx_gc_list;
+        while (*pp != NULL) {
+            NbxGcHdr *cur = *pp;
+            if (!cur->mark) {
+                *pp = cur->next;
+                nbx_gc_live -= cur->size;
+                cur->magic = 0;
+                free(cur);
+                freed++;
+            } else {
+                cur->mark = 0;
+                pp = &cur->next;
+            }
+        }
+    }
+    free(nbx_gc_sorted);
+    nbx_gc_sorted = NULL;
+    nbx_gc_sorted_n = 0;
+    nbx_gc_since = 0;
+    nbx_gc_count++;
+    nbx_gc_in_gc = 0;
+    return freed;
+}

@@ -197,6 +197,14 @@ NbVal nb_isatty(NbVal fd);
 NbVal nb_environment(NbVal p);
 NbVal nb_arguments(void);
 NbVal nb_executable_path(void);
+void nb_gc_enable(void);
+void nb_gc_limit(int64_t bytes);
+int64_t nb_gc_collect(void);
+int64_t nb_gc_on(void);
+int64_t nb_gc_live_bytes(void);
+int64_t nb_gc_collections(void);
+void nb_gc_add_globals(NbVal *const *roots, int64_t n);
+void nb_gc_set_stack_base(void *p);
 void nb_exit(NbVal code);
 void nb_panic(NbVal v);
 NbVal nb_type_of(NbVal v);
@@ -967,8 +975,12 @@ static NbVal init_modules(void) {
     return t2;
 }
 
+static NbVal *const nbx_globals[] = {&nb_mod_lib_S_pair, &nbx_g_lib_S_pair_0, &nbx_g_lib_S_pair_1, &nbx_g_lib_S_pair_2, &nb_mod_modules, &nbx_g_modules_0, &nbx_g_modules_1, &nbx_g_modules_2};
+
 int main(int argc, char **argv) {
     nb_startup(argc, argv);
+    nb_gc_set_stack_base(&argc);
+    nb_gc_add_globals(nbx_globals, 8);
     init_lib_S_pair();
     init_modules();
     nb_call(nb_field(nb_mod_modules, "main", 4), NULL, 0);

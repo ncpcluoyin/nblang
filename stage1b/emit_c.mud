@@ -448,11 +448,35 @@ let generate_c = lmb (let order, let lowered, let search_paths) {
     m = m + 1
   };
 
-  ;; 8. 启动序列（09 §7）：启动 runtime → 按依赖顺序初始化每个模块 →
-  ;;    调入口模块的 main（0 个实参；元数不对是运行期 panic）。
+  ;; 8. 启动序列（09 §7）：启动 runtime → 注册 GC 全局根 → 按依赖顺序
+  ;;    初始化每个模块 → 调入口模块的 main（0 个实参；元数不对是运行期 panic）。
+  let roots = vec.new();
+  m = 0;
+  while m < array.len(lowered) {
+    let mod = array.at(lowered, m);
+    vec.push(roots, string.format("&nb_mod_{}", [mod.mangled]));
+    let gnames = mod.global_names;
+    var gi = 0;
+    while gi < array.len(gnames) {
+      vec.push(roots, string.format("&{}", [array.at(gnames, gi)]));
+      gi = gi + 1
+    };
+    m = m + 1
+  };
+  if vec.len(roots) > 0 {
+    vec.push(parts,
+             string.format("static NbVal *const nbx_globals[] = {{{}}};",
+                           [string.join(vec.to_array(roots), ", ")]))
+  };
   let main_lines = vec.new();
   vec.push(main_lines, "int main(int argc, char **argv) {");
   vec.push(main_lines, "    nb_startup(argc, argv);");
+  vec.push(main_lines, "    nb_gc_set_stack_base(&argc);");
+  if vec.len(roots) > 0 {
+    vec.push(main_lines,
+             string.format("    nb_gc_add_globals(nbx_globals, {});",
+                           [vec.len(roots)]))
+  };
   m = 0;
   while m < array.len(lowered) {
     vec.push(main_lines, string.format("    {}();",

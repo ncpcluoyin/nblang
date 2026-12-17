@@ -198,6 +198,14 @@ NbVal nb_isatty(NbVal fd);
 NbVal nb_environment(NbVal p);
 NbVal nb_arguments(void);
 NbVal nb_executable_path(void);
+void nb_gc_enable(void);
+void nb_gc_limit(int64_t bytes);
+int64_t nb_gc_collect(void);
+int64_t nb_gc_on(void);
+int64_t nb_gc_live_bytes(void);
+int64_t nb_gc_collections(void);
+void nb_gc_add_globals(NbVal *const *roots, int64_t n);
+void nb_gc_set_stack_base(void *p);
 void nb_exit(NbVal code);
 void nb_panic(NbVal v);
 NbVal nb_type_of(NbVal v);
@@ -1159,8 +1167,12 @@ static NbVal init_shapes(void) {
     return t5;
 }
 
+static NbVal *const nbx_globals[] = {&nb_mod_std_S_core_S_array, &nbx_g_std_S_core_S_array_0, &nbx_g_std_S_core_S_array_1, &nbx_g_std_S_core_S_array_2, &nbx_g_std_S_core_S_array_3, &nbx_g_std_S_core_S_array_4, &nbx_g_std_S_core_S_array_5, &nb_mod_shapes, &nbx_g_shapes_0, &nbx_g_shapes_1, &nbx_g_shapes_2, &nbx_g_shapes_3, &nbx_g_shapes_4, &nbx_g_shapes_5, &nbx_g_shapes_6, &nbx_g_shapes_7, &nbx_g_shapes_8};
+
 int main(int argc, char **argv) {
     nb_startup(argc, argv);
+    nb_gc_set_stack_base(&argc);
+    nb_gc_add_globals(nbx_globals, 17);
     init_std_S_core_S_array();
     init_shapes();
     nb_call(nb_field(nb_mod_shapes, "main", 4), NULL, 0);

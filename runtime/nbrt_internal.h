@@ -43,4 +43,12 @@ void nbx_want_tag(NbVal v, const char *want, const char *who);
 extern int nbx_argc;
 extern char **nbx_argv;
 
+/* GC（nbrt_gc.c）。 */
+extern int nbx_gc_on;
+extern void *nbx_stack_base;
+void *nbx_gc_alloc(size_t n);
+void nbx_gc_init_env(void);
+void nbx_gc_mark_word(uintptr_t w);
+void nbx_gc_scan_arena(void (*visit)(uintptr_t));
+
 #endif

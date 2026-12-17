@@ -125,6 +125,10 @@ def parse_c(text):
             items.append(("global", i, i + 1, line))
             i += 1
             continue
+        if line.startswith("static NbVal *const nbx_globals[]"):
+            items.append(("groots", i, i + 1, line))
+            i += 1
+            continue
         if line.startswith("static NbVal ") and stripped.endswith(";"):
             # 其它静态全局声明（理论上没有）
             items.append(("global", i, i + 1, line))
@@ -158,7 +162,11 @@ def split_text(text, jobs=8):
     global_names = []
     funcs = []  # (name, text)
     main_items = []
+    global_arrays = []
     for kind, _s, _e, payload in items:
+        if kind == "groots":
+            global_arrays.append(payload[len("static "):] if payload.startswith("static ") else payload)
+            continue
         if kind == "global":
             line = payload
             name = GLOBAL_RE.match(line).group(1) if GLOBAL_RE.match(line) else line.split()[2].split(";")[0].split("=")[0]
@@ -209,12 +217,14 @@ def split_text(text, jobs=8):
         header_lines.extend(glue)
     for g in global_names:
         header_lines.append("extern NbVal %s;" % g)
+    for ga in global_arrays:
+        header_lines.append("extern " + ga.split("=", 1)[0].strip() + ";")
     header_lines.extend(protos)
     header_lines.append(f"#endif /* {guard} */")
     header = "\n".join(header_lines) + "\n"
 
     files = {"split.h": header}
-    files["globals.c"] = '#include "split.h"\n' + "\n".join(globals_defs) + "\n"
+    files["globals.c"] = '#include "split.h"\n' + "\n".join(globals_defs + global_arrays) + "\n"
     main_text = '#include "split.h"\n' + "\n".join(filetable) + "\n" + "\n\n".join(main_items) + "\n"
     files["main.c"] = main_text
     for idx, bucket in enumerate(buckets):

@@ -167,6 +167,7 @@ void nbx_oom(void) {
 void *nbx_arena_alloc(size_t n) {
     NbxBlock *b;
 
+    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc(n);
     if (n > SIZE_MAX - NBX_ALIGN) nbx_oom();
     /* 请求按 16 对齐；0 字节也给一个对齐单元，保证返回非 NULL。 */
     n = (n + (NBX_ALIGN - 1)) & ~(NBX_ALIGN - 1);
@@ -206,6 +207,19 @@ void *nbx_alloc_mul(int64_t count, size_t elem) {
     if (count < 0) nbx_oom();
     if (elem != 0 && (uint64_t)count > (uint64_t)(SIZE_MAX / elem)) nbx_oom();
     return nbx_arena_alloc((size_t)count * elem);
+}
+
+void nbx_gc_scan_arena(void (*visit)(uintptr_t)) {
+    NbxBlock *b = nbx_blocks;
+    while (b != NULL) {
+        uintptr_t *p = (uintptr_t *)b->mem;
+        uintptr_t *end = (uintptr_t *)(b->mem + b->used);
+        while (p < end) {
+            visit((uintptr_t)*p);
+            p++;
+        }
+        b = b->next;
+    }
 }
 
 /* -------------------------------------------------------------- *
@@ -321,11 +335,14 @@ void nb_panic_status(const char *who, int64_t code) {
 /* 保存 argv；Windows 把标准流设二进制；POSIX 忽略 SIGPIPE；
  * nb_here 清零（静态区本来就是 0，这里再显式写一遍）。 */
 void nb_startup(int argc, char **argv) {
+    volatile char stack_marker = 0;
+    nbx_stack_base = (void *)&stack_marker;
     nb_here.file = 0;
     nb_here.line = 0;
     nb_here.col = 0;
     nbx_argc = argc;
     nbx_argv = argv;
+    nbx_gc_init_env();
 #if defined(_WIN32)
     (void)_setmode(0, _O_BINARY);
     (void)_setmode(1, _O_BINARY);
