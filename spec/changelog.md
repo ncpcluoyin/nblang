@@ -1,3 +1,16 @@
+## v4.0 GC — 保守标记-清除运行时
+
+- 新增 `runtime/nbrt_gc.c`：默认关闭的可选 GC，`NB_GC` 环境变量或
+  `std/core/gc.enable()` 开启；保守扫描对齐后的 C 栈 + setjmp 寄存器、
+  模块记录/顶层全局根、旧 arena 块与堆对象负载；非移动标记-清除，逐个
+  free 不可达对象。
+- `runtime/nbrt_core.c`：分配快路径加 GC 开关分支、栈上界初始化、旧 arena
+  扫描钩子；`nb_startup` 读取 `NB_GC`。
+- `emit_c` 生成 `nbx_globals` 根数组并在 `main` 注册、设置栈上界；
+  `lower` 导出模块顶层全局名；`tools/split_c.py` 支持根数组拆分。
+- 新增 `std/core/gc.mud`（所有 stage 的 std 副本）与 `tests/v4` GC 用例；
+  全套 140 项 + v4 6 项通过；`-DNBX_GC_STRESS` 下 GC 用例通过。
+
 ## v4.0 基础（stage1b）— 静态类型语法、显式转换、stage std 与 C 种子
 
 - 新增 `spec/12-v4-static.md`：类型后缀 `<T>` / 类型集合、`lmb` 三括号任意

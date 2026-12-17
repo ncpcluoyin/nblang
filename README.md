@@ -804,7 +804,8 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
-- 2026-12-16 v4.0 基础（stage1b）：类型后缀 `<T>` / 类型集合 / `expr<T>`
+- 2026-12-16 v4.0 GC：`runtime/nbrt_gc.c` 保守标记-清除 GC，`std/core/gc`，
+  全局根注册与栈上界。此前基础：类型后缀 `<T>` / 类型集合 / `expr<T>`
   转换 / `lmb` 三括号任意顺序；stage0/stage1a/stage1b 各自携带 `std/`；
   新增 stage1b C 种子与 `build_seed.py`；`stage1a` 冻结旧动态实现。
   v4 完整单态化/无 Any 迁移/GC 仍在推进。

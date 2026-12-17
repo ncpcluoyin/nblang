@@ -114,6 +114,14 @@ TypeSet ::= < Type (, Type)* >
 
 ## 6. GC 运行时
 
+当前实现（stage1b/runtime）：`runtime/nbrt_gc.c` 提供可选的保守标记-清除 GC；
+`NB_GC=<大小>` 启动开启或 `std/core/gc.enable()` 运行期开启；默认关闭，
+短程序/编译器快路径无 GC 开销。生成 C 通过 `nb_gc_add_globals` 注册模块记录
+与顶层全局根，`nb_gc_set_stack_base` 标出主栈上界；GC 扫描对齐后的 C 栈 +
+`setjmp` 寄存器、全局根、晚开时的旧 arena 块，对象负载按字保守扫描；清扫释放
+不可达对象并回收内存。`std/core/gc` 暴露 enable/limit/collect/on/live/count。
+后续可把保守堆扫描替换为按类型描述符精确遍历。
+
 - 标量裸值不加 tag；对象引用由 GC 管理。
 - 堆对象头含 mark bit、类型/布局描述符、大小；描述符由编译器按具体类型
   生成（字段/元素是否引用）。
