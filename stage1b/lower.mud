@@ -266,7 +266,7 @@ let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
                    let direct, let shape, let local, let checked) {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
           direct: direct, shape: shape, local: local, checked: checked,
-          fn_id: -1, fn_ref: null, line: 0, col: 0, unbox: 0,
+          fn_id: -1, fn_ref: null, fn_specs: null, line: 0, col: 0, unbox: 0,
           init_name: null, cb_sym: null, stack_rec: 0,
           stack_shape: null, stack_n: 0 ]
 };
@@ -556,6 +556,7 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
                      let export_sym) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
+          last_specs: null,
           globals: vec.new(), global_names: vec.new(),
           glue_indices: map.new(), value_symbols: map.new(),
           ;; v3.39 模块字段定址（09 §5.5）：module_refs 记"哪些绑定是
@@ -1142,7 +1143,9 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
       ;; v3.55：模块顶层 `let f = lmb ...` 记下函数编号，调用点直调。
       if stmt.k == "Let" and stmt.value.k == "Lambda"
          and vec.len(ctx.scopes) == 1 {
-        entry.fn_id = st.last_lambda
+        entry.fn_id = st.last_lambda;
+        entry.fn_specs = st.last_specs;
+        st.last_specs = null
       };
       ;; v3.58：let 别名传播静态函数目标（同模块顶层函数 / 模块导出函数）。
       if stmt.k == "Let" and entry.fn_id < 0 and entry.fn_ref == null {
@@ -1877,10 +1880,58 @@ let __direct_fn = lmb (let st, let ctx, let callee) {
   null
 };
 
+let __static_type_name = lmb (let st, let ctx, let node) {
+  let k = node.k;
+  if k == "Int" { return "int" };
+  if k == "Float" { return "float" };
+  if k == "Cast" { return __type_name_of(node.type) };
+  if k == "Sym" {
+    let found = __lookup(ctx, node.name);
+    if found.entry is null { return "" };
+    if found.entry.unbox == 1 { return "int" };
+    if found.entry.unbox == 2 { return "float" };
+    return ""
+  };
+  if k == "Unary" and node.op == "-" {
+    return __static_type_name(st, ctx, node.x)
+  };
+  if k == "Binary" {
+    let op = node.op;
+    if op != "+" and op != "-" and op != "*" and op != "/" { return "" };
+    let lt = __static_type_name(st, ctx, node.l);
+    let rt = __static_type_name(st, ctx, node.r);
+    if lt == "" or rt == "" { return "" };
+    if lt == "float" or rt == "float" { return "float" };
+    return "int"
+  };
+  ""
+};
+
+let __spec_target = lmb (let st, let ctx, let callee, let args) {
+  if callee.k != "Sym" { return null };
+  let found = __lookup(ctx, callee.name);
+  if found.entry is null { return null };
+  let specs = found.entry.fn_specs;
+  if specs is null { return null };
+  let parts = vec.new();
+  var i = 0;
+  while i < array.len(args) {
+    let t = __static_type_name(st, ctx, array.at(args, i));
+    if t == "" { return null };
+    vec.push(parts, t);
+    i = i + 1
+  };
+  let key = string.join(vec.to_array(parts), ",");
+  map.get(specs, key)
+};
+
 let __lower_call = lmb (let st, let ctx, let node) {
   var target = __direct_glue(st, ctx, node.callee);
   if target == null {
-    target = __direct_fn(st, ctx, node.callee)
+    target = __spec_target(st, ctx, node.callee, node.args);
+    if target == null {
+      target = __direct_fn(st, ctx, node.callee)
+    }
   };
   var callee = null;
   if target == null {
@@ -2566,7 +2617,8 @@ let __name_escapes = lmb (let body, let name) {
   state.escapes
 };
 
-let __lower_lambda = lmb (let st, let ctx, let node) {
+let __lower_lambda_one = lmb (let st, let ctx, let node, let forced,
+                              let make_closure) {
   let fn_id = st.next_fn;
   st.next_fn = st.next_fn + 1;
   let fn_ctx = __ctx_new(string.format("fn_{}", [fn_id]));
@@ -2591,7 +2643,13 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
     pe.line = param.line;
     pe.col = param.col;
     if localized == 1 {
-      let pt = __ann_scalar_ty(param.types);
+      var pt = __ann_scalar_ty(param.types);
+      if forced is not null {
+        let ft = array.at(forced, i);
+        if ft == "int" { pt = 1 }
+        else if ft == "float" { pt = 2 }
+        else { pt = 0 }
+      };
       if pt > 0 { pe.unbox = pt }
     };
     vec.push(param_entries, pe);
@@ -2759,6 +2817,7 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   vec.push(st.fns, __fn_record(base, fn_id, st.module.file_id, node.line,
                                node.col, array.len(node.params)));
 
+  if make_closure == 0 { return fn_id };
   ;; 闭包值本身算在外层函数里（stage0: outer.temp / outer.emit）。
   let closure = __new_temp(ctx);
   __emit(ctx,
@@ -2768,6 +2827,66 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
                        [closure, fn_id, array.len(node.params)]));
   st.last_lambda = fn_id;
   __temp_value(closure)
+};
+
+let __type_name_of = lmb (let ty) {
+  if ty.nullable == 1 { return "" };
+  if ty.name == "int" or ty.name == "float" or ty.name == "str" {
+    return ty.name
+  };
+  ""
+};
+
+let __spec_make = lmb (let st, let ctx, let node, let domains, let idx,
+                       let forced, let specs) {
+  if idx == array.len(domains) {
+    let key = string.join(vec.to_array(forced), ",");
+    let fid = __lower_lambda_one(st, ctx, node, vec.to_array(forced), 0);
+    map.put(specs, key, string.format("fn_{}", [fid]));
+    return 0
+  };
+  let dom = array.at(domains, idx);
+  var j = 0;
+  while j < array.len(dom) {
+    vec.push(forced, array.at(dom, j));
+    __spec_make(st, ctx, node, domains, idx + 1, forced, specs);
+    vec.pop(forced);
+    j = j + 1
+  };
+  0
+};
+
+let __lower_lambda = lmb (let st, let ctx, let node) {
+  let domains = vec.new();
+  var can_spec = 1;
+  var multi = 0;
+  var i = 0;
+  while i < array.len(node.params) {
+    let p = array.at(node.params, i);
+    let dom = vec.new();
+    if p.types is null {
+      can_spec = 0
+    } else {
+      var j = 0;
+      while j < array.len(p.types) {
+        let nm = __type_name_of(array.at(p.types, j));
+        if nm == "" { can_spec = 0 } else { vec.push(dom, nm) };
+        j = j + 1
+      };
+      if vec.len(dom) > 1 { multi = 1 }
+    };
+    vec.push(domains, vec.to_array(dom));
+    i = i + 1
+  };
+  if can_spec == 1 and multi == 1 {
+    let specs = map.new();
+    let forced = vec.new();
+    __spec_make(st, ctx, node, vec.to_array(domains), 0, forced, specs);
+    let base_val = __lower_lambda_one(st, ctx, node, null, 1);
+    st.last_specs = specs;
+    return base_val
+  };
+  __lower_lambda_one(st, ctx, node, null, 1)
 };
 
 ;; record 字面量（stage0 lower_record / 09 §5.12）：先降级所有字段值，再

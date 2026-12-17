@@ -84,6 +84,25 @@ let main = lmb () { "x"<int> };
 export main;
 """, 1, want_err="invalid cast")
 
+    check("mono", """
+let io = import("std/core/io");
+let add = lmb(let a<int,float>, let b<int,float>)<int,float> { a + b };
+let main = lmb () {
+  io.say(add(1, 2));
+  io.say(add(1, 2.5));
+  io.say(add(2.5, 1));
+  io.say(add(2.5, 2.5));
+  0
+};
+export main;
+""", 0, want_out="3\n3.5\n3.5\n5\n", run_it=True)
+
+    check("bad_set_arg", """
+let add = lmb(let a<int,float>, let b<int,float>)<int,float> { a + b };
+let main = lmb () { add("x", 1) };
+export main;
+""", 1, want_err="type mismatch")
+
     check("gc", """
 let io = import("std/core/io");
 let string = import("std/core/string");

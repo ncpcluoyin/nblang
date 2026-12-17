@@ -47,7 +47,7 @@ let B_NUM = 3;          ;; B_INT | B_FLOAT
 
 let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
   vec.push(st.nodes, record[ kind: kind, a: a, b: b, xs: xs, ys: ys,
-                             strict: 0 ]);
+                             strict: 0, allowed: null ]);
   vec.len(st.nodes) - 1
 };
 
@@ -631,13 +631,26 @@ let __make_sig = lmb (let st, let node) {
   let params = vec.new();
   var annotated = 0;
   var i = 0;
+  var allowed_list = vec.new();
   while i < array.len(node.params) {
     let p = array.at(node.params, i);
     if p.types is not null and array.len(p.types) == 1 {
       annotated = 1;
-      vec.push(params, __ann_type(st, array.at(p.types, 0)))
+      vec.push(params, __ann_type(st, array.at(p.types, 0)));
+      vec.push(allowed_list, null)
+    } else if p.types is not null and array.len(p.types) > 1 {
+      annotated = 1;
+      vec.push(params, __var(st));
+      var al = vec.new();
+      var aj = 0;
+      while aj < array.len(p.types) {
+        vec.push(al, __ann_type(st, array.at(p.types, aj)));
+        aj = aj + 1
+      };
+      vec.push(allowed_list, vec.to_array(al))
     } else {
-      vec.push(params, __var(st))
+      vec.push(params, __var(st));
+      vec.push(allowed_list, null)
     };
     i = i + 1
   };
@@ -651,7 +664,8 @@ let __make_sig = lmb (let st, let node) {
   let id = __fn(st, vec.to_array(params), ret, 0);
   if annotated == 1 {
     let nd = vec.get(st.nodes, id);
-    nd.strict = 1
+    nd.strict = 1;
+    nd.allowed = vec.to_array(allowed_list)
   };
   id
 };
@@ -927,11 +941,29 @@ let __call = lmb (let st, let ctx, let node) {
     };
     i = 0;
     while i < array.len(ps) {
-      if n.strict == 1 {
-        __unify_hard(st, node, array.at(ps, i), vec.get(args, i),
+      let pid = array.at(ps, i);
+      var al = null;
+      if n.allowed is not null and i < array.len(n.allowed) {
+        al = array.at(n.allowed, i)
+      };
+      if n.strict == 1 and al is not null {
+        let ak = __kind(st, vec.get(args, i));
+        var ok = 0;
+        if ak == "unknown" or ak == "var" { ok = 1 } else {
+          var aj = 0;
+          while aj < array.len(al) {
+            if __kind(st, array.at(al, aj)) == ak { ok = 1 };
+            aj = aj + 1
+          }
+        };
+        if ok == 0 {
+          __hard(st, node, string.format("type mismatch: arg {} ({})", [i, ak]))
+        }
+      } else if n.strict == 1 {
+        __unify_hard(st, node, pid, vec.get(args, i),
                      string.format("arg {}", [i]))
       } else {
-        __unify(st, node, array.at(ps, i), vec.get(args, i),
+        __unify(st, node, pid, vec.get(args, i),
                 string.format("arg {}", [i]))
       };
       i = i + 1
@@ -981,6 +1013,21 @@ let __lambda = lmb (let st, let ctx, let node) {
     let rt = __ann_type(st, array.at(node.ret_types, 0));
     __unify_hard(st, node, n.a, rt, "return annotation");
     __unify_hard(st, node, n.a, body_t, "return")
+  } else if node.ret_types is not null and array.len(node.ret_types) > 1 {
+    let bk = __kind(st, body_t);
+    var okr = 0;
+    if bk == "unknown" or bk == "var" { okr = 1 } else {
+      var rj = 0;
+      while rj < array.len(node.ret_types) {
+        if __kind(st, __ann_type(st, array.at(node.ret_types, rj))) == bk {
+          okr = 1
+        };
+        rj = rj + 1
+      }
+    };
+    if okr == 0 {
+      __hard(st, node, string.format("type mismatch: return ({}) not in allowed set", [bk]))
+    }
   } else {
     __unify(st, node, n.a, body_t, "return")
   };
