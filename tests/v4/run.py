@@ -143,12 +143,17 @@ export main;
 let io = import("std/core/io");
 let string = import("std/core/string");
 let gc = import("std/core/gc");
+let rec = import("std/core/record");
+let array = import("std/core/array");
 let main = lmb () {
   gc.enable();
   gc.limit(100000);
   let keep = string.format("keep {}", [123]);
+  let r = record[a: 1, b: 2];
+  let ks = rec.keys(r);
   gc.collect();
   io.say(keep);
+  io.say(array.len(ks));
   var i = 0;
   while i < 20000 {
     let tmp = string.format("x{}", [i]);
@@ -159,7 +164,7 @@ let main = lmb () {
   0
 };
 export main;
-""", 0, want_out="keep 123\n1\n1\n", run_it=True)
+""", 0, want_out="keep 123\n2\n1\n1\n", run_it=True)
 
     lib_src = os.path.join(BUILD, "libmod.mud")
     with open(lib_src, "w", encoding="utf-8") as f:

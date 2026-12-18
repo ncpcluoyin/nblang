@@ -172,6 +172,17 @@ void nb_gc_set_stack_base(void *p) {
     nbx_stack_base = p;
 }
 
+void nb_gc_add_root(NbVal *slot) {
+    if (nbx_gc_root_count == nbx_gc_root_cap) {
+        int64_t nc = nbx_gc_root_cap ? nbx_gc_root_cap * 2 : 128;
+        NbVal **nr = (NbVal **)realloc(nbx_gc_roots, (size_t)nc * sizeof(*nr));
+        if (nr == NULL) nbx_oom();
+        nbx_gc_roots = nr;
+        nbx_gc_root_cap = nc;
+    }
+    nbx_gc_roots[nbx_gc_root_count++] = slot;
+}
+
 void nb_gc_add_globals(NbVal *const *roots, int64_t n) {
     int64_t i = 0;
     if (n <= 0) return;
@@ -289,14 +300,6 @@ int64_t nb_gc_collect(void) {
                     gc_mark_ptr((uintptr_t)sh->names[j]);
                     j++;
                 }
-            }
-        } else {
-            uintptr_t *p = (uintptr_t *)data;
-            size_t words = cur->size / sizeof(uintptr_t);
-            size_t j = 0;
-            while (j < words) {
-                gc_mark_ptr((uintptr_t)p[j]);
-                j++;
             }
         }
     }

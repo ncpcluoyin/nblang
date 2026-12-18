@@ -61,6 +61,7 @@ void *nbx_gc_alloc_kind(int kind, size_t n);
 void *nbx_gc_alloc(size_t n);
 void nbx_gc_init_env(void);
 void nbx_gc_mark_word(uintptr_t w);
+void nb_gc_add_root(NbVal *slot);
 void nbx_gc_scan_arena(void (*visit)(uintptr_t));
 
 #endif

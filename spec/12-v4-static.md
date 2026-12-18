@@ -125,8 +125,9 @@ TypeSet ::= < Type (, Type)* >
 `setjmp` 寄存器、全局根、晚开时的旧 arena 块，对象负载按字保守扫描；清扫释放
 不可达对象并回收内存。`std/core/gc` 暴露 enable/limit/collect/on/live/count。
 当前堆遍历按对象 kind（STR/ARR/REC/SCOPE/CLOSURE/HANDLE/SHAPE）精确
-追踪结构字段与 `NbVal` 子值，原始字节缓冲 BLOB 仍保守扫描；构造器在半成品
-阶段先把指针字段置 NULL 再分配，保证 GC 在分配点触发安全。
+追踪结构字段与 `NbVal` 子值；BLOB 为原始字节/数值缓冲，不扫描内容；构造器
+在半成品阶段先把指针字段置 NULL 再分配，保证 GC 在分配点触发安全。`keys`
+字段名数组缓存 `nbx_keycache` 中 `master` 注册为 GC 根。
 
 - 标量裸值不加 tag；对象引用由 GC 管理。
 - 堆对象头含 mark bit、类型/布局描述符、大小；描述符由编译器按具体类型

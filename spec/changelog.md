@@ -1,3 +1,12 @@
+## v4.0 GC 完全按 kind 遍历 + keycache 根修复
+
+- `runtime/nbrt_data.c`：`nb_keys` 的静态 keycache `master` 数组通过
+  `nb_gc_add_root` 注册为 GC 根（此前未注册，GC 开启时可能被回收）。
+- `runtime/nbrt_gc.c`：BLOB 不再保守扫描对象负载；堆对象全部按 kind 精确
+  遍历（栈根仍保守扫描）。新增内部 `nb_gc_add_root`。
+- 验证（Android aarch64/Termux）：`NB_GC=10000000` 自编译 stage1b 通过；
+  `tests/v4` gc 用例增加 record.keys 跨 GC 回归；140 项回归 + v4 14 项通过。
+
 ## v4.0 标注类型解析延迟检查
 
 - `stage1b/typecheck.mud`：新增延迟检查队列 `checks`；对单类型标注绑定和

@@ -315,6 +315,7 @@ NbVal nb_keys(NbVal rec) {
             nb_arr_put(master, i, nb_str(sh->names[i], sh->klens[i]));
         slot->shape = sh;
         slot->master = master;
+        nb_gc_add_root(&slot->master);
     };
     out = nb_arr_new(sh->n);
     if (sh->n > 0) {
