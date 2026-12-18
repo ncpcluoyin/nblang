@@ -118,6 +118,12 @@ let main = lmb () {
 export main;
 """, 0)
 
+    check("bad_op", """
+let f = lmb(let x<int>)<int> { x + "s" };
+let main = lmb () { f(1) };
+export main;
+""", 1, want_err="type mismatch")
+
     check("nullable", """
 let main = lmb () {
   let s<str?> = null;

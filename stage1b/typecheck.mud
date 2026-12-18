@@ -53,7 +53,7 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
-                   rules: vec.new(),
+                   strict: 0, rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
@@ -175,6 +175,15 @@ let __constrain = lmb (let st, let id, let mask, let node, let what) {
     }
   };
   null
+};
+
+let __need_mask = lmb (let st, let node, let tid, let mask, let what) {
+  let k = __kind(st, tid);
+  if st.strict > 0 and k != "unknown" and k != "var"
+     and __mask_ok(mask, k) == 0 {
+    __hard(st, node, string.format("type mismatch: {} ({})", [what, k]))
+  };
+  __constrain(st, tid, mask, node, what)
 };
 
 let __mask_name = lmb (let mask) {
@@ -875,14 +884,14 @@ let __binary = lmb (let st, let ctx, let node) {
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
   if op == "+" or op == "-" or op == "*" or op == "/" {
-    __constrain(st, lt, B_NUM, node, "arithmetic operand");
-    __constrain(st, rt, B_NUM, node, "arithmetic operand");
+    __need_mask(st, node, lt, B_NUM, "arithmetic operand");
+    __need_mask(st, node, rt, B_NUM, "arithmetic operand");
     let out = __var(st);
     __rule(st, "arith", op, lt, rt, out);
     return out
   };
-  __constrain(st, lt, B_INT, node, op);
-  __constrain(st, rt, B_INT, node, op);
+  __need_mask(st, node, lt, B_INT, op);
+  __need_mask(st, node, rt, B_INT, op);
   T_INT
 };
 
@@ -890,10 +899,10 @@ let __unary = lmb (let st, let ctx, let node) {
   let xt = __expr(st, ctx, node.x);
   let op = node.op;
   if op == "-" {
-    __constrain(st, xt, B_NUM, node, "unary -");
+    __need_mask(st, node, xt, B_NUM, "unary -");
     return xt
   };
-  __constrain(st, xt, B_INT, node, op);
+  __need_mask(st, node, xt, B_INT, op);
   T_INT
 };
 
@@ -905,18 +914,18 @@ let __compare = lmb (let st, let ctx, let node) {
     return T_INT
   };
   if op == "in" or op == "not in" {
-    __constrain(st, rt, B_ARR, node, "in");
+    __need_mask(st, node, rt, B_ARR, "in");
     return T_INT
   };
   ;; < <= > >=：数值或 str。
   let kl = __kind(st, lt);
   let kr = __kind(st, rt);
   if kl == "str" or kr == "str" {
-    __constrain(st, lt, B_STR, node, op);
-    __constrain(st, rt, B_STR, node, op);
+    __need_mask(st, node, lt, B_STR, op);
+    __need_mask(st, node, rt, B_STR, op);
   } else if kl == "int" or kr == "int" or kl == "float" or kr == "float" {
-    __constrain(st, lt, B_NUM, node, op);
-    __constrain(st, rt, B_NUM, node, op);
+    __need_mask(st, node, lt, B_NUM, op);
+    __need_mask(st, node, rt, B_NUM, op);
   };
   T_INT
 };
@@ -924,8 +933,8 @@ let __compare = lmb (let st, let ctx, let node) {
 let __index = lmb (let st, let ctx, let node) {
   let recv = __expr(st, ctx, node.recv);
   let idx = __expr(st, ctx, node.index);
-  __constrain(st, idx, B_INT, node, "index");
-  __constrain(st, recv, B_STR | B_ARR, node, "index receiver");
+  __need_mask(st, node, idx, B_INT, "index");
+  __need_mask(st, node, recv, B_STR | B_ARR, "index receiver");
   let out = __var(st);
   __rule(st, "at", "[]", recv, idx, out);
   out
@@ -1087,7 +1096,17 @@ let __lambda = lmb (let st, let ctx, let node) {
     };
     i = i + 1
   };
+  var lam_ann = 0;
+  var ai = 0;
+  while ai < array.len(node.params) {
+    let pp = array.at(node.params, ai);
+    if pp.types is not null { lam_ann = 1 };
+    ai = ai + 1
+  };
+  if node.ret_types is not null { lam_ann = 1 };
+  if lam_ann == 1 { st.strict = st.strict + 1 };
   let body_t = __block_inner(st, ctx, node.body);
+  if lam_ann == 1 { st.strict = st.strict - 1 };
   __pop_scope(ctx);
   if node.ret_types is not null and array.len(node.ret_types) == 1 {
     let rt = __ann_type(st, array.at(node.ret_types, 0));
@@ -1201,7 +1220,15 @@ let __stmt = lmb (let st, let ctx, let s) {
   if k == "Let" or k == "Var" {
     st.stats.binds = st.stats.binds + 1;
     let tid = __lookup(ctx, s.name);
+    var was_strict = 0;
+    if s.types is not null {
+      if st.strict == 0 { was_strict = 1 };
+      st.strict = st.strict + 1
+    };
     let vt = __expr(st, ctx, s.value);
+    if s.types is not null {
+      st.strict = st.strict - 1
+    };
     if s.types is not null {
       if array.len(s.types) != 1 {
         __hard(st, s, string.format("local binding '{}' needs one type, not a type set", [s.name]))

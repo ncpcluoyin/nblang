@@ -1,3 +1,11 @@
+## v4.0 标注上下文运算符静态检查
+
+- `stage1b/typecheck.mud`：新增 `strict` 上下文计数；在带类型标注的 lambda
+  函数体以及带标注绑定的初始化表达式内，算术/位运算/比较/索引操作数类型
+  不符直接产生 `type mismatch` 硬错误（未标注旧代码仍保持 T2a 推断）。
+- 新增 `tests/v4` bad_op 用例验证 `lmb(let x<int>)<int>{x + "s"}` 报错；
+  seed 重新生成并验证 fixpoint；140 项回归 + v4 14 项通过。
+
 ## v4.0 递归标注兼容性检查
 
 - `stage1b/typecheck.mud`：新增 `__compat` 递归比较（arr 元素、record 字段、
