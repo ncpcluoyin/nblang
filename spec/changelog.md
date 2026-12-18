@@ -1,3 +1,12 @@
+## v4.0 静态库裸标量 ABI
+
+- `stage1b/emit_c.mud`：lib 模式扫描入口模块 AST，对单类型 `int`/`float`
+  标注的导出 lambda 生成 `nb_lib_typed_<name>(int64_t/double ...)` 裸 C
+  标量包装：内部装箱实参、经 boxed `nb_call` 调用、解箱返回值；同步生成
+  头文件声明。
+- `tests/v4` static_lib 用例增加 `nb_lib_typed_inc(41)==42` 验证；seed 重新
+  生成并验证自编译 fixpoint；140 项回归 + v4 11 项通过。
+
 ## v4.0 静态库输出
 
 - `stage1b/nblc.mud`：新增 `--lib`（不进 usage，不要求入口导出 main），编译

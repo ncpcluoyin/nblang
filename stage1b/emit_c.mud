@@ -332,6 +332,16 @@ let __entry_mangled = lmb (let order, let lowered) {
 };
 
 ;; 04 §3：emit_c.emit(...) -> C 文本（stage1 多带一个 links 让 nblc 写 .libs）。
+let __typed_assigns = lmb (let call_args) {
+  let out = vec.new();
+  var i = 0;
+  while i < vec.len(call_args) {
+    vec.push(out, string.format("av[{}] = {};", [i, vec.get(call_args, i)]));
+    i = i + 1
+  };
+  string.join(vec.to_array(out), " ")
+};
+
 let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
   let runtime = __runtime_sections(search_paths);
   let parts = vec.new();
@@ -531,6 +541,74 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
                string.format("NbVal nb_lib_get_{}(void);", [name]));
       vec.push(header_lines,
                string.format("NbVal nb_lib_call_{}(NbVal *argv, int64_t argc);", [name]));
+
+      ;; 单类型 int/float 标注的导出 lambda：生成裸 C 标量 ABI 包装。
+      var lam = null;
+      var si = 0;
+      let stmts = entry_info.ast.statements;
+      while si < array.len(stmts) {
+        let st = array.at(stmts, si);
+        if (st.k == "Let" or st.k == "Var") {
+          if st.name == name and st.value.k == "Lambda" {
+            lam = st.value
+          }
+        };
+        si = si + 1
+      };
+      if lam is not null and lam.ret_types is not null
+         and array.len(lam.ret_types) == 1 {
+        let rty = array.at(lam.ret_types, 0);
+        var ok_typed = 0;
+        if rty.nullable == 0 and rty.name == "int" { ok_typed = 1 };
+        if rty.nullable == 0 and rty.name == "float" { ok_typed = 1 };
+        let ptypes = vec.new();
+        var pi = 0;
+        while pi < array.len(lam.params) {
+          let p = array.at(lam.params, pi);
+          if p.types is null or array.len(p.types) != 1 {
+            ok_typed = 0
+          } else {
+            let pt = array.at(p.types, 0);
+            if pt.nullable != 0 or (pt.name != "int" and pt.name != "float") {
+              ok_typed = 0
+            } else {
+              vec.push(ptypes, pt.name)
+            }
+          };
+          pi = pi + 1
+        };
+        if ok_typed == 1 {
+          let c_ret = "int64_t";
+          if rty.name == "float" { c_ret = "double" };
+          let decl_args = vec.new();
+          let call_args = vec.new();
+          pi = 0;
+          while pi < vec.len(ptypes) {
+            let pn = vec.get(ptypes, pi);
+            if pn == "int" {
+              vec.push(decl_args, string.format("int64_t a{}", [pi]));
+              vec.push(call_args, string.format("nb_int(a{})", [pi]))
+            } else {
+              vec.push(decl_args, string.format("double a{}", [pi]));
+              vec.push(call_args, string.format("nb_float(a{})", [pi]))
+            };
+            pi = pi + 1
+          };
+          let decl_s = string.join(vec.to_array(decl_args), ", ");
+          let call_s = string.join(vec.to_array(call_args), ", ");
+          let unbox_s = "nbx_unbox_i";
+          if rty.name == "float" { unbox_s = "nbx_unbox_f" };
+          vec.push(init_lines, string.format(
+            "{} nb_lib_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!nb_lib_inited) nb_lib_init(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
+            [c_ret, name, decl_s,
+             string.format("{}", [vec.len(ptypes)]),
+             __typed_assigns(call_args),
+             entry_mod.mangled, __c_string(name), clen,
+             string.format("{}", [vec.len(ptypes)]), unbox_s]));
+          vec.push(header_lines,
+                   string.format("{} nb_lib_typed_{}({});", [c_ret, name, decl_s]))
+        }
+      };
       ei = ei + 1
     };
     vec.push(header_lines, "#endif");

@@ -142,7 +142,7 @@ export main;
 
     lib_src = os.path.join(BUILD, "libmod.mud")
     with open(lib_src, "w", encoding="utf-8") as f:
-        f.write("let add = lmb(let a<int,float>, let b<int,float>)<int,float> { a + b };\nexport add;\n")
+        f.write("let add = lmb(let a<int,float>, let b<int,float>)<int,float> { a + b };\nlet inc = lmb(let x<int>)<int> { x + 1 };\nexport add, inc;\n")
     lib_out = os.path.join(BUILD, "libmod.a")
     rc, out, err = run([sys.executable, os.path.join(ROOT, "build.py"),
                         lib_src, "--nblc", nblc, "--static-lib", "-o", lib_out])
@@ -158,7 +158,8 @@ export main;
                     'a[0]=nb_int(2);a[1]=nb_int(3);'
                     'r=nb_lib_call_add(a,2);if(r.tag!=0||r.u.i!=5)return 1;'
                     'a[1]=nb_float(2.5);r=nb_lib_call_add(a,2);'
-                    'if(r.tag!=7||r.u.f!=4.5)return 2;puts("ok");return 0;}\n')
+                    'if(r.tag!=7||r.u.f!=4.5)return 2;'
+                    'if(nb_lib_typed_inc(41)!=42)return 3;puts("ok");return 0;}\n')
         exe = os.path.join(BUILD, "libcaller.exe" if os.name == "nt" else "libcaller")
         rc, out, err = run([CC, "-std=c11", "-O2", caller, lib_out,
                             "-I", os.path.join(ROOT, "runtime"), "-I", BUILD, "-o", exe])

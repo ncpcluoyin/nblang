@@ -175,6 +175,9 @@ committed C seed -> seed binary -> stage1b source -> C -> stage1b mainline -> se
 - `void nb_lib_init(void)`：幂等初始化全部模块并注册 GC 根；
 - 对入口模块每个 export：`NbVal nb_lib_get_<name>(void)` 与
   `NbVal nb_lib_call_<name>(NbVal *argv, int64_t argc)`（boxed runtime ABI）。
+- 对单类型 `int`/`float` 标注的导出 lambda 额外生成裸标量 ABI：
+  `int64_t/double nb_lib_typed_<name>(int64_t/double ...);`（内部装箱调用
+  后解箱返回）。
 - `build.py --static-lib foo.mud -o build/libfoo.a`：生成 C/头文件，编译
   库对象与 runtime 对象并 `ar rcs` 成静态库；调用方链接该 `.a` 并包含
   `nbrt.h`，先调 `nb_startup` 再调 `nb_lib_init`。
