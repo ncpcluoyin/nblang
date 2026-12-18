@@ -54,7 +54,7 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
                    strict: 0, mod_mismatches: 0, mod_has_ann: 0,
-                   rules: vec.new(),
+                   checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
@@ -160,6 +160,12 @@ let __hard_plain = lmb (let st, let msg) {
   if vec.len(st.hard) < 100 {
     vec.push(st.hard, string.format("{}:1:1: {}", [st.mod_name, msg]))
   }
+};
+
+let __defer_check = lmb (let st, let node, let tid, let what, let allowed) {
+  vec.push(st.checks, record[ mod: st.mod_name, line: node.line,
+                              col: node.col, tid: tid, what: what,
+                              allowed: allowed ])
 };
 
 let __bump_mismatch = lmb (let st) {
@@ -1115,13 +1121,18 @@ let __lambda = lmb (let st, let ctx, let node) {
     i = i + 1
   };
   var lam_ann = 0;
+  var lam_generic = 0;
   var ai = 0;
   while ai < array.len(node.params) {
     let pp = array.at(node.params, ai);
     if pp.types is not null { lam_ann = 1 };
+    if pp.types is not null and array.len(pp.types) > 1 { lam_generic = 1 };
     ai = ai + 1
   };
   if node.ret_types is not null { lam_ann = 1 };
+  if node.ret_types is not null and array.len(node.ret_types) > 1 {
+    lam_generic = 1
+  };
   if lam_ann == 1 { st.strict = st.strict + 1 };
   let body_t = __block_inner(st, ctx, node.body);
   if lam_ann == 1 { st.strict = st.strict - 1 };
@@ -1129,12 +1140,21 @@ let __lambda = lmb (let st, let ctx, let node) {
   if node.ret_types is not null and array.len(node.ret_types) == 1 {
     let rt = __ann_type(st, array.at(node.ret_types, 0));
     __unify_hard(st, node, n.a, rt, "return annotation");
-    __unify_hard(st, node, n.a, body_t, "return")
+    __unify_hard(st, node, n.a, body_t, "return");
+    if lam_generic == 0 {
+      __defer_check(st, node, body_t, "return", null)
+    }
   } else if node.ret_types is not null and array.len(node.ret_types) > 1 {
     let bk = __kind(st, body_t);
+    let allowed = vec.new();
+    var rj = 0;
+    while rj < array.len(node.ret_types) {
+      vec.push(allowed, __ann_type(st, array.at(node.ret_types, rj)));
+      rj = rj + 1
+    };
     var okr = 0;
     if bk == "unknown" or bk == "var" { okr = 1 } else {
-      var rj = 0;
+      rj = 0;
       while rj < array.len(node.ret_types) {
         if __kind(st, __ann_type(st, array.at(node.ret_types, rj))) == bk {
           okr = 1
@@ -1144,6 +1164,9 @@ let __lambda = lmb (let st, let ctx, let node) {
     };
     if okr == 0 {
       __hard(st, node, string.format("type mismatch: return ({}) not in allowed set", [bk]))
+    };
+    if lam_generic == 0 {
+      __defer_check(st, node, body_t, "return", vec.to_array(allowed))
     }
   } else {
     __unify(st, node, n.a, body_t, "return")
@@ -1254,7 +1277,8 @@ let __stmt = lmb (let st, let ctx, let s) {
       } else if tid >= 0 {
         let at = __ann_type(st, array.at(s.types, 0));
         __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
-        __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]))
+        __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]));
+        __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), null)
       }
     } else if tid >= 0 {
       __unify(st, s, tid, vt, string.format("binding '{}'", [s.name]))
@@ -1440,6 +1464,29 @@ let analyze = lmb (let order) {
     i = i + 1
   };
   __solve_rules(st);
+  let checks = vec.to_array(st.checks);
+  var ci = 0;
+  while ci < array.len(checks) {
+    let ck = array.at(checks, ci);
+    let kk = __kind(st, ck.tid);
+    var bad = 0;
+    if kk == "unknown" or kk == "var" {
+      bad = 1
+    } else if ck.allowed is not null {
+      var okk = 0;
+      var aj = 0;
+      while aj < array.len(ck.allowed) {
+        if __kind(st, array.at(ck.allowed, aj)) == kk { okk = 1 };
+        aj = aj + 1
+      };
+      if okk == 0 { bad = 1 }
+    };
+    if bad == 1 and vec.len(st.hard) < 100 {
+      vec.push(st.hard, string.format("{}:{}:{}: unresolved/mismatched type: {}",
+                                      [ck.mod, ck.line, ck.col, ck.what]))
+    };
+    ci = ci + 1
+  };
   let pf = vec.to_array(st.pending_fields);
   var pi = 0;
   while pi < array.len(pf) {

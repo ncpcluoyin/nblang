@@ -1,3 +1,11 @@
+## v4.0 标注类型解析延迟检查
+
+- `stage1b/typecheck.mud`：新增延迟检查队列 `checks`；对单类型标注绑定和
+  非泛型标注函数的返回值，在约束求解后确认实际类型已解析（非 unknown/var），
+  否则报 `unresolved/mismatched type`；类型集合泛型函数跳过该检查以保留
+  多态特化。
+- 验证（Android）：v4 14 项、140 项回归通过；seed 重新生成并验证 fixpoint。
+
 ## v4.0 标注模块严格 mismatch 统计
 
 - `stage1b/typecheck.mud`：增加 `mod_mismatches` / `mod_has_ann` 统计；
