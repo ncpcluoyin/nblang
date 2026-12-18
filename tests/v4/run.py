@@ -255,6 +255,36 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("index_ops", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2];
+  let x<int> = a[0];
+  a[1] = 3;
+  let s<str> = "ab";
+  let c<int> = s[0];
+  0
+};
+export main;
+""", 0)
+
+    check("bad_index_assign", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2];
+  a[0] = "s";
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_index_key", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1];
+  a["x"];
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("record_assign_ops", """
 let main = lmb ()<int> {
   let r = record[x: 1, y: "ok"];

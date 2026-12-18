@@ -997,6 +997,9 @@ let __index = lmb (let st, let ctx, let node) {
   let idx = __expr(st, ctx, node.index);
   __need_mask(st, node, idx, B_INT, "index");
   __need_mask(st, node, recv, B_STR | B_ARR, "index receiver");
+  let rk = __kind(st, recv);
+  if rk == "arr" { return __elem_type(st, recv) };
+  if rk == "str" { return T_INT };
   let out = __var(st);
   __rule(st, "at", "[]", recv, idx, out);
   out
@@ -1938,11 +1941,20 @@ let __stmt = lmb (let st, let ctx, let s) {
     } else if target.k == "Index" {
       let rt = __expr(st, ctx, target.recv);
       let it = __expr(st, ctx, target.index);
-      __constrain(st, it, B_INT, target, "index");
-      __constrain(st, rt, B_ARR, target, "index receiver");
-      let e = __var(st);
-      __rule(st, "at", "[]", rt, it, e);
-      __unify(st, s, e, vt, "index assign")
+      __need_mask(st, target, it, B_INT, "index");
+      __need_mask(st, target, rt, B_ARR, "index receiver");
+      let rk = __kind(st, rt);
+      if rk == "arr" {
+        if st.strict > 0 {
+          __unify_hard(st, s, __elem_type(st, rt), vt, "index assign")
+        } else {
+          __unify(st, s, __elem_type(st, rt), vt, "index assign")
+        }
+      } else {
+        let e = __var(st);
+        __rule(st, "at", "[]", rt, it, e);
+        __unify(st, s, e, vt, "index assign")
+      }
     };
     return T_NULL
   };

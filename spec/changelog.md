@@ -1,3 +1,11 @@
+## v4.0 下标读写静态检查
+
+- `stage1b/typecheck.mud`：`a[i]` 读取对具体 `arr<T>` 直接返回 `T`、对 `str`
+  返回 int，索引必须 int；`a[i] = v` 在严格标注上下文按 `arr<T>` 元素类型
+  做递归兼容检查并报 `type mismatch`。
+- 新增 `index_ops` / `bad_index_assign` / `bad_index_key` 用例；v4 回归 37 项；
+  seed 重新生成并验证 fixpoint；140 项回归与自编译通过。
+
 ## v4.0 record 字段读写静态检查
 
 - `stage1b/typecheck.mud`：严格标注上下文下：
