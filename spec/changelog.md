@@ -1,3 +1,12 @@
+## v4.0 `for let x<T>` 循环变量标注
+
+- `stage1b/parser.mud`：`for` 循环变量名后支持可选的类型/类型集合标注
+  （`for let x<int> in a`），纳入 AST 格式化。
+- `stage1b/typecheck.mud`：循环变量标注与迭代元素类型做硬兼容检查，多类型
+  集合检查元素 kind 是否在集合中；未知/var 时采用标注类型。
+- 新增 `for_annot` / `bad_for_annot`；v4 回归 52 项；140 项回归与自编译
+  通过；seed fixpoint 验证。
+
 ## v4.0 GC 压力模式 `NB_GC=stress` 自动化
 
 - `runtime/nbrt_gc.c`：新增 `NB_GC=stress` 环境模式（无需重新编译），每次分配

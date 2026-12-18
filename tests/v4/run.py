@@ -342,6 +342,27 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("for_annot", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2];
+  for let x<int> in a {
+    let y<int> = x;
+  };
+  0
+};
+export main;
+""", 0)
+
+    check("bad_for_annot", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2];
+  for let x<str> in a {
+  };
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_for_iter", """
 let main = lmb ()<int> {
   for let x in 1 { };

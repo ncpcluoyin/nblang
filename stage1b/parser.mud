@@ -186,9 +186,9 @@ let __if = lmb (let tok, let cond, let then, let els) {
 let __while = lmb (let tok, let cond, let body) {
   record[ k: "While", line: tok.line, col: tok.col, cond: cond, body: body ]
 };
-let __for = lmb (let tok, let mode, let name, let iter, let body) {
+let __for = lmb (let tok, let mode, let name, let iter, let body, let types) {
   record[ k: "For", line: tok.line, col: tok.col,
-          mode: mode, name: name, iter: iter, body: body ]
+          mode: mode, name: name, iter: iter, body: body, types: types ]
 };
 ;; Arm 在 stage0 里没有位置（不是 Node 子类），这里也不带 line/col。
 let __arm = lmb (let pattern, let guard, let body) {
@@ -1046,6 +1046,7 @@ let __parse_for = lmb (let st) {
                mode_tok)
   };
   let name_tok = __expect_name(st, "a loop variable name");
+  let types = __parse_optional_typeset(st);
   __expect_text_as(st, "in", "'in' after the loop variable");
   let iter = __parse_expr(st);
 
@@ -1055,7 +1056,7 @@ let __parse_for = lmb (let st) {
   let body = __parse_block_no_scope(st);
   st.loop_depth = st.loop_depth - 1;
   __pop_scope(st);
-  __for(tok, mode, name_tok.text, iter, body)
+  __for(tok, mode, name_tok.text, iter, body, types)
 };
 
 ;; `match subject { pattern (if guard)? -> expr, … }`
@@ -1853,9 +1854,9 @@ let __fmt = lmb (let node) {
                          [__fmt(node.cond), __fmt(node.body)])
   };
   if k == "For" {
-    return string.format("for {} {} in {} {}",
-                         [node.mode, node.name, __fmt(node.iter),
-                          __fmt(node.body)])
+    return string.format("for {} {}{} in {} {}",
+                         [node.mode, node.name, __fmt_types(node.types),
+                          __fmt(node.iter), __fmt(node.body)])
   };
   if k == "Match" {
     return string.format("match {} {{ {} }}",

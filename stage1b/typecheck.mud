@@ -1832,6 +1832,29 @@ let __for = lmb (let st, let ctx, let node) {
   } else {
     __rule(st, "at", "for", iter_t, T_INT, elem)
   };
+  if node.types is not null {
+    st.mod_has_ann = 1;
+    if array.len(node.types) == 1 {
+      let ann = __ann_type(st, array.at(node.types, 0));
+      __unify_hard(st, node, elem, ann, string.format("for variable '{}'", [node.name]));
+      let ek = __kind(st, elem);
+      if ek == "var" or ek == "unknown" { elem = ann }
+    } else if array.len(node.types) > 1 {
+      let ek = __kind(st, elem);
+      var ok = 0;
+      if ek == "unknown" or ek == "var" { ok = 1 } else {
+        var ai = 0;
+        while ai < array.len(node.types) {
+          if __kind(st, __ann_type(st, array.at(node.types, ai))) == ek { ok = 1 };
+          ai = ai + 1
+        }
+      };
+      if ok == 0 {
+        __hard(st, node, string.format("type mismatch: for variable '{}' ({})",
+                                       [node.name, ek]))
+      }
+    }
+  };
   __push_scope(ctx);
   __declare(ctx, node.name, elem);
   let body_t = __expr(st, ctx, node.body);
