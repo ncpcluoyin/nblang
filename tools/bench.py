@@ -8,6 +8,7 @@ N 轮，报 min 与 median —— min 更抗噪，median 反映典型情况，�
     python tools/bench.py                       # stage0 vs build/mainline/nblc
     python tools/bench.py --reps 20
     python tools/bench.py --against build/old/nblc
+    python tools/bench.py --reps 3 --guardrail 25   # 自编译 <= 基线 25%
 """
 
 import argparse
@@ -58,6 +59,9 @@ def main(argv=None):
                     help="基线（默认冻结的 stage0，即 CPython）")
     ap.add_argument("--release", action="store_true",
                     help="stage1 侧用 --release（只与另一个 stage1 比时才有意义）")
+    ap.add_argument("--guardrail", type=float, default=None,
+                    metavar="PCT",
+                    help="fail if min or median exceeds PCT%% of baseline")
     opts = ap.parse_args(argv)
 
     targets = [argv_for(os.path.join(ROOT, opts.baseline),
@@ -82,9 +86,17 @@ def main(argv=None):
                      sum(v) / len(v)))
         print("%-14s %7.3fs %7.3fs %7.3fs" % rows[-1])
     base, new = rows[0], rows[1]
+    pcts = []
     for idx, name in ((1, "min"), (2, "median")):
+        pct = 100.0 * new[idx] / base[idx]
+        pcts.append(pct)
         print("%s: %s 是基线的 %.0f%%（%.3fs vs %.3fs）"
-              % (name, new[0], 100.0 * new[idx] / base[idx], new[idx], base[idx]))
+              % (name, new[0], pct, new[idx], base[idx]))
+    if opts.guardrail is not None:
+        if max(pcts) > opts.guardrail:
+            print("guardrail: FAIL (max %.0f%% > %.0f%%)" % (max(pcts), opts.guardrail))
+            return 1
+        print("guardrail: PASS (max %.0f%% <= %.0f%%)" % (max(pcts), opts.guardrail))
     return 0
 
 

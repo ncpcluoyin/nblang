@@ -1,3 +1,9 @@
+## v4.0 性能护栏自动检查
+
+- `tools/bench.py`：新增 `--guardrail PCT`，当 min 或 median 相对基线超过
+  PCT% 时返回非零；Android 实测 `--reps 2 --guardrail 25` PASS（21%）。
+- 不影响默认 bench 输出与退出码。
+
 ## v4.0 `--strict` 未解析类型检测
 
 - `stage1b/typecheck.mud`：记录每个模块的类型节点区间；严格模式下对区间的
