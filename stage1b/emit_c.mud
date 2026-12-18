@@ -332,6 +332,8 @@ let __entry_mangled = lmb (let order, let lowered) {
 };
 
 ;; 04 §3：emit_c.emit(...) -> C 文本（stage1 多带一个 links 让 nblc 写 .libs）。
+let __typed_handle_helper = "static inline void *nbx_typed_handle(NbVal v) { return nb_arg_handle(v, \"typed handle\")->p; }";
+
 let __typed_assigns = lmb (let call_args) {
   let out = vec.new();
   var i = 0;
@@ -508,6 +510,7 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
     let init_fn = string.format("{}_init", [lp]);
     let inited_var = string.format("{}_inited", [lp]);
     let init_lines = vec.new();
+    vec.push(init_lines, __typed_handle_helper);
     vec.push(init_lines, string.format("static int {} = 0;", [inited_var]));
     vec.push(init_lines, string.format("void {}(void) {{", [init_fn]));
     vec.push(init_lines, string.format("    if ({}) return;", [inited_var]));
@@ -563,8 +566,10 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
          and array.len(lam.ret_types) == 1 {
         let rty = array.at(lam.ret_types, 0);
         var ok_typed = 0;
-        if rty.nullable == 0 and rty.name == "int" { ok_typed = 1 };
-        if rty.nullable == 0 and rty.name == "float" { ok_typed = 1 };
+        if rty.nullable == 0 and (rty.name == "int" or rty.name == "float"
+                                  or rty.name == "str" or rty.name == "handle") {
+          ok_typed = 1
+        };
         let ptypes = vec.new();
         var pi = 0;
         while pi < array.len(lam.params) {
@@ -573,7 +578,8 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
             ok_typed = 0
           } else {
             let pt = array.at(p.types, 0);
-            if pt.nullable != 0 or (pt.name != "int" and pt.name != "float") {
+            if pt.nullable != 0 or (pt.name != "int" and pt.name != "float"
+                                    and pt.name != "str" and pt.name != "handle") {
               ok_typed = 0
             } else {
               vec.push(ptypes, pt.name)
@@ -582,8 +588,10 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
           pi = pi + 1
         };
         if ok_typed == 1 {
-          let c_ret = "int64_t";
-          if rty.name == "float" { c_ret = "double" };
+          var c_ret = "int64_t";
+          if rty.name == "float" { c_ret = "double" }
+          else if rty.name == "str" { c_ret = "char *" }
+          else if rty.name == "handle" { c_ret = "void *" };
           let decl_args = vec.new();
           let call_args = vec.new();
           pi = 0;
@@ -592,16 +600,23 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
             if pn == "int" {
               vec.push(decl_args, string.format("int64_t a{}", [pi]));
               vec.push(call_args, string.format("nb_int(a{})", [pi]))
-            } else {
+            } else if pn == "float" {
               vec.push(decl_args, string.format("double a{}", [pi]));
               vec.push(call_args, string.format("nb_float(a{})", [pi]))
+            } else if pn == "str" {
+              vec.push(decl_args, string.format("const char *a{}", [pi]));
+              vec.push(call_args, string.format("nb_scalar_str(a{})", [pi]))
+            } else {
+              vec.push(decl_args, string.format("void *a{}", [pi]));
+              vec.push(call_args, string.format("nb_handle_or_null(a{})", [pi]))
             };
             pi = pi + 1
           };
           let decl_s = string.join(vec.to_array(decl_args), ", ");
-          let call_s = string.join(vec.to_array(call_args), ", ");
-          let unbox_s = "nbx_unbox_i";
-          if rty.name == "float" { unbox_s = "nbx_unbox_f" };
+          var unbox_s = "nbx_unbox_i";
+          if rty.name == "float" { unbox_s = "nbx_unbox_f" }
+          else if rty.name == "str" { unbox_s = "nb_str_to_cstr" }
+          else if rty.name == "handle" { unbox_s = "nbx_typed_handle" };
           vec.push(init_lines, string.format(
             "{} {}_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!{}) {}(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
             [c_ret, lp, name, decl_s,
@@ -610,6 +625,9 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
              __typed_assigns(call_args),
              entry_mod.mangled, __c_string(name), clen,
              string.format("{}", [vec.len(ptypes)]), unbox_s]));
+          if rty.name == "str" {
+            vec.push(header_lines, "/* the returned string must be freed by the caller */")
+          };
           vec.push(header_lines,
                    string.format("{} {}_typed_{}({});", [c_ret, lp, name, decl_s]))
         }

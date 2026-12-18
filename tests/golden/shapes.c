@@ -171,6 +171,7 @@ void *nb_arena_zero(int64_t n);
 NbVal nb_scalar_int(int64_t v);
 NbVal nb_scalar_float(double v);
 NbVal nb_scalar_str(const char *s);
+char *nb_str_to_cstr(NbVal v);
 char *nb_bytes_alloc(int64_t cap);
 NbVal nb_str_take(char *bytes, int64_t len);
 void nb_panic_arity(int64_t want, int64_t got);

@@ -1,3 +1,13 @@
+## v4.0 静态库 str / handle 裸 C ABI
+
+- `stage1b/emit_c.mud`：`nb_lib_<module>_typed_<name>` 支持单类型
+  `str`/`handle` 参数与返回：`str` 参数 `const char *` 转入时拷贝为
+  nblang str，`str` 返回 `char *`（调用方 free），`handle` 签名 `void *`。
+- `runtime/nbrt.h` / `nbrt_ffi.c`：新增 `nb_str_to_cstr(NbVal)`（malloc +
+  NUL 拷贝）。
+- static_lib 测试新增 `greet(str)->str` 与 `echo(handle)->handle` 验证；
+  v4 回归 49 项；140 项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 `vec<T>` 类型语法
 
 - `stage1b/parser.mud`：类型语法新增 `vec<T>`（扫描、解析、格式化）。

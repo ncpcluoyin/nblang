@@ -108,6 +108,19 @@ NbVal nb_scalar_str(const char *s) {
     return nbx_str_copy(s, (int64_t)strlen(s));
 }
 
+char *nb_str_to_cstr(NbVal v) {
+    size_t len = 0;
+    const char *p;
+    char *buf;
+    if (v.tag != NB_TAG_STR) nbx_want_tag(v, "str", "nb_str_to_cstr");
+    p = nb_arg_str(v, "nb_str_to_cstr", &len);
+    buf = (char *)malloc(len + 1);
+    if (buf == NULL) nbx_oom();
+    if (len > 0) memcpy(buf, p, len);
+    buf[len] = '\0';
+    return buf;
+}
+
 /* out_bytes 缓冲：cap 字节，cap < 0 panic，至少 1 字节。 */
 char *nb_bytes_alloc(int64_t cap) {
     if (cap < 0)
