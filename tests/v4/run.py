@@ -103,6 +103,21 @@ let main = lmb () { add("x", 1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("bad_arr_annot", """
+let main = lmb () { let a<arr<int>> = ["x"]; 0 };
+export main;
+""", 1, want_err="type mismatch")
+
+    check("complex_annot", """
+let main = lmb () {
+  let a<arr<int>> = [1, 2];
+  let r<record[x: int, y: str]> = record[x: 1, y: "ok"];
+  let f<fn(int) -> int> = lmb(let z<int>)<int> { z + 1 };
+  0
+};
+export main;
+""", 0)
+
     check("nullable", """
 let main = lmb () {
   let s<str?> = null;

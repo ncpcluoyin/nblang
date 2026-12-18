@@ -1,3 +1,12 @@
+## v4.0 递归标注兼容性检查
+
+- `stage1b/typecheck.mud`：新增 `__compat` 递归比较（arr 元素、record 字段、
+  fn 参数/返回、nullable 提升），`__unify_hard` 在结构不匹配时给出
+  `type mismatch` 硬错误（此前 `arr<int>` vs `arr<str>` 这类只比较顶层 kind
+  会漏报）。
+- `tests/v4` 增加 `bad_arr_annot` 与 `complex_annot`（arr/record/fn 组合标注）
+  用例；seed 重新生成并验证 fixpoint；140 项回归 + v4 13 项通过。
+
 ## v4.0 GC 精确堆遍历（阶段）
 
 - `runtime/nbrt_internal.h` / `nbrt_gc.c`：GC 对象头增加 kind

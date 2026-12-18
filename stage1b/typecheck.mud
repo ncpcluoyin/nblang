@@ -639,19 +639,62 @@ let __ann_type = lmb (let st, let ty) {
   base
 };
 
-let __unify_hard = lmb (let st, let node, let a, let b, let what) {
+let __compat = lmb (let st, let a, let b, let depth) {
+  if depth > 30 { return 1 };
   let ra = __resolve(st, a);
   let rb = __resolve(st, b);
-  let ka = __kind(st, ra);
-  let kb = __kind(st, rb);
-  var ok = 1;
-  if ka != "unknown" and kb != "unknown"
-     and ka != "var" and kb != "var" and ka != kb {
-    ok = 0;
-    if ka == "nullable" and (kb == "null" or __is_ref_kind(kb) == 1) { ok = 1 };
-    if kb == "nullable" and (ka == "null" or __is_ref_kind(ka) == 1) { ok = 1 }
+  if ra == rb { return 1 };
+  let na = vec.get(st.nodes, ra);
+  let nb = vec.get(st.nodes, rb);
+  let ka = na.kind;
+  let kb = nb.kind;
+  if ka == "unknown" or kb == "unknown" or ka == "var" or kb == "var" {
+    return 1
   };
-  if ok == 0 {
+  if ka == "nullable" and kb == "null" { return 1 };
+  if kb == "nullable" and ka == "null" { return 1 };
+  if ka == "nullable" and __is_ref_kind(kb) == 1 {
+    return __compat(st, na.a, rb, depth + 1)
+  };
+  if kb == "nullable" and __is_ref_kind(ka) == 1 {
+    return __compat(st, nb.a, ra, depth + 1)
+  };
+  if ka == "nullable" and kb == "nullable" {
+    return __compat(st, na.a, nb.a, depth + 1)
+  };
+  if ka != kb { return 0 };
+  if ka == "arr" { return __compat(st, na.a, nb.a, depth + 1) };
+  if ka == "fn" {
+    if array.len(na.xs) != array.len(nb.xs) { return 0 };
+    if __compat(st, na.a, nb.a, depth + 1) == 0 { return 0 };
+    var i = 0;
+    while i < array.len(na.xs) {
+      if __compat(st, array.at(na.xs, i), array.at(nb.xs, i), depth + 1) == 0 {
+        return 0
+      };
+      i = i + 1
+    };
+    return 1
+  };
+  if ka == "rec" {
+    if array.len(na.xs) != array.len(nb.xs) { return 0 };
+    var i = 0;
+    while i < array.len(na.xs) {
+      if array.at(na.ys, i) != array.at(nb.ys, i) { return 0 };
+      if __compat(st, array.at(na.xs, i), array.at(nb.xs, i), depth + 1) == 0 {
+        return 0
+      };
+      i = i + 1
+    };
+    return 1
+  };
+  1
+};
+
+let __unify_hard = lmb (let st, let node, let a, let b, let what) {
+  let ka = __kind(st, a);
+  let kb = __kind(st, b);
+  if __compat(st, a, b, 0) == 0 {
     __hard(st, node, string.format("type mismatch: {} ({} vs {})",
                                    [what, ka, kb]))
   };
