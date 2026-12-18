@@ -532,6 +532,7 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
     vec.push(header_lines, string.format("#ifndef {}", [guard]));
     vec.push(header_lines, string.format("#define {}", [guard]));
     vec.push(header_lines, "#include \"nbrt.h\"");
+    vec.push(header_lines, "/* Call nb_gc_set_stack_base(&argc) after nb_startup if GC may run. */");
     vec.push(header_lines, string.format("void {}(void);", [init_fn]));
     let exports = entry_info.exports;
     var ei = 0;

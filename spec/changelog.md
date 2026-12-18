@@ -1,3 +1,11 @@
+## v4.0 静态库 GC 栈基址说明与测试
+
+- `stage1b/emit_c.mud`：lib 头文件注释提示调用方在可能触发 GC 时于
+  `nb_startup` 后调用 `nb_gc_set_stack_base(&argc)`。
+- static_lib 测试新增 `gc_count` 导出（启用 GC、分配数组并 collect），C
+  调用方设置栈基址后验证 `gc.count() > 0`。
+- v4 回归 58 项；140 项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 io 常量字段静态类型
 
 - `stage1b/typecheck.mud`：`io.stdin` / `io.stdout` / `io.stderr` 字段访问
