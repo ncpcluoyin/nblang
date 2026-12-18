@@ -1,3 +1,14 @@
+## v4.0 map<K,V> 标注 + Android 基准
+
+- `stage1b/typecheck.mud`：`map<K,V>` 标注按 std/core/map 的表示形状
+  展开为结构记录 `record[keys: arr<K>, vals: arr<V>, slots: arr<int>, size: int]`；
+  `arr` 统一/兼容中把元素类型 `null` 视作空数组占位（std map 初始化
+  `array.filled(0,null)`），同时保留规则可检查非空数组。
+- `tests/v4` 新增 `map_annot` / `bad_map_annot` 用例；回归 16 项。
+- Android aarch64/Termux 基准（`tools/bench.py --reps 3`）：自编译 min
+  0.176 s vs stage0 Python 0.972 s = 18%（median 20%），低于 50% 护栏。
+- seed 重新生成并验证 fixpoint；140 项回归 + v4 16 项通过。
+
 ## v4.0 GC 完全按 kind 遍历 + keycache 根修复
 
 - `runtime/nbrt_data.c`：`nb_keys` 的静态 keycache `master` 数组通过

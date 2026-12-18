@@ -330,6 +330,8 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   };
 
   if ka == "arr" {
+    if __kind(st, na.a) == "null" { return __arr(st, nb.a) };
+    if __kind(st, nb.a) == "null" { return __arr(st, na.a) };
     let e = __unify_d(st, node, na.a, nb.a, "array element", depth + 1);
     return __arr(st, e)
   };
@@ -659,6 +661,13 @@ let __ann_type_base = lmb (let st, let ty) {
     let rt = __ann_type(st, array.at(ty.args, array.len(ty.args) - 1));
     return __fn(st, vec.to_array(ps), rt, 0)
   };
+  if ty.name == "map" {
+    let kt = __ann_type(st, array.at(ty.args, 0));
+    let vt = __ann_type(st, array.at(ty.args, 1));
+    let names = ["keys", "vals", "slots", "size"];
+    let types = [__arr(st, kt), __arr(st, vt), __arr(st, T_INT), T_INT];
+    return __rec(st, names, types)
+  };
   T_UNKNOWN
 };
 
@@ -692,7 +701,10 @@ let __compat = lmb (let st, let a, let b, let depth) {
     return __compat(st, na.a, nb.a, depth + 1)
   };
   if ka != kb { return 0 };
-  if ka == "arr" { return __compat(st, na.a, nb.a, depth + 1) };
+  if ka == "arr" {
+    if __kind(st, na.a) == "null" or __kind(st, nb.a) == "null" { return 1 };
+    return __compat(st, na.a, nb.a, depth + 1)
+  };
   if ka == "fn" {
     if array.len(na.xs) != array.len(nb.xs) { return 0 };
     if __compat(st, na.a, nb.a, depth + 1) == 0 { return 0 };

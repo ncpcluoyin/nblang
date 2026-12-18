@@ -124,6 +124,23 @@ let main = lmb () { f(1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("map_annot", """
+let map = import("std/core/map");
+let main = lmb () {
+  let m<map<str,int>> = map.new();
+  0
+};
+export main;
+""", 0)
+
+    check("bad_map_annot", """
+let main = lmb () {
+  let m<map<str,int>> = record[x: 1];
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("nullable", """
 let main = lmb () {
   let s<str?> = null;
