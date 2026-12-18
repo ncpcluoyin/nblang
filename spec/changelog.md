@@ -1,3 +1,13 @@
+## v4.0 map 方法静态类型 + 25% 护栏
+
+- `stage1b/typecheck.mud`：识别 `std/core/map` 模块调用：`new` 返回带新
+  类型变量的 map 结构；`put/get/has/remove/keys/len` 按 map 的 keys/vals
+  元素类型检查键值，已具体化的 map 键/值失配报 `type mismatch` 硬错误；
+  未具体化 map（旧动态代码）仍通过统一推断保持兼容。
+- 新增 `bad_map_val` / `bad_map_key` 用例；v4 回归 18 项。
+- Android 基准保持 min 18% / median 20%，满足恢复后的 25% 护栏。
+- seed 重新生成并验证 fixpoint；140 项回归 + v4 18 项通过。
+
 ## v4.0 map<K,V> 标注 + Android 基准
 
 - `stage1b/typecheck.mud`：`map<K,V>` 标注按 std/core/map 的表示形状

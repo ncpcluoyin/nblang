@@ -54,7 +54,7 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
                    strict: 0, mod_mismatches: 0, mod_has_ann: 0,
-                   checks: vec.new(), rules: vec.new(),
+                   map_mod_tid: -1, checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
@@ -1036,7 +1036,95 @@ let __array = lmb (let st, let ctx, let node) {
   __arr(st, acc)
 };
 
+let __rec_field_type = lmb (let st, let rid, let field) {
+  let r = __resolve(st, rid);
+  let n = vec.get(st.nodes, r);
+  if n.kind != "rec" { return T_UNKNOWN };
+  var i = 0;
+  while i < array.len(n.ys) {
+    if array.at(n.ys, i) == field { return array.at(n.xs, i) };
+    i = i + 1
+  };
+  T_UNKNOWN
+};
+
+let __elem_type = lmb (let st, let tid) {
+  let r = __resolve(st, tid);
+  let n = vec.get(st.nodes, r);
+  if n.kind == "arr" { return n.a };
+  __var(st)
+};
+
+let __map_new_type = lmb (let st) {
+  let k = __var(st);
+  let v = __var(st);
+  let names = ["keys", "vals", "slots", "size"];
+  let types = [__arr(st, k), __arr(st, v), __arr(st, T_INT), T_INT];
+  __rec(st, names, types)
+};
+
+;; 返回 -1 表示不是 map 模块调用；否则返回类型 id。
+let __map_call = lmb (let st, let ctx, let node) {
+  if st.map_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" { return -1 };
+  if callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.map_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  if name == "new" and argc == 0 { return __map_new_type(st) };
+  if name == "len" and argc == 1 {
+    __expr(st, ctx, array.at(node.args, 0));
+    return T_INT
+  };
+  if name == "keys" and argc == 1 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
+    return __arr(st, kt)
+  };
+  if (name == "get" or name == "has" or name == "remove") and argc == 2 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
+    let vt = __elem_type(st, __rec_field_type(st, mt, "vals"));
+    let karg = __expr(st, ctx, array.at(node.args, 1));
+    let kk = __kind(st, kt);
+    if kk == "var" or kk == "unknown" {
+      __unify(st, node, kt, karg, "map key")
+    } else {
+      __unify_hard(st, node, kt, karg, "map key")
+    };
+    if name == "get" { return vt };
+    if name == "has" { return T_INT };
+    return T_NULL
+  };
+  if name == "put" and argc == 3 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
+    let vt = __elem_type(st, __rec_field_type(st, mt, "vals"));
+    let karg = __expr(st, ctx, array.at(node.args, 1));
+    let varg = __expr(st, ctx, array.at(node.args, 2));
+    let kk = __kind(st, kt);
+    if kk == "var" or kk == "unknown" {
+      __unify(st, node, kt, karg, "map key")
+    } else {
+      __unify_hard(st, node, kt, karg, "map key")
+    };
+    let vk = __kind(st, vt);
+    if vk == "var" or vk == "unknown" {
+      __unify(st, node, vt, varg, "map value")
+    } else {
+      __unify_hard(st, node, vt, varg, "map value")
+    };
+    return T_NULL
+  };
+  -1
+};
+
 let __call = lmb (let st, let ctx, let node) {
+  let mres = __map_call(st, ctx, node);
+  if mres >= 0 { return mres };
   st.stats.calls = st.stats.calls + 1;
   let callee = __expr(st, ctx, node.callee);
   let args = vec.new();
@@ -1370,6 +1458,9 @@ let __analyze_module = lmb (let st, let info) {
   st.mod_name = info.name;
   st.mod_mismatches = 0;
   st.mod_has_ann = 0;
+  st.map_mod_tid = -1;
+  let mmod = map.get(st.mods, "std/core/map");
+  if mmod != null { st.map_mod_tid = mmod };
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);

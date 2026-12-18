@@ -128,10 +128,32 @@ export main;
 let map = import("std/core/map");
 let main = lmb () {
   let m<map<str,int>> = map.new();
-  0
+  map.put(m, "a", 1);
+  let v<int> = map.get(m, "a");
+  map.put(m, "b", 2)
 };
 export main;
 """, 0)
+
+    check("bad_map_val", """
+let map = import("std/core/map");
+let main = lmb () {
+  let m<map<str,int>> = map.new();
+  map.put(m, "a", "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_map_key", """
+let map = import("std/core/map");
+let main = lmb () {
+  let m<map<str,int>> = map.new();
+  map.get(m, 1);
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
 
     check("bad_map_annot", """
 let main = lmb () {
