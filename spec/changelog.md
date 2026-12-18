@@ -1,3 +1,12 @@
+## v4.0 GC 压力模式 `NB_GC=stress` 自动化
+
+- `runtime/nbrt_gc.c`：新增 `NB_GC=stress` 环境模式（无需重新编译），每次分配
+  触发一次完整收集，用于压力验证根扫描/精确遍历/空闲块复用。
+- `tests/v4/run.py`：新增 `gc_stress` 用例，启用 GC 后在每次分配即收集模式下
+  执行字符串格式化循环并校验输出；运行器 `run()` 支持自定义环境变量。
+- v4 回归 50 项；140 项回归（golden 不含 runtime .c 变更）与自编译通过；
+  seed fixpoint 验证。
+
 ## v4.0 静态库 str / handle 裸 C ABI
 
 - `stage1b/emit_c.mud`：`nb_lib_<module>_typed_<name>` 支持单类型

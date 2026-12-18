@@ -10,9 +10,9 @@ BUILD = os.path.join(ROOT, "build", "v4tests")
 CC = os.environ.get("CC", "gcc")
 
 
-def run(cmd, cwd=ROOT):
+def run(cmd, cwd=ROOT, env=None):
     p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE,
-                       stderr=subprocess.PIPE)
+                       stderr=subprocess.PIPE, env=env)
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
 
 
@@ -592,6 +592,36 @@ export main;
                 fails.append("static_lib: run rc=%d out=%r err=%r" % (rc, out, err))
             else:
                 print("PASS v4/static_lib")
+
+    stress_src = os.path.join(BUILD, "gc_stress.mud")
+    with open(stress_src, "w", encoding="utf-8") as f:
+        f.write('let io = import("std/core/io");\n'
+                'let gc = import("std/core/gc");\n'
+                'let string = import("std/core/string");\n'
+                'let main = lmb () {\n'
+                '  gc.enable();\n'
+                '  var i = 0;\n'
+                '  while i < 5 {\n'
+                '    let s = string.format("x{}", [i]);\n'
+                '    i = i + 1\n'
+                '  };\n'
+                '  io.say("ok");\n'
+                '  0\n'
+                '};\n'
+                'export main;\n')
+    stress_exe = os.path.join(BUILD, "gc_stress.exe" if os.name == "nt" else "gc_stress")
+    rc, out, err = run([sys.executable, os.path.join(ROOT, "build.py"),
+                        stress_src, "--nblc", nblc, "-o", stress_exe])
+    if rc != 0:
+        fails.append("gc_stress: build failed: " + err)
+    else:
+        env = os.environ.copy()
+        env["NB_GC"] = "stress"
+        rc, out, err = run([stress_exe], env=env)
+        if rc != 0 or out != "ok\n":
+            fails.append("gc_stress: run rc=%d out=%r err=%r" % (rc, out, err))
+        else:
+            print("PASS v4/gc_stress")
 
     if fails:
         for f in fails:

@@ -24,6 +24,7 @@ static size_t nbx_gc_limit = NBX_GC_DEFAULT_LIMIT;
 static size_t nbx_gc_live;
 static int64_t nbx_gc_count;
 static int nbx_gc_in_gc;
+static int nbx_gc_stress;
 
 static NbVal **nbx_gc_roots;
 static int64_t nbx_gc_root_count;
@@ -151,6 +152,10 @@ void nbx_gc_init_env(void) {
     if (s == NULL || *s == '\0') return;
     if (strcmp(s, "0") == 0 || strcmp(s, "off") == 0) return;
     nbx_gc_on = 1;
+    if (strcmp(s, "stress") == 0) {
+        nbx_gc_stress = 1;
+        return;
+    }
     if (*s >= '0' && *s <= '9') {
         size_t lim = gc_env_limit(s);
         if (lim > 0) nbx_gc_limit = lim;
@@ -220,7 +225,8 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
 #ifdef NBX_GC_STRESS
         nb_gc_collect();
 #else
-        if (nbx_gc_since >= nbx_gc_limit) nb_gc_collect();
+        if (nbx_gc_stress) nb_gc_collect();
+        else if (nbx_gc_since >= nbx_gc_limit) nb_gc_collect();
 #endif
     }
     {
