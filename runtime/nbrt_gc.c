@@ -290,6 +290,7 @@ int64_t nb_gc_collect(void) {
     size_t n = 0, i;
     int64_t freed = 0;
     if (!nbx_gc_on || nbx_gc_in_gc) return 0;
+    if (nbx_stack_base == NULL) return 0;
     nbx_gc_in_gc = 1;
     h = nbx_gc_list;
     while (h != NULL) { n++; h = h->next; }

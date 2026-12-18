@@ -340,8 +340,6 @@ void nb_panic_status(const char *who, int64_t code) {
 /* 保存 argv；Windows 把标准流设二进制；POSIX 忽略 SIGPIPE；
  * nb_here 清零（静态区本来就是 0，这里再显式写一遍）。 */
 void nb_startup(int argc, char **argv) {
-    volatile char stack_marker = 0;
-    nbx_stack_base = (void *)&stack_marker;
     nb_here.file = 0;
     nb_here.line = 0;
     nb_here.col = 0;

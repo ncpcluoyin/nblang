@@ -1,3 +1,12 @@
+## v4.0 GC 未初始化栈基址保护
+
+- `runtime/nbrt_gc.c`：`nb_gc_collect` 在 `nbx_stack_base == NULL` 时直接
+  返回 0（不执行收集）。stage0 编译器冻结不生成 `nb_gc_set_stack_base` /
+  `nbx_globals` 注册，旧二进制开启 GC 时不再因缺根误回收；stage1b 生成的
+  程序仍正常启用 GC。
+- `spec/12` 增加兼容性注记；stage0 二进制 `NB_GC=stress` 不再崩溃，
+  stage1b 二进制 `NB_GC=stress` 正常；v4 回归全过。
+
 ## v4.0 GC 对象表基数排序
 
 - `runtime/nbrt_gc.c`：每次收集构建对象地址表时用 O(8N) 基数排序替代

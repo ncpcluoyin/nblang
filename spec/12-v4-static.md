@@ -20,3 +20,11 @@
   - `unwrap(Option<T>) -> T`，`unwrap_or(Option<T>, T) -> T`
 - 标注/赋值/函数返回递归检查元素类型；
 - `io.read_byte_opt(int) -> Option<int>`（保留 `read_byte` 旧 null 行为）。
+
+
+## GC 兼容性注记
+
+GC 需要生成代码在 `main` 中调用 `nb_gc_set_stack_base(&argc)` 并注册
+`nbx_globals`。stage0 编译器冻结，不生成这两个调用；因此用 stage0 编译出来
+的旧二进制不会执行 GC 收集（`nb_gc_collect` 在未设置栈基址时直接返回 0），
+避免保守扫描缺失误回收。要验证 GC 行为，请使用 stage1b 编译器生成的二进制。
