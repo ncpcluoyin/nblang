@@ -504,11 +504,14 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
   } else {
     let entry_info = array.at(order, array.len(order) - 1);
     let entry_mod = array.at(lowered, array.len(lowered) - 1);
+    let lp = string.format("nb_lib_{}", [entry_mod.mangled]);
+    let init_fn = string.format("{}_init", [lp]);
+    let inited_var = string.format("{}_inited", [lp]);
     let init_lines = vec.new();
-    vec.push(init_lines, "static int nb_lib_inited = 0;");
-    vec.push(init_lines, "void nb_lib_init(void) {");
-    vec.push(init_lines, "    if (nb_lib_inited) return;");
-    vec.push(init_lines, "    nb_lib_inited = 1;");
+    vec.push(init_lines, string.format("static int {} = 0;", [inited_var]));
+    vec.push(init_lines, string.format("void {}(void) {{", [init_fn]));
+    vec.push(init_lines, string.format("    if ({}) return;", [inited_var]));
+    vec.push(init_lines, string.format("    {} = 1;", [inited_var]));
     if vec.len(roots) > 0 {
       vec.push(init_lines,
                string.format("    nb_gc_add_globals(nbx_globals, {});",
@@ -521,26 +524,27 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
       m = m + 1
     };
     vec.push(init_lines, "}");
+    let guard = string.format("NBLANG_LIB_{}_H", [entry_mod.mangled]);
     let header_lines = vec.new();
-    vec.push(header_lines, "#ifndef NBLANG_LIB_H");
-    vec.push(header_lines, "#define NBLANG_LIB_H");
+    vec.push(header_lines, string.format("#ifndef {}", [guard]));
+    vec.push(header_lines, string.format("#define {}", [guard]));
     vec.push(header_lines, "#include \"nbrt.h\"");
-    vec.push(header_lines, "void nb_lib_init(void);");
+    vec.push(header_lines, string.format("void {}(void);", [init_fn]));
     let exports = entry_info.exports;
     var ei = 0;
     while ei < array.len(exports) {
       let name = array.at(exports, ei);
       let clen = string.format("{}", [array.len(name)]);
       vec.push(init_lines, string.format(
-        "NbVal nb_lib_get_{}(void) {{ if (!nb_lib_inited) nb_lib_init(); return nb_field(nb_mod_{}, {}, {}); }}",
-        [name, entry_mod.mangled, __c_string(name), clen]));
+        "NbVal {}_get_{}(void) {{ if (!{}) {}(); return nb_field(nb_mod_{}, {}, {}); }}",
+        [lp, name, inited_var, init_fn, entry_mod.mangled, __c_string(name), clen]));
       vec.push(init_lines, string.format(
-        "NbVal nb_lib_call_{}(NbVal *argv, int64_t argc) {{ if (!nb_lib_inited) nb_lib_init(); return nb_call(nb_field(nb_mod_{}, {}, {}), argv, argc); }}",
-        [name, entry_mod.mangled, __c_string(name), clen]));
+        "NbVal {}_call_{}(NbVal *argv, int64_t argc) {{ if (!{}) {}(); return nb_call(nb_field(nb_mod_{}, {}, {}), argv, argc); }}",
+        [lp, name, inited_var, init_fn, entry_mod.mangled, __c_string(name), clen]));
       vec.push(header_lines,
-               string.format("NbVal nb_lib_get_{}(void);", [name]));
+               string.format("NbVal {}_get_{}(void);", [lp, name]));
       vec.push(header_lines,
-               string.format("NbVal nb_lib_call_{}(NbVal *argv, int64_t argc);", [name]));
+               string.format("NbVal {}_call_{}(NbVal *argv, int64_t argc);", [lp, name]));
 
       ;; 单类型 int/float 标注的导出 lambda：生成裸 C 标量 ABI 包装。
       var lam = null;
@@ -599,14 +603,15 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
           let unbox_s = "nbx_unbox_i";
           if rty.name == "float" { unbox_s = "nbx_unbox_f" };
           vec.push(init_lines, string.format(
-            "{} nb_lib_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!nb_lib_inited) nb_lib_init(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
-            [c_ret, name, decl_s,
+            "{} {}_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!{}) {}(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
+            [c_ret, lp, name, decl_s,
              string.format("{}", [vec.len(ptypes)]),
+             inited_var, init_fn,
              __typed_assigns(call_args),
              entry_mod.mangled, __c_string(name), clen,
              string.format("{}", [vec.len(ptypes)]), unbox_s]));
           vec.push(header_lines,
-                   string.format("{} nb_lib_typed_{}({});", [c_ret, name, decl_s]))
+                   string.format("{} {}_typed_{}({});", [c_ret, lp, name, decl_s]))
         }
       };
       ei = ei + 1

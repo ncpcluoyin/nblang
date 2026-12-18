@@ -1,3 +1,11 @@
+## v4.0 静态库符号隔离
+
+- `stage1b/emit_c.mud`：lib 模式头文件 guard 改为按模块 mangled 生成
+  `NBLANG_LIB_<module>_H`；初始化函数与所有 wrapper 加模块前缀
+  `nb_lib_<module>_init/get_/call_/typed_`，避免多静态库链接与头文件包含冲突。
+- 同步更新 `tests/v4` static_lib 调用方与 `spec/12`；seed 重新生成并验证
+  fixpoint；140 项回归 + v4 31 项通过。
+
 ## v4.0 未标注函数调用点自动泛化
 
 - `stage1b/typecheck.mud`：为未标注顶层 lambda 记录调用点实参类型；求解后

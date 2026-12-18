@@ -383,12 +383,12 @@ export main;
         with open(caller, "w", encoding="utf-8") as f:
             f.write('#include <stdio.h>\n#include "libmod.h"\n'
                     'int main(int argc,char**argv){NbVal a[2];NbVal r;'
-                    'nb_startup(argc,argv);nb_lib_init();'
+                    'nb_startup(argc,argv);nb_lib_libmod_init();'
                     'a[0]=nb_int(2);a[1]=nb_int(3);'
-                    'r=nb_lib_call_add(a,2);if(r.tag!=0||r.u.i!=5)return 1;'
-                    'a[1]=nb_float(2.5);r=nb_lib_call_add(a,2);'
+                    'r=nb_lib_libmod_call_add(a,2);if(r.tag!=0||r.u.i!=5)return 1;'
+                    'a[1]=nb_float(2.5);r=nb_lib_libmod_call_add(a,2);'
                     'if(r.tag!=7||r.u.f!=4.5)return 2;'
-                    'if(nb_lib_typed_inc(41)!=42)return 3;puts("ok");return 0;}\n')
+                    'if(nb_lib_libmod_typed_inc(41)!=42)return 3;puts("ok");return 0;}\n')
         exe = os.path.join(BUILD, "libcaller.exe" if os.name == "nt" else "libcaller")
         rc, out, err = run([CC, "-std=c11", "-O2", caller, lib_out,
                             "-I", os.path.join(ROOT, "runtime"), "-I", BUILD, "-o", exe])
