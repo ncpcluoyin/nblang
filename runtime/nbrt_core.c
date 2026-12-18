@@ -164,10 +164,15 @@ void nbx_oom(void) {
 }
 
 /* bump 分配；n 字节，返回 16 字节对齐的地址。 */
+void *nbx_arena_alloc_kind(int kind, size_t n) {
+    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(kind, n);
+    return nbx_arena_alloc(n);
+}
+
 void *nbx_arena_alloc(size_t n) {
     NbxBlock *b;
 
-    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc(n);
+    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(NBX_GC_BLOB, n);
     if (n > SIZE_MAX - NBX_ALIGN) nbx_oom();
     /* 请求按 16 对齐；0 字节也给一个对齐单元，保证返回非 NULL。 */
     n = (n + (NBX_ALIGN - 1)) & ~(NBX_ALIGN - 1);

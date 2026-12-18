@@ -1,3 +1,14 @@
+## v4.0 GC 精确堆遍历（阶段）
+
+- `runtime/nbrt_internal.h` / `nbrt_gc.c`：GC 对象头增加 kind
+  （BLOB/STR/ARR/REC/SCOPE/CLOSURE/HANDLE/SHAPE）；堆遍历按 kind 精确追踪
+  结构字段与 NbVal 子值，BLOB 保留保守字扫描兜底；全局根按 NbVal tag 标记。
+- 分配器新增 `nbx_arena_alloc_kind` / `nbx_gc_alloc_kind`；字符串、数组、
+  记录、形状、作用域、闭包、handle 构造器传入 kind。
+- 修正构造器半成品窗口：先置 `slots`/`vals`/`shape`/`names` 为 NULL 再分配
+  子缓冲，避免 GC 在构造中途按 kind 遍历未初始化指针。
+- 验证：`NB_GC=1000000` 自编译 stage1b 源码通过；140 项回归 + v4 11 项通过。
+
 ## v4.0 静态库裸标量 ABI
 
 - `stage1b/emit_c.mud`：lib 模式扫描入口模块 AST，对单类型 `int`/`float`

@@ -124,7 +124,9 @@ TypeSet ::= < Type (, Type)* >
 与顶层全局根，`nb_gc_set_stack_base` 标出主栈上界；GC 扫描对齐后的 C 栈 +
 `setjmp` 寄存器、全局根、晚开时的旧 arena 块，对象负载按字保守扫描；清扫释放
 不可达对象并回收内存。`std/core/gc` 暴露 enable/limit/collect/on/live/count。
-后续可把保守堆扫描替换为按类型描述符精确遍历。
+当前堆遍历按对象 kind（STR/ARR/REC/SCOPE/CLOSURE/HANDLE/SHAPE）精确
+追踪结构字段与 `NbVal` 子值，原始字节缓冲 BLOB 仍保守扫描；构造器在半成品
+阶段先把指针字段置 NULL 再分配，保证 GC 在分配点触发安全。
 
 - 标量裸值不加 tag；对象引用由 GC 管理。
 - 堆对象头含 mark bit、类型/布局描述符、大小；描述符由编译器按具体类型

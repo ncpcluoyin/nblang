@@ -28,12 +28,13 @@ NScope *nb_scope_new(NScope *parent, int64_t n, const char *const *names,
     if (n < 0) nb_panic_fmt("scope: negative slot count: %lld", (long long)n);
     if (n > 0 && names == NULL) nb_panic_msg("scope: null names");
     if (n > 0 && frozen == NULL) nb_panic_msg("scope: null frozen");
-    s = (NScope *)nbx_arena_alloc(sizeof(NScope));
+    s = (NScope *)nbx_arena_alloc_kind(NBX_GC_SCOPE, sizeof(NScope));
     s->parent = parent;
     s->n = n;
     s->names = names;
     s->frozen = frozen;
-    s->slots = (n > 0) ? (NbVal *)nbx_alloc_mul(n, sizeof(NbVal)) : NULL;
+    s->slots = NULL;
+    if (n > 0) s->slots = (NbVal *)nbx_alloc_mul(n, sizeof(NbVal));
     if (n > 0) nbx_slots_uninit(s->slots, n);
     return s;
 }
@@ -50,7 +51,7 @@ NbVal nb_closure_new(void *code, NScope *env, int64_t arity) {
 
     if (code == NULL) nb_panic_msg("function: null code");
     if (arity < -1) nb_panic_fmt("function: bad arity: %lld", (long long)arity);
-    c = (NbClosure *)nbx_arena_alloc(sizeof(NbClosure));
+    c = (NbClosure *)nbx_arena_alloc_kind(NBX_GC_CLOSURE, sizeof(NbClosure));
     c->code = code;
     c->env = env;
     c->arity = arity;
@@ -89,9 +90,10 @@ NbVal nb_rec_new_shape(const NbShape *shape) {
     if (shape == NULL) nb_panic_msg("record: null shape");
     if (shape->n < 0)
         nb_panic_fmt("record: negative field count: %lld", (long long)shape->n);
-    r = (NbRec *)nbx_arena_alloc(sizeof(NbRec));
+    r = (NbRec *)nbx_arena_alloc_kind(NBX_GC_REC, sizeof(NbRec));
     r->shape = shape;
-    r->vals = (shape->n > 0) ? (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal)) : NULL;
+    r->vals = NULL;
+    if (shape->n > 0) r->vals = (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal));
     for (i = 0; i < shape->n; i++) r->vals[i] = nb_null();
     v.tag = NB_TAG_REC;
     v.u.p = r;
@@ -105,9 +107,10 @@ NbVal nb_rec_new_shape_u(const NbShape *shape) {
     if (shape == NULL) nb_panic_msg("record: null shape");
     if (shape->n < 0)
         nb_panic_fmt("record: negative field count: %lld", (long long)shape->n);
-    r = (NbRec *)nbx_arena_alloc(sizeof(NbRec));
+    r = (NbRec *)nbx_arena_alloc_kind(NBX_GC_REC, sizeof(NbRec));
     r->shape = shape;
-    r->vals = (shape->n > 0) ? (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal)) : NULL;
+    r->vals = NULL;
+    if (shape->n > 0) r->vals = (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal));
     v.tag = NB_TAG_REC;
     v.u.p = r;
     return v;
@@ -122,14 +125,18 @@ NbVal nb_rec_new(int64_t n) {
     int64_t i;
 
     if (n < 0) nb_panic_fmt("record: negative field count: %lld", (long long)n);
-    r = (NbRec *)nbx_arena_alloc(sizeof(NbRec));
-    sh = (NbShape *)nbx_arena_alloc(sizeof(NbShape));
+    r = (NbRec *)nbx_arena_alloc_kind(NBX_GC_REC, sizeof(NbRec));
+    r->shape = NULL;
+    r->vals = NULL;
+    sh = (NbShape *)nbx_arena_alloc_kind(NBX_GC_SHAPE, sizeof(NbShape));
     sh->n = n;
-    sh->names = (n > 0) ? (const char *const *)nbx_alloc_mul(n, sizeof(char *)) : NULL;
-    sh->klens = (n > 0) ? (const int64_t *)nbx_alloc_mul(n, sizeof(int64_t)) : NULL;
+    sh->names = NULL;
+    sh->klens = NULL;
     sh->frozen = 0;
     r->shape = sh;
-    r->vals = (n > 0) ? (NbVal *)nbx_alloc_mul(n, sizeof(NbVal)) : NULL;
+    if (n > 0) sh->names = (const char *const *)nbx_alloc_mul(n, sizeof(char *));
+    if (n > 0) sh->klens = (const int64_t *)nbx_alloc_mul(n, sizeof(int64_t));
+    if (n > 0) r->vals = (NbVal *)nbx_alloc_mul(n, sizeof(NbVal));
     for (i = 0; i < n; i++) {
         ((const char **)sh->names)[i] = NULL;
         ((int64_t *)sh->klens)[i] = 0;
@@ -175,9 +182,10 @@ static NbArr *nbx_arr_alloc(int64_t n) {
     NbArr *a;
 
     if (n < 0) nb_panic_fmt("array: negative size: %lld", (long long)n);
-    a = (NbArr *)nbx_arena_alloc(sizeof(NbArr));
+    a = (NbArr *)nbx_arena_alloc_kind(NBX_GC_ARR, sizeof(NbArr));
     a->len = n;
-    a->items = (n > 0) ? (NbVal *)nbx_alloc_mul(n, sizeof(NbVal)) : NULL;
+    a->items = NULL;
+    if (n > 0) a->items = (NbVal *)nbx_alloc_mul(n, sizeof(NbVal));
     return a;
 }
 

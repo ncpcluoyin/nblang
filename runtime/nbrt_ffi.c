@@ -55,7 +55,7 @@ NbVal nb_handle_from(void *p) {
     NbHandle *h;
     NbVal v;
 
-    h = (NbHandle *)nbx_arena_alloc(sizeof(NbHandle));
+    h = (NbHandle *)nbx_arena_alloc_kind(NBX_GC_HANDLE, sizeof(NbHandle));
     h->p = p;
     v.tag = NB_TAG_HANDLE;
     v.u.p = h;
@@ -78,7 +78,7 @@ NbVal nb_handle_or_null(void *p) {
     NbVal v;
 
     if (p == NULL) return nb_null();
-    h = (NbHandle *)nbx_arena_alloc(sizeof(NbHandle));
+    h = (NbHandle *)nbx_arena_alloc_kind(NBX_GC_HANDLE, sizeof(NbHandle));
     h->p = p;
     v.tag = NB_TAG_HANDLE;
     v.u.p = h;

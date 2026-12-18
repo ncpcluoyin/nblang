@@ -9,7 +9,8 @@ typedef struct NbxGcHdr {
     size_t size;
     uint32_t mark;
     uint32_t magic;
-    uint64_t pad;
+    int32_t kind;
+    uint32_t pad;
 } NbxGcHdr;
 
 #define NBX_GC_MAGIC 0x47434844u
@@ -84,6 +85,20 @@ static void gc_scan_words(uintptr_t *p, uintptr_t *end) {
     }
 }
 
+static void gc_mark_val(NbVal v) {
+    switch (v.tag) {
+    case NB_TAG_STR:
+    case NB_TAG_ARR:
+    case NB_TAG_REC:
+    case NB_TAG_FUNCTION:
+    case NB_TAG_HANDLE:
+        gc_mark_ptr((uintptr_t)v.u.p);
+        break;
+    default:
+        break;
+    }
+}
+
 static void gc_scan_stack(void) {
     jmp_buf jb;
     volatile char marker = 0;
@@ -105,10 +120,7 @@ static void gc_scan_globals(void) {
     int64_t i = 0;
     while (i < nbx_gc_root_count) {
         NbVal *v = nbx_gc_roots[i];
-        if (v != NULL) {
-            uintptr_t *p = (uintptr_t *)v;
-            gc_scan_words(p, (uintptr_t *)((char *)v + sizeof(NbVal)));
-        }
+        if (v != NULL) gc_mark_val(*v);
         i++;
     }
 }
@@ -179,7 +191,7 @@ void nb_gc_add_globals(NbVal *const *roots, int64_t n) {
     }
 }
 
-void *nbx_gc_alloc(size_t n) {
+void *nbx_gc_alloc_kind(int kind, size_t n) {
     NbxGcHdr *h;
     if (n > SIZE_MAX - 16) nbx_oom();
     n = (n + 15) & ~(size_t)15;
@@ -197,10 +209,15 @@ void *nbx_gc_alloc(size_t n) {
     h->size = n;
     h->mark = 0;
     h->magic = NBX_GC_MAGIC;
+    h->kind = kind;
     nbx_gc_list = h;
     nbx_gc_since += n;
     nbx_gc_live += n;
     return (void *)(h + 1);
+}
+
+void *nbx_gc_alloc(size_t n) {
+    return nbx_gc_alloc_kind(NBX_GC_BLOB, n);
 }
 
 int64_t nb_gc_collect(void) {
@@ -225,12 +242,62 @@ int64_t nb_gc_collect(void) {
     i = 0;
     while (i < nbx_gc_stack_n) {
         NbxGcHdr *cur = nbx_gc_stack[i++];
-        uintptr_t *p = (uintptr_t *)(cur + 1);
-        size_t words = cur->size / sizeof(uintptr_t);
-        size_t j = 0;
-        while (j < words) {
-            gc_mark_ptr((uintptr_t)p[j]);
-            j++;
+        void *data = (void *)(cur + 1);
+        if (cur->kind == NBX_GC_STR) {
+            NbStr *st = (NbStr *)data;
+            gc_mark_ptr((uintptr_t)st->bytes);
+        } else if (cur->kind == NBX_GC_ARR) {
+            NbArr *a = (NbArr *)data;
+            int64_t j;
+            gc_mark_ptr((uintptr_t)a->items);
+            if (a->items != NULL) {
+                j = 0;
+                while (j < a->len) { gc_mark_val(a->items[j]); j++; }
+            }
+        } else if (cur->kind == NBX_GC_REC) {
+            NbRec *r = (NbRec *)data;
+            int64_t j;
+            gc_mark_ptr((uintptr_t)r->shape);
+            gc_mark_ptr((uintptr_t)r->vals);
+            if (r->shape != NULL && r->vals != NULL) {
+                j = 0;
+                while (j < r->shape->n) { gc_mark_val(r->vals[j]); j++; }
+            }
+        } else if (cur->kind == NBX_GC_SCOPE) {
+            NScope *sc = (NScope *)data;
+            int64_t j;
+            gc_mark_ptr((uintptr_t)sc->parent);
+            gc_mark_ptr((uintptr_t)sc->slots);
+            if (sc->slots != NULL) {
+                j = 0;
+                while (j < sc->n) { gc_mark_val(sc->slots[j]); j++; }
+            }
+        } else if (cur->kind == NBX_GC_CLOSURE) {
+            NbClosure *cl = (NbClosure *)data;
+            gc_mark_ptr((uintptr_t)cl->env);
+        } else if (cur->kind == NBX_GC_HANDLE) {
+            NbHandle *hd = (NbHandle *)data;
+            gc_mark_ptr((uintptr_t)hd->p);
+        } else if (cur->kind == NBX_GC_SHAPE) {
+            NbShape *sh = (NbShape *)data;
+            int64_t j;
+            gc_mark_ptr((uintptr_t)sh->names);
+            gc_mark_ptr((uintptr_t)sh->klens);
+            if (sh->names != NULL) {
+                j = 0;
+                while (j < sh->n) {
+                    gc_mark_ptr((uintptr_t)sh->names[j]);
+                    j++;
+                }
+            }
+        } else {
+            uintptr_t *p = (uintptr_t *)data;
+            size_t words = cur->size / sizeof(uintptr_t);
+            size_t j = 0;
+            while (j < words) {
+                gc_mark_ptr((uintptr_t)p[j]);
+                j++;
+            }
         }
     }
     {

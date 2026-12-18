@@ -46,6 +46,18 @@ extern char **nbx_argv;
 /* GC（nbrt_gc.c）。 */
 extern int nbx_gc_on;
 extern void *nbx_stack_base;
+enum {
+    NBX_GC_BLOB = 0,
+    NBX_GC_STR = 1,
+    NBX_GC_ARR = 2,
+    NBX_GC_REC = 3,
+    NBX_GC_SCOPE = 4,
+    NBX_GC_CLOSURE = 5,
+    NBX_GC_HANDLE = 6,
+    NBX_GC_SHAPE = 7
+};
+void *nbx_arena_alloc_kind(int kind, size_t n);
+void *nbx_gc_alloc_kind(int kind, size_t n);
 void *nbx_gc_alloc(size_t n);
 void nbx_gc_init_env(void);
 void nbx_gc_mark_word(uintptr_t w);
