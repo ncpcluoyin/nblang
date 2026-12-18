@@ -1,3 +1,14 @@
+## v4.0 静态库输出
+
+- `stage1b/nblc.mud`：新增 `--lib`（不进 usage，不要求入口导出 main），编译
+  为无 `main` 的 C 并写出 `<output>.h`；`run_compile_lib` 生成入口 export 的
+  `nb_lib_init` / `nb_lib_get_*` / `nb_lib_call_*` 封装。
+- `stage1b/emit_c.mud`：lib 模式生成模块初始化封装、GC 根注册与 C 头文件声明。
+- `build.py --static-lib`：调用 nblc `--lib`，编译库对象 + runtime 对象并归档
+  为 `.a`；保留头文件；不链接可执行文件。
+- `tests/v4` 新增 `static_lib` 用例：C 程序链接 `.a` 调用导出 add（int/float
+  两种单态化调用）验证 ABI；seed 重新生成并验证 fixpoint。
+
 ## v4.0 跨模块单态化
 
 - `stage1b/lower.mud`：导出表新增 `export_specs`（模块名 → export 名 →

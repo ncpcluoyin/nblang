@@ -166,3 +166,16 @@ committed C seed -> seed binary -> stage1b source -> C -> stage1b mainline -> se
 
 首版过渡允许 stage1b 编译器源码暂用旧语法由旧编译器生成第一份 C 种子；
 之后不再依赖 stage0 Python。
+
+
+## 8. 静态库输出
+
+`nblc --lib -o foo.c` 编译入口模块及其依赖但不生成 `main`，同时生成 `foo.h`：
+
+- `void nb_lib_init(void)`：幂等初始化全部模块并注册 GC 根；
+- 对入口模块每个 export：`NbVal nb_lib_get_<name>(void)` 与
+  `NbVal nb_lib_call_<name>(NbVal *argv, int64_t argc)`（boxed runtime ABI）。
+- `build.py --static-lib foo.mud -o build/libfoo.a`：生成 C/头文件，编译
+  库对象与 runtime 对象并 `ar rcs` 成静态库；调用方链接该 `.a` 并包含
+  `nbrt.h`，先调 `nb_startup` 再调 `nb_lib_init`。
+- `tests/v4` 的 static_lib 用例验证 C 调用方链接静态库并调用导出函数。

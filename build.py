@@ -89,6 +89,8 @@ def build_arg_parser():
                          "after the options are passed to the program")
     ap.add_argument("-j", "--jobs", type=int, default=split_c.default_jobs(),
                     help="parallel gcc jobs for split C compile")
+    ap.add_argument("--static-lib", action="store_true",
+                    help="emit a static library archive instead of an executable")
     return ap
 
 
@@ -99,6 +101,11 @@ def default_output(source):
     if os.name == "nt":
         path += ".exe"
     return path
+
+
+def default_lib_output(source):
+    stem = os.path.splitext(os.path.basename(source))[0]
+    return os.path.join(BUILD_DIR, "lib" + stem + ".a")
 
 
 def run_command(cmd):
@@ -186,7 +193,7 @@ def main(argv=None):
                          "(expected .mud)\n" % source)
         return 1
 
-    output = opts.output or default_output(source)
+    output = opts.output or (default_lib_output(source) if opts.static_lib else default_output(source))
     c_path = os.path.splitext(output)[0] + ".c"
 
     try:
@@ -210,6 +217,8 @@ def main(argv=None):
         return 1
     std_dir = stage_root_for(nblc)
     nblc_cmd += [source, "-I", std_dir, "-o", c_path]
+    if opts.static_lib:
+        nblc_cmd.append("--lib")
     if opts.verbose:
         nblc_cmd.append("-V")
     if opts.release:
@@ -220,6 +229,31 @@ def main(argv=None):
 
     if opts.emit_only:
         sys.stderr.write("build.py: wrote %s\n" % c_path)
+        return 0
+
+    if opts.static_lib:
+        objdir = c_path + ".objs"
+        rc, err, objs = split_c.compile_objects(
+            opts.cc, shlex.split(opts.cflags), NBRT_SRCS + [c_path],
+            objdir, jobs=opts.jobs)
+        if rc != 0:
+            if err:
+                sys.stderr.write(err)
+            return rc
+        if os.path.isfile(output):
+            os.remove(output)
+        rc = run_command([AR, "rcs", output] + objs)
+        shutil.rmtree(objdir, ignore_errors=True)
+        if rc != 0:
+            return rc
+        if not opts.keep_c:
+            for path in (c_path, c_path + ".libs"):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+        sys.stderr.write("build.py: wrote %s (header %s)\n"
+                         % (output, os.path.splitext(output)[0] + ".h"))
         return 0
 
     # 2. 运行时库（nbrt）：每次构建都重编，保证与 runtime/nbrt_*.c 同步。

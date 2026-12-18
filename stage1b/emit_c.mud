@@ -332,7 +332,7 @@ let __entry_mangled = lmb (let order, let lowered) {
 };
 
 ;; 04 §3：emit_c.emit(...) -> C 文本（stage1 多带一个 links 让 nblc 写 .libs）。
-let generate_c = lmb (let order, let lowered, let search_paths) {
+let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
   let runtime = __runtime_sections(search_paths);
   let parts = vec.new();
 
@@ -468,31 +468,79 @@ let generate_c = lmb (let order, let lowered, let search_paths) {
              string.format("static NbVal *const nbx_globals[] = {{{}}};",
                            [string.join(vec.to_array(roots), ", ")]))
   };
-  let main_lines = vec.new();
-  vec.push(main_lines, "int main(int argc, char **argv) {");
-  vec.push(main_lines, "    nb_startup(argc, argv);");
-  vec.push(main_lines, "    nb_gc_set_stack_base(&argc);");
-  if vec.len(roots) > 0 {
-    vec.push(main_lines,
-             string.format("    nb_gc_add_globals(nbx_globals, {});",
-                           [vec.len(roots)]))
+  var header_text = "";
+  if lib_mode == 0 {
+    let main_lines = vec.new();
+    vec.push(main_lines, "int main(int argc, char **argv) {");
+    vec.push(main_lines, "    nb_startup(argc, argv);");
+    vec.push(main_lines, "    nb_gc_set_stack_base(&argc);");
+    if vec.len(roots) > 0 {
+      vec.push(main_lines,
+               string.format("    nb_gc_add_globals(nbx_globals, {});",
+                             [vec.len(roots)]))
+    };
+    m = 0;
+    while m < array.len(lowered) {
+      vec.push(main_lines, string.format("    {}();",
+                                         [array.at(lowered, m).init.name]));
+      m = m + 1
+    };
+    vec.push(main_lines, string.format(
+      "    nb_call(nb_field(nb_mod_{}, \"main\", 4), NULL, 0);",
+      [__entry_mangled(order, lowered)]));
+    vec.push(main_lines, "    return 0;");
+    vec.push(main_lines, "}");
+    vec.push(parts, string.join(vec.to_array(main_lines), "\n"))
+  } else {
+    let entry_info = array.at(order, array.len(order) - 1);
+    let entry_mod = array.at(lowered, array.len(lowered) - 1);
+    let init_lines = vec.new();
+    vec.push(init_lines, "static int nb_lib_inited = 0;");
+    vec.push(init_lines, "void nb_lib_init(void) {");
+    vec.push(init_lines, "    if (nb_lib_inited) return;");
+    vec.push(init_lines, "    nb_lib_inited = 1;");
+    if vec.len(roots) > 0 {
+      vec.push(init_lines,
+               string.format("    nb_gc_add_globals(nbx_globals, {});",
+                             [vec.len(roots)]))
+    };
+    m = 0;
+    while m < array.len(lowered) {
+      vec.push(init_lines, string.format("    (void){}();",
+                                         [array.at(lowered, m).init.name]));
+      m = m + 1
+    };
+    vec.push(init_lines, "}");
+    let header_lines = vec.new();
+    vec.push(header_lines, "#ifndef NBLANG_LIB_H");
+    vec.push(header_lines, "#define NBLANG_LIB_H");
+    vec.push(header_lines, "#include \"nbrt.h\"");
+    vec.push(header_lines, "void nb_lib_init(void);");
+    let exports = entry_info.exports;
+    var ei = 0;
+    while ei < array.len(exports) {
+      let name = array.at(exports, ei);
+      let clen = string.format("{}", [array.len(name)]);
+      vec.push(init_lines, string.format(
+        "NbVal nb_lib_get_{}(void) {{ if (!nb_lib_inited) nb_lib_init(); return nb_field(nb_mod_{}, {}, {}); }}",
+        [name, entry_mod.mangled, __c_string(name), clen]));
+      vec.push(init_lines, string.format(
+        "NbVal nb_lib_call_{}(NbVal *argv, int64_t argc) {{ if (!nb_lib_inited) nb_lib_init(); return nb_call(nb_field(nb_mod_{}, {}, {}), argv, argc); }}",
+        [name, entry_mod.mangled, __c_string(name), clen]));
+      vec.push(header_lines,
+               string.format("NbVal nb_lib_get_{}(void);", [name]));
+      vec.push(header_lines,
+               string.format("NbVal nb_lib_call_{}(NbVal *argv, int64_t argc);", [name]));
+      ei = ei + 1
+    };
+    vec.push(header_lines, "#endif");
+    header_text = string.format("{}\n", [string.join(vec.to_array(header_lines), "\n")]);
+    vec.push(parts, string.join(vec.to_array(init_lines), "\n"))
   };
-  m = 0;
-  while m < array.len(lowered) {
-    vec.push(main_lines, string.format("    {}();",
-                                       [array.at(lowered, m).init.name]));
-    m = m + 1
-  };
-  vec.push(main_lines, string.format(
-    "    nb_call(nb_field(nb_mod_{}, \"main\", 4), NULL, 0);",
-    [__entry_mangled(order, lowered)]));
-  vec.push(main_lines, "    return 0;");
-  vec.push(main_lines, "}");
-  vec.push(parts, string.join(vec.to_array(main_lines), "\n"));
 
   ;; 顶层声明块之间空一行，末尾一个换行（09 §8）。
   record[ text: string.format("{}\n", [string.join(vec.to_array(parts), "\n\n")]),
-          links: __links(order) ]
+          links: __links(order), header: header_text ]
 };
 
 export generate_c, generate_ir;

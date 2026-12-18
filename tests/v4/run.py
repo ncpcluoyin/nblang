@@ -140,6 +140,37 @@ let main = lmb () {
 export main;
 """, 0, want_out="keep 123\n1\n1\n", run_it=True)
 
+    lib_src = os.path.join(BUILD, "libmod.mud")
+    with open(lib_src, "w", encoding="utf-8") as f:
+        f.write("let add = lmb(let a<int,float>, let b<int,float>)<int,float> { a + b };\nexport add;\n")
+    lib_out = os.path.join(BUILD, "libmod.a")
+    rc, out, err = run([sys.executable, os.path.join(ROOT, "build.py"),
+                        lib_src, "--nblc", nblc, "--static-lib", "-o", lib_out])
+    if rc != 0:
+        fails.append("static_lib: build failed: " + err)
+    else:
+        hdr = os.path.join(BUILD, "libmod.h")
+        caller = os.path.join(BUILD, "libcaller.c")
+        with open(caller, "w", encoding="utf-8") as f:
+            f.write('#include <stdio.h>\n#include "libmod.h"\n'
+                    'int main(int argc,char**argv){NbVal a[2];NbVal r;'
+                    'nb_startup(argc,argv);nb_lib_init();'
+                    'a[0]=nb_int(2);a[1]=nb_int(3);'
+                    'r=nb_lib_call_add(a,2);if(r.tag!=0||r.u.i!=5)return 1;'
+                    'a[1]=nb_float(2.5);r=nb_lib_call_add(a,2);'
+                    'if(r.tag!=7||r.u.f!=4.5)return 2;puts("ok");return 0;}\n')
+        exe = os.path.join(BUILD, "libcaller.exe" if os.name == "nt" else "libcaller")
+        rc, out, err = run([CC, "-std=c11", "-O2", caller, lib_out,
+                            "-I", os.path.join(ROOT, "runtime"), "-I", BUILD, "-o", exe])
+        if rc != 0:
+            fails.append("static_lib: cc failed: " + err)
+        else:
+            rc, out, err = run([exe])
+            if rc != 0 or out != "ok\n":
+                fails.append("static_lib: run rc=%d out=%r err=%r" % (rc, out, err))
+            else:
+                print("PASS v4/static_lib")
+
     if fails:
         for f in fails:
             print("FAIL " + f)
