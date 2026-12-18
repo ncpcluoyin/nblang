@@ -1,3 +1,12 @@
+## v4.0 标注模块严格 mismatch 统计
+
+- `stage1b/typecheck.mud`：增加 `mod_mismatches` / `mod_has_ann` 统计；
+  在标注上下文内发生的类型 mismatch 会累计到当前模块，模块分析结束时对
+  “含类型标注且严格上下文出现 mismatch”的模块补充硬错误；未标注/旧代码
+  兼容路径不受影响。
+- 验证（Android aarch64/Termux）：v4 14 项、140 项回归通过；seed 重新
+  生成并验证自编译 fixpoint；`NB_GC=1000000` 自编译通过。
+
 ## v4.0 标注上下文运算符静态检查
 
 - `stage1b/typecheck.mud`：新增 `strict` 上下文计数；在带类型标注的 lambda

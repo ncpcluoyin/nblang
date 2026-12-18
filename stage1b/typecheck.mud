@@ -53,7 +53,8 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
-                   strict: 0, rules: vec.new(),
+                   strict: 0, mod_mismatches: 0, mod_has_ann: 0,
+                   rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
@@ -155,6 +156,19 @@ let __hard = lmb (let st, let node, let msg) {
   }
 };
 
+let __hard_plain = lmb (let st, let msg) {
+  if vec.len(st.hard) < 100 {
+    vec.push(st.hard, string.format("{}:1:1: {}", [st.mod_name, msg]))
+  }
+};
+
+let __bump_mismatch = lmb (let st) {
+  st.stats.mismatches = st.stats.mismatches + 1;
+  if st.strict > 0 {
+    st.mod_mismatches = st.mod_mismatches + 1
+  }
+};
+
 ;; 给一个类型（可能是未绑定变量）加"允许 kind"约束。
 let __constrain = lmb (let st, let id, let mask, let node, let what) {
   let r = __resolve(st, id);
@@ -165,13 +179,13 @@ let __constrain = lmb (let st, let id, let mask, let node, let what) {
     } else {
       n.b = n.b & mask;
       if n.b == 0 {
-        st.stats.mismatches = st.stats.mismatches + 1;
+        __bump_mismatch(st);
         n.b = 0
       }
     }
   } else {
     if __mask_ok(mask, n.kind) == 0 {
-      st.stats.mismatches = st.stats.mismatches + 1
+      __bump_mismatch(st)
     }
   };
   null
@@ -258,7 +272,7 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
       var m = na.b;
       if m == 0 { m = nb.b; } else { if nb.b != 0 { m = m & nb.b } };
       if m == 0 {
-        st.stats.mismatches = st.stats.mismatches + 1;
+        __bump_mismatch(st);
         return T_UNKNOWN
       };
       nb.b = m;
@@ -266,11 +280,11 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
       return rb
     };
     if __mask_ok(na.b, kb) == 0 {
-      st.stats.mismatches = st.stats.mismatches + 1;
+      __bump_mismatch(st);
       return T_UNKNOWN
     };
     if __occurs(st, ra, rb, 0) == 1 {
-      st.stats.mismatches = st.stats.mismatches + 1;
+      __bump_mismatch(st);
       return T_UNKNOWN
     };
     na.a = rb;
@@ -279,11 +293,11 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
 
   if kb == "var" {
     if __mask_ok(nb.b, ka) == 0 {
-      st.stats.mismatches = st.stats.mismatches + 1;
+      __bump_mismatch(st);
       return T_UNKNOWN
     };
     if __occurs(st, rb, ra, 0) == 1 {
-      st.stats.mismatches = st.stats.mismatches + 1;
+      __bump_mismatch(st);
       return T_UNKNOWN
     };
     nb.a = ra;
@@ -301,7 +315,7 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
       let inner = __unify_d(st, node, nb.a, ra, what, depth + 1);
       return __nullable(st, inner)
     };
-    st.stats.mismatches = st.stats.mismatches + 1;
+    __bump_mismatch(st);
     if ka == "rec" or kb == "rec" {
       __poison(st, oa);
       __poison(st, ob)
@@ -326,7 +340,7 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     let pa = na.xs;
     let pb = nb.xs;
     if array.len(pa) != array.len(pb) {
-      st.stats.mismatches = st.stats.mismatches + 1;
+      __bump_mismatch(st);
       return T_UNKNOWN
     };
     let out = vec.new();
@@ -343,7 +357,7 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     let names_a = na.ys;
     let names_b = nb.ys;
     if array.len(names_a) != array.len(names_b) {
-      st.stats.mismatches = st.stats.mismatches + 1;
+      __bump_mismatch(st);
       __poison(st, oa);
       __poison(st, ob);
       return T_UNKNOWN
@@ -354,7 +368,7 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     var i = 0;
     while i < array.len(names_a) {
       if array.at(names_a, i) != array.at(names_b, i) {
-        st.stats.mismatches = st.stats.mismatches + 1;
+        __bump_mismatch(st);
         __poison(st, oa);
         __poison(st, ob);
         return T_UNKNOWN
@@ -719,10 +733,14 @@ let __pos_key = lmb (let node) {
 let __make_sig = lmb (let st, let node) {
   let params = vec.new();
   var annotated = 0;
+  if node.ret_types is not null { st.mod_has_ann = 1 };
   var i = 0;
   var allowed_list = vec.new();
   while i < array.len(node.params) {
     let p = array.at(node.params, i);
+    if p.types is not null {
+      st.mod_has_ann = 1
+    };
     if p.types is not null and array.len(p.types) == 1 {
       annotated = 1;
       vec.push(params, __ann_type(st, array.at(p.types, 0)));
@@ -956,7 +974,7 @@ let __field = lmb (let st, let ctx, let node) {
       };
       i = i + 1
     };
-    st.stats.mismatches = st.stats.mismatches + 1;
+    __bump_mismatch(st);
     return T_UNKNOWN
   };
   if n.kind == "var" {
@@ -967,7 +985,7 @@ let __field = lmb (let st, let ctx, let node) {
     return T_UNKNOWN
   };
   if n.kind == "unknown" { return T_UNKNOWN };
-  st.stats.mismatches = st.stats.mismatches + 1;
+  __bump_mismatch(st);
   T_UNKNOWN
 };
 
@@ -1018,14 +1036,14 @@ let __call = lmb (let st, let ctx, let node) {
     return T_UNKNOWN
   };
   if kind != "fn" {
-    st.stats.mismatches = st.stats.mismatches + 1;
+    __bump_mismatch(st);
     return T_UNKNOWN
   };
   let ps = n.xs;
   let rest = n.b;
   if rest == 0 {
     if array.len(ps) != array.len(node.args) {
-      st.stats.mismatches = st.stats.mismatches + 1;
+      __bump_mismatch(st);
       return n.a
     };
     i = 0;
@@ -1220,6 +1238,7 @@ let __stmt = lmb (let st, let ctx, let s) {
   if k == "Let" or k == "Var" {
     st.stats.binds = st.stats.binds + 1;
     let tid = __lookup(ctx, s.name);
+    if s.types is not null { st.mod_has_ann = 1 };
     var was_strict = 0;
     if s.types is not null {
       if st.strict == 0 { was_strict = 1 };
@@ -1274,7 +1293,7 @@ let __stmt = lmb (let st, let ctx, let s) {
           }
         };
         if found == 0 {
-          st.stats.mismatches = st.stats.mismatches + 1
+          __bump_mismatch(st)
         }
       } else if n.kind == "var" {
         __constrain(st, r, B_REC, target, "field receiver");
@@ -1282,7 +1301,7 @@ let __stmt = lmb (let st, let ctx, let s) {
                  record[ recv: r, name: target.name, mod: st.mod_name,
                          line: target.line, col: target.col ])
       } else if n.kind != "unknown" {
-        st.stats.mismatches = st.stats.mismatches + 1
+        __bump_mismatch(st)
       }
     } else if target.k == "Index" {
       let rt = __expr(st, ctx, target.recv);
@@ -1313,6 +1332,8 @@ let __stmt = lmb (let st, let ctx, let s) {
 
 let __analyze_module = lmb (let st, let info) {
   st.mod_name = info.name;
+  st.mod_mismatches = 0;
+  st.mod_has_ann = 0;
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);
@@ -1335,6 +1356,10 @@ let __analyze_module = lmb (let st, let info) {
   };
   let record_t = __rec(st, exports, vec.to_array(types));
   map.put(st.mods, info.name, record_t);
+  if st.mod_has_ann == 1 and st.mod_mismatches > 0 {
+    __hard_plain(st, string.format("type mismatch: annotated module has {} mismatch(es)",
+                                   [st.mod_mismatches]))
+  };
   __pop_scope(ctx);
   null
 };
