@@ -266,6 +266,24 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("bad_arity", """
+let main = lmb ()<int> {
+  let f = lmb (let a, let b)<int> { a + b };
+  f(1);
+  0
+};
+export main;
+""", 1, want_err="arity")
+
+    check("bad_call_nonfn", """
+let main = lmb ()<int> {
+  let x<int> = 1;
+  x(1);
+  0
+};
+export main;
+""", 1, want_err="not a function")
+
     check("bad_assign_annot", """
 let main = lmb ()<int> {
   var x<int> = 1;

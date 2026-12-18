@@ -1640,6 +1640,9 @@ let __call = lmb (let st, let ctx, let node) {
     return T_UNKNOWN
   };
   if kind != "fn" {
+    if st.strict > 0 {
+      __hard(st, node, "type mismatch: call target is not a function")
+    };
     __bump_mismatch(st);
     return T_UNKNOWN
   };
@@ -1654,6 +1657,10 @@ let __call = lmb (let st, let ctx, let node) {
   };
   if rest == 0 {
     if array.len(ps) != array.len(node.args) {
+      if st.strict > 0 {
+        __hard(st, node, string.format("type mismatch: call arity {} != {}",
+                                      [array.len(node.args), array.len(ps)]))
+      };
       __bump_mismatch(st);
       return n.a
     };

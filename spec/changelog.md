@@ -1,3 +1,11 @@
+## v4.0 调用目标与参数个数严格检查
+
+- `stage1b/typecheck.mud`：严格标注上下文下，调用非函数目标报
+  `type mismatch: call target is not a function`；实参个数不匹配（无 rest）
+  报 `type mismatch: call arity N != M`。
+- 新增 `bad_arity` / `bad_call_nonfn` 用例；v4 回归 42 项；140 项回归与
+  自编译通过；seed 重新生成验证 fixpoint。
+
 ## v4.0 标注模块内自动泛化调用
 
 - `stage1b/typecheck.mud`：未标注 lambda 的调用点若出现不同具体标量实参
