@@ -46,12 +46,43 @@ static NbxGcHdr **nbx_gc_stack;
 static size_t nbx_gc_stack_n;
 static size_t nbx_gc_stack_cap;
 
-static int gc_cmp(const void *a, const void *b) {
-    uintptr_t pa = (uintptr_t)(*(NbxGcHdr *const *)a + 1);
-    uintptr_t pb = (uintptr_t)(*(NbxGcHdr *const *)b + 1);
-    if (pa < pb) return -1;
-    if (pa > pb) return 1;
-    return 0;
+static void gc_radix_sort(NbxGcHdr **a, size_t n) {
+    NbxGcHdr **tmp;
+    NbxGcHdr **src = a;
+    NbxGcHdr **dst;
+    size_t pass;
+    if (n < 2) return;
+    tmp = (NbxGcHdr **)malloc(n * sizeof(*tmp));
+    if (tmp == NULL) nbx_oom();
+    dst = tmp;
+    for (pass = 0; pass < sizeof(uintptr_t); pass++) {
+        size_t cnt[256];
+        size_t pos[256];
+        size_t i;
+        size_t acc = 0;
+        int b;
+        for (b = 0; b < 256; b++) cnt[b] = 0;
+        for (i = 0; i < n; i++) {
+            uintptr_t key = (uintptr_t)(src[i] + 1);
+            cnt[(key >> (pass * 8)) & 0xffu]++;
+        }
+        for (b = 0; b < 256; b++) {
+            pos[b] = acc;
+            acc += cnt[b];
+        }
+        for (i = 0; i < n; i++) {
+            uintptr_t key = (uintptr_t)(src[i] + 1);
+            unsigned idx = (unsigned)((key >> (pass * 8)) & 0xffu);
+            dst[pos[idx]++] = src[i];
+        }
+        {
+            NbxGcHdr **sw = src;
+            src = dst;
+            dst = sw;
+        }
+    }
+    if (src != a) memcpy(a, src, n * sizeof(*a));
+    free(tmp);
 }
 
 static void gc_push(NbxGcHdr *h) {
@@ -268,7 +299,7 @@ int64_t nb_gc_collect(void) {
     i = 0;
     h = nbx_gc_list;
     while (h != NULL) { nbx_gc_sorted[i++] = h; h = h->next; }
-    qsort(nbx_gc_sorted, n, sizeof(*nbx_gc_sorted), gc_cmp);
+    gc_radix_sort(nbx_gc_sorted, n);
     nbx_gc_stack_n = 0;
     gc_scan_stack();
     gc_scan_globals();

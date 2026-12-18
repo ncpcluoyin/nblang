@@ -1,3 +1,9 @@
+## v4.0 GC 对象表基数排序
+
+- `runtime/nbrt_gc.c`：每次收集构建对象地址表时用 O(8N) 基数排序替代
+  `qsort`（按指针字节 8 趟计数排序），保持二分查找区间语义；`gc_cmp` 移除。
+- v4 gc/gc_stress 通过；140 项回归与自编译通过。
+
 ## v4.0 性能护栏自动检查
 
 - `tools/bench.py`：新增 `--guardrail PCT`，当 min 或 median 相对基线超过
