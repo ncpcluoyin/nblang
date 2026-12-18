@@ -1,3 +1,10 @@
+## v4.0 严格 std 迁移进度：gc / type
+
+- 新增 strict_std_type 用例：`std/core/type` 与 `std/core/gc` 在
+  `--strict-std` 下通过严格检查；其余 std/core 模块依赖泛型/动态容器实现，
+  待后续迁移。
+- v4 回归 60 项。
+
 ## v4.0 `--strict-std` 严格检查 std 模块
 
 - `stage1b/nblc.mud`：新增隐藏选项 `--strict-std`（`strict=2`）。

@@ -401,6 +401,23 @@ export main;
     else:
         print("PASS v4/strict_std_gc")
 
+    strict_std_type = os.path.join(BUILD, "strict_std_type.mud")
+    with open(strict_std_type, "w", encoding="utf-8") as f:
+        f.write("let t = import(\"std/core/type\");\n"
+                "let main = lmb ()<int> {\n"
+                "  let s<str> = t.type_of(1);\n"
+                "  let f<float> = t.to_float(1);\n"
+                "  let i<int> = t.to_int(1.0);\n"
+                "  0\n"
+                "};\n"
+                "export main;\n")
+    rc, out, err = run([nblc, "--strict-std", strict_std_type, "-I",
+                        os.path.join(ROOT, "stage1b"), "-c"])
+    if rc != 0:
+        fails.append("v4/strict_std_type: rc=%d err=%r" % (rc, err))
+    else:
+        print("PASS v4/strict_std_type")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];
