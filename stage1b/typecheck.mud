@@ -56,6 +56,7 @@ let __state = lmb () {
                    strict: 0, mod_mismatches: 0, mod_has_ann: 0,
                    map_mod_tid: -1, record_mod_tid: -1,
                    array_mod_tid: -1, type_mod_tid: -1,
+                   string_mod_tid: -1,
                    checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
@@ -1296,6 +1297,74 @@ let __type_call = lmb (let st, let ctx, let node) {
   -1
 };
 
+let __string_call = lmb (let st, let ctx, let node) {
+  if st.string_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.string_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  let av = vec.new();
+  var i = 0;
+  while i < argc {
+    vec.push(av, __expr(st, ctx, array.at(node.args, i)));
+    i = i + 1
+  };
+  if name == "format" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "format template");
+    __need_mask(st, node, vec.get(av, 1), B_ARR, "format args");
+    return T_STR
+  };
+  if name == "join" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_ARR, "join array");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "join separator");
+    return T_STR
+  };
+  if name == "find" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "find haystack");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "find needle");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "find start");
+    return T_INT
+  };
+  if name == "split" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "split string");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "split separator");
+    return __arr(st, T_STR)
+  };
+  if name == "character_code" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "character_code string");
+    return T_INT
+  };
+  if name == "character" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "character code");
+    return T_STR
+  };
+  if name == "from_bytes" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_ARR, "from_bytes array");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "from_bytes from");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "from_bytes to");
+    return T_STR
+  };
+  if name == "parse_int" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "parse_int string");
+    return T_INT
+  };
+  if name == "parse_float" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "parse_float string");
+    return T_FLOAT
+  };
+  if name == "to_string" and argc == 1 { return T_STR };
+  if name == "slice" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "string slice");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "slice from");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "slice to");
+    return T_STR
+  };
+  -1
+};
+
 let __call = lmb (let st, let ctx, let node) {
   let mres = __map_call(st, ctx, node);
   if mres >= 0 { return mres };
@@ -1305,6 +1374,8 @@ let __call = lmb (let st, let ctx, let node) {
   if ares >= 0 { return ares };
   let tres = __type_call(st, ctx, node);
   if tres >= 0 { return tres };
+  let sres = __string_call(st, ctx, node);
+  if sres >= 0 { return sres };
   st.stats.calls = st.stats.calls + 1;
   let callee = __expr(st, ctx, node.callee);
   let args = vec.new();
@@ -1650,6 +1721,9 @@ let __analyze_module = lmb (let st, let info) {
   st.type_mod_tid = -1;
   let tmod = map.get(st.mods, "std/core/type");
   if tmod != null { st.type_mod_tid = tmod };
+  st.string_mod_tid = -1;
+  let smod = map.get(st.mods, "std/core/string");
+  if smod != null { st.string_mod_tid = smod };
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);

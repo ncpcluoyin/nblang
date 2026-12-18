@@ -124,6 +124,32 @@ let main = lmb () { f(1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("string_ops", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  let s<str> = string.format("x{}", [1]);
+  let p<int> = string.find(s, "x", 0);
+  let parts<arr<str>> = string.split("a,b", ",");
+  let n<int> = string.parse_int("42");
+  let f<float> = string.parse_float("2.5");
+  let c<str> = string.character(65);
+  let code<int> = string.character_code(c);
+  let sl<str> = string.slice(s, 0, 1);
+  string.to_string(123);
+  0
+};
+export main;
+""", 0)
+
+    check("bad_string_arg", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.character_code(1);
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("array_ops", """
 let array = import("std/core/array");
 let typ = import("std/core/type");

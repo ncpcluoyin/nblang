@@ -1,3 +1,12 @@
+## v4.0 string 方法静态类型
+
+- `stage1b/typecheck.mud`：识别 `std/core/string` 模块调用并给出静态签名：
+  `format/join/find/split/character_code/character/from_bytes/parse_int/
+  parse_float/to_string/slice`；在标注严格上下文中检查 str/arr/int 参数，
+  返回类型分别为 str/int/float/arr<str>。
+- 新增 `string_ops` / `bad_string_arg` 用例；v4 回归 26 项；seed 重新生成
+  并验证 fixpoint；140 项回归与自编译通过。
+
 ## v4.0 array / type 方法静态类型
 
 - `stage1b/typecheck.mud`：识别 `std/core/array` 与 `std/core/type` 模块调用：
