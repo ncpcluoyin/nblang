@@ -57,6 +57,7 @@ let __state = lmb () {
                    map_mod_tid: -1, record_mod_tid: -1,
                    array_mod_tid: -1, type_mod_tid: -1,
                    string_mod_tid: -1, vec_mod_tid: -1,
+                   io_mod_tid: -1, fs_mod_tid: -1, gc_mod_tid: -1,
                    checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
@@ -1457,6 +1458,132 @@ let __vec_call = lmb (let st, let ctx, let node) {
   -1
 };
 
+let __mod_args_type = lmb (let st, let ctx, let node) {
+  let av = vec.new();
+  var i = 0;
+  while i < array.len(node.args) {
+    vec.push(av, __expr(st, ctx, array.at(node.args, i)));
+    i = i + 1
+  };
+  av
+};
+
+let __io_call = lmb (let st, let ctx, let node) {
+  if st.io_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.io_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  let av = __mod_args_type(st, ctx, node);
+  if name == "read_fd" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "read_fd fd");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "read_fd max");
+    return T_STR
+  };
+  if name == "write_fd" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "write_fd fd");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "write_fd string");
+    return T_NULL
+  };
+  if name == "open" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "open path");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "open flags");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "open mode");
+    return T_INT
+  };
+  if name == "close" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "close fd");
+    return T_NULL
+  };
+  if name == "isatty" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "isatty fd");
+    return T_INT
+  };
+  if name == "environment" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "environment name");
+    return __nullable(st, T_STR)
+  };
+  if name == "arguments" and argc == 0 { return __arr(st, T_STR) };
+  if name == "exit" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "exit code");
+    return T_NULL
+  };
+  if name == "panic" and argc == 1 { return T_NULL };
+  if name == "read_byte" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "read_byte fd");
+    return T_UNKNOWN
+  };
+  if name == "read_line" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "read_line fd");
+    return __nullable(st, T_STR)
+  };
+  if name == "read_all" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "read_all fd");
+    return T_STR
+  };
+  if name == "write" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "write fd");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "write string");
+    return T_NULL
+  };
+  if (name == "say" or name == "print") and argc == 1 { return T_NULL };
+  if name == "executable_path" and argc == 0 { return T_STR };
+  -1
+};
+
+let __fs_call = lmb (let st, let ctx, let node) {
+  if st.fs_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.fs_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  let av = __mod_args_type(st, ctx, node);
+  if name == "file_exists" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "file_exists path");
+    return T_INT
+  };
+  if name == "read_file" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "read_file path");
+    return T_STR
+  };
+  if name == "write_file" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "write_file path");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "write_file content");
+    return T_NULL
+  };
+  -1
+};
+
+let __gc_call = lmb (let st, let ctx, let node) {
+  if st.gc_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.gc_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  let av = __mod_args_type(st, ctx, node);
+  if name == "limit" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "gc limit");
+    return T_NULL
+  };
+  if (name == "enable" or name == "collect") and argc == 0 {
+    if name == "enable" { return T_NULL };
+    return T_INT
+  };
+  if (name == "on" or name == "live" or name == "count") and argc == 0 {
+    return T_INT
+  };
+  -1
+};
+
 let __call = lmb (let st, let ctx, let node) {
   let mres = __map_call(st, ctx, node);
   if mres >= 0 { return mres };
@@ -1470,6 +1597,12 @@ let __call = lmb (let st, let ctx, let node) {
   if sres >= 0 { return sres };
   let vres = __vec_call(st, ctx, node);
   if vres >= 0 { return vres };
+  let ires = __io_call(st, ctx, node);
+  if ires >= 0 { return ires };
+  let fres = __fs_call(st, ctx, node);
+  if fres >= 0 { return fres };
+  let gres = __gc_call(st, ctx, node);
+  if gres >= 0 { return gres };
   st.stats.calls = st.stats.calls + 1;
   let callee = __expr(st, ctx, node.callee);
   let args = vec.new();
@@ -1821,6 +1954,15 @@ let __analyze_module = lmb (let st, let info) {
   st.vec_mod_tid = -1;
   let vmod = map.get(st.mods, "std/core/vec");
   if vmod != null { st.vec_mod_tid = vmod };
+  st.io_mod_tid = -1;
+  let imod = map.get(st.mods, "std/core/io");
+  if imod != null { st.io_mod_tid = imod };
+  st.fs_mod_tid = -1;
+  let fmod = map.get(st.mods, "std/core/fs");
+  if fmod != null { st.fs_mod_tid = fmod };
+  st.gc_mod_tid = -1;
+  let gmod = map.get(st.mods, "std/core/gc");
+  if gmod != null { st.gc_mod_tid = gmod };
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);

@@ -124,6 +124,35 @@ let main = lmb () { f(1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("io_ops", """
+let io = import("std/core/io");
+let fs = import("std/core/fs");
+let gc = import("std/core/gc");
+let main = lmb ()<int> {
+  let args<arr<str>> = io.arguments();
+  let tty<int> = io.isatty(1);
+  let env<str?> = io.environment("NBLANG_NOPE");
+  let path<str> = io.executable_path();
+  let exists<int> = fs.file_exists("README.md");
+  let go<int> = gc.on();
+  gc.enable();
+  gc.limit(1000000);
+  let c<int> = gc.collect();
+  io.say("x");
+  0
+};
+export main;
+""", 0)
+
+    check("bad_io_arg", """
+let io = import("std/core/io");
+let main = lmb ()<int> {
+  io.read_fd("x", 1);
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("vec_ops", """
 let vec = import("std/core/vec");
 let main = lmb ()<int> {

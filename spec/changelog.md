@@ -1,3 +1,16 @@
+## v4.0 io / fs / gc 方法静态类型
+
+- `stage1b/typecheck.mud`：识别 `std/core/io`、`std/core/fs`、`std/core/gc`
+  模块调用并给出静态签名：
+  - io: `read_fd/write_fd/open/close/isatty/environment/arguments/exit/
+    panic/read_byte/read_line/read_all/write/say/print/executable_path`；
+    `environment` / `read_line` 返回 `str?`，`read_byte` 暂返回 unknown；
+  - fs: `file_exists(str)->int`、`read_file(str)->str`、`write_file(str,str)->null`；
+  - gc: `enable/limit/collect/on/live/count`；
+  - 参数类型在标注严格上下文检查。
+- 新增 `io_ops` / `bad_io_arg` 用例；v4 回归 30 项；seed 重新生成并验证
+  fixpoint；140 项回归与自编译通过。
+
 ## v4.0 vec 方法静态类型
 
 - `stage1b/typecheck.mud`：识别 `std/core/vec` 调用：`new` 返回
