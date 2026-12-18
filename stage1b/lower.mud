@@ -553,7 +553,7 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
 let __lowerer = lmb (let module, let fn_start, let release, let exports,
                      let exports_direct, let field_types, let export_fn,
-                     let export_sym) {
+                     let export_sym, let export_specs) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           last_specs: null,
@@ -566,7 +566,7 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
           ;; 供 `mod.f(...)` 在调用点直调（绕过模块字段取值与闭包分派）。
           export_index: exports, export_direct: exports_direct,
           field_types: field_types, export_fn: export_fn,
-          export_sym: export_sym,
+          export_sym: export_sym, export_specs: export_specs,
           last_glue: null, last_bind_sym: null, last_lambda: -1,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
@@ -1006,6 +1006,7 @@ let __lower_module = lmb (let st) {
   let mod_direct = map.new();
   let mod_fn = map.new();
   let mod_sym = map.new();
+  let mod_specs = map.new();
   ;; 模块记录是不可变快照（v3.48）：shape 带 frozen=1，写字段运行期 panic。
   let shape = __shape(ctx, exports, 1);
   __emit(ctx,
@@ -1031,6 +1032,9 @@ let __lower_module = lmb (let st) {
     if found.entry.cb_sym != null {
       map.put(mod_sym, name, found.entry.cb_sym)
     };
+    if found.entry.fn_specs is not null {
+      map.put(mod_specs, name, found.entry.fn_specs)
+    };
     let value = __load_entry(st, ctx, found.entry, found.depth);
     __emit(ctx,
            string.format("nbx_rec_put_u({}, {}, {});",
@@ -1044,6 +1048,7 @@ let __lower_module = lmb (let st) {
   map.put(st.export_direct, st.module.name, mod_direct);
   map.put(st.export_fn, st.module.name, mod_fn);
   map.put(st.export_sym, st.module.name, mod_sym);
+  map.put(st.export_specs, st.module.name, mod_specs);
   let global_name = string.format("nb_mod_{}", [mangle(st.module.name)]);
   __emit(ctx, string.format("{} = {};", [global_name, record_name]),
          string.format("{} = {}", [global_name, record_name]));
@@ -1907,12 +1912,7 @@ let __static_type_name = lmb (let st, let ctx, let node) {
   ""
 };
 
-let __spec_target = lmb (let st, let ctx, let callee, let args) {
-  if callee.k != "Sym" { return null };
-  let found = __lookup(ctx, callee.name);
-  if found.entry is null { return null };
-  let specs = found.entry.fn_specs;
-  if specs is null { return null };
+let __spec_pick = lmb (let st, let ctx, let specs, let args) {
   let parts = vec.new();
   var i = 0;
   while i < array.len(args) {
@@ -1923,6 +1923,29 @@ let __spec_target = lmb (let st, let ctx, let callee, let args) {
   };
   let key = string.join(vec.to_array(parts), ",");
   map.get(specs, key)
+};
+
+let __spec_target = lmb (let st, let ctx, let callee, let args) {
+  if callee.k == "Sym" {
+    let found = __lookup(ctx, callee.name);
+    if found.entry is null { return null };
+    let specs = found.entry.fn_specs;
+    if specs is null { return null };
+    return __spec_pick(st, ctx, specs, args)
+  };
+  if callee.k == "Field" {
+    let slot = __module_of(st, ctx, callee.recv);
+    if slot.found == 1 {
+      let table = map.get(st.export_specs, slot.module);
+      if table is not null {
+        let specs = map.get(table, callee.name);
+        if specs is not null {
+          return __spec_pick(st, ctx, specs, args)
+        }
+      }
+    }
+  };
+  null
 };
 
 let __lower_call = lmb (let st, let ctx, let node) {
@@ -3597,12 +3620,13 @@ let lower = lmb (let order, let release, let field_types) {
   let export_direct = map.new();
   let export_fn = map.new();
   let export_sym = map.new();
+  let export_specs = map.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
     let st = __lowerer(info, next_fn, release, export_index, export_direct,
-                       field_types, export_fn, export_sym);
+                       field_types, export_fn, export_sym, export_specs);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);

@@ -1,3 +1,11 @@
+## v4.0 跨模块单态化
+
+- `stage1b/lower.mud`：导出表新增 `export_specs`（模块名 → export 名 →
+  类型键特化表）；`__spec_target` 同时支持 `m.f(args)` 跨模块调用按实参静态
+  类型选择特化；模块级 `fn_specs` 随 export 传播。
+- 验证：跨模块 `m.add(1,2)` / `m.add(1,2.5)` 运行正确；seed 重新生成并
+  验证自编译字节一致；140 项回归 + v4 10 项通过。
+
 ## v4.0 可空引用 — T? 类型检查
 
 - `stage1b/parser.mud`：可空类型只允许引用类型（`str?` / `arr<T>?` /
