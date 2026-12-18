@@ -58,6 +58,7 @@ let __state = lmb () {
                    array_mod_tid: -1, type_mod_tid: -1,
                    string_mod_tid: -1, vec_mod_tid: -1,
                    io_mod_tid: -1, fs_mod_tid: -1, gc_mod_tid: -1,
+                   fn_pos: map.new(), calls: vec.new(), auto_types: map.new(),
                    checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
@@ -803,6 +804,19 @@ let __make_sig = lmb (let st, let node) {
     let nd = vec.get(st.nodes, id);
     nd.strict = 1;
     nd.allowed = vec.to_array(allowed_list)
+  } else if node.ret_types is null {
+    let all_plain = vec.new();
+    var okp = 1;
+    var pi2 = 0;
+    while pi2 < array.len(node.params) {
+      if array.at(node.params, pi2).types is not null { okp = 0 };
+      pi2 = pi2 + 1
+    };
+    if okp == 1 {
+      let pkey = string.format("{}:{}:{}", [st.mod_name, node.line, node.col]);
+      map.put(st.fn_pos, string.format("{}", [id]),
+              record[ key: pkey, n: array.len(node.params) ])
+    }
   };
   id
 };
@@ -1625,6 +1639,11 @@ let __call = lmb (let st, let ctx, let node) {
   };
   let ps = n.xs;
   let rest = n.b;
+  if map.has(st.fn_pos, string.format("{}", [r])) == 1 {
+    let fp = map.get(st.fn_pos, string.format("{}", [r]));
+    vec.push(st.calls, record[ key: fp.key, n: fp.n,
+                               args: vec.to_array(args) ])
+  };
   if rest == 0 {
     if array.len(ps) != array.len(node.args) {
       __bump_mismatch(st);
@@ -2055,6 +2074,7 @@ let __summary = lmb (let st) {
     mismatches: st.stats.mismatches,
     hard_errors: vec.len(st.hard),
     hard_lines: vec.to_array(st.hard),
+    auto_types: st.auto_types,
     error_lines: vec.to_array(st.errors),
     field_types: st.fmap
   ]
@@ -2069,6 +2089,68 @@ let analyze = lmb (let order) {
     i = i + 1
   };
   __solve_rules(st);
+  ;; 未标注顶层 lambda 的调用点类型收集：某形参出现多种具体标量类型时
+  ;; 生成类型集合，供 lower 自动特化。
+  let ac = map.new();
+  let aorder = vec.new();
+  let calls_arr = vec.to_array(st.calls);
+  var ci0 = 0;
+  while ci0 < array.len(calls_arr) {
+    let cr = array.at(calls_arr, ci0);
+    if map.has(ac, cr.key) == 0 {
+      let doms = vec.new();
+      var di = 0;
+      while di < cr.n {
+        vec.push(doms, vec.new());
+        di = di + 1
+      };
+      map.put(ac, cr.key, doms);
+      vec.push(aorder, cr.key)
+    };
+    let doms2 = map.get(ac, cr.key);
+    var aj = 0;
+    while aj < cr.n and aj < array.len(cr.args) {
+      let k = __kind(st, array.at(cr.args, aj));
+      var nm = "";
+      if k == "int" or k == "float" or k == "str" { nm = k };
+      if nm != "" {
+        let dv = vec.get(doms2, aj);
+        var found = 0;
+        var x = 0;
+        while x < vec.len(dv) {
+          if vec.get(dv, x) == nm { found = 1 };
+          x = x + 1
+        };
+        if found == 0 { vec.push(dv, nm) }
+      };
+      aj = aj + 1
+    };
+    ci0 = ci0 + 1
+  };
+  var oi = 0;
+  while oi < vec.len(aorder) {
+    let key = vec.get(aorder, oi);
+    let doms = map.get(ac, key);
+    var multi = 0;
+    var all_ok = 1;
+    var pi = 0;
+    while pi < vec.len(doms) {
+      let dv = vec.get(doms, pi);
+      if vec.len(dv) == 0 { all_ok = 0 };
+      if vec.len(dv) > 1 { multi = 1 };
+      pi = pi + 1
+    };
+    if all_ok == 1 and multi == 1 {
+      let out = vec.new();
+      pi = 0;
+      while pi < vec.len(doms) {
+        vec.push(out, vec.to_array(vec.get(doms, pi)));
+        pi = pi + 1
+      };
+      map.put(st.auto_types, key, vec.to_array(out))
+    };
+    oi = oi + 1
+  };
   let checks = vec.to_array(st.checks);
   var ci = 0;
   while ci < array.len(checks) {

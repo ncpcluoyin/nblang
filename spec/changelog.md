@@ -1,3 +1,13 @@
+## v4.0 未标注函数调用点自动泛化
+
+- `stage1b/typecheck.mud`：为未标注顶层 lambda 记录调用点实参类型；求解后
+  若某形参出现多个有限标量类型（int/float/str），生成类型集合映射
+  `auto_types`（按 `模块:行:列`）。
+- `stage1b/lower.mud`：lambda 未显式标注时读取 `auto_types`，按推断出的
+  类型集合生成多个特化实例；直接调用按实参静态类型选择特化。
+- 新增 `auto_gen` 用例（未标注 `add` 同时 int/float 调用运行正确）；v4
+  回归 31 项；140 项回归与自编译通过；seed 重新生成验证 fixpoint。
+
 ## v4.0 io / fs / gc 方法静态类型
 
 - `stage1b/typecheck.mud`：识别 `std/core/io`、`std/core/fs`、`std/core/gc`

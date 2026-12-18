@@ -553,7 +553,7 @@ let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
 let __lowerer = lmb (let module, let fn_start, let release, let exports,
                      let exports_direct, let field_types, let export_fn,
-                     let export_sym, let export_specs) {
+                     let export_sym, let export_specs, let auto_types) {
   record[ module: module, glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           last_specs: null,
@@ -567,6 +567,7 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
           export_index: exports, export_direct: exports_direct,
           field_types: field_types, export_fn: export_fn,
           export_sym: export_sym, export_specs: export_specs,
+          auto_types: auto_types,
           last_glue: null, last_bind_sym: null, last_lambda: -1,
           here_line: 1, here_col: 1, release: release, lambdas: 0 ]
 };
@@ -2883,12 +2884,29 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
   let domains = vec.new();
   var can_spec = 1;
   var multi = 0;
+  let akey = string.format("{}:{}:{}", [st.module.name, node.line, node.col]);
+  let auto = map.get(st.auto_types, akey);
   var i = 0;
   while i < array.len(node.params) {
     let p = array.at(node.params, i);
     let dom = vec.new();
     if p.types is null {
-      can_spec = 0
+      if auto is not null and i < array.len(auto) {
+        let ad = array.at(auto, i);
+        var j = 0;
+        while j < array.len(ad) {
+          let nm = array.at(ad, j);
+          if nm == "int" or nm == "float" or nm == "str" {
+            vec.push(dom, nm)
+          } else {
+            can_spec = 0
+          };
+          j = j + 1
+        };
+        if array.len(ad) > 1 { multi = 1 }
+      } else {
+        can_spec = 0
+      }
     } else {
       var j = 0;
       while j < array.len(p.types) {
@@ -3613,7 +3631,7 @@ let __compare_ir = lmb (let op) {
 ;;
 ;; release = 1 时走 09 §6.1 的 release 模式：不生成 nb_set_here 插桩。默认为 0，
 ;; 也就是与 stage0 完全一致的 debug 产物（fixpoint 只在同一模式内比较）。
-let lower = lmb (let order, let release, let field_types) {
+let lower = lmb (let order, let release, let field_types, let auto_types) {
   let result = vec.new();
   ;; 模块名 → 该模块 export 顺序（= 模块记录里的字段下标）。
   let export_index = map.new();
@@ -3626,7 +3644,8 @@ let lower = lmb (let order, let release, let field_types) {
   while i < array.len(order) {
     let info = array.at(order, i);
     let st = __lowerer(info, next_fn, release, export_index, export_direct,
-                       field_types, export_fn, export_sym, export_specs);
+                       field_types, export_fn, export_sym, export_specs,
+                       auto_types);
     let module = __lower_module(st);
     next_fn = st.next_fn;
     vec.push(result, module);

@@ -426,7 +426,7 @@ let run_check = lmb (let source, let includes) {
 ;; 做降级快照；04 §8 的 -ir 就是"供快照测试"。）
 let run_ir = lmb (let source, let includes, let release) {
   let front = run_frontend(source, includes, 1);
-  let lowered = lower.lower(front.order, release, front.types.field_types);
+  let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
   let text = emit_c.generate_ir(front.order, lowered);
   io.write(io.stdout, text);
   diag.debug(string.format("ir: {} chars", [array.len(text)]));
@@ -440,7 +440,7 @@ let run_compile = lmb (let source, let includes, let output, let release) {
   let front = run_frontend(source, includes, 1);
   diag.debug(string.format("lower: {} module(s), release={}",
                            [array.len(front.order), release]));
-  let lowered = lower.lower(front.order, release, front.types.field_types);
+  let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
   let emitted = emit_c.generate_c(front.order, lowered, search_paths, 0);
   write_c(emitted.text, output, emitted.links);
   diag.summary()
@@ -449,7 +449,7 @@ let run_compile = lmb (let source, let includes, let output, let release) {
 let run_compile_lib = lmb (let source, let includes, let output, let release) {
   let search_paths = modules.build_search_path(source, includes);
   let front = run_frontend(source, includes, 0);
-  let lowered = lower.lower(front.order, release, front.types.field_types);
+  let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
   let emitted = emit_c.generate_c(front.order, lowered, search_paths, 1);
   if output == null {
     diag.usage_error("--lib requires -o PATH")
