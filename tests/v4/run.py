@@ -124,6 +124,39 @@ let main = lmb () { f(1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("record_ops", """
+let rec = import("std/core/record");
+let main = lmb () {
+  let r<record[x: int, y: str]> = record[x: 1, y: "ok"];
+  let a<int> = rec.field(r, "x");
+  let ok<str> = rec.field(r, "y");
+  rec.set_field(r, "x", 2);
+  rec.has_field(r, "x");
+  0
+};
+export main;
+""", 0)
+
+    check("bad_record_field", """
+let rec = import("std/core/record");
+let main = lmb () {
+  let r<record[x: int]> = record[x: 1];
+  rec.set_field(r, "x", "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_record_unknown", """
+let rec = import("std/core/record");
+let main = lmb () {
+  let r<record[x: int]> = record[x: 1];
+  rec.field(r, "nope");
+  0
+};
+export main;
+""", 1, want_err="no field")
+
     check("map_annot", """
 let map = import("std/core/map");
 let main = lmb () {

@@ -1,3 +1,12 @@
+## v4.0 record 方法静态类型
+
+- `stage1b/typecheck.mud`：识别 `std/core/record` 模块调用：`field` /
+  `set_field` 在字面量键且接收者为具体 record 形状时查找字段类型并做
+  递归兼容检查（未知字段报 `type mismatch: record has no field ...`）；
+  `has_field` 返回 int、`keys` 返回 `arr<str>`；动态键/未定形状保持兼容。
+- 新增 `record_ops` / `bad_record_field` / `bad_record_unknown` 用例；
+  v4 回归 21 项；seed 重新生成并验证 fixpoint；140 项回归通过。
+
 ## v4.0 map 方法静态类型 + 25% 护栏
 
 - `stage1b/typecheck.mud`：识别 `std/core/map` 模块调用：`new` 返回带新

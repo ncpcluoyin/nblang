@@ -54,7 +54,8 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
                    strict: 0, mod_mismatches: 0, mod_has_ann: 0,
-                   map_mod_tid: -1, checks: vec.new(), rules: vec.new(),
+                   map_mod_tid: -1, record_mod_tid: -1,
+                   checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
@@ -1122,9 +1123,77 @@ let __map_call = lmb (let st, let ctx, let node) {
   -1
 };
 
+let __rec_field_index = lmb (let st, let rid, let field) {
+  let r = __resolve(st, rid);
+  let n = vec.get(st.nodes, r);
+  if n.kind != "rec" { return -1 };
+  var i = 0;
+  while i < array.len(n.ys) {
+    if array.at(n.ys, i) == field { return i };
+    i = i + 1
+  };
+  -1
+};
+
+let __record_call = lmb (let st, let ctx, let node) {
+  if st.record_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" { return -1 };
+  if callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.record_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  if name == "keys" and argc == 1 {
+    __expr(st, ctx, array.at(node.args, 0));
+    return __arr(st, T_STR)
+  };
+  if name == "has_field" and argc == 2 {
+    __expr(st, ctx, array.at(node.args, 0));
+    __expr(st, ctx, array.at(node.args, 1));
+    return T_INT
+  };
+  if (name == "field" or name == "set_field") and (argc == 2 or argc == 3) {
+    let rv = __expr(st, ctx, array.at(node.args, 0));
+    let karg = array.at(node.args, 1);
+    let kt = __expr(st, ctx, karg);
+    __need_mask(st, node, kt, B_STR, "record key");
+    if name == "field" {
+      if karg.k != "Str" { return T_UNKNOWN };
+      let idx = __rec_field_index(st, rv, karg.val);
+      if idx < 0 {
+        let n = vec.get(st.nodes, __resolve(st, rv));
+        if n.kind == "rec" {
+          __hard(st, node, string.format("type mismatch: record has no field '{}'", [karg.val]))
+        };
+        return T_UNKNOWN
+      };
+      return __rec_field_type(st, rv, karg.val)
+    } else {
+      let varg = __expr(st, ctx, array.at(node.args, 2));
+      if karg.k != "Str" { return T_NULL };
+      let idx = __rec_field_index(st, rv, karg.val);
+      if idx < 0 {
+        let n = vec.get(st.nodes, __resolve(st, rv));
+        if n.kind == "rec" {
+          __hard(st, node, string.format("type mismatch: record has no field '{}'", [karg.val]))
+        }
+      } else {
+        __unify_hard(st, node, __rec_field_type(st, rv, karg.val), varg,
+                     string.format("field '{}'", [karg.val]))
+      };
+      return T_NULL
+    }
+  };
+  -1
+};
+
 let __call = lmb (let st, let ctx, let node) {
   let mres = __map_call(st, ctx, node);
   if mres >= 0 { return mres };
+  let rres = __record_call(st, ctx, node);
+  if rres >= 0 { return rres };
   st.stats.calls = st.stats.calls + 1;
   let callee = __expr(st, ctx, node.callee);
   let args = vec.new();
@@ -1461,6 +1530,9 @@ let __analyze_module = lmb (let st, let info) {
   st.map_mod_tid = -1;
   let mmod = map.get(st.mods, "std/core/map");
   if mmod != null { st.map_mod_tid = mmod };
+  st.record_mod_tid = -1;
+  let rmod = map.get(st.mods, "std/core/record");
+  if rmod != null { st.record_mod_tid = rmod };
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);
