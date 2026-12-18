@@ -32,6 +32,15 @@ static int64_t nbx_gc_root_cap;
 static NbxGcHdr **nbx_gc_sorted;
 static size_t nbx_gc_sorted_n;
 
+#define NBX_GC_FREE_CLASSES 512
+static NbxGcHdr *nbx_gc_free[NBX_GC_FREE_CLASSES];
+
+static int nbx_gc_free_class(size_t n) {
+    size_t c = n / 16;
+    if (c >= NBX_GC_FREE_CLASSES) return -1;
+    return (int)c;
+}
+
 static NbxGcHdr **nbx_gc_stack;
 static size_t nbx_gc_stack_n;
 static size_t nbx_gc_stack_cap;
@@ -214,8 +223,16 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
         if (nbx_gc_since >= nbx_gc_limit) nb_gc_collect();
 #endif
     }
-    h = (NbxGcHdr *)malloc(sizeof(NbxGcHdr) + n);
-    if (h == NULL) nbx_oom();
+    {
+        int cls = nbx_gc_free_class(n);
+        if (cls >= 0 && nbx_gc_free[cls] != NULL) {
+            h = nbx_gc_free[cls];
+            nbx_gc_free[cls] = h->next;
+        } else {
+            h = (NbxGcHdr *)malloc(sizeof(NbxGcHdr) + n);
+            if (h == NULL) nbx_oom();
+        }
+    }
     h->next = nbx_gc_list;
     h->size = n;
     h->mark = 0;
@@ -311,7 +328,15 @@ int64_t nb_gc_collect(void) {
                 *pp = cur->next;
                 nbx_gc_live -= cur->size;
                 cur->magic = 0;
-                free(cur);
+                {
+                    int cls = nbx_gc_free_class(cur->size);
+                    if (cls >= 0) {
+                        cur->next = nbx_gc_free[cls];
+                        nbx_gc_free[cls] = cur;
+                    } else {
+                        free(cur);
+                    }
+                }
                 freed++;
             } else {
                 cur->mark = 0;

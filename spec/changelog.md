@@ -1,3 +1,11 @@
+## v4.0 GC 空闲块复用
+
+- `runtime/nbrt_gc.c`：GC 增加按 16 字节对齐尺寸的 512 类空闲链表；回收对象
+  不再立即 `free`，分配到同尺寸对象时直接复用（>8192 字节仍 `free`），降低
+  频繁回收时 malloc/free 开销与碎片；`live` 字节统计保持按活跃对象计。
+- v4 `gc` 用例（限额 100k、2 万次字符串分配）通过；140 项回归通过；
+  `NB_GC=1000000` 运行编译器自编译通过；seed fixpoint 验证。
+
 ## v4.0 控制流条件与 for 元素静态化
 
 - `stage1b/typecheck.mud`：`if` / `while` / `match` guard 条件在严格上下文
