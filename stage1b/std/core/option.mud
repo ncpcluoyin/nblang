@@ -1,0 +1,35 @@
+;; std/core/option.mud — 可空值 Option<T> 运行时表示（v4）
+;;
+;; 值表示：
+;;   some(x) -> record[has: 1, value: x]
+;;   none()  -> record[has: 0]
+;; 静态类型 Option<T> 由 typechecker/lower 跟踪；本模块只提供动态实现。
+
+let panic = c_bind_func("nb_panic", [value], none);
+
+let some = lmb (let x) {
+  record[ has: 1, value: x ]
+};
+
+let none = lmb () {
+  record[ has: 0 ]
+};
+
+let is_some = lmb (let o) {
+  o.has
+};
+
+let is_none = lmb (let o) {
+  1 - o.has
+};
+
+let unwrap = lmb (let o) {
+  if o.has == 0 { panic("option: unwrap on none") };
+  o.value
+};
+
+let unwrap_or = lmb (let o, let d) {
+  if o.has == 0 { d } else { o.value }
+};
+
+export some, none, is_some, is_none, unwrap, unwrap_or;

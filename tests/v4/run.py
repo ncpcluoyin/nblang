@@ -316,6 +316,53 @@ export main;
     else:
         print("PASS v4/strict_bad")
 
+    check("option_ops", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.some(42);
+  let b<Option<int>> = option.none();
+  let x<int> = option.unwrap(a);
+  let y<int> = option.unwrap_or(b, 7);
+  if option.is_some(a) == 0 { return 1 };
+  if option.is_none(b) == 0 { return 2 };
+  io.say(x);
+  io.say(y);
+  0
+};
+export main;
+""", 0, want_out="42\n7\n", run_it=True)
+
+    check("bad_option_type", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.some("s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_option_unwrap", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<str>> = option.some("s");
+  let x<int> = option.unwrap(a);
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("read_byte_opt", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let o<Option<int>> = io.read_byte_opt(0);
+  let n<int> = option.unwrap_or(o, 65);
+  n
+};
+export main;
+""", 0)
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

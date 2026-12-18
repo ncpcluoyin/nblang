@@ -1,3 +1,16 @@
+## v4.0 `Option<T>` 值类型与 `io.read_byte_opt`
+
+- `stage1b/std/core/option.mud`：新增 some/none/is_some/is_none/unwrap/unwrap_or
+  动态实现（record[has,value] 表示）。
+- `stage1b/parser.mud`：类型语法支持 `Option<T>`（扫描/解析/格式化）。
+- `stage1b/typecheck.mud`：新增 option kind、B_OPTION、统一/合并/兼容/occur
+  检查、`__option_call` 模块调用签名，以及 `io.read_byte_opt -> Option<int>`
+  签名；新增模块 tid 字段。
+- `stage1b/std/core/io.mud`：新增 `read_byte_opt`（保留旧 `read_byte` null
+  行为，避免破坏既有 140 项回归）。
+- 新增 option_ops / bad_option_type / bad_option_unwrap / read_byte_opt；
+  v4 回归 56 项；basic/control IR 快照更新；seed fixpoint 验证。
+
 ## v4.0 `for let x<T>` 循环变量标注
 
 - `stage1b/parser.mud`：`for` 循环变量名后支持可选的类型/类型集合标注

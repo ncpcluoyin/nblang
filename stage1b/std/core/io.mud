@@ -43,6 +43,12 @@ let read_byte = lmb (let fd) {
   if array.len(chunk) == 0 { null } else { string.character_code(chunk) }
 };
 
+;; v4：Option<int> 版本的逐字节读；EOF 给 none()。
+let read_byte_opt = lmb (let fd) {
+  let chunk = read_fd(fd, 1);
+  if array.len(chunk) == 0 { record[has: 0] } else { record[has: 1, value: string.character_code(chunk)] }
+};
+
 ;; 一行，不含行尾换行；EOF 且无残留给 null；末行没有换行也算一行。
 ;;
 ;; 02 §3.3 的注记说 read_line "需要跨调用保存读到一半的缓冲"，那是给
@@ -112,5 +118,5 @@ let print = lmb (let x) {
 };
 
 export read_fd, write_fd, open, close, isatty, environment, arguments, exit,
-       panic, read_byte, read_line, read_all, write, say, print,
+       panic, read_byte, read_byte_opt, read_line, read_all, write, say, print,
        executable_path, stdin, stdout, stderr;

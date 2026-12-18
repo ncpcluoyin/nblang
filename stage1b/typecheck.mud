@@ -41,6 +41,7 @@ let B_HANDLE = 16;
 let B_ARR = 32;
 let B_REC = 64;
 let B_FN = 128;
+let B_OPTION = 256;
 let B_NUM = 3;          ;; B_INT | B_FLOAT
 
 ;; ── 类型节点 ──────────────────────────────────────────────────────────
@@ -59,6 +60,7 @@ let __state = lmb () {
                    array_mod_tid: -1, type_mod_tid: -1,
                    string_mod_tid: -1, vec_mod_tid: -1,
                    io_mod_tid: -1, fs_mod_tid: -1, gc_mod_tid: -1,
+                   option_mod_tid: -1,
                    fn_pos: map.new(), calls: vec.new(), auto_types: map.new(),
                    checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
@@ -106,6 +108,10 @@ let __arr = lmb (let st, let elem) {
   __new_node(st, "arr", elem, 0, [], [])
 };
 
+let __option = lmb (let st, let elem) {
+  __new_node(st, "option", elem, 0, [], [])
+};
+
 let __fn = lmb (let st, let params, let ret, let rest) {
   __new_node(st, "fn", ret, rest, params, [])
 };
@@ -134,6 +140,7 @@ let __kbit = lmb (let kind) {
   if kind == "arr" { return B_ARR };
   if kind == "rec" { return B_REC };
   if kind == "fn" { return B_FN };
+  if kind == "option" { return B_OPTION };
   B_FN
 };
 
@@ -227,6 +234,7 @@ let __mask_name = lmb (let mask) {
   if mask == B_REC { return "rec" };
   if mask == B_ARR { return "arr" };
   if mask == B_FN { return "function" };
+  if mask == B_OPTION { return "Option" };
   if mask == (B_STR | B_ARR) { return "str or arr" };
   if mask == (B_STR | B_ARR | B_REC) { return "str, arr or rec" };
   if mask == (B_ARR | B_STR) { return "str or arr" };
@@ -243,6 +251,7 @@ let __occurs = lmb (let st, let needle, let t, let depth) {
   if r == needle { return 1 };
   let n = vec.get(st.nodes, r);
   if n.kind == "arr" { return __occurs(st, needle, n.a, depth + 1) };
+  if n.kind == "option" { return __occurs(st, needle, n.a, depth + 1) };
   if n.kind == "fn" {
     var i = 0;
     while i < array.len(n.xs) {
@@ -350,6 +359,11 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     return __arr(st, e)
   };
 
+  if ka == "option" {
+    let e = __unify_d(st, node, na.a, nb.a, "Option element", depth + 1);
+    return __option(st, e)
+  };
+
   if ka == "nullable" {
     let e = __unify_d(st, node, na.a, nb.a, "nullable", depth + 1);
     return __nullable(st, e)
@@ -417,6 +431,10 @@ let __join = lmb (let st, let a, let b) {
   if na.kind == "arr" {
     let e = __join(st, na.a, nb.a);
     return __arr(st, e)
+  };
+  if na.kind == "option" {
+    let e = __join(st, na.a, nb.a);
+    return __option(st, e)
   };
   if na.kind == "rec" {
     let names = na.ys;
@@ -681,6 +699,9 @@ let __ann_type_base = lmb (let st, let ty) {
     let types = [__arr(st, __arr(st, et)), T_INT];
     return __rec(st, names, types)
   };
+  if ty.name == "Option" {
+    return __option(st, __ann_type(st, array.at(ty.args, 0)))
+  };
   if ty.name == "map" {
     let kt = __ann_type(st, array.at(ty.args, 0));
     let vt = __ann_type(st, array.at(ty.args, 1));
@@ -723,6 +744,9 @@ let __compat = lmb (let st, let a, let b, let depth) {
   if ka != kb { return 0 };
   if ka == "arr" {
     if __kind(st, na.a) == "null" or __kind(st, nb.a) == "null" { return 1 };
+    return __compat(st, na.a, nb.a, depth + 1)
+  };
+  if ka == "option" {
     return __compat(st, na.a, nb.a, depth + 1)
   };
   if ka == "fn" {
@@ -1485,6 +1509,55 @@ let __vec_call = lmb (let st, let ctx, let node) {
   -1
 };
 
+let __option_call = lmb (let st, let ctx, let node) {
+  if st.option_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.option_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  if name == "none" and argc == 0 {
+    let v = __var(st);
+    return __option(st, v)
+  };
+  if name == "some" and argc == 1 {
+    let xt = __expr(st, ctx, array.at(node.args, 0));
+    return __option(st, xt)
+  };
+  if (name == "is_some" or name == "is_none") and argc == 1 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    __need_mask(st, node, ot, B_OPTION, string.format("option.{} argument", [name]));
+    return T_INT
+  };
+  if name == "unwrap" and argc == 1 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    __need_mask(st, node, ot, B_OPTION, "option.unwrap argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    if n.kind == "option" { return n.a };
+    return __var(st)
+  };
+  if name == "unwrap_or" and argc == 2 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    let dt = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, ot, B_OPTION, "option.unwrap_or argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    if n.kind == "option" {
+      if st.strict > 0 {
+        __unify_hard(st, node, n.a, dt, "option.unwrap_or default")
+      } else {
+        __unify(st, node, n.a, dt, "option.unwrap_or default")
+      };
+      return n.a
+    };
+    return dt
+  };
+  -1
+};
+
 let __mod_args_type = lmb (let st, let ctx, let node) {
   let av = vec.new();
   var i = 0;
@@ -1542,6 +1615,10 @@ let __io_call = lmb (let st, let ctx, let node) {
   if name == "read_byte" and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_INT, "read_byte fd");
     return T_UNKNOWN
+  };
+  if name == "read_byte_opt" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "read_byte_opt fd");
+    return __option(st, T_INT)
   };
   if name == "read_line" and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_INT, "read_line fd");
@@ -1624,6 +1701,8 @@ let __call = lmb (let st, let ctx, let node) {
   if sres >= 0 { return sres };
   let vres = __vec_call(st, ctx, node);
   if vres >= 0 { return vres };
+  let ores = __option_call(st, ctx, node);
+  if ores >= 0 { return ores };
   let ires = __io_call(st, ctx, node);
   if ires >= 0 { return ires };
   let fres = __fs_call(st, ctx, node);
@@ -2083,6 +2162,9 @@ let __analyze_module = lmb (let st, let info) {
   st.gc_mod_tid = -1;
   let gmod = map.get(st.mods, "std/core/gc");
   if gmod != null { st.gc_mod_tid = gmod };
+  st.option_mod_tid = -1;
+  let omod = map.get(st.mods, "std/core/option");
+  if omod != null { st.option_mod_tid = omod };
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);
