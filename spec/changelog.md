@@ -1,3 +1,11 @@
+## v4.0 `--strict` 未解析类型检测
+
+- `stage1b/typecheck.mud`：记录每个模块的类型节点区间；严格模式下对区间的
+  var 类型在约束求解后检测仍未解析者，报
+  `type mismatch: strict module has N unresolved type(s)`。
+- 新增 strict_unres 用例；v4 回归 57 项；140 项回归与自编译通过；seed
+  fixpoint 验证。
+
 ## v4.0 `Option<T>` 值类型与 `io.read_byte_opt`
 
 - `stage1b/std/core/option.mud`：新增 some/none/is_some/is_none/unwrap/unwrap_or

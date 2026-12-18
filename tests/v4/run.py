@@ -363,6 +363,20 @@ let main = lmb ()<int> {
 export main;
 """, 0)
 
+    strict_unres = os.path.join(BUILD, "strict_unres.mud")
+    with open(strict_unres, "w", encoding="utf-8") as f:
+        f.write("let f = lmb (let x) { x + 1 };\n"
+                "let main = lmb ()<int> { 0 };\n"
+                "export main, f;\n")
+    rc, out, err = run([nblc, "--strict", strict_unres, "-I", os.path.join(ROOT, "stage1b"),
+                        "-c"])
+    if rc == 0:
+        fails.append("v4/strict_unres: expected failure")
+    elif "unresolved type" not in err:
+        fails.append("v4/strict_unres: err=%r" % (err,))
+    else:
+        print("PASS v4/strict_unres")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

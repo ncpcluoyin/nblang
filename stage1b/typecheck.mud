@@ -62,7 +62,7 @@ let __state = lmb () {
                    io_mod_tid: -1, fs_mod_tid: -1, gc_mod_tid: -1,
                    option_mod_tid: -1,
                    fn_pos: map.new(), calls: vec.new(), auto_types: map.new(),
-                   checks: vec.new(), rules: vec.new(),
+                   checks: vec.new(), rules: vec.new(), mod_ranges: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
                    stats: record[ exprs: 0, binds: 0, calls: 0, fields: 0,
@@ -2132,6 +2132,7 @@ let __analyze_module = lmb (let st, let info) {
     is_std = 1
   };
   let strict_base = if st.strict_all == 1 and is_std == 0 { 1 } else { 0 };
+  let node_start = vec.len(st.nodes);
   st.strict = strict_base;
   st.mod_mismatches = 0;
   st.mod_has_ann = 0;
@@ -2196,6 +2197,8 @@ let __analyze_module = lmb (let st, let info) {
                                      [st.mod_mismatches]))
     }
   };
+  vec.push(st.mod_ranges, record[ mod: info.name, start: node_start,
+                                  end: vec.len(st.nodes), strict: strict_base ]);
   st.strict = 0;
   __pop_scope(ctx);
   null
@@ -2279,6 +2282,24 @@ let analyze = lmb (let order, let strict_all) {
     i = i + 1
   };
   __solve_rules(st);
+  var ri = 0;
+  while ri < vec.len(st.mod_ranges) {
+    let mr = vec.get(st.mod_ranges, ri);
+    if mr.strict == 1 {
+      var unresolved = 0;
+      var ni = mr.start;
+      while ni < mr.end {
+        let nn = vec.get(st.nodes, __resolve(st, ni));
+        if nn.kind == "var" { unresolved = unresolved + 1 };
+        ni = ni + 1
+      };
+      if unresolved > 0 {
+        __hard_plain(st, string.format("type mismatch: strict module has {} unresolved type(s)",
+                                       [unresolved]))
+      }
+    };
+    ri = ri + 1
+  };
   ;; 未标注顶层 lambda 的调用点类型收集：某形参出现多种具体标量类型时
   ;; 生成类型集合，供 lower 自动特化。
   let ac = map.new();
