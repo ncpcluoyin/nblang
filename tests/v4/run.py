@@ -134,6 +134,9 @@ let main = lmb ()<int> {
   let env<str?> = io.environment("NBLANG_NOPE");
   let path<str> = io.executable_path();
   let exists<int> = fs.file_exists("README.md");
+  let sin<int> = io.stdin;
+  let sout<int> = io.stdout;
+  let serr<int> = io.stderr;
   let go<int> = gc.on();
   gc.enable();
   gc.limit(1000000);
@@ -143,6 +146,15 @@ let main = lmb ()<int> {
 };
 export main;
 """, 0)
+
+    check("bad_io_field", """
+let io = import("std/core/io");
+let main = lmb ()<int> {
+  let x<str> = io.stdin;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
 
     check("bad_io_arg", """
 let io = import("std/core/io");

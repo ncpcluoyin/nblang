@@ -1038,6 +1038,14 @@ let __index = lmb (let st, let ctx, let node) {
 
 let __field = lmb (let st, let ctx, let node) {
   st.stats.fields = st.stats.fields + 1;
+  if st.io_mod_tid >= 0 and node.recv.k == "Sym" {
+    let mrt = __lookup(ctx, node.recv.name);
+    if mrt >= 0 and __resolve(st, mrt) == __resolve(st, st.io_mod_tid) {
+      if node.name == "stdin" or node.name == "stdout" or node.name == "stderr" {
+        return T_INT
+      }
+    }
+  };
   let recv = __expr(st, ctx, node.recv);
   let r = __resolve(st, recv);
   let n = vec.get(st.nodes, r);

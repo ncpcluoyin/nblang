@@ -1,3 +1,9 @@
+## v4.0 io 常量字段静态类型
+
+- `stage1b/typecheck.mud`：`io.stdin` / `io.stdout` / `io.stderr` 字段访问
+  按模块 tid 识别并返回 int；新增 bad_io_field 反例并扩展 io_ops。
+- v4 回归 58 项；140 项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 GC 未初始化栈基址保护
 
 - `runtime/nbrt_gc.c`：`nb_gc_collect` 在 `nbx_stack_base == NULL` 时直接
