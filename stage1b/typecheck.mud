@@ -2139,7 +2139,9 @@ let __analyze_module = lmb (let st, let info) {
   if array.len(info.name) >= 4 and string.slice(info.name, 0, 4) == "std/" {
     is_std = 1
   };
-  let strict_base = if st.strict_all == 1 and is_std == 0 { 1 } else { 0 };
+  var strict_base = 0;
+  if st.strict_all == 2 { strict_base = 1 }
+  else if st.strict_all == 1 and is_std == 0 { strict_base = 1 };
   let node_start = vec.len(st.nodes);
   st.strict = strict_base;
   st.mod_mismatches = 0;

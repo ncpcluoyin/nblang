@@ -231,6 +231,9 @@ let parse_args = lmb (let argv) {
     } else if a == "--strict" {
       strict = 1;
       i = i + 1
+    } else if a == "--strict-std" {
+      strict = 2;
+      i = i + 1
     } else if a == "-tokens" or a == "-ast" or a == "-ir" or a == "-S"
               or a == "-c" {
       ;; 同一个 flag 重复给是合法的（argparse 的互斥组只挡**不同**的 flag）。

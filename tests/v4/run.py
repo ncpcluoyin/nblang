@@ -389,6 +389,18 @@ export main;
     else:
         print("PASS v4/strict_unres")
 
+    strict_std = os.path.join(BUILD, "strict_std_gc.mud")
+    with open(strict_std, "w", encoding="utf-8") as f:
+        f.write("let gc = import(\"std/core/gc\");\n"
+                "let main = lmb ()<int> { let c<int> = gc.collect(); 0 };\n"
+                "export main;\n")
+    rc, out, err = run([nblc, "--strict-std", strict_std, "-I",
+                        os.path.join(ROOT, "stage1b"), "-c"])
+    if rc != 0:
+        fails.append("v4/strict_std_gc: rc=%d err=%r" % (rc, err))
+    else:
+        print("PASS v4/strict_std_gc")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

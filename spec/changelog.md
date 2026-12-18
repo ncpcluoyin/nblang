@@ -1,3 +1,11 @@
+## v4.0 `--strict-std` 严格检查 std 模块
+
+- `stage1b/nblc.mud`：新增隐藏选项 `--strict-std`（`strict=2`）。
+- `stage1b/typecheck.mud`：`strict_all == 2` 时对 `std/` 模块也启用严格检查，
+  用于逐模块迁移 std（未解析类型/失配会报 strict module 错误）。
+- 新增 strict_std_gc 用例（gc 模块已为类型化 c_bind，可通过严格检查）；
+  v4 回归 59 项；140 项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 静态库 GC 栈基址说明与测试
 
 - `stage1b/emit_c.mud`：lib 头文件注释提示调用方在可能触发 GC 时于
