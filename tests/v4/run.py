@@ -164,6 +164,17 @@ let main = lmb () {
 export main;
 """, 0, want_out="3\n3.5\n", run_it=True)
 
+    check("auto_gen_strict", """
+let io = import("std/core/io");
+let add = lmb(let a, let b) { a + b };
+let main = lmb ()<int> {
+  io.say(add(1, 2));
+  io.say(add(1, 2.5));
+  0
+};
+export main;
+""", 0, want_out="3\n3.5\n", run_it=True)
+
     check("vec_ops", """
 let vec = import("std/core/vec");
 let main = lmb ()<int> {

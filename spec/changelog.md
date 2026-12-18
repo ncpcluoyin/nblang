@@ -1,3 +1,12 @@
+## v4.0 标注模块内自动泛化调用
+
+- `stage1b/typecheck.mud`：未标注 lambda 的调用点若出现不同具体标量实参
+  （如 int/float 混合），跳过参数统一失配计数，避免标注模块因自动泛化调用
+  被 `annotated module has N mismatch(es)` 拒绝；lower 仍按调用点类型集合
+  生成特化。
+- 新增 `auto_gen_strict` 用例（标注 `main` 调用未标注 `add` 的 int/float
+  两次调用）；v4 回归 40 项；140 项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 赋值与 return 严格检查
 
 - `stage1b/typecheck.mud`：严格标注上下文下变量赋值（`x = v`）与

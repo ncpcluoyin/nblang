@@ -1645,8 +1645,10 @@ let __call = lmb (let st, let ctx, let node) {
   };
   let ps = n.xs;
   let rest = n.b;
+  var auto_cand = 0;
   if map.has(st.fn_pos, string.format("{}", [r])) == 1 {
     let fp = map.get(st.fn_pos, string.format("{}", [r]));
+    auto_cand = 1;
     vec.push(st.calls, record[ key: fp.key, n: fp.n,
                                args: vec.to_array(args) ])
   };
@@ -1679,8 +1681,18 @@ let __call = lmb (let st, let ctx, let node) {
         __unify_hard(st, node, pid, vec.get(args, i),
                      string.format("arg {}", [i]))
       } else {
-        __unify(st, node, pid, vec.get(args, i),
-                string.format("arg {}", [i]))
+        let pk = __kind(st, pid);
+        let ak = __kind(st, vec.get(args, i));
+        var scalar_mix = 0;
+        if auto_cand == 1 and pk != ak and
+           (pk == "int" or pk == "float" or pk == "str") and
+           (ak == "int" or ak == "float" or ak == "str") {
+          scalar_mix = 1
+        };
+        if scalar_mix == 0 {
+          __unify(st, node, pid, vec.get(args, i),
+                  string.format("arg {}", [i]))
+        }
       };
       i = i + 1
     }
