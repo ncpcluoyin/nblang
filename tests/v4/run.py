@@ -266,6 +266,40 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("flow_ops", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2];
+  if (1) {
+    for let x in a {
+      let y<int> = x;
+    }
+  };
+  for let c in "ab" {
+    let y<int> = c;
+  };
+  while (0) {
+  };
+  0
+};
+export main;
+""", 0)
+
+    check("bad_if_cond", """
+let main = lmb ()<int> {
+  if ("x") { };
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_for_iter", """
+let main = lmb ()<int> {
+  for let x in 1 { };
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_arity", """
 let main = lmb ()<int> {
   let f = lmb (let a, let b)<int> { a + b };

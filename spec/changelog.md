@@ -1,3 +1,11 @@
+## v4.0 控制流条件与 for 元素静态化
+
+- `stage1b/typecheck.mud`：`if` / `while` / `match` guard 条件在严格上下文
+  做硬 int 检查；`for` 可迭代表达式硬检查 `str|arr`，且当迭代对象为具体
+  `arr<T>` / `str` 时循环变量直接取元素类型 `T` / int。
+- 新增 `flow_ops` / `bad_if_cond` / `bad_for_iter` 用例；v4 回归 45 项；140
+  项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 调用目标与参数个数严格检查
 
 - `stage1b/typecheck.mud`：严格标注上下文下，调用非函数目标报

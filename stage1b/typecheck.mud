@@ -1799,7 +1799,7 @@ let __lambda = lmb (let st, let ctx, let node) {
 
 let __if = lmb (let st, let ctx, let node) {
   let cond = __expr(st, ctx, node.cond);
-  __constrain(st, cond, B_INT, node, "if condition");
+  __need_mask(st, node, cond, B_INT, "if condition");
   let then_t = __expr(st, ctx, node.then);
   if node.els is null { return __join(st, then_t, T_NULL) };
   let else_t = __expr(st, ctx, node.els);
@@ -1808,16 +1808,23 @@ let __if = lmb (let st, let ctx, let node) {
 
 let __while = lmb (let st, let ctx, let node) {
   let cond = __expr(st, ctx, node.cond);
-  __constrain(st, cond, B_INT, node, "while condition");
+  __need_mask(st, node, cond, B_INT, "while condition");
   __expr(st, ctx, node.body);
   T_NULL
 };
 
 let __for = lmb (let st, let ctx, let node) {
   let iter_t = __expr(st, ctx, node.iter);
-  __constrain(st, iter_t, B_STR | B_ARR, node, "for iterable");
-  let elem = __var(st);
-  __rule(st, "at", "for", iter_t, T_INT, elem);
+  __need_mask(st, node, iter_t, B_STR | B_ARR, "for iterable");
+  let ik = __kind(st, iter_t);
+  var elem = __var(st);
+  if ik == "arr" {
+    elem = __elem_type(st, iter_t)
+  } else if ik == "str" {
+    elem = T_INT
+  } else {
+    __rule(st, "at", "for", iter_t, T_INT, elem)
+  };
   __push_scope(ctx);
   __declare(ctx, node.name, elem);
   let body_t = __expr(st, ctx, node.body);
@@ -1836,7 +1843,7 @@ let __match = lmb (let st, let ctx, let node) {
     let arm = array.at(arms, i);
     if arm.guard is not null {
       let g = __expr(st, ctx, arm.guard);
-      __constrain(st, g, B_INT, arm.guard, "match guard")
+      __need_mask(st, arm.guard, g, B_INT, "match guard")
     };
     let bt = __expr(st, ctx, arm.body);
     if first == 1 { acc = bt; first = 0 } else { acc = __join(st, acc, bt) };
