@@ -1018,6 +1018,9 @@ let __field = lmb (let st, let ctx, let node) {
       };
       i = i + 1
     };
+    if st.strict > 0 {
+      __hard(st, node, string.format("type mismatch: record has no field '{}'", [node.name]))
+    };
     __bump_mismatch(st);
     return T_UNKNOWN
   };
@@ -1902,8 +1905,13 @@ let __stmt = lmb (let st, let ctx, let s) {
         var found = 0;
         while i < array.len(names) {
           if array.at(names, i) == target.name {
-            __unify(st, s, array.at(n.xs, i), vt,
-                    string.format("field '{}'", [target.name]));
+            if st.strict > 0 {
+              __unify_hard(st, s, array.at(n.xs, i), vt,
+                           string.format("field '{}'", [target.name]))
+            } else {
+              __unify(st, s, array.at(n.xs, i), vt,
+                      string.format("field '{}'", [target.name]))
+            };
             map.put(st.fmap, string.format("{}:{}:{}",
                                            [st.mod_name, target.line,
                                             target.col]), i);
@@ -1914,6 +1922,9 @@ let __stmt = lmb (let st, let ctx, let s) {
           }
         };
         if found == 0 {
+          if st.strict > 0 {
+            __hard(st, target, string.format("type mismatch: record has no field '{}'", [target.name]))
+          };
           __bump_mismatch(st)
         }
       } else if n.kind == "var" {

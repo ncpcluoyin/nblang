@@ -1,3 +1,13 @@
+## v4.0 record 字段读写静态检查
+
+- `stage1b/typecheck.mud`：严格标注上下文下：
+  - 字段读取 `r.x` 遇到具体 record 形状无该字段时报 `type mismatch: record
+    has no field ...`
+  - 字段赋值 `r.x = v` 按字段类型做递归兼容检查，缺失字段报错；
+  - 字段写索引仍记入 `field_types` 供 lower 静态偏移使用。
+- 新增 `record_assign_ops` / `bad_record_assign` / `bad_record_unknown_dot`
+  用例；v4 回归 34 项；seed 重新生成验证 fixpoint；140 项回归与自编译通过。
+
 ## v4.0 静态库符号隔离
 
 - `stage1b/emit_c.mud`：lib 模式头文件 guard 改为按模块 mangled 生成

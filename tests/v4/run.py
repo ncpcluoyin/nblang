@@ -255,6 +255,34 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("record_assign_ops", """
+let main = lmb ()<int> {
+  let r = record[x: 1, y: "ok"];
+  r.x = 2;
+  let v<int> = r.x;
+  0
+};
+export main;
+""", 0)
+
+    check("bad_record_assign", """
+let main = lmb ()<int> {
+  let r = record[x: 1];
+  r.x = "s";
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_record_unknown_dot", """
+let main = lmb ()<int> {
+  let r = record[x: 1];
+  r.nope;
+  0
+};
+export main;
+""", 1, want_err="no field")
+
     check("record_ops", """
 let rec = import("std/core/record");
 let main = lmb () {
