@@ -675,6 +675,12 @@ let __ann_type_base = lmb (let st, let ty) {
     let rt = __ann_type(st, array.at(ty.args, array.len(ty.args) - 1));
     return __fn(st, vec.to_array(ps), rt, 0)
   };
+  if ty.name == "vec" {
+    let et = __ann_type(st, array.at(ty.args, 0));
+    let names = ["blocks", "size"];
+    let types = [__arr(st, __arr(st, et)), T_INT];
+    return __rec(st, names, types)
+  };
   if ty.name == "map" {
     let kt = __ann_type(st, array.at(ty.args, 0));
     let vt = __ann_type(st, array.at(ty.args, 1));

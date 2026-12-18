@@ -1,3 +1,12 @@
+## v4.0 `vec<T>` 类型语法
+
+- `stage1b/parser.mud`：类型语法新增 `vec<T>`（扫描、解析、格式化）。
+- `stage1b/typecheck.mud`：`vec<T>` 按 std/core/vec 表示展开为
+  `record[blocks: arr<arr<T>>, size: int]`，可直接标注 vec 变量并检查
+  push/set/get/len 等方法元素类型。
+- 新增 `vec_annot` / `bad_vec_annot`；v4 回归 49 项；140 项回归与自编译
+  通过；seed 重新生成验证 fixpoint。
+
 ## v4.0 `--strict` 全局严格模式
 
 - `stage1b/nblc.mud`：新增隐藏选项 `--strict`（不改变 `-h` 输出），贯穿

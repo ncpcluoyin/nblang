@@ -524,7 +524,7 @@ let __scan_type = lmb (let c) {
   __cur_advance(c);
   if __is_type_builtin(name) == 1 {
     ;; scalar
-  } else if name == "arr" {
+  } else if name == "arr" or name == "vec" {
     if __scan_expect(c, "<") == 0 { return 0 };
     if __scan_type(c) == 0 { return 0 };
     if __scan_expect(c, ">") == 0 { return 0 }
@@ -627,8 +627,8 @@ let __parse_type = lmb (let st) {
   if __is_type_builtin(name) == 1 {
     args = [];
     fields = []
-  } else if name == "arr" {
-    __expect_text_as(st, "<", "'<' after arr");
+  } else if name == "arr" or name == "vec" {
+    __expect_text_as(st, "<", string.format("'<' after {}", [name]));
     let t = __parse_type(st);
     __expect_gt(st);
     args = [t]
@@ -1741,6 +1741,8 @@ let __fmt_type = lmb (let ty) {
   var text = ty.name;
   if ty.name == "arr" {
     text = string.format("arr<{}>", [__fmt_type(array.at(ty.args, 0))])
+  } else if ty.name == "vec" {
+    text = string.format("vec<{}>", [__fmt_type(array.at(ty.args, 0))])
   } else if ty.name == "map" {
     text = string.format("map<{}, {}>", [__fmt_type(array.at(ty.args, 0)),
                                          __fmt_type(array.at(ty.args, 1))])

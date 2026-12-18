@@ -192,6 +192,28 @@ let main = lmb ()<int> {
 export main;
 """, 0)
 
+    check("vec_annot", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  let x<int> = vec.get(v, 0);
+  let n<int> = vec.len(v);
+  0
+};
+export main;
+""", 0)
+
+    check("bad_vec_annot", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_vec_push", """
 let vec = import("std/core/vec");
 let main = lmb ()<int> {
