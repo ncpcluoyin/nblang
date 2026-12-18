@@ -1,3 +1,12 @@
+## v4.0 vec 方法静态类型
+
+- `stage1b/typecheck.mud`：识别 `std/core/vec` 调用：`new` 返回
+  `record[blocks: arr<arr<T>>, size: int]`，`push/get/set/pop/to_array`
+  按元素类型 T 检查并传播；`len` 返回 int、`reserve` 检查 int 计数。
+  未具体化/旧动态代码保持兼容，标注严格上下文对元素失配报 `type mismatch`。
+- 新增 `vec_ops` / `bad_vec_push` 用例；v4 回归 28 项；更新 basic/control
+  IR 快照；seed 重新生成并验证 fixpoint；140 项回归通过。
+
 ## v4.0 string 方法静态类型
 
 - `stage1b/typecheck.mud`：识别 `std/core/string` 模块调用并给出静态签名：

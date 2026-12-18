@@ -56,7 +56,7 @@ let __state = lmb () {
                    strict: 0, mod_mismatches: 0, mod_has_ann: 0,
                    map_mod_tid: -1, record_mod_tid: -1,
                    array_mod_tid: -1, type_mod_tid: -1,
-                   string_mod_tid: -1,
+                   string_mod_tid: -1, vec_mod_tid: -1,
                    checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
@@ -1365,6 +1365,98 @@ let __string_call = lmb (let st, let ctx, let node) {
   -1
 };
 
+let __vec_new_type = lmb (let st) {
+  let t = __var(st);
+  let names = ["blocks", "size"];
+  let types = [__arr(st, __arr(st, t)), T_INT];
+  __rec(st, names, types)
+};
+
+let __vec_elem = lmb (let st, let vt) {
+  let blocks_t = __rec_field_type(st, vt, "blocks");
+  let inner = __elem_type(st, blocks_t);
+  __elem_type(st, inner)
+};
+
+let __vec_check = lmb (let st, let node, let vt) {
+  let k = __kind(st, vt);
+  if k == "var" or k == "unknown" or k == "rec" { return 1 };
+  if st.strict > 0 {
+    __hard(st, node, string.format("type mismatch: vec receiver ({})", [k]))
+  };
+  0
+};
+
+let __vec_call = lmb (let st, let ctx, let node) {
+  if st.vec_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.vec_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  if name == "new" and argc == 0 { return __vec_new_type(st) };
+  if name == "len" and argc == 1 {
+    __expr(st, ctx, array.at(node.args, 0));
+    return T_INT
+  };
+  if name == "reserve" and argc == 2 {
+    __expr(st, ctx, array.at(node.args, 0));
+    let nt = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, nt, B_INT, "reserve count");
+    return T_NULL
+  };
+  if name == "to_array" and argc == 1 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    if __vec_check(st, node, vt) == 0 { return T_UNKNOWN };
+    return __arr(st, __vec_elem(st, vt))
+  };
+  if name == "pop" and argc == 1 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    if __vec_check(st, node, vt) == 0 { return T_UNKNOWN };
+    return __vec_elem(st, vt)
+  };
+  if name == "get" and argc == 2 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, it, B_INT, "vec index");
+    if __vec_check(st, node, vt) == 0 { return T_UNKNOWN };
+    return __vec_elem(st, vt)
+  };
+  if name == "push" and argc == 2 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let xt = __expr(st, ctx, array.at(node.args, 1));
+    if __vec_check(st, node, vt) == 1 {
+      let et = __vec_elem(st, vt);
+      let ek = __kind(st, et);
+      if st.strict > 0 and ek != "var" and ek != "unknown" {
+        __unify_hard(st, node, et, xt, "vec element")
+      } else {
+        __unify(st, node, et, xt, "vec element")
+      }
+    };
+    return T_NULL
+  };
+  if name == "set" and argc == 3 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    let xt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, it, B_INT, "vec index");
+    if __vec_check(st, node, vt) == 1 {
+      let et = __vec_elem(st, vt);
+      let ek = __kind(st, et);
+      if st.strict > 0 and ek != "var" and ek != "unknown" {
+        __unify_hard(st, node, et, xt, "vec element")
+      } else {
+        __unify(st, node, et, xt, "vec element")
+      }
+    };
+    return T_NULL
+  };
+  -1
+};
+
 let __call = lmb (let st, let ctx, let node) {
   let mres = __map_call(st, ctx, node);
   if mres >= 0 { return mres };
@@ -1376,6 +1468,8 @@ let __call = lmb (let st, let ctx, let node) {
   if tres >= 0 { return tres };
   let sres = __string_call(st, ctx, node);
   if sres >= 0 { return sres };
+  let vres = __vec_call(st, ctx, node);
+  if vres >= 0 { return vres };
   st.stats.calls = st.stats.calls + 1;
   let callee = __expr(st, ctx, node.callee);
   let args = vec.new();
@@ -1724,6 +1818,9 @@ let __analyze_module = lmb (let st, let info) {
   st.string_mod_tid = -1;
   let smod = map.get(st.mods, "std/core/string");
   if smod != null { st.string_mod_tid = smod };
+  st.vec_mod_tid = -1;
+  let vmod = map.get(st.mods, "std/core/vec");
+  if vmod != null { st.vec_mod_tid = vmod };
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);

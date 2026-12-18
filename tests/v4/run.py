@@ -124,6 +124,34 @@ let main = lmb () { f(1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("vec_ops", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  let x<int> = vec.get(v, 0);
+  vec.set(v, 1, 3);
+  let p<int> = vec.pop(v);
+  let a<arr<int>> = vec.to_array(v);
+  let n<int> = vec.len(v);
+  vec.reserve(v, 4);
+  0
+};
+export main;
+""", 0)
+
+    check("bad_vec_push", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v = vec.new();
+  vec.push(v, 1);
+  vec.push(v, "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("string_ops", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
