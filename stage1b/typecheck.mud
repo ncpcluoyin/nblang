@@ -55,6 +55,7 @@ let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
                    strict: 0, mod_mismatches: 0, mod_has_ann: 0,
                    map_mod_tid: -1, record_mod_tid: -1,
+                   array_mod_tid: -1, type_mod_tid: -1,
                    checks: vec.new(), rules: vec.new(),
                    mods: map.new(), mod_name: "", sigs: map.new(),
                    fmap: map.new(), pending_fields: vec.new(),
@@ -196,6 +197,14 @@ let __constrain = lmb (let st, let id, let mask, let node, let what) {
     }
   };
   null
+};
+
+let __check_mask = lmb (let st, let node, let tid, let mask, let what) {
+  let k = __kind(st, tid);
+  if k != "unknown" and k != "var" and __mask_ok(mask, k) == 0 {
+    __hard(st, node, string.format("type mismatch: {} ({})", [what, k]))
+  };
+  __constrain(st, tid, mask, node, what)
 };
 
 let __need_mask = lmb (let st, let node, let tid, let mask, let what) {
@@ -1189,11 +1198,113 @@ let __record_call = lmb (let st, let ctx, let node) {
   -1
 };
 
+let __is_arr_kind = lmb (let k) { if k == "arr" { 1 } else { 0 } };
+
+let __array_call = lmb (let st, let ctx, let node) {
+  if st.array_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.array_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  if name == "len" and argc == 1 {
+    let t = __expr(st, ctx, array.at(node.args, 0));
+    __need_mask(st, node, t, B_STR | B_ARR | B_REC, "len argument");
+    return T_INT
+  };
+  if name == "filled" and argc == 2 {
+    let nt = __expr(st, ctx, array.at(node.args, 0));
+    let vt = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, nt, B_INT, "filled size");
+    return __arr(st, vt)
+  };
+  if name == "at" and argc == 2 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, it, B_INT, "index");
+    let k = __kind(st, rt2);
+    if k == "arr" { return __elem_type(st, rt2) };
+    if k == "str" { return T_INT };
+    if k == "var" or k == "unknown" { return T_UNKNOWN };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return T_UNKNOWN
+  };
+  if name == "set_at" and argc == 3 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    let vt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, it, B_INT, "index");
+    let k = __kind(st, rt2);
+    if k == "arr" {
+      if st.strict > 0 {
+        __unify_hard(st, node, __elem_type(st, rt2), vt, "array element")
+      } else {
+        __unify(st, node, __elem_type(st, rt2), vt, "array element")
+      }
+    } else if k != "var" and k != "unknown" {
+      if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
+    };
+    return T_NULL
+  };
+  if name == "slice" and argc == 3 {
+    let xt = __expr(st, ctx, array.at(node.args, 0));
+    let ft = __expr(st, ctx, array.at(node.args, 1));
+    let tt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, ft, B_INT, "slice from");
+    __need_mask(st, node, tt, B_INT, "slice to");
+    let k = __kind(st, xt);
+    if k == "arr" { return xt };
+    if k == "str" { return T_STR };
+    if k == "var" or k == "unknown" { return T_UNKNOWN };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: slice receiver ({})", [k])) };
+    return T_UNKNOWN
+  };
+  if name == "grow" and argc == 2 {
+    let at = __expr(st, ctx, array.at(node.args, 0));
+    let nt = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, nt, B_INT, "grow size");
+    let k = __kind(st, at);
+    if k == "arr" { return at };
+    if k == "var" or k == "unknown" { return T_UNKNOWN };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: grow receiver ({})", [k])) };
+    return T_UNKNOWN
+  };
+  -1
+};
+
+let __type_call = lmb (let st, let ctx, let node) {
+  if st.type_mod_tid < 0 { return -1 };
+  let callee = node.callee;
+  if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
+  let rt = __lookup(ctx, callee.recv.name);
+  if rt < 0 { return -1 };
+  if __resolve(st, rt) != __resolve(st, st.type_mod_tid) { return -1 };
+  let name = callee.name;
+  let argc = array.len(node.args);
+  if name == "type_of" and argc == 1 {
+    __expr(st, ctx, array.at(node.args, 0));
+    return T_STR
+  };
+  if (name == "to_float" or name == "to_int") and argc == 1 {
+    let t = __expr(st, ctx, array.at(node.args, 0));
+    __need_mask(st, node, t, B_NUM, name);
+    if name == "to_float" { return T_FLOAT };
+    return T_INT
+  };
+  -1
+};
+
 let __call = lmb (let st, let ctx, let node) {
   let mres = __map_call(st, ctx, node);
   if mres >= 0 { return mres };
   let rres = __record_call(st, ctx, node);
   if rres >= 0 { return rres };
+  let ares = __array_call(st, ctx, node);
+  if ares >= 0 { return ares };
+  let tres = __type_call(st, ctx, node);
+  if tres >= 0 { return tres };
   st.stats.calls = st.stats.calls + 1;
   let callee = __expr(st, ctx, node.callee);
   let args = vec.new();
@@ -1533,6 +1644,12 @@ let __analyze_module = lmb (let st, let info) {
   st.record_mod_tid = -1;
   let rmod = map.get(st.mods, "std/core/record");
   if rmod != null { st.record_mod_tid = rmod };
+  st.array_mod_tid = -1;
+  let amod = map.get(st.mods, "std/core/array");
+  if amod != null { st.array_mod_tid = amod };
+  st.type_mod_tid = -1;
+  let tmod = map.get(st.mods, "std/core/type");
+  if tmod != null { st.type_mod_tid = tmod };
   st.sigs = map.new();
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);

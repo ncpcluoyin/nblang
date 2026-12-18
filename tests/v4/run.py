@@ -124,6 +124,43 @@ let main = lmb () { f(1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("array_ops", """
+let array = import("std/core/array");
+let typ = import("std/core/type");
+let main = lmb () {
+  let a<arr<int>> = array.filled(3, 0);
+  let x<int> = array.at(a, 0);
+  array.set_at(a, 0, 1);
+  let b<arr<int>> = array.slice(a, 0, 2);
+  let c<arr<int>> = array.grow(a, 5);
+  let n<int> = array.len(a);
+  let f<float> = typ.to_float(2);
+  let q<int> = typ.to_int(2.9);
+  0
+};
+export main;
+""", 0)
+
+    check("bad_array_set", """
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  let a<arr<int>> = array.filled(3, 0);
+  array.set_at(a, 0, "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_array_index", """
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  let a<arr<int>> = array.filled(3, 0);
+  array.at(a, "x");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("record_ops", """
 let rec = import("std/core/record");
 let main = lmb () {

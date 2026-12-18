@@ -1,3 +1,16 @@
+## v4.0 array / type 方法静态类型
+
+- `stage1b/typecheck.mud`：识别 `std/core/array` 与 `std/core/type` 模块调用：
+  - `array.filled` 返回 `arr<值类型>`；`len` 检查 str/arr/rec 返回 int；
+    `at` 对 `arr<T>` 返回 `T`、对 str 返回 int；`set_at` 检查元素类型；
+    `slice` / `grow` 保持数组元素类型；索引/容量必须 int；
+  - `type.to_float` / `type.to_int` 检查数值实参并返回对应类型；
+    `type.type_of` 返回 str。
+  - 新增 `__check_mask`：对具体类型的非法实参直接报硬错误，动态 unknown
+    仍走兼容路径。
+- 新增 `array_ops` / `bad_array_index` 用例；v4 回归 24 项；seed 重新生成
+  并验证 fixpoint；140 项回归通过。
+
 ## v4.0 record 方法静态类型
 
 - `stage1b/typecheck.mud`：识别 `std/core/record` 模块调用：`field` /
