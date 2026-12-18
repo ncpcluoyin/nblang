@@ -52,7 +52,7 @@ let main = lmb () {
     k = k + 1
   };
   modules.validate(graph, order, entry);
-  let res = typecheck.analyze(order);
+  let res = typecheck.analyze(order, 0);
   io.write(io.stderr, string.format(
     "types: errors={} nodes={} concrete={} full={} fn={}/{} exprs={} binds={} calls={} fields={} lams={} mismatches={}\n",
     [res.errors, res.node_count, res.concrete_nodes, res.full_nodes,

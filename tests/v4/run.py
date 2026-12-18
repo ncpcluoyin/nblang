@@ -266,6 +266,34 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    strict_ok = os.path.join(BUILD, "strict_ok.mud")
+    with open(strict_ok, "w", encoding="utf-8") as f:
+        f.write("let io = import(\"std/core/io\");\n"
+                "let main = lmb () {\n"
+                "  io.say(\"ok\");\n"
+                "  0\n"
+                "};\n"
+                "export main;\n")
+    rc, out, err = run([nblc, "--strict", strict_ok, "-I", os.path.join(ROOT, "stage1b"),
+                        "-o", os.path.join(BUILD, "strict_ok.c")])
+    if rc != 0:
+        fails.append("v4/strict_ok: rc=%d err=%r" % (rc, err))
+    else:
+        print("PASS v4/strict_ok")
+    strict_bad = os.path.join(BUILD, "strict_bad.mud")
+    with open(strict_bad, "w", encoding="utf-8") as f:
+        f.write("let f = lmb (let x) { x + 1 };\n"
+                "let main = lmb () { f(\"s\"); 0 };\n"
+                "export main;\n")
+    rc, out, err = run([nblc, "--strict", strict_bad, "-I", os.path.join(ROOT, "stage1b"),
+                        "-o", os.path.join(BUILD, "strict_bad.c")])
+    if rc == 0:
+        fails.append("v4/strict_bad: expected failure")
+    elif "type mismatch" not in err:
+        fails.append("v4/strict_bad: err=%r" % (err,))
+    else:
+        print("PASS v4/strict_bad")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

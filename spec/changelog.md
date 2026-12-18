@@ -1,3 +1,13 @@
+## v4.0 `--strict` 全局严格模式
+
+- `stage1b/nblc.mud`：新增隐藏选项 `--strict`（不改变 `-h` 输出），贯穿
+  `-c` / `-ir` / 编译 / `--lib`。
+- `stage1b/typecheck.mud`：`analyze(order, strict_all)`；严格模式下对入口及
+  所有非 `std/` 模块全程启用 strict 约束检查，失配在模块结束以
+  `type mismatch: strict module has N mismatch(es)` 报错；std 模块保持兼容。
+- 新增 strict_ok / strict_bad 回归；v4 回归 47 项；140 项回归与自编译通过；
+  seed 重新生成验证 fixpoint。
+
 ## v4.0 GC 空闲块复用
 
 - `runtime/nbrt_gc.c`：GC 增加按 16 字节对齐尺寸的 512 类空闲链表；回收对象

@@ -78,10 +78,11 @@ let USAGE_LINES = [
 ;;   source  唯一的源文件；
 ;;   includes -I 的目录，按出现顺序。
 let options = lmb (let mode, let deps, let release, let verbose, let version,
-                   let help, let output, let source, let includes, let lib) {
+                   let help, let output, let source, let includes, let lib,
+                   let strict) {
   record[ mode: mode, deps: deps, release: release, verbose: verbose,
           version: version, help: help, output: output, source: source,
-          includes: includes, lib: lib ]
+          includes: includes, lib: lib, strict: strict ]
 };
 
 ;; s 是否以 tail 结尾（04 §8：源文件必须以 .mud 结尾）。str 与 arr 都能用
@@ -195,6 +196,7 @@ let parse_args = lmb (let argv) {
   var output = null;
   var source = null;
   var lib = 0;
+  var strict = 0;
   let includes = vec.new();
   let extras = vec.new();          ;; unrecognized arguments
   var end_options = 0;
@@ -225,6 +227,9 @@ let parse_args = lmb (let argv) {
       i = i + 1
     } else if a == "--lib" {
       lib = 1;
+      i = i + 1
+    } else if a == "--strict" {
+      strict = 1;
       i = i + 1
     } else if a == "-tokens" or a == "-ast" or a == "-ir" or a == "-S"
               or a == "-c" {
@@ -266,7 +271,7 @@ let parse_args = lmb (let argv) {
                                   [string.join(vec.to_array(extras), " ")]))
   };
   options(mode, deps, release, verbose, version, help, output, source,
-          vec.to_array(includes), lib)
+          vec.to_array(includes), lib, strict)
 };
 
 ;; 读入口文件。stage0 用 OSError 的 strerror 拼原因，语言层拿不到 errno，
@@ -325,7 +330,7 @@ let dump_deps = lmb (let source, let includes) {
 
 ;; 前端：scan → resolve → 入口判定 → 逐模块 parse → validate。
 ;; 返回 record[order, entry]；失败即中止（01 §9），不累积错误。
-let run_frontend = lmb (let source, let includes, let need_main) {
+let run_frontend = lmb (let source, let includes, let need_main, let strict) {
   let graph = modules.scan(source, includes);
   let order = modules.resolve(graph);
   var entry = null;
@@ -345,7 +350,7 @@ let run_frontend = lmb (let source, let includes, let need_main) {
     i = i + 1
   };
   modules.validate(graph, order, entry);
-  let tinfo = typecheck.analyze(order);
+  let tinfo = typecheck.analyze(order, strict);
   diag.debug(string.format("types: {} nodes, {} concrete, {} fn {}/{}",
                            [tinfo.node_count, tinfo.concrete_nodes,
                             tinfo.full_nodes, tinfo.fn_full, tinfo.fn_all]));
@@ -414,8 +419,8 @@ let write_c = lmb (let text, let output, let links) {
 };
 
 ;; -c：只跑前端，不产出任何文件，成功退 0（04 §8）。
-let run_check = lmb (let source, let includes) {
-  let front = run_frontend(source, includes, 1);
+let run_check = lmb (let source, let includes, let strict) {
+  let front = run_frontend(source, includes, 1, strict);
   diag.debug(string.format("front-end check: ok, {} module(s)",
                            [array.len(front.order)]));
   diag.summary();
@@ -424,8 +429,8 @@ let run_check = lmb (let source, let includes) {
 
 ;; -ir：前端 + 降级，然后打印 09 §9 的文本（不产出 C）。（S3 之前也用它
 ;; 做降级快照；04 §8 的 -ir 就是"供快照测试"。）
-let run_ir = lmb (let source, let includes, let release) {
-  let front = run_frontend(source, includes, 1);
+let run_ir = lmb (let source, let includes, let release, let strict) {
+  let front = run_frontend(source, includes, 1, strict);
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
   let text = emit_c.generate_ir(front.order, lowered);
   io.write(io.stdout, text);
@@ -435,9 +440,9 @@ let run_ir = lmb (let source, let includes, let release) {
 
 ;; 默认：完整流水线 scan → parse → resolve → lower → emit → 写输出。
 ;; search_paths 既给模块扫描用，也给 emit 找 runtime/nbrt.h 用（见 emit_c.mud）。
-let run_compile = lmb (let source, let includes, let output, let release) {
+let run_compile = lmb (let source, let includes, let output, let release, let strict) {
   let search_paths = modules.build_search_path(source, includes);
-  let front = run_frontend(source, includes, 1);
+  let front = run_frontend(source, includes, 1, strict);
   diag.debug(string.format("lower: {} module(s), release={}",
                            [array.len(front.order), release]));
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
@@ -446,9 +451,9 @@ let run_compile = lmb (let source, let includes, let output, let release) {
   diag.summary()
 };
 
-let run_compile_lib = lmb (let source, let includes, let output, let release) {
+let run_compile_lib = lmb (let source, let includes, let output, let release, let strict) {
   let search_paths = modules.build_search_path(source, includes);
-  let front = run_frontend(source, includes, 0);
+  let front = run_frontend(source, includes, 0, strict);
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
   let emitted = emit_c.generate_c(front.order, lowered, search_paths, 1);
   if output == null {
@@ -488,7 +493,7 @@ let main = lmb () {
   ;; 模式分发。顺序与 stage0 一致：-tokens / -ast 先于 -deps，-deps 先于
   ;; -c 与 -ir。
   if opts.lib == 1 {
-    run_compile_lib(opts.source, opts.includes, opts.output, opts.release)
+    run_compile_lib(opts.source, opts.includes, opts.output, opts.release, opts.strict)
   } else if opts.mode == "-tokens" {
     dump_tokens(opts.source)
   } else if opts.mode == "-ast" {
@@ -496,11 +501,11 @@ let main = lmb () {
   } else if opts.deps == 1 {
     dump_deps(opts.source, opts.includes)
   } else if opts.mode == "-ir" {
-    run_ir(opts.source, opts.includes, opts.release)
+    run_ir(opts.source, opts.includes, opts.release, opts.strict)
   } else if opts.mode == "-c" {
-    run_check(opts.source, opts.includes)
+    run_check(opts.source, opts.includes, opts.strict)
   } else {
-    run_compile(opts.source, opts.includes, opts.output, opts.release)
+    run_compile(opts.source, opts.includes, opts.output, opts.release, opts.strict)
   }
 };
 

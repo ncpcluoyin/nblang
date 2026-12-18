@@ -53,7 +53,8 @@ let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
 
 let __state = lmb () {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
-                   strict: 0, mod_mismatches: 0, mod_has_ann: 0,
+                   strict: 0, strict_all: 0,
+                   mod_mismatches: 0, mod_has_ann: 0,
                    map_mod_tid: -1, record_mod_tid: -1,
                    array_mod_tid: -1, type_mod_tid: -1,
                    string_mod_tid: -1, vec_mod_tid: -1,
@@ -2018,6 +2019,12 @@ let __stmt = lmb (let st, let ctx, let s) {
 
 let __analyze_module = lmb (let st, let info) {
   st.mod_name = info.name;
+  var is_std = 0;
+  if array.len(info.name) >= 4 and string.slice(info.name, 0, 4) == "std/" {
+    is_std = 1
+  };
+  let strict_base = if st.strict_all == 1 and is_std == 0 { 1 } else { 0 };
+  st.strict = strict_base;
   st.mod_mismatches = 0;
   st.mod_has_ann = 0;
   st.map_mod_tid = -1;
@@ -2069,10 +2076,16 @@ let __analyze_module = lmb (let st, let info) {
   };
   let record_t = __rec(st, exports, vec.to_array(types));
   map.put(st.mods, info.name, record_t);
-  if st.mod_has_ann == 1 and st.mod_mismatches > 0 {
-    __hard_plain(st, string.format("type mismatch: annotated module has {} mismatch(es)",
-                                   [st.mod_mismatches]))
+  if st.mod_mismatches > 0 and (st.mod_has_ann == 1 or strict_base == 1) {
+    if st.mod_has_ann == 1 {
+      __hard_plain(st, string.format("type mismatch: annotated module has {} mismatch(es)",
+                                     [st.mod_mismatches]))
+    } else {
+      __hard_plain(st, string.format("type mismatch: strict module has {} mismatch(es)",
+                                     [st.mod_mismatches]))
+    }
   };
+  st.strict = 0;
   __pop_scope(ctx);
   null
 };
@@ -2146,8 +2159,9 @@ let __summary = lmb (let st) {
 };
 
 ;; 对外入口：order 是 modules.resolve 的模块数组（依赖在前）。
-let analyze = lmb (let order) {
+let analyze = lmb (let order, let strict_all) {
   let st = __state();
+  st.strict_all = strict_all;
   var i = 0;
   while i < array.len(order) {
     __analyze_module(st, array.at(order, i));
