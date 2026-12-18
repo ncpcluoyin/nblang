@@ -1,3 +1,10 @@
+## v4.0 赋值与 return 严格检查
+
+- `stage1b/typecheck.mud`：严格标注上下文下变量赋值（`x = v`）与
+  `return v` / `return` 使用硬兼容检查，失配立即报 `type mismatch`。
+- 新增 `bad_assign_annot` / `bad_return_annot` 用例；v4 回归 39 项；140 项
+  回归与自编译通过；seed 重新生成验证 fixpoint。
+
 ## v4.0 下标读写静态检查
 
 - `stage1b/typecheck.mud`：`a[i]` 读取对具体 `arr<T>` 直接返回 `T`、对 `str`

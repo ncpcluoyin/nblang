@@ -1896,7 +1896,11 @@ let __stmt = lmb (let st, let ctx, let s) {
       if tid < 0 {
         __err_node(st, target, string.format("unbound symbol: {}", [target.name]))
       } else {
-        __unify(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+        if st.strict > 0 {
+          __unify_hard(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+        } else {
+          __unify(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+        }
       }
     } else if target.k == "Field" {
       let rt = __expr(st, ctx, target.recv);
@@ -1960,10 +1964,22 @@ let __stmt = lmb (let st, let ctx, let s) {
   };
   if k == "Return" {
     if s.value is null {
-      if ctx.ret >= 0 { __unify(st, s, ctx.ret, T_NULL, "return") }
+      if ctx.ret >= 0 {
+        if st.strict > 0 {
+          __unify_hard(st, s, ctx.ret, T_NULL, "return")
+        } else {
+          __unify(st, s, ctx.ret, T_NULL, "return")
+        }
+      }
     } else {
       let vt = __expr(st, ctx, s.value);
-      if ctx.ret >= 0 { __unify(st, s, ctx.ret, vt, "return") }
+      if ctx.ret >= 0 {
+        if st.strict > 0 {
+          __unify_hard(st, s, ctx.ret, vt, "return")
+        } else {
+          __unify(st, s, ctx.ret, vt, "return")
+        }
+      }
     };
     return T_NULL
   };

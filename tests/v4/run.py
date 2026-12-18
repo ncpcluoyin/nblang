@@ -255,6 +255,23 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("bad_assign_annot", """
+let main = lmb ()<int> {
+  var x<int> = 1;
+  x = "s";
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_return_annot", """
+let main = lmb ()<int> {
+  return "s";
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("index_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];
