@@ -108,7 +108,7 @@ let pop_opt = lmb (let v) {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, is_empty, clear;
+export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, is_empty, clear, extend;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
@@ -139,5 +139,15 @@ let is_empty = lmb (let v) {
 
 let clear = lmb (let v) {
   v.size = 0;
+  null
+};
+
+let extend = lmb (let v, let xs) {
+  let n = __len(xs);
+  var i = 0;
+  while i < n {
+    push(v, __at(xs, i));
+    i = i + 1
+  };
   null
 };

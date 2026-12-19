@@ -1,3 +1,12 @@
+## v4.0 vec.extend 及已缺的 vec 静态特判
+
+- `std/core/vec.mud` 末尾新增 `extend(v, arr)`（逐个 push），导出加入；
+- typechecker `__vec_call` 补齐 `first_opt/last_opt/is_empty/clear/extend`
+  静态特判（此前部分调用依赖未标注导出类型推断；extend 在严格标注模块会
+  报 mismatch）；
+- `vec_get_or` / `bad_vec_get_or` 覆盖 extend 正常与数组参数类型错误；
+  140 + v4 107 回归、genesis seed（SAME:0）与 bench 护栏通过。
+
 ## v4.0 string.split_once
 
 - `std/core/string.mud` 末尾新增 `split_once(s, sep) -> Option<arr<str>>`

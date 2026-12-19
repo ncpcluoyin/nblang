@@ -1214,16 +1214,21 @@ let main = lmb ()<int> {
   io.say(vec.is_empty(v));
   vec.clear(v);
   io.say(vec.is_empty(v));
+  let v2<vec<int>> = vec.new();
+  vec.extend(v2, [1, 2, 3]);
+  io.say(vec.len(v2));
+  io.say(vec.get(v2, 2));
   0
 };
 export main;
-""", 0, want_out="5\n-2\n9\n5\n5\n1\n0\n1\n", run_it=True)
+""", 0, want_out="5\n-2\n9\n5\n5\n1\n0\n1\n3\n3\n", run_it=True)
 
     check("bad_vec_get_or", """
 let vec = import("std/core/vec");
 let main = lmb ()<int> {
   let v<vec<int>> = vec.new();
   let b<int> = vec.get_or(v, 0, "s");
+  vec.extend(v, 1);
   0
 };
 export main;

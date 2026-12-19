@@ -1733,6 +1733,40 @@ let __vec_call = lmb (let st, let ctx, let node) {
     };
     return __var(st)
   };
+  if (name == "first_opt" or name == "last_opt") and argc == 1 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    if __vec_check(st, node, vt) == 0 { return __option(st, __var(st)) };
+    return __option(st, __vec_elem(st, vt))
+  };
+  if name == "is_empty" and argc == 1 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    __vec_check(st, node, vt);
+    return T_INT
+  };
+  if name == "clear" and argc == 1 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    __vec_check(st, node, vt);
+    return T_NULL
+  };
+  if name == "extend" and argc == 2 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let xs = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, xs, B_ARR, "vec extend array");
+    if __vec_check(st, node, vt) == 1 {
+      let et = __vec_elem(st, vt);
+      let xk = __kind(st, xs);
+      if xk == "arr" {
+        let xe = __elem_type(st, xs);
+        let ek = __kind(st, et);
+        if st.strict > 0 and ek != "var" and ek != "unknown" {
+          __unify_hard(st, node, et, xe, "vec extend element")
+        } else {
+          __unify(st, node, et, xe, "vec extend element")
+        }
+      }
+    };
+    return T_NULL
+  };
   if name == "push" and argc == 2 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     let xt = __expr(st, ctx, array.at(node.args, 1));
