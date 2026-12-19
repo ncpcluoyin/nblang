@@ -1,3 +1,13 @@
+## v4.0 string.starts_with / ends_with
+
+- `std/core/string.mud` 末尾新增 `starts_with(s, pre)`、`ends_with(s, suf)`，
+  导出一并加入；前置声明在文件末尾保持既有函数行号；
+- typechecker `__string_call` 增加静态签名（str,str -> int）；
+- 测试 `string_ops` 覆盖大小写/空匹配，新增 `bad_string_prefix`；
+- basic/control IR 快照与 genesis seed 重建（自编译 SAME:0）；
+- 重新 bootstrap mainline 后 bench `--reps 3 --guardrail 25`：min 19% /
+  median 21% PASS（0.219s/0.241s vs 1.133s/1.137s）。
+
 ## v4.0 string.find_opt
 
 - `std/core/string.mud` 追加 `find_opt(s, sub, from) -> Option<int>`（定义在文件

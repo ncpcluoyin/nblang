@@ -283,6 +283,10 @@ let main = lmb ()<int> {
   let fn<Option<int>> = string.find_opt(s, "q", 0);
   io.say(option.unwrap(fo));
   io.say(option.is_none(fn));
+  io.say(string.starts_with(s, "x"));
+  io.say(string.ends_with(s, "1"));
+  io.say(string.starts_with(s, "1"));
+  io.say(string.ends_with(s, "x"));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -293,12 +297,21 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
   string.find_opt("a", "b", "0");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_string_prefix", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.starts_with(1, "a");
   0
 };
 export main;

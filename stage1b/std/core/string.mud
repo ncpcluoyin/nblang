@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, split, character_code, character, from_bytes,
+export format, join, find, find_opt, starts_with, ends_with, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -343,4 +343,28 @@ var __fmt_strs = array.filled(0, "");
 let find_opt = lmb (let s, let sub, let from) {
   let idx = find(s, sub, from);
   if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
+};
+
+let starts_with = lmb (let s, let pre) {
+  let n = __len(s);
+  let m = __len(pre);
+  if m > n { return 0 };
+  var i = 0;
+  while i < m {
+    if __at(s, i) != __at(pre, i) { return 0 };
+    i = i + 1
+  };
+  1
+};
+
+let ends_with = lmb (let s, let suf) {
+  let n = __len(s);
+  let m = __len(suf);
+  if m > n { return 0 };
+  var i = 0;
+  while i < m {
+    if __at(s, n - m + i) != __at(suf, i) { return 0 };
+    i = i + 1
+  };
+  1
 };
