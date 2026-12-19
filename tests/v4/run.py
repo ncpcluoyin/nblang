@@ -272,6 +272,18 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("strict_var_unify", """
+let main = lmb ()<int> {
+  let g = c_bind_func("nb_arr_grow", [value, value], value);
+  let s = c_bind_func("nb_set_at", [value, value, value], none);
+  let fill = c_bind_func("nb_filled", [value, value], value);
+  let a = g([], 1);
+  s(a, 0, fill(2, null));
+  0
+};
+export main;
+""", 0)
+
     check("cbind_static", """
 let main = lmb ()<int> {
   let at_opt = c_bind_func("nb_at_opt", [value, value], value);

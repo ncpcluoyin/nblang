@@ -1,3 +1,12 @@
+## v4.0 未绑定类型变量统一
+
+- typechecker `__unify_d`：两个都未绑定且 mask 为 0 的 var 统一时直接合并
+  （`na.a = rb`）而不是记 mismatch；修复 c_bind poly 变量在 strict 模块中
+  相互统一（如 nb_arr_grow/nb_set_at/nb_filled 组合）产生的误报；
+- 同时消除 std/core/vec 在 --strict-std 下的 2 个内部 mismatch（模块本身通过）；
+- 新增 `strict_var_unify` 回归，v4 99 项通过；genesis seed 重建（SAME:0）；
+- mainline bootstrap 后 bench min 18% / median 19% PASS。
+
 ## v4.0 string.rfind / rfind_opt
 
 - `std/core/string.mud` 末尾新增 `rfind(s, sub, from)`（from 为搜索起点上界，

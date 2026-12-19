@@ -308,8 +308,8 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
       var m = na.b;
       if m == 0 { m = nb.b; } else { if nb.b != 0 { m = m & nb.b } };
       if m == 0 {
-        __bump_mismatch(st);
-        return T_UNKNOWN
+        na.a = rb;
+        return rb
       };
       nb.b = m;
       na.a = rb;
