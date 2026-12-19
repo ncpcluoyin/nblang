@@ -804,6 +804,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-19 v4.2 容器/字符串静态 API 扩充：`array.get_or`（runtime 原语）、
+  `map.get_or/is_empty/clear`、`vec.get_or/first_opt/last_opt/is_empty/clear/
+  extend`、`fs.read_file_opt`、`io.read_line_opt`、`string` 追加
+  `trim_start/trim_end/remove_prefix/remove_suffix/split_once/lines/to_upper/
+  to_lower/count/pad_left/pad_right/contains/rfind/rfind_opt` 及
+  `parse_int_opt/parse_float_opt`；补齐 vec 的静态特判；新增大量 panic/GC/
+  map.clear 复用回归（v4 110 项）。
 - 2026-12-19 v4.1 Option/字符串静态 API 与编译器快路径：`Option<T>` 组合子
   全集（`map/filter/expect/and_then/or_else/or_with/flatten`）、
   `map.get_opt/remove_opt`、`vec.get_opt/pop_opt`、`array.at_opt`、
