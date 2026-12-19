@@ -1465,6 +1465,36 @@ export main;
             else:
                 print("PASS v4/static_lib")
 
+    limit_src = os.path.join(BUILD, "gc_limit_env.mud")
+    with open(limit_src, "w", encoding="utf-8") as f:
+        f.write('let io = import("std/core/io");\n'
+                'let map = import("std/core/map");\n'
+                'let string = import("std/core/string");\n'
+                'let main = lmb () {\n'
+                '  var i = 0;\n'
+                '  while i < 200 {\n'
+                '    let m = map.new();\n'
+                '    map.put(m, string.format("k{}", [i]), i);\n'
+                '    i = i + 1\n'
+                '  };\n'
+                '  io.say("ok");\n'
+                '  0\n'
+                '};\n'
+                'export main;\n')
+    limit_exe = os.path.join(BUILD, "gc_limit_env.exe" if os.name == "nt" else "gc_limit_env")
+    rc, out, err = run([sys.executable, os.path.join(ROOT, "build.py"),
+                        limit_src, "--nblc", nblc, "-o", limit_exe])
+    if rc != 0:
+        fails.append("gc_limit_env: build failed: " + err)
+    else:
+        env = os.environ.copy()
+        env["NB_GC"] = "64"
+        rc, out, err = run([limit_exe], env=env)
+        if rc != 0 or out != "ok\n":
+            fails.append("gc_limit_env: run rc=%d out=%r err=%r" % (rc, out, err))
+        else:
+            print("PASS v4/gc_limit_env")
+
     stress_src = os.path.join(BUILD, "gc_stress.mud")
     with open(stress_src, "w", encoding="utf-8") as f:
         f.write('let io = import("std/core/io");\n'

@@ -1,3 +1,7 @@
+## v4.0 NB_GC 小限额环境变量回归
+
+- 新增 `gc_limit_env`：编译含 map/string 创建循环的程序，以 NB_GC=64 运行，
+  验证自动按限额触发收集；v4 112 项通过。
 ## v4.0 vec.clear 后 push 复用回归
 
 - `vec_get_or` 用例追加 clear 后 push(7) 并 get 校验 size/块复用；v4 111 项通过。
