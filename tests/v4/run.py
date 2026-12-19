@@ -1340,6 +1340,27 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("gc_map_grow", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let map = import("std/core/map");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(512);
+  let m<map<str,int>> = map.new();
+  var i = 0;
+  while i < 100 {
+    map.put(m, string.format("k{}", [i]), i);
+    i = i + 1
+  };
+  io.say(map.len(m));
+  io.say(map.get_or(m, "k99", -1));
+  0
+};
+export main;
+""", 0, want_out="100\n99\n", run_it=True)
+
     check("gc_vec_grow", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

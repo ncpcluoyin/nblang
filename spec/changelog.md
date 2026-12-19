@@ -1,3 +1,7 @@
+## v4.0 map 扩容 GC 回归
+
+- 新增 `gc_map_grow`：小限额 GC 下写入 100 个字符串键并查询，覆盖 map 扩容/
+  slots 重建期间的 GC 引用；NB_GC=stress 手动验证通过；v4 119 项通过。
 ## v4.0 vec 跨块增长 GC 回归
 
 - 新增 `gc_vec_grow`：小限额 GC 下 push 200 元素并累加读回，覆盖 vec 跨块增长
