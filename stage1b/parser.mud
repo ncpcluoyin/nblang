@@ -491,7 +491,10 @@ let __cur_tok = lmb (let c) {
 };
 
 let __cur_text = lmb (let c) {
-  if c.half == 1 { ">" } else { array.at(c.tokens, c.pos).text }
+  if c.half == 1 { ">" } else {
+    let t = array.at(c.tokens, c.pos).text;
+    if t == ">>" { ">" } else { t }
+  }
 };
 
 let __cur_kind = lmb (let c) {

@@ -14744,26 +14744,44 @@ static NbVal fn_197(NScope *env, NbVal *argv, int64_t argc) {
 }
 
 static NbVal fn_198(NScope *env, NbVal *argv, int64_t argc) {
-    NbVal t0, t1, t2, t3, t4, t5;
+    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9;
     static NbStr nbx_lit_0 = {(char *)">", 1};
     static int64_t nbx_fc_0 = -1;
+    static NbStr nbx_lit_1 = {(char *)">>", 2};
+    static NbStr nbx_lit_2 = {(char *)">", 1};
     NbVal nbx_lv_198_0;
+    NbVal nbx_lb_1_0 = {NB_TAG_UNINIT, {0}};
     NScope nbx_sc_0;
-    NScope *cur = nb_scope_stack(&nbx_sc_0, env, NULL, 0, NULL, NULL);
+    NScope nbx_sc_1;
+    NScope *cur = nb_scope_stack(&nbx_sc_1, env, NULL, 0, NULL, NULL);
     (void)cur;
     nb_arity(argc, 1);
     nbx_lv_198_0 = argv[0];
-    if (!(nbx_cmp_ib(4, 1LL, nbx_rec_at(nbx_lv_198_0, 2)))) goto L0;
+    if (!(nbx_cmp_ib(4, 1LL, nbx_rec_at(nbx_lv_198_0, 2)))) goto L2;
     t1 = nb_str_ref(&nbx_lit_0);
-    t5 = t1;
+    t9 = t1;
+    goto L3;
+    L2:;
+    NScope *save0 = cur;
+    cur = nb_scope_stack(&nbx_sc_0, save0, NULL, 0, NULL, NULL);
+    nbx_lb_1_0.tag = NB_TAG_UNINIT;
+    t3 = nb_at(nbx_rec_at(nbx_lv_198_0, 0), nbx_rec_at(nbx_lv_198_0, 1));
+    t4 = nb_field_c(t3, "text", 4, &nbx_fc_0);
+    nbx_lb_1_0 = t4;
+    t5 = nb_eq(nbx_lb_1_0, nb_str_ref(&nbx_lit_1));
+    if (!nb_truth(t5)) goto L0;
+    t6 = nb_str_ref(&nbx_lit_2);
+    t8 = t6;
     goto L1;
     L0:;
-    t2 = nb_at(nbx_rec_at(nbx_lv_198_0, 0), nbx_rec_at(nbx_lv_198_0, 1));
-    t3 = nb_field_c(t2, "text", 4, &nbx_fc_0);
-    t4 = t3;
-    t5 = t4;
+    t7 = nbx_lb_1_0;
+    t8 = t7;
     L1:;
-    t0 = t5;
+    t2 = t8;
+    cur = save0;
+    t9 = t2;
+    L3:;
+    t0 = t9;
     return t0;
 }
 

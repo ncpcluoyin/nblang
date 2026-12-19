@@ -434,6 +434,24 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_return", """
+let option = import("std/core/option");
+let mk = lmb (let x<int>)<Option<int>> { option.some(x) };
+let main = lmb ()<int> {
+  let o<Option<int>> = mk(5);
+  let v<int> = option.unwrap(o);
+  0
+};
+export main;
+""", 0)
+
+    check("bad_option_return", """
+let option = import("std/core/option");
+let mk = lmb ()<Option<int>> { option.some("s") };
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="type mismatch")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

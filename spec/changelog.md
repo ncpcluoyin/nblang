@@ -1,3 +1,11 @@
+## v4.0 类型扫描修复嵌套 `>>` 与 Option 返回标注
+
+- `stage1b/parser.mud`：`__cur_text` 在扫描游标遇到未拆分的 `>>` 时返回
+  首个 `>`，修复 `lmb(...)<Option<int>> { ... }` 等嵌套自定义类型在
+  lambda 检测/类型扫描阶段被误判为类型集合失败的问题。
+- 新增 option_return / bad_option_return 用例；v4 回归 64 项；140 项回归
+  与自编译通过；seed fixpoint 验证。
+
 ## v4.0 match 模式与 subject 类型检查
 
 - `stage1b/typecheck.mud`：match subject 类型已知时，严格上下文检查字面量
