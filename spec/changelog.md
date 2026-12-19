@@ -1,3 +1,11 @@
+## v4.0 map.get_opt（Option 返回）
+
+- `stage1b/std/core/map.mud`：新增 get_opt（存在返回 Option<V> some，缺失
+  返回 none；保留旧 get 兼容行为）。
+- `stage1b/typecheck.mud`：`__map_call` 支持 get_opt 返回 `Option<V>` 并
+  检查键类型。
+- 新增 map_get_opt / bad_map_get_opt；v4 回归 89 项。
+
 ## v4.0 option.or_with / option.flatten
 
 - `stage1b/std/core/option.mud`：新增 or_with（some 保持，none 取备用

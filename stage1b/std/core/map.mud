@@ -177,6 +177,11 @@ let get = lmb (let m, let k) {
 };
 
 ;; 放：键已存在只换值、位置不变；不存在则追加到插入序尾部（必要时先扩容）。
+let get_opt = lmb (let m, let k) {
+  let pos = __find(m, k);
+  if pos < 0 { record[has: 0] } else { record[has: 1, value: array.at(m.vals, pos)] }
+};
+
 let put = lmb (let m, let k, let v) {
   let pos = __find(m, k);
   if pos >= 0 {
@@ -228,6 +233,6 @@ let len = lmb (let m) {
   m.size
 };
 
-export new, put, get, has, remove, keys, len;
+export new, put, get, get_opt, has, remove, keys, len;
 
 let __is_str = c_bind_func("nb_is_str", [value], value);

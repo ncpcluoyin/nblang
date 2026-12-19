@@ -921,6 +921,32 @@ let main = lmb () {
 export main;
 """, 0)
 
+    check("map_get_opt", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let m<map<str,int>> = map.new();
+  map.put(m, "a", 1);
+  let x<Option<int>> = map.get_opt(m, "a");
+  let y<Option<int>> = map.get_opt(m, "b");
+  io.say(option.unwrap_or(x, 0));
+  io.say(option.unwrap_or(y, -1));
+  0
+};
+export main;
+""", 0, want_out="1\n-1\n", run_it=True)
+
+    check("bad_map_get_opt", """
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m<map<str,int>> = map.new();
+  let y<Option<int>> = map.get_opt(m, 1);
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_map_val", """
 let map = import("std/core/map");
 let main = lmb () {
