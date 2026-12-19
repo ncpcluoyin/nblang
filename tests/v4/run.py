@@ -245,6 +245,22 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="7\n1\n", run_it=True)
 
+    check("vec_get_opt", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 3);
+  let a<Option<int>> = vec.get_opt(v, 0);
+  let b<Option<int>> = vec.get_opt(v, 5);
+  io.say(option.unwrap_or(a, -1));
+  io.say(option.is_none(b));
+  0
+};
+export main;
+""", 0, want_out="3\n1\n", run_it=True)
+
     check("bad_vec_push", """
 let vec = import("std/core/vec");
 let main = lmb ()<int> {

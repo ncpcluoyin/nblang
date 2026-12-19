@@ -1537,11 +1537,12 @@ let __vec_call = lmb (let st, let ctx, let node) {
     if __vec_check(st, node, vt) == 0 { return __option(st, __var(st)) };
     return __option(st, __vec_elem(st, vt))
   };
-  if name == "get" and argc == 2 {
+  if (name == "get" or name == "get_opt") and argc == 2 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     let it = __expr(st, ctx, array.at(node.args, 1));
     __need_mask(st, node, it, B_INT, "vec index");
-    if __vec_check(st, node, vt) == 0 { return T_UNKNOWN };
+    if __vec_check(st, node, vt) == 0 { return __option(st, __var(st)) };
+    if name == "get_opt" { return __option(st, __vec_elem(st, vt)) };
     return __vec_elem(st, vt)
   };
   if name == "push" and argc == 2 {

@@ -1,3 +1,9 @@
+## v4.0 vec.get_opt（Option 返回）
+
+- `stage1b/std/core/vec.mud`：新增 get_opt（越界 none，否则 some）。
+- `stage1b/typecheck.mud`：get_opt 返回 Option<T>；basic/control IR 快照更新。
+- 新增 vec_get_opt；v4 回归 91 项；140 项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 vec.pop_opt（Option 返回）
 
 - `stage1b/std/core/vec.mud`：新增 pop_opt（空向量 none，否则弹出尾元素
