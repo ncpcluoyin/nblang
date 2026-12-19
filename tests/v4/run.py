@@ -1171,19 +1171,27 @@ export main;
     check("vec_get_or", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
+let option = import("std/core/option");
 let main = lmb ()<int> {
   let v<vec<int>> = vec.new();
   vec.push(v, 5);
   let a<int> = vec.get_or(v, 0, -1);
   let b<int> = vec.get_or(v, 3, -2);
   let c<int> = vec.get_or(v, -1, 9);
+  let fo<Option<int>> = vec.first_opt(v);
+  let lo<Option<int>> = vec.last_opt(v);
+  let empty<vec<int>> = vec.new();
+  let eo<Option<int>> = vec.first_opt(empty);
   io.say(a);
   io.say(b);
   io.say(c);
+  io.say(option.unwrap(fo));
+  io.say(option.unwrap(lo));
+  io.say(option.is_none(eo));
   0
 };
 export main;
-""", 0, want_out="5\n-2\n9\n", run_it=True)
+""", 0, want_out="5\n-2\n9\n5\n5\n1\n", run_it=True)
 
     check("bad_vec_get_or", """
 let vec = import("std/core/vec");

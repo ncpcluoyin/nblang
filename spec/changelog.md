@@ -1,3 +1,11 @@
+## v4.0 vec.first_opt / last_opt
+
+- `std/core/vec.mud` 末尾新增 `first_opt(v)` / `last_opt(v) -> Option<T>`
+  （空向量给 none），导出加入；
+- typechecker `__vec_call` 增加静态 Option 元素类型推导；
+- `vec_get_or` 用例扩展覆盖 first/last/空向量；basic/control IR 与 genesis
+  seed 重建（SAME:0）；140 + v4 106 回归与 bench 护栏通过。
+
 ## v4.0 string.lines
 
 - `std/core/string.mud` 末尾新增 `lines(s) -> arr<str>`（按 '\n' 切分、去掉每段
