@@ -804,6 +804,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-19 v4.0 静态化/GC/静态库推进：`Option<T>` 值类型与
+  `io.read_byte_opt`；`--strict` / `--strict-std` 全局严格检查（未解析类型、
+  控制流/字段/下标/调用/比较/in/and-or 等）；`vec<T>`、`for let x<T>`；
+  未标注标量函数调用点自动泛化；`std/core/{array,record,type,gc}` 通过
+  `--strict-std`；静态库模块前缀符号、多库链接（`NBRT_H` 保护 + `NB_WEAK`
+  文件表）、`str`/`handle` 裸 C ABI；GC 精确 kind 遍历、空闲块复用、基数排序、
+  `NB_GC=stress` 回归与未初始化栈基址保护；`tools/bench.py --guardrail`。
+  仍待：泛型类型参数/std 源码零 Any 迁移、逃逸回调单态化、精确栈根映射。
 - 2026-12-16 v4.0 GC：`runtime/nbrt_gc.c` 保守标记-清除 GC，`std/core/gc`，
   全局根注册与栈上界。此前基础：类型后缀 `<T>` / 类型集合 / `expr<T>`
   转换 / `lmb` 三括号任意顺序；stage0/stage1a/stage1b 各自携带 `std/`；
