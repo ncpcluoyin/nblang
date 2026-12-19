@@ -41,4 +41,11 @@ let write_file = lmb (let path, let s) {
   io.close(fd)
 };
 
-export file_exists, read_file, write_file;
+export file_exists, read_file, read_file_opt, write_file;
+
+let read_file_opt = lmb (let path) {
+  if file_exists(path) == 0 { record[has: 0] } else {
+    let text = read_file(path);
+    record[has: 1, value: text]
+  }
+};

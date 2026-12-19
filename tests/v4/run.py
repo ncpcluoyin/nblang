@@ -134,6 +134,7 @@ let main = lmb ()<int> {
   let env<str?> = io.environment("NBLANG_NOPE");
   let path<str> = io.executable_path();
   let exists<int> = fs.file_exists("README.md");
+  let ropt<Option<str>> = fs.read_file_opt("README.md");
   let sin<int> = io.stdin;
   let sout<int> = io.stdout;
   let serr<int> = io.stderr;
@@ -166,6 +167,7 @@ let io = import("std/core/io");
 let main = lmb ()<int> {
   io.read_fd("x", 1);
   io.read_line_opt("x");
+  fs.read_file_opt(1);
   0
 };
 export main;

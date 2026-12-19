@@ -1,3 +1,10 @@
+## v4.0 fs.read_file_opt
+
+- `std/core/fs.mud` 末尾新增 `read_file_opt(path) -> Option<str>`（file_exists
+  为 0 给 none，否则 read_file 包装），导出加入；typechecker `__fs_call`
+  增加静态签名；`io_ops` / `bad_io_arg` 覆盖；genesis seed 重建（SAME:0）；
+  140 + v4 101 回归与 bench 护栏通过。
+
 ## v4.0 string.parse_int_opt / parse_float_opt
 
 - `runtime/nbrt_value.c` / `nbrt.h`：新增 `nb_parse_int_opt`（与 parse_int
