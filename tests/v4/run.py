@@ -485,6 +485,29 @@ export main;
     else:
         print("PASS v4/strict_std_array_record")
 
+    check("gc_closures", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let string = import("std/core/string");
+let make = lmb (let base) {
+  lmb (let i) { string.format("{}:{}", [base, i]) }
+};
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(2048);
+  var i = 0;
+  var last = "";
+  while i < 200 {
+    let f = make(i);
+    last = f(i);
+    i = i + 1
+  };
+  io.say(last);
+  0
+};
+export main;
+""", 0, want_out="199:199\n", run_it=True)
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

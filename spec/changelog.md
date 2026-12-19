@@ -1,3 +1,8 @@
+## v4.0 GC 闭包/作用域遍历回归
+
+- 新增 gc_closures 用例：小限额 GC 下反复创建捕获闭包与字符串，验证
+  CLOSURE/SCOPE/STR 跨收集存活与精确遍历；v4 回归 67 项。
+
 ## v4.0 多态内建签名标记与 std array/record 严格通过
 
 - `stage1b/typecheck.mud`：类型节点增加 `poly` 标记，`__bind_func_type`
