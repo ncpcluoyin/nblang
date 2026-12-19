@@ -857,12 +857,21 @@ export main;
     if rc != 0:
         fails.append("static_lib: build failed: " + err)
     else:
+        two_src = os.path.join(BUILD, "libtwo.mud")
+        with open(two_src, "w", encoding="utf-8") as f:
+            f.write("let dbl = lmb(let x<int>)<int> { x * 2 };\nexport dbl;\n")
+        two_out = os.path.join(BUILD, "libtwo.a")
+        rc2, out2, err2 = run([sys.executable, os.path.join(ROOT, "build.py"),
+                               two_src, "--nblc", nblc, "--static-lib", "-o", two_out])
+        if rc2 != 0:
+            fails.append("static_lib: second lib build failed: " + err2)
         hdr = os.path.join(BUILD, "libmod.h")
         caller = os.path.join(BUILD, "libcaller.c")
         with open(caller, "w", encoding="utf-8") as f:
-            f.write('#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n#include "libmod.h"\n'
+            f.write('#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n#include "libmod.h"\n#include "libtwo.h"\n'
                     'int main(int argc,char**argv){NbVal a[2];NbVal r;'
-                    'nb_startup(argc,argv);nb_gc_set_stack_base(&argc);nb_lib_libmod_init();'
+                    'nb_startup(argc,argv);nb_gc_set_stack_base(&argc);nb_lib_libmod_init();nb_lib_libtwo_init();'
+                    'if(nb_lib_libtwo_typed_dbl(3)!=6)return 8;'
                     'a[0]=nb_int(2);a[1]=nb_int(3);'
                     'r=nb_lib_libmod_call_add(a,2);if(r.tag!=0||r.u.i!=5)return 1;'
                     'a[1]=nb_float(2.5);r=nb_lib_libmod_call_add(a,2);'
@@ -874,7 +883,7 @@ export main;
                     'if(nb_lib_libmod_typed_gc_count()<=0)return 6;'
                     'puts("ok");return 0;}\n')
         exe = os.path.join(BUILD, "libcaller.exe" if os.name == "nt" else "libcaller")
-        rc, out, err = run([CC, "-std=c11", "-O2", caller, lib_out,
+        rc, out, err = run([CC, "-std=c11", "-O2", caller, lib_out, two_out,
                             "-I", os.path.join(ROOT, "runtime"), "-I", BUILD, "-o", exe])
         if rc != 0:
             fails.append("static_lib: cc failed: " + err)

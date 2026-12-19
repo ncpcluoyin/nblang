@@ -1,6 +1,13 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#ifndef NBRT_H
+#define NBRT_H
+#if defined(__GNUC__) || defined(__clang__)
+#define NB_WEAK __attribute__((weak))
+#else
+#define NB_WEAK
+#endif
 
 #define NB_TAG_INT 0
 #define NB_TAG_STR 1
@@ -812,3 +819,5 @@ NBX_LEAF NbVal nb_mod(NbVal a, NbVal b) {
     if (NBX_UNLIKELY(a.u.i == INT64_MIN && b.u.i == -1)) return nb_int(0);
     return nb_int(a.u.i % b.u.i);
 }
+
+#endif

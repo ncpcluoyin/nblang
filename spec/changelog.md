@@ -1,3 +1,13 @@
+## v4.0 多静态库链接修复
+
+- `runtime/nbrt.h`：加入 `NBRT_H` 头文件保护与 `NB_WEAK` 宏（include 保持
+  在前三行，兼容生成 C 的 runtime 提取）。
+- `stage1b/emit_c.mud`：lib 模式把 `nb_file_names` / `nb_file_count` 标记
+  为 `NB_WEAK`，避免同时链接多个静态库时重复符号；lib 头文件可同时包含。
+- static_lib 测试新增第二个静态库同时链接/头文件包含验证；golden
+  modules/shapes 更新；v4 回归 75 项；140 项回归与自编译通过；seed fixpoint
+  验证。
+
 ## v4.0 字段访问/赋值接收者严格检查
 
 - `stage1b/typecheck.mud`：字段读取与字段赋值在严格上下文中，非 record /

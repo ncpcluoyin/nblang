@@ -381,9 +381,11 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
     array.set_at(quoted, k, __c_string(array.at(names, k)));
     k = k + 1
   };
+  var weak_prefix = "";
+  if lib_mode == 1 { weak_prefix = "NB_WEAK " };
   vec.push(parts, string.format(
-    "const char *const nb_file_names[] = {{{}}};\nconst int64_t nb_file_count = {};",
-    [string.join(quoted, ", "), array.len(names)]));
+    "{}const char *const nb_file_names[] = {{{}}};\n{}const int64_t nb_file_count = {};",
+    [weak_prefix, string.join(quoted, ", "), weak_prefix, array.len(names)]));
 
   ;; 4. 模块全局：每个模块一个静态 NbVal，由 init_<mangled> 赋值。
   let global_lines = array.filled(array.len(lowered), "");
