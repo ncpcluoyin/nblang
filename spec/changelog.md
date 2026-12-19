@@ -1,3 +1,6 @@
+## v4.0 array.at_opt 负索引回归
+
+- array_at_opt 用例增加负索引校验（-1 -> none）；v4 回归 94 项。
 ## v4.0 nb_at_opt 使用静态 Option 形状
 
 - `runtime/nbrt_data.c`：nb_at_opt 使用静态 has/value NbShape 与
