@@ -1,3 +1,13 @@
+## v4.0 option.map 高阶类型传播
+
+- `stage1b/std/core/option.mud`：新增 `map(o, f)`（none 保持 none，some
+  调用 f 并包装）。
+- `stage1b/typecheck.mud`：`__option_call` 支持 `option.map(Option<T>,
+  fn(T)->U) -> Option<U>`，严格上下文检查函数元数/参数类型，返回类型传播
+  回调返回类型 U。
+- 新增 option_map / bad_option_map；v4 回归 77 项；140 项回归与自编译通过；
+  seed fixpoint 验证。
+
 ## v4.0 io 读函数静态签名回归覆盖
 
 - io_ops 增加 read_fd/read_line/read_all 返回类型标注校验；v4 回归 75 项。

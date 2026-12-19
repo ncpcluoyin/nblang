@@ -585,6 +585,33 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="199:199\n", run_it=True)
 
+    check("option_map", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.some(2);
+  let b<Option<str>> = option.map(a, lmb(let x<int>)<str> { string.format("v{}", [x]) });
+  let c<Option<str>> = option.map(option.none(), lmb(let x<int>)<str> { string.format("v{}", [x]) });
+  io.say(option.unwrap_or(b, "none"));
+  io.say(option.unwrap_or(c, "none"));
+  let d<int> = option.unwrap_or(option.map(option.some(3), lmb(let x<int>)<int> { x + 1 }), 0);
+  io.say(d);
+  0
+};
+export main;
+""", 0, want_out="v2\nnone\n4\n", run_it=True)
+
+    check("bad_option_map", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.some(2);
+  let b<Option<str>> = option.map(a, lmb(let x<str>)<str> { x });
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

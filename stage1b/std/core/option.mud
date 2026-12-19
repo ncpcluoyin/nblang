@@ -32,4 +32,8 @@ let unwrap_or = lmb (let o, let d) {
   if o.has == 0 { d } else { o.value }
 };
 
-export some, none, is_some, is_none, unwrap, unwrap_or;
+let map = lmb (let o, let f) {
+  if o.has == 0 { record[has: 0] } else { record[has: 1, value: f(o.value)] }
+};
+
+export some, none, is_some, is_none, unwrap, unwrap_or, map;
