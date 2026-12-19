@@ -1,3 +1,7 @@
+## v4.0 split_once 空分隔符 panic 回归
+
+- 新增 `panic_split_once_empty`：string.split_once("abc","") 退出码 2 且消息含
+  `empty separator`；v4 111 项通过。
 ## v4.0 arena 分配内联快路径
 
 - `runtime/nbrt_internal.h`：`nbx_arena_alloc_kind` 改为 static inline，GC 关闭

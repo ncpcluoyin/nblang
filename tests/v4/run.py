@@ -307,6 +307,15 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="fill must be one byte", run_it=True)
 
+    check("panic_split_once_empty", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.split_once("abc", "");
+  0
+};
+export main;
+""", 2, want_err="empty separator", run_it=True)
+
     check("cbind_static", """
 let main = lmb ()<int> {
   let at_opt = c_bind_func("nb_at_opt", [value, value], value);
