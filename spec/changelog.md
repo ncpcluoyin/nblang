@@ -1,3 +1,10 @@
+## v4.0 nb_vec_push shape 字段索引缓存
+
+- `runtime/nbrt_data.c`：`nb_vec_push` 按最新 shape 缓存 blocks/size 字段下标，
+  热路径直接读写 `r->vals[ib/is]`，避免每次 push 都做 `nb_field_c` 的键比较；
+  不同 shape 切换时重新查名。
+- 140 + v4 100 回归通过；bootstrap/bench 护栏通过。
+
 ## v4.0 vec.push runtime 快路径
 
 - `runtime/nbrt_data.c` / `runtime/nbrt.h`：新增 `nb_vec_push(v,x)`，直接读写

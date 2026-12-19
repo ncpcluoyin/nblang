@@ -451,26 +451,42 @@ NbVal nb_iter_at(NbVal v, NbVal idx) {
 /* vec.push 快路径：直接读写 record[blocks,size]，避免语言层多次字段查找与
  * 除法取模；行为与 std/core/vec 原实现一致（按 32 元素分块）。 */
 void nb_vec_push(NbVal v, NbVal x) {
-    static int64_t fc_blocks = -1;
-    static int64_t fc_size = -1;
-    NbVal blocksv = nb_field_c(v, "blocks", 6, &fc_blocks);
-    NbVal sizev = nb_field_c(v, "size", 4, &fc_size);
-    int64_t s = nbx_int_arg(sizev, "vec push");
-    int64_t bi = s >> 5;
-    NbArr *blocks = nbx_arr(blocksv, "vec push");
+    static const NbShape *last_sh = NULL;
+    static int64_t ib = 0;
+    static int64_t is = 1;
+    NbRec *r = nbx_rec(v, "vec push");
+    const NbShape *sh = r->shape;
+    NbVal blocksv;
+    NbVal sizev;
+    int64_t s;
+    int64_t bi;
+    NbArr *blocks;
 
+    if (sh != last_sh) {
+        if (sh == NULL) nb_panic_msg("vec push: record has no shape");
+        ib = nbx_field_index(r, "blocks", 6);
+        is = nbx_field_index(r, "size", 4);
+        if (ib < 0) nb_panic_msg("no such field: blocks");
+        if (is < 0) nb_panic_msg("no such field: size");
+        last_sh = sh;
+    }
+    blocksv = r->vals[ib];
+    sizev = r->vals[is];
+    s = nbx_int_arg(sizev, "vec push");
+    bi = s >> 5;
+    blocks = nbx_arr(blocksv, "vec push");
     if (bi >= blocks->len) {
         NbVal bigger = nb_arr_grow(blocksv, nb_int(bi + 1));
         NbArr *ba = (NbArr *)bigger.u.p;
         int64_t k;
         for (k = blocks->len; k <= bi; k++)
             ba->items[k] = nb_filled(nb_int(32), nb_null());
-        nb_set_field_c(v, "blocks", 6, bigger, &fc_blocks);
+        r->vals[ib] = bigger;
         blocks = ba;
     }
     {
         NbArr *blk = nbx_arr(blocks->items[bi], "vec push");
         blk->items[s & 31] = x;
     }
-    nb_set_field_c(v, "size", 4, nb_int(s + 1), &fc_size);
+    r->vals[is] = nb_int(s + 1);
 }
