@@ -19,8 +19,22 @@
   - `some(T) -> Option<T>`，`none() -> Option<var>`
   - `is_some(Option<T>) -> int`，`is_none(Option<T>) -> int`
   - `unwrap(Option<T>) -> T`，`unwrap_or(Option<T>, T) -> T`
+  - `unwrap_or_else(Option<T>, fn() -> T) -> T`
+  - `map(Option<T>, fn(T) -> U) -> Option<U>`
+  - `filter(Option<T>, fn(T) -> int) -> Option<T>`
+  - `expect(Option<T>, str) -> T`
+  - `and_then(Option<T>, fn(T) -> Option<U>) -> Option<U>`
+  - `or_else(Option<T>, fn() -> Option<T>) -> Option<T>`
+  - `or_with(Option<T>, Option<T>) -> Option<T>`
+  - `flatten(Option<Option<T>>) -> Option<T>`
 - 标注/赋值/函数返回递归检查元素类型；
-- `io.read_byte_opt(int) -> Option<int>`（保留 `read_byte` 旧 null 行为）。
+- 容器/IO Option 接口：`io.read_byte_opt(int) -> Option<int>`、
+  `io.read_line_opt(int) -> Option<str>`、`map.get_opt/remove_opt -> Option<V>`、
+  `map.get_or(m,k,default) -> V`、`vec.get_opt/pop_opt -> Option<T>`、
+  `vec.get_or(v,i,default) -> T`、`array.at_opt(v,i) -> Option<T>`、
+  `fs.read_file_opt(str) -> Option<str>`、
+  `string.find_opt/rfind_opt -> Option<int>`、
+  `string.parse_int_opt -> Option<int>`、`string.parse_float_opt -> Option<float>`。
 
 
 ## GC 兼容性注记
@@ -48,3 +62,24 @@ GC 需要生成代码在 `main` 中调用 `nb_gc_set_stack_base(&argc)` 并注�
   nb_is_str/nb_environment/nb_arguments/nb_executable_path/nb_exit/
   nb_file_exists/nb_to_float/nb_to_int/nb_panic/nb_type_of`。
 - 跨模块导出这些 c_bind 绑定时，模块记录里的类型同样来自上述静态签名。
+
+## 严格模式修复与统计
+
+- 严格模块结束时未解析类型报错归属实际模块（`mr.mod`），不再误用循环末尾
+  的 `st.mod_name`；
+- `__unify_d` 对两个 mask 均为 0 的未绑定 var 直接合并（避免 c_bind poly
+  原语互调、`std/core/vec` 等产生假 mismatch）；
+- `__string_call` / `__io_call` / `__fs_call` / `__map_call` / `__vec_call`
+  等模块特判集中提供静态签名；`__call` 仅在 `Field(Sym, ...)` 时走模块
+  分派，并按高频模块排序。
+
+## 运行时快路径（v4.1）
+
+- `runtime/nbrt_data.c`：`nb_vec_push`（shape 字段下标缓存 + 32 分块位运算 +
+  批量补块）、批量 `nbx_fill_vals` 填充、数组拷贝 memcpy、`nb_at_opt` 静态
+  Option shape；
+- `runtime/nbrt_value.c`：`nb_format_fast` 单扫描 + 上界分配 + 无花括号/`"{}"`
+  快路径、`nbx_str_copy`/`nbx_cstr_copy` memcpy、`nbx_cstr_arg` memchr；
+- `runtime/nbrt_gc.c`：对象表与排序临时缓冲按需扩容复用、空闲块复用、基数
+  排序、`NB_GC=stress`；
+- `tools/prof.py`：链入 `nbrt_gc` 对象，支持 POSIX 采样剖析。
