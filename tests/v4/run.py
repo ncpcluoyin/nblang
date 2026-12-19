@@ -778,6 +778,25 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("gc_handles", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let stdlib = import("std/c/stdlib");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(2048);
+  var i = 0;
+  while i < 50 {
+    let p = stdlib.malloc(32);
+    stdlib.free(p);
+    i = i + 1
+  };
+  io.say("ok");
+  0
+};
+export main;
+""", 0, want_out="ok\n", run_it=True)
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

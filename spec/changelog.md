@@ -1,3 +1,8 @@
+## v4.0 GC handle 遍历回归
+
+- 新增 gc_handles 用例：小限额 GC 下循环 malloc/free handle，验证
+  HANDLE 对象及关闭句柄路径在收集下正常；v4 回归 94 项。
+
 ## v4.0 array.at_opt str 路径回归
 
 - array_at_opt 用例补充字符串索引路径（at_opt("Z", 0) -> some(90)）；
