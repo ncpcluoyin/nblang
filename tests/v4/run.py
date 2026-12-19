@@ -1251,6 +1251,31 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("map_clear_reuse", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  let m<map<str,int>> = map.new();
+  var i = 0;
+  while i < 12 {
+    map.put(m, string.format("k{}", [i]), i);
+    i = i + 1
+  };
+  map.clear(m);
+  var j = 0;
+  while j < 12 {
+    map.put(m, string.format("k{}", [j]), j + 10);
+    j = j + 1
+  };
+  io.say(map.len(m));
+  io.say(map.get_or(m, "k11", 0));
+  io.say(map.has(m, "k0"));
+  0
+};
+export main;
+""", 0, want_out="12\n21\n1\n", run_it=True)
+
     check("map_get_or", """
 let io = import("std/core/io");
 let map = import("std/core/map");

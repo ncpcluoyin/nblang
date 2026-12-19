@@ -1,3 +1,7 @@
+## v4.0 map.clear 复用回归
+
+- 新增 `map_clear_reuse`：写入 12 键 -> clear -> 再写 12 键，覆盖哈希 slots
+  在重建后的查找；同时手动验证 NB_GC=stress 下输出一致；v4 109 项通过。
 ## v4.0 array.get_or
 
 - `runtime/nbrt_data.c` / `nbrt.h` 新增 `nb_array_get_or(a,i,d)`（arr/str 越界
