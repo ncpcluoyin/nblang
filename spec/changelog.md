@@ -1,3 +1,14 @@
+## v4.0 string.trim
+
+- `std/core/string.mud` 末尾新增 `trim(s)`，按 `__is_space` 去除首尾空白并
+  用 `slice` 返回新串；导出加入 `trim`；
+- typechecker `__string_call` 增加 `trim(str) -> str` 静态签名；
+- `string_ops` 增加 `trim("  hi \t") == "hi"`，`bad_string_prefix` 增加
+  `trim(2)` 参数检查；
+- basic/control IR 快照与 genesis seed 重建（自编译 SAME:0）；
+- mainline 重新 bootstrap，bench `--reps 3 --guardrail 25`：min/median 22%
+  PASS（0.243s/0.245s vs 1.113s/1.135s）。
+
 ## v4.0 string.starts_with / ends_with
 
 - `std/core/string.mud` 末尾新增 `starts_with(s, pre)`、`ends_with(s, suf)`，

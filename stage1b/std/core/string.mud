@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, starts_with, ends_with, split, character_code, character, from_bytes,
+export format, join, find, find_opt, starts_with, ends_with, trim, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -367,4 +367,13 @@ let ends_with = lmb (let s, let suf) {
     i = i + 1
   };
   1
+};
+
+let trim = lmb (let s) {
+  let n = __len(s);
+  var a = 0;
+  while a < n and __is_space(__at(s, a)) != 0 { a = a + 1 };
+  var b = n;
+  while b > a and __is_space(__at(s, b - 1)) != 0 { b = b - 1 };
+  slice(s, a, b)
 };

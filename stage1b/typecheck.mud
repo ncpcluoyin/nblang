@@ -1465,6 +1465,10 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_STR, "prefix/suffix part");
     return T_INT
   };
+  if name == "trim" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "trim string");
+    return T_STR
+  };
   if name == "split" and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "split string");
     __need_mask(st, node, vec.get(av, 1), B_STR, "split separator");
