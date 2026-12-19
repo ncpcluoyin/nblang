@@ -1,3 +1,7 @@
+## v4.0 repeat 负计数 panic 回归
+
+- 新增 `panic_repeat_neg`：string.repeat("a", -1) 退出码 2 且 stderr 含
+  `repeat: negative count`；v4 101 项通过。
 ## v4.0 nb_vec_push shape 字段索引缓存
 
 - `runtime/nbrt_data.c`：`nb_vec_push` 按最新 shape 缓存 blocks/size 字段下标，
