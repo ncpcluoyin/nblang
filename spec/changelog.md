@@ -1,3 +1,12 @@
+## v4.0 option.filter / option.expect
+
+- `stage1b/std/core/option.mud`：新增 filter（谓词为真保留值）与 expect
+  （none 时 panic(msg)）。
+- `stage1b/typecheck.mud`：`option.filter(Option<T>, fn(T)->int) -> Option<T>`
+  检查回调元数/参数/返回 int；`option.expect(Option<T>, str) -> T`。
+- 新增 option_filter_expect / bad_option_filter / bad_option_expect；v4
+  回归 80 项；140 项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 option.map 高阶类型传播
 
 - `stage1b/std/core/option.mud`：新增 `map(o, f)`（none 保持 none，some

@@ -612,6 +612,40 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_filter_expect", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.some(4);
+  let b<Option<int>> = option.filter(a, lmb(let x<int>)<int> { x % 2 });
+  let c<Option<int>> = option.filter(option.some(3), lmb(let x<int>)<int> { x % 2 });
+  io.say(option.unwrap_or(b, -1));
+  io.say(option.unwrap(c));
+  let d<int> = option.expect(option.some(9), "no");
+  io.say(d);
+  0
+};
+export main;
+""", 0, want_out="-1\n3\n9\n", run_it=True)
+
+    check("bad_option_filter", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let b<Option<int>> = option.filter(option.some(4), lmb(let x<int>)<str> { "x" });
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_option_expect", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let d<int> = option.expect(option.some(9), 1);
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];
