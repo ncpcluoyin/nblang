@@ -332,9 +332,15 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, split, character_code, character, from_bytes,
+export format, join, find, find_opt, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
 let __fmt_fast = c_bind_func("nb_format_fast", [value, value, value], value);
 var __fmt_strs = array.filled(0, "");
+
+;; find_opt：同 find，命中给 Option<int>（some 下标 / none）。
+let find_opt = lmb (let s, let sub, let from) {
+  let idx = find(s, sub, from);
+  if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
+};

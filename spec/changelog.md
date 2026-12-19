@@ -1,3 +1,12 @@
+## v4.0 string.find_opt
+
+- `std/core/string.mud` 追加 `find_opt(s, sub, from) -> Option<int>`（定义在文件
+  末尾以保持既有函数行号，避免冻结 panic 行号变化）；
+- typechecker 为 `__string_call` 增加 `find_opt` 静态签名（str,str,int ->
+  Option<int>）；
+- 新测试 `string_ops` 覆盖 some/none 与 `bad_string_arg`；basic/control IR
+  快照与 genesis seed 同步重建（自编译 SAME:0）。
+
 ## v4.0 array.at_opt 负索引回归
 
 - array_at_opt 用例增加负索引校验（-1 -> none）；v4 回归 94 项。

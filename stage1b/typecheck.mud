@@ -1454,6 +1454,12 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 2), B_INT, "find start");
     return T_INT
   };
+  if name == "find_opt" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "find_opt haystack");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "find_opt needle");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "find_opt start");
+    return __option(st, T_INT)
+  };
   if name == "split" and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "split string");
     __need_mask(st, node, vec.get(av, 1), B_STR, "split separator");

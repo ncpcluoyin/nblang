@@ -274,9 +274,15 @@ export main;
 
     check("string_ops", """
 let string = import("std/core/string");
+let option = import("std/core/option");
+let io = import("std/core/io");
 let main = lmb ()<int> {
   let s<str> = string.format("x{}", [1]);
   let p<int> = string.find(s, "x", 0);
+  let fo<Option<int>> = string.find_opt(s, "x", 0);
+  let fn<Option<int>> = string.find_opt(s, "q", 0);
+  io.say(option.unwrap(fo));
+  io.say(option.is_none(fn));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -287,7 +293,16 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0)
+""", 0, want_out="0\n1\n", run_it=True)
+
+    check("bad_string_arg", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.find_opt("a", "b", "0");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
 
     check("bad_string_arg", """
 let string = import("std/core/string");
