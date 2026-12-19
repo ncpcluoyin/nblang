@@ -1747,6 +1747,45 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return __option(st, et)
   };
+  if name == "or_with" and argc == 2 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    let dt = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, ot, B_OPTION, "option.or argument");
+    __need_mask(st, node, dt, B_OPTION, "option.or argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    let dr = __resolve(st, dt);
+    let dn = vec.get(st.nodes, dr);
+    if n.kind == "option" and dn.kind == "option" {
+      if st.strict > 0 {
+        __unify_hard(st, node, n.a, dn.a, "option.or element")
+      } else {
+        __unify(st, node, n.a, dn.a, "option.or element")
+      };
+      return __option(st, n.a)
+    };
+    if n.kind == "option" { return __option(st, n.a) };
+    return __option(st, __var(st))
+  };
+  if name == "flatten" and argc == 1 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    __need_mask(st, node, ot, B_OPTION, "option.flatten argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    if n.kind == "option" {
+      let ir = __resolve(st, n.a);
+      let inn = vec.get(st.nodes, ir);
+      if inn.kind == "option" { return __option(st, inn.a) };
+      if inn.kind == "var" or inn.kind == "unknown" {
+        __constrain(st, n.a, B_OPTION, node, "option.flatten element");
+        return __option(st, __var(st))
+      };
+      if st.strict > 0 {
+        __hard(st, node, string.format("type mismatch: option.flatten element ({})", [inn.kind]))
+      }
+    };
+    return __option(st, __var(st))
+  };
   if name == "expect" and argc == 2 {
     let ot = __expr(st, ctx, array.at(node.args, 0));
     let mt = __expr(st, ctx, array.at(node.args, 1));

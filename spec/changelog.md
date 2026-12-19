@@ -1,3 +1,11 @@
+## v4.0 option.or_with / option.flatten
+
+- `stage1b/std/core/option.mud`：新增 or_with（some 保持，none 取备用
+  Option；避开关键字 `or` 命名）与 flatten（展开 Option<Option<T>>）。
+- `stage1b/typecheck.mud`：检查 or_with 两参 Option 元素类型统一；
+  flatten 要求元素为 Option 并返回内层元素 Option。
+- 新增 option_flatten_or / bad_option_flatten / bad_option_or；v4 回归 87 项。
+
 ## v4.0 option.or_else
 
 - `stage1b/std/core/option.mud`：新增 or_else（none 调用零参回调返回

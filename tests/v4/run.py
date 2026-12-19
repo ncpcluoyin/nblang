@@ -695,6 +695,40 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_flatten_or", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.or_with(option.none(), option.some(5));
+  let b<Option<Option<int>>> = option.some(option.some(6));
+  let c<Option<int>> = option.flatten(b);
+  let d<Option<int>> = option.flatten(option.some(option.none()));
+  io.say(option.unwrap(a));
+  io.say(option.unwrap(c));
+  io.say(option.is_none(d));
+  0
+};
+export main;
+""", 0, want_out="5\n6\n1\n", run_it=True)
+
+    check("bad_option_flatten", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let c<Option<int>> = option.flatten(option.some(5));
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+    check("bad_option_or", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.or_with(option.some(1), option.some("s"));
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];
