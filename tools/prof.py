@@ -95,7 +95,7 @@ def build_instrumented(nblc, source, out_exe, cflags, release):
     """
     build = os.path.join(ROOT, "build")
     for name in ("nbrt_core", "nbrt_data", "nbrt_ffi", "nbrt_io",
-                 "nbrt_value"):
+                 "nbrt_value", "nbrt_gc"):
         obj = os.path.join(build, name + ".o")
         src = os.path.join(ROOT, "runtime", name + ".c")
         if not os.path.isfile(obj) or os.path.getmtime(obj) < os.path.getmtime(src):
@@ -107,7 +107,7 @@ def build_instrumented(nblc, source, out_exe, cflags, release):
         + ["-o", c_path])
     objs = [os.path.join(build, name + ".o")
             for name in ("nbrt_core", "nbrt_data", "nbrt_ffi", "nbrt_io",
-                         "nbrt_value")]
+                         "nbrt_value", "nbrt_gc")]
     run([CC] + cflags + [c_path, build_shim()] + objs + ["-lm", "-ldl",
                                                          "-o", out_exe])
     return out_exe
@@ -156,7 +156,7 @@ def build_instrumented_trace(nblc, source, out_exe, cflags, release):
     run([CC] + cflags + ["-c", TRACE_SRC, "-o", TRACE_OBJ])
     objs = []
     for name in ("nbrt_core", "nbrt_data", "nbrt_ffi", "nbrt_io",
-                 "nbrt_value"):
+                 "nbrt_value", "nbrt_gc"):
         obj = os.path.join(build, "tr_" + name + ".o")
         run([CC] + cflags + ["-g", "-finstrument-functions", "-c",
                              os.path.join(ROOT, "runtime", name + ".c"),
@@ -180,7 +180,7 @@ def build_instrumented_win(nblc, source, out_exe, cflags, release):
     run([CC] + cflags + ["-c", WIN_SRC, "-o", win_obj])
     objs = []
     for name in ("nbrt_core", "nbrt_data", "nbrt_ffi", "nbrt_io",
-                 "nbrt_value"):
+                 "nbrt_value", "nbrt_gc"):
         obj = os.path.join(build, name + ".o")
         src = os.path.join(ROOT, "runtime", name + ".c")
         if not os.path.isfile(obj) or os.path.getmtime(obj) < os.path.getmtime(src):

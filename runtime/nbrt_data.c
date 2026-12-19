@@ -189,6 +189,23 @@ static NbArr *nbx_arr_alloc(int64_t n) {
     return a;
 }
 
+static void nbx_fill_vals(NbVal *dst, int64_t n, NbVal v) {
+    int64_t i;
+    if (n <= 0) return;
+    if (n < 16) {
+        for (i = 0; i < n; i++) dst[i] = v;
+        return;
+    }
+    dst[0] = v;
+    i = 1;
+    while (i < n) {
+        int64_t take = i;
+        if (take > n - i) take = n - i;
+        memcpy(dst + i, dst, (size_t)take * sizeof(NbVal));
+        i += take;
+    }
+}
+
 static NbVal nbx_arr_wrap(NbArr *a) {
     NbVal v;
 
@@ -200,9 +217,8 @@ static NbVal nbx_arr_wrap(NbArr *a) {
 /* 新建数组：元素全 null。 */
 NbVal nb_arr_new(int64_t n) {
     NbArr *a = nbx_arr_alloc(n);
-    int64_t i;
 
-    for (i = 0; i < n; i++) a->items[i] = nb_null();
+    nbx_fill_vals(a->items, n, nb_null());
     return nbx_arr_wrap(a);
 }
 
@@ -232,14 +248,15 @@ NbVal nb_arr_grow(NbVal arr, NbVal n) {
     NbVal out;
     NbArr *dst;
     int64_t new_len = nbx_int_arg(n, "grow");
-    int64_t i;
 
     if (new_len < src->len)
         nb_panic_fmt("grow: cannot shrink %lld to %lld",
                      (long long)src->len, (long long)new_len);
     dst = nbx_arr_alloc(new_len);
-    for (i = 0; i < src->len; i++) dst->items[i] = src->items[i];
-    for (i = src->len; i < new_len; i++) dst->items[i] = nb_null();
+    if (src->len > 0)
+        memcpy(dst->items, src->items, (size_t)src->len * sizeof(NbVal));
+    if (new_len > src->len)
+        nbx_fill_vals(dst->items + src->len, new_len - src->len, nb_null());
     return nbx_arr_wrap(dst);
 }
 
@@ -247,22 +264,27 @@ NbVal nb_vec_to_arr(NbVal blocksv, NbVal sizev) {
     NbArr *blocks = nbx_arr(blocksv, "to_array");
     int64_t n = nbx_int_arg(sizev, "to_array");
     NbArr *dst;
-    int64_t i;
+    int64_t idx = 0;
+    int64_t bi = 0;
 
     if (n < 0) nb_panic_fmt("array: negative size: %lld", (long long)n);
     dst = nbx_arr_alloc(n);
-    for (i = 0; i < n; i++) {
-        int64_t bi = i / 32;
-        int64_t bj = i % 32;
+    while (idx < n) {
         NbVal blkv;
         NbArr *blk;
+        int64_t take;
         if (bi >= blocks->len) nb_panic_msg("index out of range");
         blkv = blocks->items[bi];
         if (blkv.tag != NB_TAG_ARR)
             nb_panic_fmt("to_array: want arr, got %s", nbx_tag_name(blkv.tag));
         blk = (NbArr *)blkv.u.p;
-        if (bj >= blk->len) nb_panic_msg("index out of range");
-        dst->items[i] = blk->items[bj];
+        take = blk->len;
+        if (take > 32) take = 32;
+        if (take > n - idx) take = n - idx;
+        if (take <= 0) nb_panic_msg("index out of range");
+        memcpy(dst->items + idx, blk->items, (size_t)take * sizeof(NbVal));
+        idx += take;
+        bi++;
     }
     return nbx_arr_wrap(dst);
 }
@@ -272,11 +294,10 @@ NbVal nb_filled(NbVal n, NbVal v) {
     NbVal arr;
     NbArr *a;
     int64_t len = nbx_int_arg(n, "filled");
-    int64_t i;
 
     if (len < 0) nb_panic_fmt("filled: negative size: %lld", (long long)len);
     a = nbx_arr_alloc(len);
-    for (i = 0; i < len; i++) a->items[i] = v;
+    nbx_fill_vals(a->items, len, v);
     arr = nbx_arr_wrap(a);
     return arr;
 }

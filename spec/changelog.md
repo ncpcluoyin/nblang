@@ -1,3 +1,12 @@
+## v4.0 运行时数组构造快路径
+
+- `runtime/nbrt_data.c`：新增 `nbx_fill_vals`（n>=16 用 memcpy 倍增填充）；
+  `nb_filled`/`nb_arr_new`/`nb_arr_grow` 改用批量填充/拷贝；
+  `nb_vec_to_arr` 改为按 32 元素块 memcpy（减少逐元素 div/mod 与边界检查）；
+- `tools/prof.py`：补链 `nbrt_gc.o`，修复 profiling 构建缺 GC 符号；
+- 变量回归 140 + v4 100 通过；mainline bootstrap 后 bench min 20% /
+  median 21% PASS。
+
 ## v4.0 普通调用快速跳过模块特判
 
 - typechecker `__call`：仅当 callee 为 `Field(Sym, ...)` 时才依次尝试 std 模块
