@@ -1,3 +1,7 @@
+## v4.0 GC 容器混合回归
+
+- 新增 `gc_containers`：小限额 GC 下循环创建 map/vec/string/Option，覆盖
+  record/array/str/shape 与 Option 嵌套遍历；v4 102 项通过。
 ## v4.0 option.unwrap_or_else
 
 - `std/core/option.mud` 末尾新增 `unwrap_or_else(o, fn() -> T)`（none 时调用

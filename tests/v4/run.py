@@ -910,6 +910,38 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="ok\n", run_it=True)
 
+    check("gc_containers", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let map = import("std/core/map");
+let vec = import("std/core/vec");
+let string = import("std/core/string");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(2048);
+  var i = 0;
+  var total = 0;
+  var last = "";
+  while i < 100 {
+    let m = map.new();
+    map.put(m, "a", i);
+    if map.has(m, "a") == 0 { total = total + 1 };
+    let v = vec.new();
+    vec.push(v, string.format("{}", [i]));
+    let s<str> = vec.get(v, 0);
+    last = s;
+    let o<Option<int>> = option.some(i);
+    total = total + option.unwrap(o);
+    i = i + 1
+  };
+  io.say(last);
+  io.say(total);
+  0
+};
+export main;
+""", 0, want_out="99\n4950\n", run_it=True)
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];
