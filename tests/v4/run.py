@@ -418,6 +418,22 @@ export main;
     else:
         print("PASS v4/strict_std_type")
 
+    check("match_ops", """
+let main = lmb ()<int> {
+  let s = match 2 { 1 -> "a", _ -> "b" };
+  let n = match 1.5 { 1 -> 1, _ -> 2 };
+  n
+};
+export main;
+""", 0)
+
+    check("bad_match_pattern", """
+let main = lmb ()<int> {
+  match 1 { "x" -> 1, _ -> 0 }
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

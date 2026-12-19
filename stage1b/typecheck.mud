@@ -1950,7 +1950,8 @@ let __for = lmb (let st, let ctx, let node) {
 };
 
 let __match = lmb (let st, let ctx, let node) {
-  __expr(st, ctx, node.subject);
+  let subj = __expr(st, ctx, node.subject);
+  let sk = __kind(st, subj);
   let arms = node.arms;
   if array.len(arms) == 0 { return T_NULL };
   var acc = T_UNKNOWN;
@@ -1958,6 +1959,26 @@ let __match = lmb (let st, let ctx, let node) {
   var i = 0;
   while i < array.len(arms) {
     let arm = array.at(arms, i);
+    let pk = arm.pattern.k;
+    if st.strict > 0 and (sk != "unknown" and sk != "var") {
+      var pat_k = "";
+      if pk == "Int" { pat_k = "int" }
+      else if pk == "Float" { pat_k = "float" }
+      else if pk == "Str" { pat_k = "str" }
+      else if pk == "Null" { pat_k = "null" };
+      if pat_k != "" {
+        var ok = 0;
+        if pat_k == sk { ok = 1 }
+        else if (pat_k == "int" or pat_k == "float") and
+                (sk == "int" or sk == "float") { ok = 1 }
+        else if pat_k == "null" and (sk == "nullable" or sk == "null") { ok = 1 }
+        else if pat_k == "str" and sk == "nullable" { ok = 1 };
+        if ok == 0 {
+          __hard(st, arm.pattern, string.format("type mismatch: match pattern ({}) for ({})",
+                                                [pat_k, sk]))
+        }
+      }
+    };
     if arm.guard is not null {
       let g = __expr(st, ctx, arm.guard);
       __need_mask(st, arm.guard, g, B_INT, "match guard")

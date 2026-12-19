@@ -1,3 +1,11 @@
+## v4.0 match 模式与 subject 类型检查
+
+- `stage1b/typecheck.mud`：match subject 类型已知时，严格上下文检查字面量
+  模式类型兼容（int/float 互通，nullable 允许 str/null 模式），不匹配报
+  `type mismatch: match pattern (...) for (...)`。
+- 新增 match_ops / bad_match_pattern；v4 回归 62 项；140 项回归与自编译
+  通过；seed fixpoint 验证。
+
 ## v4.0 严格 std 迁移进度：gc / type
 
 - 新增 strict_std_type 用例：`std/core/type` 与 `std/core/gc` 在
