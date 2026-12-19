@@ -1,3 +1,14 @@
+## v4.0 string.rfind / rfind_opt
+
+- `std/core/string.mud` 末尾新增 `rfind(s, sub, from)`（from 为搜索起点上界，
+  空子串返回 from）与 `rfind_opt(...) -> Option<int>`；导出加入；
+- typechecker `__string_call` 增加 `rfind(str,str,int)->int` 与
+  `rfind_opt(str,str,int)->Option<int>` 静态签名；
+- `string_ops` 覆盖 rfind/rfind_opt 命中与 none，`bad_string_prefix` 覆盖
+  rfind_opt 参数类型错误；
+- basic/control IR 快照与 genesis seed 重建（SAME:0）；
+- mainline bootstrap 后 bench min 21% / median 22% PASS。
+
 ## v4.0 string.contains
 
 - `std/core/string.mud` 末尾新增 `contains(s, sub)`（find>=0 返回 1/0），导出

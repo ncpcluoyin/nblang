@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, contains, starts_with, ends_with, trim, replace, split, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, starts_with, ends_with, trim, replace, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -400,4 +400,28 @@ let replace = lmb (let s, let old, let neu) {
 
 let contains = lmb (let s, let sub) {
   if find(s, sub, 0) >= 0 { 1 } else { 0 }
+};
+
+let rfind = lmb (let s, let sub, let from) {
+  let n = __len(s);
+  let m = __len(sub);
+  if from < 0 or from > n { panic("rfind: from out of range") };
+  if m == 0 { return from };
+  var i = from;
+  if i > n - m { i = n - m };
+  while i >= 0 {
+    var j = 0;
+    while j < m {
+      if __at(s, i + j) != __at(sub, j) { break };
+      j = j + 1
+    };
+    if j == m { return i };
+    i = i - 1
+  };
+  -1
+};
+
+let rfind_opt = lmb (let s, let sub, let from) {
+  let idx = rfind(s, sub, from);
+  if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
 };

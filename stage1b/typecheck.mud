@@ -1536,6 +1536,18 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 2), B_STR, "replace new");
     return T_STR
   };
+  if name == "rfind" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "rfind haystack");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "rfind needle");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "rfind start");
+    return T_INT
+  };
+  if name == "rfind_opt" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "rfind_opt haystack");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "rfind_opt needle");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "rfind_opt start");
+    return __option(st, T_INT)
+  };
   if name == "split" and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "split string");
     __need_mask(st, node, vec.get(av, 1), B_STR, "split separator");
