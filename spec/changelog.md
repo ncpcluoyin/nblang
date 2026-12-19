@@ -1,3 +1,8 @@
+## v4.0 array.at_opt str 路径回归
+
+- array_at_opt 用例补充字符串索引路径（at_opt("Z", 0) -> some(90)）；
+  v4 回归 93 项。
+
 ## v4.0 map.remove_opt（Option 返回）
 
 - `stage1b/std/core/map.mud`：新增 remove_opt（不存在 none，存在删除并
