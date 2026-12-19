@@ -32,6 +32,9 @@ static int64_t nbx_gc_root_cap;
 
 static NbxGcHdr **nbx_gc_sorted;
 static size_t nbx_gc_sorted_n;
+static size_t nbx_gc_sorted_cap;
+static NbxGcHdr **nbx_gc_sort_tmp;
+static size_t nbx_gc_sort_tmp_cap;
 
 #define NBX_GC_FREE_CLASSES 512
 static NbxGcHdr *nbx_gc_free[NBX_GC_FREE_CLASSES];
@@ -46,14 +49,11 @@ static NbxGcHdr **nbx_gc_stack;
 static size_t nbx_gc_stack_n;
 static size_t nbx_gc_stack_cap;
 
-static void gc_radix_sort(NbxGcHdr **a, size_t n) {
-    NbxGcHdr **tmp;
+static void gc_radix_sort(NbxGcHdr **a, NbxGcHdr **tmp, size_t n) {
     NbxGcHdr **src = a;
     NbxGcHdr **dst;
     size_t pass;
     if (n < 2) return;
-    tmp = (NbxGcHdr **)malloc(n * sizeof(*tmp));
-    if (tmp == NULL) nbx_oom();
     dst = tmp;
     for (pass = 0; pass < sizeof(uintptr_t); pass++) {
         size_t cnt[256];
@@ -82,7 +82,6 @@ static void gc_radix_sort(NbxGcHdr **a, size_t n) {
         }
     }
     if (src != a) memcpy(a, src, n * sizeof(*a));
-    free(tmp);
 }
 
 static void gc_push(NbxGcHdr *h) {
@@ -294,13 +293,25 @@ int64_t nb_gc_collect(void) {
     nbx_gc_in_gc = 1;
     h = nbx_gc_list;
     while (h != NULL) { n++; h = h->next; }
-    nbx_gc_sorted = (NbxGcHdr **)malloc((n ? n : 1) * sizeof(*nbx_gc_sorted));
-    if (nbx_gc_sorted == NULL) nbx_oom();
+    if (n > nbx_gc_sorted_cap) {
+        size_t nc = nbx_gc_sorted_cap ? nbx_gc_sorted_cap : 256;
+        while (nc < n) nc *= 2;
+        nbx_gc_sorted = (NbxGcHdr **)realloc(nbx_gc_sorted, nc * sizeof(*nbx_gc_sorted));
+        if (nbx_gc_sorted == NULL) nbx_oom();
+        nbx_gc_sorted_cap = nc;
+    };
+    if (n > nbx_gc_sort_tmp_cap) {
+        size_t nc = nbx_gc_sort_tmp_cap ? nbx_gc_sort_tmp_cap : 256;
+        while (nc < n) nc *= 2;
+        nbx_gc_sort_tmp = (NbxGcHdr **)realloc(nbx_gc_sort_tmp, nc * sizeof(*nbx_gc_sort_tmp));
+        if (nbx_gc_sort_tmp == NULL) nbx_oom();
+        nbx_gc_sort_tmp_cap = nc;
+    };
     nbx_gc_sorted_n = n;
     i = 0;
     h = nbx_gc_list;
     while (h != NULL) { nbx_gc_sorted[i++] = h; h = h->next; }
-    gc_radix_sort(nbx_gc_sorted, n);
+    gc_radix_sort(nbx_gc_sorted, nbx_gc_sort_tmp, n);
     nbx_gc_stack_n = 0;
     gc_scan_stack();
     gc_scan_globals();
@@ -382,8 +393,6 @@ int64_t nb_gc_collect(void) {
             }
         }
     }
-    free(nbx_gc_sorted);
-    nbx_gc_sorted = NULL;
     nbx_gc_sorted_n = 0;
     nbx_gc_since = 0;
     nbx_gc_count++;

@@ -1,3 +1,9 @@
+## v4.0 GC 对象表缓冲复用
+
+- `runtime/nbrt_gc.c`：对象地址表及其基数排序临时数组按需扩容后缓存复用，
+  收集过程不再每次 malloc/free 两块临时缓冲。
+- v4 gc/gc_stress/gc_handles 与 140 项回归通过。
+
 ## v4.0 GC handle 遍历回归
 
 - 新增 gc_handles 用例：小限额 GC 下循环 malloc/free handle，验证
