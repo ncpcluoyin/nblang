@@ -804,6 +804,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-19 v4.1 Option/字符串静态 API 与编译器快路径：`Option<T>` 组合子
+  全集（`map/filter/expect/and_then/or_else/or_with/flatten`）、
+  `map.get_opt/remove_opt`、`vec.get_opt/pop_opt`、`array.at_opt`、
+  `string.find_opt/rfind/rfind_opt/contains/starts_with/ends_with/trim/
+  replace/repeat`；`c_bind_*` 角色与 runtime 原语静态签名（`__bind_func_type`）；
+  `strict` 未解析类型归属模块与未绑定 var 统一修复；runtime 快路径：
+  `nb_vec_push`、`format` 单扫描、批量数组/拷贝 memcpy、GC 对象表缓冲复用；
+  `tests/run.py` 140 + v4 100，bench 护栏约 18–22%。
 - 2026-12-19 v4.0 静态化/GC/静态库推进：`Option<T>` 值类型与
   `io.read_byte_opt`；`--strict` / `--strict-std` 全局严格检查（未解析类型、
   控制流/字段/下标/调用/比较/in/and-or 等）；`vec<T>`、`for let x<T>`；
