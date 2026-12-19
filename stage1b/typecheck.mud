@@ -1905,6 +1905,26 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return et
   };
+  if name == "xor" and argc == 2 {
+    let at = __expr(st, ctx, array.at(node.args, 0));
+    let bt = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, at, B_OPTION, "option.xor first argument");
+    __need_mask(st, node, bt, B_OPTION, "option.xor second argument");
+    let ar = __resolve(st, at);
+    let an = vec.get(st.nodes, ar);
+    var ae = __var(st);
+    if an.kind == "option" { ae = an.a };
+    let br = __resolve(st, bt);
+    let bn = vec.get(st.nodes, br);
+    var be = __var(st);
+    if bn.kind == "option" { be = bn.a };
+    if st.strict > 0 {
+      __unify_hard(st, node, ae, be, "option.xor elements")
+    } else {
+      __unify(st, node, ae, be, "option.xor elements")
+    };
+    return __option(st, ae)
+  };
   if name == "zip" and argc == 3 {
     let at = __expr(st, ctx, array.at(node.args, 0));
     let bt = __expr(st, ctx, array.at(node.args, 1));

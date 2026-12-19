@@ -1,3 +1,11 @@
+## v4.0 option.xor
+
+- `std/core/option.mud` 末尾新增 `xor(a,b)`（恰有一个 some 时返回该 some，
+  否则 none），导出加入；
+- typechecker `__option_call` 增加静态检查（两侧均为 Option 且元素类型统一）；
+- 新增 `option_xor` / `bad_option_xor`，v4 122 项通过；genesis seed 重建
+  （SAME:0）；140 回归与 bench 护栏通过。
+
 ## v4.0 format 快路径边界回归
 
 - 新增 `format_edges`：无括号模板、单占位符带前后缀、"{}"、转义 "{{}}"、

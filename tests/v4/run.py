@@ -1022,6 +1022,32 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_xor", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.xor(option.some(1), option.none());
+  let b<Option<int>> = option.xor(option.none(), option.some(2));
+  let c<Option<int>> = option.xor(option.some(1), option.some(2));
+  let d<Option<int>> = option.xor(option.none(), option.none());
+  io.say(option.unwrap(a));
+  io.say(option.unwrap(b));
+  io.say(option.is_none(c));
+  io.say(option.is_none(d));
+  0
+};
+export main;
+""", 0, want_out="1\n2\n1\n1\n", run_it=True)
+
+    check("bad_option_xor", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.xor(option.some(1), option.some("s"));
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_option_flatten", """
 let option = import("std/core/option");
 let main = lmb ()<int> {
