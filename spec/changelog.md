@@ -1,3 +1,10 @@
+## v4.0 string.remove_prefix / remove_suffix
+
+- `std/core/string.mud` 末尾新增 `remove_prefix(s,pre)` / `remove_suffix(s,suf)`
+  （不匹配原样返回），导出加入；typechecker 沿用 starts_with 组静态签名；
+- `string_ops` 覆盖命中移除，`bad_string_prefix` 覆盖参数错误；basic/control
+  IR 与 genesis seed 重建（SAME:0）；140 + v4 109 回归与 bench 护栏通过。
+
 ## v4.0 map.clear 复用回归
 
 - 新增 `map_clear_reuse`：写入 12 键 -> clear -> 再写 12 键，覆盖哈希 slots

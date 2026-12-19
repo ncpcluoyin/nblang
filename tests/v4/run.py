@@ -374,6 +374,8 @@ let main = lmb ()<int> {
   let so<Option<arr<str>>> = string.split_once("a=b=c", "=");
   io.say(string.join(option.unwrap(so), "|"));
   io.say(option.is_none(string.split_once("abc", "=")));
+  io.say(string.remove_prefix("foobar", "foo"));
+  io.say(string.remove_suffix("foobar", "bar"));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -384,7 +386,7 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\na|b\n\nABC!\nabc!\n1\n3\n1\nhi \n  hi\na|b=c\n1\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\na|b\n\nABC!\nabc!\n1\n3\n1\nhi \n  hi\na|b=c\n1\nbar\nfoo\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");
@@ -410,6 +412,7 @@ let main = lmb ()<int> {
   string.count("a", 1);
   string.trim_start(1);
   string.split_once(1, "=");
+  string.remove_prefix(1, "a");
   0
 };
 export main;

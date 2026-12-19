@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, trim, trim_start, trim_end, pad_left, pad_right, replace, repeat, split, split_once, lines, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, repeat, split, split_once, lines, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -541,4 +541,14 @@ let split_once = lmb (let s, let sep) {
   if idx < 0 { return record[has: 0] };
   let n = __len(s);
   record[has: 1, value: [slice(s, 0, idx), slice(s, idx + m, n)]]
+};
+
+let remove_prefix = lmb (let s, let pre) {
+  if starts_with(s, pre) == 0 { return s };
+  slice(s, __len(pre), __len(s))
+};
+
+let remove_suffix = lmb (let s, let suf) {
+  if ends_with(s, suf) == 0 { return s };
+  slice(s, 0, __len(s) - __len(suf))
 };
