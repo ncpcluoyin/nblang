@@ -1,3 +1,11 @@
+## v4.0 string.trim_start / trim_end
+
+- `std/core/string.mud` 末尾新增 `trim_start(s)` / `trim_end(s)`，导出加入；
+- typechecker `__string_call` trim 组补充静态签名；
+- `string_ops` 覆盖前后空白裁剪，`bad_string_prefix` 覆盖参数错误；
+  basic/control IR 与 genesis seed 重建（SAME:0）；140 + v4 106 回归与 bench
+  护栏通过。
+
 ## v4.0 string.count
 
 - `std/core/string.mud` 末尾新增 `count(s, sub)`（非重叠计数；空子串返回

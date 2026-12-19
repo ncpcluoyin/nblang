@@ -1555,7 +1555,7 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_STR, "prefix/suffix/contains part");
     return T_INT
   };
-  if name == "trim" and argc == 1 {
+  if (name == "trim" or name == "trim_start" or name == "trim_end") and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "trim string");
     return T_STR
   };
