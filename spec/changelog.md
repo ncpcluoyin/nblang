@@ -1,3 +1,11 @@
+## v4.0 option.and_then
+
+- `stage1b/std/core/option.mud`：新增 and_then（some 调用返回 Option 的
+  回调，none 保持 none）。
+- `stage1b/typecheck.mud`：`and_then(Option<T>, fn(T)->Option<U>) ->
+  Option<U>` 检查回调元数/参数与返回 Option。
+- 新增 option_and_then / bad_option_and_then；v4 回归 82 项。
+
 ## v4.0 option.filter / option.expect
 
 - `stage1b/std/core/option.mud`：新增 filter（谓词为真保留值）与 expect

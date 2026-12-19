@@ -1677,6 +1677,39 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return __option(st, et)
   };
+  if name == "and_then" and argc == 2 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    let ft = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, ot, B_OPTION, "option.and_then argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    var et = __var(st);
+    if n.kind == "option" { et = n.a };
+    let fk = __kind(st, ft);
+    if fk == "fn" {
+      let fnode = vec.get(st.nodes, __resolve(st, ft));
+      if array.len(fnode.xs) != 1 {
+        if st.strict > 0 { __hard(st, node, "type mismatch: option.and_then function arity") }
+      } else if st.strict > 0 {
+        __unify_hard(st, node, array.at(fnode.xs, 0), et, "option.and_then function arg")
+      } else {
+        __unify(st, node, array.at(fnode.xs, 0), et, "option.and_then function arg")
+      };
+      let rk = __kind(st, fnode.a);
+      if rk == "option" { return fnode.a };
+      if rk == "var" or rk == "unknown" { return __option(st, __var(st)) };
+      if st.strict > 0 {
+        __hard(st, node, string.format("type mismatch: option.and_then return ({})", [rk]))
+      };
+      return __option(st, __var(st))
+    } else if fk == "var" or fk == "unknown" {
+      return __option(st, __var(st))
+    };
+    if st.strict > 0 {
+      __hard(st, node, string.format("type mismatch: option.and_then function ({})", [fk]))
+    };
+    return __option(st, __var(st))
+  };
   if name == "expect" and argc == 2 {
     let ot = __expr(st, ctx, array.at(node.args, 0));
     let mt = __expr(st, ctx, array.at(node.args, 1));

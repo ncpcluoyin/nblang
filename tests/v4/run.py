@@ -646,6 +646,33 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_and_then", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.some(2);
+  let b<Option<str>> = option.and_then(a, lmb(let x<int>)<Option<str>> {
+    option.some("ok")
+  });
+  let c<Option<str>> = option.and_then(option.none(), lmb(let x<int>)<Option<str>> {
+    option.some("no")
+  });
+  io.say(option.unwrap_or(b, "-"));
+  io.say(option.unwrap_or(c, "none"));
+  0
+};
+export main;
+""", 0, want_out="ok\nnone\n", run_it=True)
+
+    check("bad_option_and_then", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let b<Option<str>> = option.and_then(option.some(2), lmb(let x<int>)<str> { "x" });
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

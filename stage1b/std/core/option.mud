@@ -47,4 +47,8 @@ let expect = lmb (let o, let msg) {
   o.value
 };
 
-export some, none, is_some, is_none, unwrap, unwrap_or, map, filter, expect;
+let and_then = lmb (let o, let f) {
+  if o.has == 0 { record[has: 0] } else { f(o.value) }
+};
+
+export some, none, is_some, is_none, unwrap, unwrap_or, map, filter, expect, and_then;
