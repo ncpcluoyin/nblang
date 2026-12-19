@@ -1,3 +1,11 @@
+## v4.0 string.to_upper / to_lower
+
+- `std/core/string.mud` 末尾新增 ASCII `to_upper(s)` / `to_lower(s)`，导出加入；
+- typechecker `__string_call` 增加 `(str)->str` 静态签名；
+- `string_ops` 覆盖大小写转换并保留非字母，`bad_string_prefix` 覆盖参数错误；
+  basic/control IR 与 genesis seed 重建（SAME:0）；140 + v4 106 回归与 bench
+  护栏通过。
+
 ## v4.0 vec.first_opt / last_opt
 
 - `std/core/vec.mud` 末尾新增 `first_opt(v)` / `last_opt(v) -> Option<T>`
