@@ -51,4 +51,8 @@ let and_then = lmb (let o, let f) {
   if o.has == 0 { record[has: 0] } else { f(o.value) }
 };
 
-export some, none, is_some, is_none, unwrap, unwrap_or, map, filter, expect, and_then;
+let or_else = lmb (let o, let f) {
+  if o.has == 0 { f() } else { o }
+};
+
+export some, none, is_some, is_none, unwrap, unwrap_or, map, filter, expect, and_then, or_else;

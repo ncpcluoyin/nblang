@@ -1,3 +1,10 @@
+## v4.0 option.or_else
+
+- `stage1b/std/core/option.mud`：新增 or_else（none 调用零参回调返回
+  Option，some 保持原值）。
+- `stage1b/typecheck.mud`：检查回调零参且返回 Option，统一元素类型。
+- 新增 option_or_else / bad_option_or_else；v4 回归 84 项。
+
 ## v4.0 option.and_then
 
 - `stage1b/std/core/option.mud`：新增 and_then（some 调用返回 Option 的

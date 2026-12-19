@@ -673,6 +673,28 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_or_else", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.or_else(option.some(1), lmb ()<Option<int>> { option.some(2) });
+  let b<Option<int>> = option.or_else(option.none(), lmb ()<Option<int>> { option.some(3) });
+  io.say(option.unwrap(a));
+  io.say(option.unwrap(b));
+  0
+};
+export main;
+""", 0, want_out="1\n3\n", run_it=True)
+
+    check("bad_option_or_else", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.or_else(option.none(), lmb ()<int> { 2 });
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

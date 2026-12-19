@@ -1710,6 +1710,43 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return __option(st, __var(st))
   };
+  if name == "or_else" and argc == 2 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    let ft = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, ot, B_OPTION, "option.or_else argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    var et = __var(st);
+    if n.kind == "option" { et = n.a };
+    let fk = __kind(st, ft);
+    if fk == "fn" {
+      let fnode = vec.get(st.nodes, __resolve(st, ft));
+      if array.len(fnode.xs) != 0 {
+        if st.strict > 0 { __hard(st, node, "type mismatch: option.or_else function arity") }
+      };
+      let rk = __kind(st, fnode.a);
+      if rk == "option" {
+        let rn = vec.get(st.nodes, __resolve(st, fnode.a));
+        if st.strict > 0 {
+          __unify_hard(st, node, et, rn.a, "option.or_else element")
+        } else {
+          __unify(st, node, et, rn.a, "option.or_else element")
+        };
+        return __option(st, et)
+      };
+      if rk == "var" or rk == "unknown" { return __option(st, et) };
+      if st.strict > 0 {
+        __hard(st, node, string.format("type mismatch: option.or_else return ({})", [rk]))
+      };
+      return __option(st, et)
+    } else if fk == "var" or fk == "unknown" {
+      return __option(st, et)
+    };
+    if st.strict > 0 {
+      __hard(st, node, string.format("type mismatch: option.or_else function ({})", [fk]))
+    };
+    return __option(st, et)
+  };
   if name == "expect" and argc == 2 {
     let ot = __expr(st, ctx, array.at(node.args, 0));
     let mt = __expr(st, ctx, array.at(node.args, 1));
