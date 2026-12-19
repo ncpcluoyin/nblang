@@ -164,15 +164,9 @@ void nbx_oom(void) {
 }
 
 /* bump 分配；n 字节，返回 16 字节对齐的地址。 */
-void *nbx_arena_alloc_kind(int kind, size_t n) {
-    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(kind, n);
-    return nbx_arena_alloc(n);
-}
-
-void *nbx_arena_alloc(size_t n) {
+void *nbx_arena_bump(size_t n) {
     NbxBlock *b;
 
-    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(NBX_GC_BLOB, n);
     if (n > SIZE_MAX - NBX_ALIGN) nbx_oom();
     /* 请求按 16 对齐；0 字节也给一个对齐单元，保证返回非 NULL。 */
     n = (n + (NBX_ALIGN - 1)) & ~(NBX_ALIGN - 1);
@@ -207,11 +201,16 @@ void *nbx_arena_alloc(size_t n) {
     }
 }
 
+void *nbx_arena_alloc(size_t n) {
+    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(NBX_GC_BLOB, n);
+    return nbx_arena_bump(n);
+}
+
 /* count * elem 字节的分配；乘法溢出或 count 为负一律算 OOM。 */
 void *nbx_alloc_mul(int64_t count, size_t elem) {
     if (count < 0) nbx_oom();
     if (elem != 0 && (uint64_t)count > (uint64_t)(SIZE_MAX / elem)) nbx_oom();
-    return nbx_arena_alloc((size_t)count * elem);
+    return nbx_arena_alloc_kind(NBX_GC_BLOB, (size_t)count * elem);
 }
 
 void nbx_gc_scan_arena(void (*visit)(uintptr_t)) {

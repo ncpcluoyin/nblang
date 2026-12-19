@@ -27,6 +27,7 @@ int nbx_os_close(int64_t fd);
 
 /* arena（nbrt_core.c）：1MB 块、16 字节对齐、只增不减；OOM 直接 _Exit(2)。 */
 void *nbx_arena_alloc(size_t n);
+void *nbx_arena_bump(size_t n);
 void *nbx_alloc_mul(int64_t count, size_t elem);
 void nbx_oom(void);
 
@@ -56,8 +57,11 @@ enum {
     NBX_GC_HANDLE = 6,
     NBX_GC_SHAPE = 7
 };
-void *nbx_arena_alloc_kind(int kind, size_t n);
 void *nbx_gc_alloc_kind(int kind, size_t n);
+static inline void *nbx_arena_alloc_kind(int kind, size_t n) {
+    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(kind, n);
+    return nbx_arena_bump(n);
+}
 void *nbx_gc_alloc(size_t n);
 void nbx_gc_init_env(void);
 void nbx_gc_mark_word(uintptr_t w);

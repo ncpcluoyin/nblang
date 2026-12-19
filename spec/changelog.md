@@ -1,3 +1,12 @@
+## v4.0 arena 分配内联快路径
+
+- `runtime/nbrt_internal.h`：`nbx_arena_alloc_kind` 改为 static inline，GC 关闭
+  时直接调用 `nbx_arena_bump`；
+- `runtime/nbrt_core.c`：拆出 `nbx_arena_bump`（纯 bump），`nbx_arena_alloc`
+  保留 GC 检查包装，`nbx_alloc_mul` 走 inline kind（去掉重复 nbx_gc_on 检查）；
+- 不改变 nbrt.h / 生成 C / seed；140 + v4 110 回归通过；mainline bootstrap
+  后 bench min 19% / median 21% PASS。
+
 ## v4.0 array.get_or 默认值类型回归
 
 - 新增 `bad_array_get_or`：array.get_or(a,0,"s") 与 arr<int> 元素类型冲突
