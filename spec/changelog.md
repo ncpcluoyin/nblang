@@ -1,3 +1,9 @@
+## v4.0 嵌套 Option/vec/arr 标注回归
+
+- 新增 nested_annot 用例：覆盖 `Option<vec<int>>`、`arr<Option<int>>`
+  以及 `lmb()<Option<vec<int>>>` 三段 `>` 的类型扫描/返回标注。
+- v4 回归 65 项。
+
 ## v4.0 类型扫描修复嵌套 `>>` 与 Option 返回标注
 
 - `stage1b/parser.mud`：`__cur_text` 在扫描游标遇到未拆分的 `>>` 时返回

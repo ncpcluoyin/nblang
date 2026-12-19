@@ -452,6 +452,19 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("nested_annot", """
+let option = import("std/core/option");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let ov<Option<vec<int>>> = option.some(vec.new());
+  let arr<arr<Option<int>>> = [option.some(1)];
+  let mk = lmb ()<Option<vec<int>>> { option.some(vec.new()) };
+  let z<Option<vec<int>>> = mk();
+  0
+};
+export main;
+""", 0)
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];
