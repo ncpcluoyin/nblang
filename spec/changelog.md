@@ -1,3 +1,7 @@
+## v4.0 array.get_or 默认值类型回归
+
+- 新增 `bad_array_get_or`：array.get_or(a,0,"s") 与 arr<int> 元素类型冲突
+  应报 type mismatch；v4 110 项通过。
 ## v4.0 string.remove_prefix / remove_suffix
 
 - `std/core/string.mud` 末尾新增 `remove_prefix(s,pre)` / `remove_suffix(s,suf)`

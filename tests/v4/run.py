@@ -444,6 +444,16 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="2\n-1\n65\n", run_it=True)
 
+    check("bad_array_get_or", """
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  let a<arr<int>> = [1];
+  let x<int> = array.get_or(a, 0, "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("array_ops", """
 let array = import("std/core/array");
 let typ = import("std/core/type");
