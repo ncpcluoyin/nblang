@@ -1,3 +1,11 @@
+## v4.0 string.count
+
+- `std/core/string.mud` 末尾新增 `count(s, sub)`（非重叠计数；空子串返回
+  len(s)+1），导出加入；typechecker `__string_call` 增加 `(str,str)->int`
+  静态签名；`string_ops` 覆盖重叠/空串，`bad_string_prefix` 覆盖参数错误；
+  basic/control IR 与 genesis seed 重建（SAME:0）；140 + v4 106 回归与 bench
+  护栏通过。
+
 ## v4.0 string.to_upper / to_lower
 
 - `std/core/string.mud` 末尾新增 ASCII `to_upper(s)` / `to_lower(s)`，导出加入；

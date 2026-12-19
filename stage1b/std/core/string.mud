@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, starts_with, ends_with, trim, pad_left, pad_right, replace, repeat, split, lines, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, trim, pad_left, pad_right, replace, repeat, split, lines, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -504,4 +504,18 @@ let to_lower = lmb (let s) {
     i = i + 1
   };
   from_bytes(out, 0, n)
+};
+
+let count = lmb (let s, let sub) {
+  let m = __len(sub);
+  if m == 0 { return __len(s) + 1 };
+  var pos = 0;
+  var c = 0;
+  while pos < __len(s) {
+    let idx = find(s, sub, pos);
+    if idx < 0 { break };
+    c = c + 1;
+    pos = idx + m
+  };
+  c
 };

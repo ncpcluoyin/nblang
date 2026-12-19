@@ -357,6 +357,9 @@ let main = lmb ()<int> {
   io.say(string.join(string.lines(""), "|"));
   io.say(string.to_upper("Abc!"));
   io.say(string.to_lower("AbC!"));
+  io.say(string.count("ababa", "aba"));
+  io.say(string.count("aaa", "a"));
+  io.say(string.count("", ""));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -367,7 +370,7 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\na|b\n\nABC!\nabc!\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\na|b\n\nABC!\nabc!\n1\n3\n1\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");
@@ -390,6 +393,7 @@ let main = lmb ()<int> {
   string.pad_left("a", 3, 1);
   string.lines(1);
   string.to_upper(1);
+  string.count("a", 1);
   0
 };
 export main;

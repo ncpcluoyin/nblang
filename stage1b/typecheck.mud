@@ -1550,7 +1550,7 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 2), B_INT, "find_opt start");
     return __option(st, T_INT)
   };
-  if (name == "starts_with" or name == "ends_with" or name == "contains") and argc == 2 {
+  if (name == "starts_with" or name == "ends_with" or name == "contains" or name == "count") and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "prefix/suffix/contains string");
     __need_mask(st, node, vec.get(av, 1), B_STR, "prefix/suffix/contains part");
     return T_INT
