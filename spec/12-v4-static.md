@@ -83,3 +83,14 @@ GC 需要生成代码在 `main` 中调用 `nb_gc_set_stack_base(&argc)` 并注�
 - `runtime/nbrt_gc.c`：对象表与排序临时缓冲按需扩容复用、空闲块复用、基数
   排序、`NB_GC=stress`；
 - `tools/prof.py`：链入 `nbrt_gc` 对象，支持 POSIX 采样剖析。
+
+## 字符串便利 API（v4）
+
+`std/core/string` 除原有 `format/join/find/split/parse_int/parse_float/to_string/slice`
+外，静态签名的追加接口：
+
+- 查找：`find_opt/rfind/rfind_opt/contains/count/starts_with/ends_with`
+- 变换：`trim/trim_start/trim_end/replace/repeat/split/lines/pad_left/pad_right`
+- 大小写：`to_upper/to_lower`
+- 数值 Option：`parse_int_opt -> Option<int>`、`parse_float_opt -> Option<float>`
+- 所有新增函数末尾追加于 `string.mud`，保持既有函数行号（冻结 panic 行号稳定）。
