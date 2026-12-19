@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, trim, trim_start, trim_end, pad_left, pad_right, replace, repeat, split, lines, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, trim, trim_start, trim_end, pad_left, pad_right, replace, repeat, split, split_once, lines, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -532,4 +532,13 @@ let trim_end = lmb (let s) {
   var b = n;
   while b > 0 and __is_space(__at(s, b - 1)) != 0 { b = b - 1 };
   slice(s, 0, b)
+};
+
+let split_once = lmb (let s, let sep) {
+  let m = __len(sep);
+  if m == 0 { panic("split_once: empty separator") };
+  let idx = find(s, sep, 0);
+  if idx < 0 { return record[has: 0] };
+  let n = __len(s);
+  record[has: 1, value: [slice(s, 0, idx), slice(s, idx + m, n)]]
 };

@@ -1,3 +1,11 @@
+## v4.0 string.split_once
+
+- `std/core/string.mud` 末尾新增 `split_once(s, sep) -> Option<arr<str>>`
+  （空分隔符 panic；未命中 none；命中 [前, 后]），导出加入；
+- typechecker `__string_call` 增加静态签名；`string_ops` 覆盖命中/未命中，
+  `bad_string_prefix` 覆盖参数错误；basic/control IR 与 genesis seed 重建
+  （SAME:0）；140 + v4 107 回归与 bench 护栏通过。
+
 ## v4.0 pad 非法 fill panic 回归
 
 - 新增 `panic_pad_fill`：pad_left 填充串长度不是 1 时 panic 退出码 2 且消息含

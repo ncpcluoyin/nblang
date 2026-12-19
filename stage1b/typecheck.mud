@@ -1602,6 +1602,11 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_STR, "lines string");
     return __arr(st, T_STR)
   };
+  if name == "split_once" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "split_once string");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "split_once separator");
+    return __option(st, __arr(st, T_STR))
+  };
   if (name == "to_upper" or name == "to_lower") and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "case string");
     return T_STR
