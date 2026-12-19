@@ -1,3 +1,12 @@
+## v4.0 string.repeat
+
+- `std/core/string.mud` 末尾新增 `repeat(s, count)`（负 count panic，用
+  array.filled + __join_n 一次拼接）；导出加入；
+- typechecker `__string_call` 增加 `repeat(str,int)->str` 静态签名；
+- `string_ops` 覆盖 repeat("ab",3)，`bad_string_prefix` 覆盖参数类型错误；
+- basic/control IR 快照与 genesis seed 重建（SAME:0）；
+- mainline bootstrap 后 bench min/median 21% PASS。
+
 ## v4.0 未绑定类型变量统一
 
 - typechecker `__unify_d`：两个都未绑定且 mask 为 0 的 var 统一时直接合并

@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, starts_with, ends_with, trim, replace, split, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, starts_with, ends_with, trim, replace, repeat, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -424,4 +424,10 @@ let rfind = lmb (let s, let sub, let from) {
 let rfind_opt = lmb (let s, let sub, let from) {
   let idx = rfind(s, sub, from);
   if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
+};
+
+let repeat = lmb (let s, let count) {
+  if count < 0 { panic("repeat: negative count") };
+  let parts = array.filled(count, s);
+  __join_n(parts, count, "")
 };

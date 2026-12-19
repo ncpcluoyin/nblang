@@ -1548,6 +1548,11 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 2), B_INT, "rfind_opt start");
     return __option(st, T_INT)
   };
+  if name == "repeat" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "repeat string");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "repeat count");
+    return T_STR
+  };
   if name == "split" and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "split string");
     __need_mask(st, node, vec.get(av, 1), B_STR, "split separator");

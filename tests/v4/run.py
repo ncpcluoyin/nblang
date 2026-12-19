@@ -331,6 +331,7 @@ let main = lmb ()<int> {
   io.say(option.unwrap(rb));
   io.say(string.rfind("abcabc", "bc", 2));
   io.say(option.is_none(string.rfind_opt("abc", "z", 2)));
+  io.say(string.repeat("ab", 3));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -341,7 +342,7 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");
@@ -359,6 +360,7 @@ let main = lmb ()<int> {
   string.trim(2);
   string.replace("a", "b", 3);
   string.rfind_opt("a", "a", 1.0);
+  string.repeat("a", "b");
   0
 };
 export main;
