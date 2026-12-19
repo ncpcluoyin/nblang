@@ -355,6 +355,20 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("format_edges", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.format("plain", []));
+  io.say(string.format("x{}y", [5]));
+  io.say(string.format("{}", ["z"]));
+  io.say(string.format("{{}}", []));
+  io.say(string.format("{}: {}", [1, 2]));
+  0
+};
+export main;
+""", 0, want_out="plain\nx5y\nz\n{}\n1: 2\n", run_it=True)
+
     check("string_ops", """
 let string = import("std/core/string");
 let option = import("std/core/option");
