@@ -1,3 +1,13 @@
+## v4.0 多态内建签名标记与 std array/record 严格通过
+
+- `stage1b/typecheck.mud`：类型节点增加 `poly` 标记，`__bind_func_type`
+  为 nb_len/nb_at/nb_set_at/nb_filled/nb_arr_grow/nb_slice/nb_keys/
+  nb_has_field 等内建多态签名创建的类型变量标记为 poly；`--strict` 未解析
+  类型统计跳过这些内建多态占位变量。
+- `std/core/array` 与 `std/core/record` 在 `--strict-std` 下通过；新增
+  strict_std_array_record 用例；v4 回归 66 项；140 项回归与自编译通过；
+  seed fixpoint 验证。
+
 ## v4.0 嵌套 Option/vec/arr 标注回归
 
 - 新增 nested_annot 用例：覆盖 `Option<vec<int>>`、`arr<Option<int>>`

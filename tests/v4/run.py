@@ -465,6 +465,26 @@ let main = lmb ()<int> {
 export main;
 """, 0)
 
+    strict_std_ar = os.path.join(BUILD, "strict_std_array_record.mud")
+    with open(strict_std_ar, "w", encoding="utf-8") as f:
+        f.write("let array = import(\"std/core/array\");\n"
+                "let rec = import(\"std/core/record\");\n"
+                "let main = lmb ()<int> {\n"
+                "  let a<arr<int>> = array.filled(2, 0);\n"
+                "  let n<int> = array.len(a);\n"
+                "  let r = record[x: 1];\n"
+                "  let k<arr<str>> = rec.keys(r);\n"
+                "  let h<int> = rec.has_field(r, \"x\");\n"
+                "  0\n"
+                "};\n"
+                "export main;\n")
+    rc, out, err = run([nblc, "--strict-std", strict_std_ar, "-I",
+                        os.path.join(ROOT, "stage1b"), "-c"])
+    if rc != 0:
+        fails.append("v4/strict_std_array_record: rc=%d err=%r" % (rc, err))
+    else:
+        print("PASS v4/strict_std_array_record")
+
     check("flow_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

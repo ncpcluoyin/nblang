@@ -48,7 +48,7 @@ let B_NUM = 3;          ;; B_INT | B_FLOAT
 
 let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
   vec.push(st.nodes, record[ kind: kind, a: a, b: b, xs: xs, ys: ys,
-                             strict: 0, allowed: null ]);
+                             strict: 0, allowed: null, poly: 0 ]);
   vec.len(st.nodes) - 1
 };
 
@@ -102,6 +102,13 @@ let __node = lmb (let st, let id) {
 
 let __var = lmb (let st) {
   __new_node(st, "var", -1, 0, [], [])
+};
+
+let __poly_var = lmb (let st) {
+  let id = __var(st);
+  let nd = vec.get(st.nodes, id);
+  nd.poly = 1;
+  id
 };
 
 let __arr = lmb (let st, let elem) {
@@ -560,42 +567,54 @@ let __bind_func_type = lmb (let st, let node) {
   let sym = node.symbol;
   if sym == "nb_len" {
     let p = __new_node(st, "var", -1, B_STR | B_ARR | B_REC, [], []);
+    let nd_p = vec.get(st.nodes, p);
+    nd_p.poly = 1;
     return __fn(st, [p], T_INT, 0)
   };
   if sym == "nb_at" {
     let p = __new_node(st, "var", -1, B_STR | B_ARR, [], []);
-    let out = __var(st);
+    let nd_p = vec.get(st.nodes, p);
+    nd_p.poly = 1;
+    let out = __poly_var(st);
     __rule(st, "at", sym, p, -1, out);
     return __fn(st, [p, T_INT], out, 0)
   };
   if sym == "nb_set_at" {
-    let elem = __var(st);
+    let elem = __poly_var(st);
     let r = __new_node(st, "var", -1, B_ARR, [], []);
+    let nd_r = vec.get(st.nodes, r);
+    nd_r.poly = 1;
     let a = __arr(st, elem);
     __unify(st, node, r, a, "set_at");
     return __fn(st, [a, T_INT, elem], T_NULL, 0)
   };
   if sym == "nb_filled" {
-    let elem = __var(st);
+    let elem = __poly_var(st);
     return __fn(st, [T_INT, elem], __arr(st, elem), 0)
   };
   if sym == "nb_arr_grow" {
-    let elem = __var(st);
+    let elem = __poly_var(st);
     let a = __arr(st, elem);
     return __fn(st, [a, T_INT], a, 0)
   };
   if sym == "nb_slice" {
     let v = __new_node(st, "var", -1, B_STR | B_ARR, [], []);
-    let out = __var(st);
+    let nd_v = vec.get(st.nodes, v);
+    nd_v.poly = 1;
+    let out = __poly_var(st);
     __rule(st, "slice", sym, v, -1, out);
     return __fn(st, [v, T_INT, T_INT], out, 0)
   };
   if sym == "nb_keys" {
     let r = __new_node(st, "var", -1, B_REC, [], []);
+    let nd_r = vec.get(st.nodes, r);
+    nd_r.poly = 1;
     return __fn(st, [r], __arr(st, T_STR), 0)
   };
   if sym == "nb_has_field" {
     let r = __new_node(st, "var", -1, B_REC, [], []);
+    let nd_r = vec.get(st.nodes, r);
+    nd_r.poly = 1;
     return __fn(st, [r, T_STR], T_INT, 0)
   };
   if sym == "nb_from_bytes" {
@@ -2321,7 +2340,7 @@ let analyze = lmb (let order, let strict_all) {
       var ni = mr.start;
       while ni < mr.end {
         let nn = vec.get(st.nodes, __resolve(st, ni));
-        if nn.kind == "var" { unresolved = unresolved + 1 };
+        if nn.kind == "var" and nn.poly == 0 { unresolved = unresolved + 1 };
         ni = ni + 1
       };
       if unresolved > 0 {
