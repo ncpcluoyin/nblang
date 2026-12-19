@@ -137,6 +137,9 @@ let main = lmb ()<int> {
   let sin<int> = io.stdin;
   let sout<int> = io.stdout;
   let serr<int> = io.stderr;
+  let raw<str> = io.read_fd(0, 1);
+  let line<str?> = io.read_line(0);
+  let all<str> = io.read_all(0);
   let go<int> = gc.on();
   gc.enable();
   gc.limit(1000000);

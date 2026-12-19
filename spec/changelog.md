@@ -1,3 +1,7 @@
+## v4.0 io 读函数静态签名回归覆盖
+
+- io_ops 增加 read_fd/read_line/read_all 返回类型标注校验；v4 回归 75 项。
+
 ## v4.0 多静态库链接修复
 
 - `runtime/nbrt.h`：加入 `NBRT_H` 头文件保护与 `NB_WEAK` 宏（include 保持
