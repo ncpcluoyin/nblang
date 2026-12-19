@@ -1,3 +1,11 @@
+## v4.0 map.is_empty / clear
+
+- `std/core/map.mud` 末尾新增 `is_empty(m)` / `clear(m)`（size 归零，后续
+  put 达阈值时重建 slots），导出加入；
+- typechecker `__map_call` 增加静态签名；
+- `map_get_or` 用例扩展覆盖非空/clear 后为空；genesis seed 重建（SAME:0）；
+  140 + v4 106 回归与 bench 护栏通过。
+
 ## v4.0 vec.is_empty / clear
 
 - `std/core/vec.mud` 末尾新增 `is_empty(v) -> int` 与 `clear(v) -> null`

@@ -1226,10 +1226,13 @@ let main = lmb ()<int> {
   let y<int> = map.get_or(m, "b", -1);
   io.say(x);
   io.say(y);
+  io.say(map.is_empty(m));
+  map.clear(m);
+  io.say(map.is_empty(m));
   0
 };
 export main;
-""", 0, want_out="4\n-1\n", run_it=True)
+""", 0, want_out="4\n-1\n0\n1\n", run_it=True)
 
     check("bad_map_get_or", """
 let map = import("std/core/map");

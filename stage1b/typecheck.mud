@@ -1279,6 +1279,11 @@ let __map_call = lmb (let st, let ctx, let node) {
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
     return __arr(st, kt)
   };
+  if (name == "is_empty" or name == "clear") and argc == 1 {
+    __expr(st, ctx, array.at(node.args, 0));
+    if name == "is_empty" { return T_INT };
+    return T_NULL
+  };
   if (name == "get" or name == "get_opt" or name == "has" or name == "remove" or name == "remove_opt") and argc == 2 {
     let mt = __expr(st, ctx, array.at(node.args, 0));
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
