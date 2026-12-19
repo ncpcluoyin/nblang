@@ -1,3 +1,6 @@
+## v4.0 vec.clear 后 push 复用回归
+
+- `vec_get_or` 用例追加 clear 后 push(7) 并 get 校验 size/块复用；v4 111 项通过。
 ## v4.0 split_once 空分隔符 panic 回归
 
 - 新增 `panic_split_once_empty`：string.split_once("abc","") 退出码 2 且消息含
