@@ -1,3 +1,10 @@
+## v4.0 普通调用快速跳过模块特判
+
+- typechecker `__call`：仅当 callee 为 `Field(Sym, ...)` 时才依次尝试 std 模块
+  特判，普通直接函数调用不再逐个调用 10 个特判函数；
+- 同源对比 median 98%；genesis seed 重建（SAME:0）；v4 100 项 / 140 项回归
+  与 bench 护栏通过。
+
 ## v4.0 模块调用分派顺序优化
 
 - typechecker `__call` 的模块特判顺序改为按编译器自身高频调用排序：
