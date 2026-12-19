@@ -1,3 +1,12 @@
+## v4.0 运行时拷贝路径 memcpy 化
+
+- `runtime/nbrt_value.c`：`nbx_str_copy` / `nbx_cstr_copy` 用 memcpy；
+  `nbx_cstr_arg` 用 memchr 检 NUL；
+- `runtime/nbrt_data.c`：`nb_rec_new_shape` 复用 `nbx_fill_vals`；动态记录
+  shape 名字/长度/值初始化用 memset/批量填充；`nb_rec_key`、`nb_keys`、
+  `nb_slice(arr)` 用 memcpy；
+- 140 + v4 100 回归通过；mainline bootstrap 后 bench min 20% / median 19% PASS。
+
 ## v4.0 运行时数组构造快路径
 
 - `runtime/nbrt_data.c`：新增 `nbx_fill_vals`（n>=16 用 memcpy 倍增填充）；

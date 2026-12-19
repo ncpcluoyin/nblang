@@ -46,25 +46,23 @@ NbVal nb_str(const char *bytes, int64_t len) {
 /* 把一段字节拷进 arena 再造成 str（用于栈上缓冲/外部内存）。 */
 NbVal nbx_str_copy(const char *bytes, int64_t len) {
     char *buf;
-    int64_t i;
 
     if (len < 0) nb_panic_msg("str: negative length");
     if (len > 0 && bytes == NULL) nb_panic_msg("str: null data");
     buf = (char *)nbx_alloc_mul(len > 0 ? len : 1, 1);
-    for (i = 0; i < len; i++) buf[i] = bytes[i];
+    if (len > 0) memcpy(buf, bytes, (size_t)len);
     return nb_str(buf, len);
 }
 
 /* 把一段字节拷进 arena 并补 NUL（路径/环境变量/FFI str 用）。 */
 char *nbx_cstr_copy(const char *p, int64_t len, const char *who) {
     char *buf;
-    int64_t i;
 
     if (len < 0) nb_panic_fmt("%s: negative length", who);
     if (len > 0 && p == NULL) nb_panic_fmt("%s: null data", who);
     if (len >= INT64_MAX) nbx_oom();
     buf = (char *)nbx_alloc_mul(len + 1, 1);
-    for (i = 0; i < len; i++) buf[i] = p[i];
+    if (len > 0) memcpy(buf, p, (size_t)len);
     buf[len] = '\0';
     return buf;
 }
@@ -94,11 +92,9 @@ NbStr *nbx_str_arg(NbVal v, const char *who) {
  * "embedded nul"（07 §4 的规则对 syscall 路径同样适用）。 */
 char *nbx_cstr_arg(NbVal v, const char *who) {
     NbStr *s = nbx_str_arg(v, who);
-    int64_t i;
 
-    for (i = 0; i < s->len; i++) {
-        if (s->bytes[i] == '\0') nb_panic_msg("embedded nul");
-    }
+    if (s->len > 0 && memchr(s->bytes, '\0', (size_t)s->len) != NULL)
+        nb_panic_msg("embedded nul");
     return nbx_cstr_copy(s->bytes, s->len, who);
 }
 

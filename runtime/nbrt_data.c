@@ -80,12 +80,13 @@ static NbArr *nbx_arr(NbVal v, const char *who) {
     return (NbArr *)v.u.p;
 }
 
+static void nbx_fill_vals(NbVal *dst, int64_t n, NbVal v);
+
 /* 新建记录（v3.43 静态形状）：字段名/长度来自编译期静态表，对象只留值。
  * 字段值先填 null，与旧语义一致（构造后未填的字段读到 null）。 */
 NbVal nb_rec_new_shape(const NbShape *shape) {
     NbRec *r;
     NbVal v;
-    int64_t i;
 
     if (shape == NULL) nb_panic_msg("record: null shape");
     if (shape->n < 0)
@@ -94,7 +95,7 @@ NbVal nb_rec_new_shape(const NbShape *shape) {
     r->shape = shape;
     r->vals = NULL;
     if (shape->n > 0) r->vals = (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal));
-    for (i = 0; i < shape->n; i++) r->vals[i] = nb_null();
+    nbx_fill_vals(r->vals, shape->n, nb_null());
     v.tag = NB_TAG_REC;
     v.u.p = r;
     return v;
@@ -134,13 +135,13 @@ NbVal nb_rec_new(int64_t n) {
     sh->klens = NULL;
     sh->frozen = 0;
     r->shape = sh;
-    if (n > 0) sh->names = (const char *const *)nbx_alloc_mul(n, sizeof(char *));
-    if (n > 0) sh->klens = (const int64_t *)nbx_alloc_mul(n, sizeof(int64_t));
-    if (n > 0) r->vals = (NbVal *)nbx_alloc_mul(n, sizeof(NbVal));
-    for (i = 0; i < n; i++) {
-        ((const char **)sh->names)[i] = NULL;
-        ((int64_t *)sh->klens)[i] = 0;
-        r->vals[i] = nb_null();
+    if (n > 0) {
+        sh->names = (const char *const *)nbx_alloc_mul(n, sizeof(char *));
+        sh->klens = (const int64_t *)nbx_alloc_mul(n, sizeof(int64_t));
+        r->vals = (NbVal *)nbx_alloc_mul(n, sizeof(NbVal));
+        memset((void *)sh->names, 0, (size_t)n * sizeof(char *));
+        memset((void *)sh->klens, 0, (size_t)n * sizeof(int64_t));
+        nbx_fill_vals(r->vals, n, nb_null());
     }
     v.tag = NB_TAG_REC;
     v.u.p = r;
@@ -153,14 +154,13 @@ void nb_rec_key(NbVal rec, int64_t idx, const char *key, int64_t klen) {
     NbRec *r = nbx_rec(rec, "rec_key");
     NbShape *sh = (NbShape *)r->shape;
     char *copy;
-    int64_t i;
 
     if (idx < 0 || idx >= sh->n)
         nb_panic_fmt("rec_key: index out of range: %lld", (long long)idx);
     if (klen < 0) nb_panic_fmt("rec_key: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("rec_key: null key");
     copy = (char *)nbx_alloc_mul(klen > 0 ? klen : 1, 1);
-    for (i = 0; i < klen; i++) copy[i] = key[i];
+    if (klen > 0) memcpy(copy, key, (size_t)klen);
     ((const char **)sh->names)[idx] = copy;
     ((int64_t *)sh->klens)[idx] = klen;
     r->vals[idx] = nb_null();
@@ -372,7 +372,7 @@ NbVal nb_keys(NbVal rec) {
     if (sh->n > 0) {
         NbArr *dst = (NbArr *)out.u.p;
         NbArr *src = (NbArr *)slot->master.u.p;
-        for (i = 0; i < sh->n; i++) dst->items[i] = src->items[i];
+        memcpy(dst->items, src->items, (size_t)sh->n * sizeof(NbVal));
     };
     return out;
 }
@@ -405,7 +405,8 @@ NbVal nb_slice(NbVal v, NbVal from, NbVal to) {
         if (a < 0 || b < a || b > src->len) nb_panic_msg("slice: out of range");
         out = nb_arr_new(b - a);
         dst = (NbArr *)out.u.p;
-        for (i = 0; i < b - a; i++) dst->items[i] = src->items[a + i];
+        if (b > a)
+            memcpy(dst->items, src->items + a, (size_t)(b - a) * sizeof(NbVal));
         return out;
     }
     nb_panic_fmt("slice: want str or arr, got %s", nbx_tag_name(v.tag));
