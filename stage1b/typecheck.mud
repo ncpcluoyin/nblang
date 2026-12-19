@@ -1295,6 +1295,26 @@ let __map_call = lmb (let st, let ctx, let node) {
     if name == "has" { return T_INT };
     return T_NULL
   };
+  if name == "get_or" and argc == 3 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
+    let vt = __elem_type(st, __rec_field_type(st, mt, "vals"));
+    let karg = __expr(st, ctx, array.at(node.args, 1));
+    let darg = __expr(st, ctx, array.at(node.args, 2));
+    let kk = __kind(st, kt);
+    if kk == "var" or kk == "unknown" {
+      __unify(st, node, kt, karg, "map key")
+    } else {
+      __unify_hard(st, node, kt, karg, "map key")
+    };
+    let vk = __kind(st, vt);
+    if vk == "var" or vk == "unknown" {
+      __unify(st, node, vt, darg, "map default")
+    } else {
+      __unify_hard(st, node, vt, darg, "map default")
+    };
+    return vt
+  };
   if name == "put" and argc == 3 {
     let mt = __expr(st, ctx, array.at(node.args, 0));
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));

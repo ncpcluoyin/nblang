@@ -250,6 +250,11 @@ let remove_opt = lmb (let m, let k) {
   }
 };
 
-export new, put, get, get_opt, has, remove, remove_opt, keys, len;
+export new, put, get, get_opt, get_or, has, remove, remove_opt, keys, len;
 
 let __is_str = c_bind_func("nb_is_str", [value], value);
+
+let get_or = lmb (let m, let k, let d) {
+  let pos = __find(m, k);
+  if pos < 0 { d } else { array.at(m.vals, pos) }
+};

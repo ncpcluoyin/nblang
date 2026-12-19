@@ -1160,6 +1160,31 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("map_get_or", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m<map<str,int>> = map.new();
+  map.put(m, "a", 4);
+  let x<int> = map.get_or(m, "a", 0);
+  let y<int> = map.get_or(m, "b", -1);
+  io.say(x);
+  io.say(y);
+  0
+};
+export main;
+""", 0, want_out="4\n-1\n", run_it=True)
+
+    check("bad_map_get_or", """
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m<map<str,int>> = map.new();
+  let y<int> = map.get_or(m, "a", "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("map_remove_opt", """
 let io = import("std/core/io");
 let map = import("std/core/map");

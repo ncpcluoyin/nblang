@@ -1,3 +1,10 @@
+## v4.0 map.get_or
+
+- `std/core/map.mud` 末尾新增 `get_or(m,k,d)`（不存在返回默认值），导出加入；
+- typechecker `__map_call` 增加键类型与默认值类型静态检查；
+- 新增 `map_get_or` / `bad_map_get_or`，v4 104 项通过；genesis seed 重建
+  （SAME:0）；140 回归与 bench 护栏通过。
+
 ## v4.0 GC 容器混合回归
 
 - 新增 `gc_containers`：小限额 GC 下循环创建 map/vec/string/Option，覆盖
