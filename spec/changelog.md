@@ -1,3 +1,12 @@
+## v4.0 string.lines
+
+- `std/core/string.mud` 末尾新增 `lines(s) -> arr<str>`（按 '\n' 切分、去掉每段
+  末尾 '\r'、末尾换行不产生额外空段、空串给空数组），导出加入；
+- typechecker `__string_call` 增加 `(str)->arr<str>` 静态签名；
+- `string_ops` 覆盖 CRLF/尾换行/空串，`bad_string_prefix` 覆盖参数错误；
+  basic/control IR 与 genesis seed 重建（SAME:0）；140 + v4 106 回归与 bench
+  护栏通过。
+
 ## v4.0 string.pad_left / pad_right
 
 - `std/core/string.mud` 末尾新增 `pad_left(s,width,fill)` /

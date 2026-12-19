@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, starts_with, ends_with, trim, pad_left, pad_right, replace, repeat, split, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, starts_with, ends_with, trim, pad_left, pad_right, replace, repeat, split, lines, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -461,4 +461,21 @@ let pad_right = lmb (let s, let width, let fill) {
   let parts = array.filled(need + 1, fill);
   array.set_at(parts, 0, s);
   __join_n(parts, need + 1, "")
+};
+
+let lines = lmb (let s) {
+  if __len(s) == 0 { return array.filled(0, "") };
+  let parts = split(s, "\n");
+  var n = array.len(parts);
+  if n > 0 and __len(array.at(parts, n - 1)) == 0 { n = n - 1 };
+  let out = array.filled(n, "");
+  var i = 0;
+  while i < n {
+    var p = array.at(parts, i);
+    let m = __len(p);
+    if m > 0 and __at(p, m - 1) == 13 { p = slice(p, 0, m - 1) };
+    array.set_at(out, i, p);
+    i = i + 1
+  };
+  out
 };

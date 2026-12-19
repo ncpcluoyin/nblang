@@ -351,6 +351,10 @@ let main = lmb ()<int> {
   io.say(option.is_none(string.parse_int_opt("9223372036854775808")));
   io.say(string.pad_left("7", 3, "0"));
   io.say(string.pad_right("a", 3, "."));
+  let cr<str> = string.character(13);
+  let nl<str> = string.character(10);
+  io.say(string.join(string.lines(string.join(["a", cr, nl, "b", nl], "")), "|"));
+  io.say(string.join(string.lines(""), "|"));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -361,7 +365,7 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\na|b\n\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");
@@ -382,6 +386,7 @@ let main = lmb ()<int> {
   string.repeat("a", "b");
   string.parse_int_opt(1);
   string.pad_left("a", 3, 1);
+  string.lines(1);
   0
 };
 export main;

@@ -1593,6 +1593,10 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_STR, "split separator");
     return __arr(st, T_STR)
   };
+  if name == "lines" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "lines string");
+    return __arr(st, T_STR)
+  };
   if name == "character_code" and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "character_code string");
     return T_INT
