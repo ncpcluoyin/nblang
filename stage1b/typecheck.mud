@@ -1692,6 +1692,23 @@ let __vec_call = lmb (let st, let ctx, let node) {
     if name == "get_opt" { return __option(st, __vec_elem(st, vt)) };
     return __vec_elem(st, vt)
   };
+  if name == "get_or" and argc == 3 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    let dt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, it, B_INT, "vec index");
+    if __vec_check(st, node, vt) == 1 {
+      let et = __vec_elem(st, vt);
+      let ek = __kind(st, et);
+      if st.strict > 0 and ek != "var" and ek != "unknown" {
+        __unify_hard(st, node, et, dt, "vec default")
+      } else {
+        __unify(st, node, et, dt, "vec default")
+      };
+      return et
+    };
+    return __var(st)
+  };
   if name == "push" and argc == 2 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     let xt = __expr(st, ctx, array.at(node.args, 1));

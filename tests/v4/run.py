@@ -1160,6 +1160,33 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("vec_get_or", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 5);
+  let a<int> = vec.get_or(v, 0, -1);
+  let b<int> = vec.get_or(v, 3, -2);
+  let c<int> = vec.get_or(v, -1, 9);
+  io.say(a);
+  io.say(b);
+  io.say(c);
+  0
+};
+export main;
+""", 0, want_out="5\n-2\n9\n", run_it=True)
+
+    check("bad_vec_get_or", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  let b<int> = vec.get_or(v, 0, "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("map_get_or", """
 let io = import("std/core/io");
 let map = import("std/core/map");
