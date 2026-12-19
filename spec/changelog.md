@@ -1,3 +1,11 @@
+## v4.0 option.unwrap_or_else
+
+- `std/core/option.mud` 末尾新增 `unwrap_or_else(o, fn() -> T)`（none 时调用
+  零参回调），导出加入；
+- typechecker `__option_call` 增加静态检查（回调元数 0、返回值与元素类型统一）；
+  `option_flatten_or` 用例覆盖 none/some 分支；genesis seed 重建（SAME:0）；
+  140 + v4 101 回归与 bench 护栏通过。
+
 ## v4.0 fs.read_file_opt
 
 - `std/core/fs.mud` 末尾新增 `read_file_opt(path) -> Option<str>`（file_exists

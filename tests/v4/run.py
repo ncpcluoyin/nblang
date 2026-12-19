@@ -861,13 +861,17 @@ let main = lmb ()<int> {
   let b<Option<Option<int>>> = option.some(option.some(6));
   let c<Option<int>> = option.flatten(b);
   let d<Option<int>> = option.flatten(option.some(option.none()));
+  let e<int> = option.unwrap_or_else(option.none(), lmb () { 7 });
+  let f<int> = option.unwrap_or_else(option.some(8), lmb () { 9 });
   io.say(option.unwrap(a));
   io.say(option.unwrap(c));
   io.say(option.is_none(d));
+  io.say(e);
+  io.say(f);
   0
 };
 export main;
-""", 0, want_out="5\n6\n1\n", run_it=True)
+""", 0, want_out="5\n6\n1\n7\n8\n", run_it=True)
 
     check("bad_option_flatten", """
 let option = import("std/core/option");
