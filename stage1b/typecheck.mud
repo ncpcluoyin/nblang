@@ -1125,6 +1125,9 @@ let __field = lmb (let st, let ctx, let node) {
     return T_UNKNOWN
   };
   if n.kind == "unknown" { return T_UNKNOWN };
+  if st.strict > 0 {
+    __hard(st, node, string.format("type mismatch: field receiver ({})", [n.kind]))
+  };
   __bump_mismatch(st);
   T_UNKNOWN
 };
@@ -2155,6 +2158,9 @@ let __stmt = lmb (let st, let ctx, let s) {
                  record[ recv: r, name: target.name, mod: st.mod_name,
                          line: target.line, col: target.col ])
       } else if n.kind != "unknown" {
+        if st.strict > 0 {
+          __hard(st, target, string.format("type mismatch: field receiver ({})", [n.kind]))
+        };
         __bump_mismatch(st)
       }
     } else if target.k == "Index" {

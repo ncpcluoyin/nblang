@@ -1,3 +1,10 @@
+## v4.0 字段访问/赋值接收者严格检查
+
+- `stage1b/typecheck.mud`：字段读取与字段赋值在严格上下文中，非 record /
+  var / unknown 的接收者报 `type mismatch: field receiver (...)`。
+- 新增 bad_field_receiver / bad_field_assign_receiver；v4 回归 75 项；140
+  项回归与自编译通过；seed fixpoint 验证。
+
 ## v4.0 and/or 操作数严格检查
 
 - `stage1b/typecheck.mud`：`and` / `or` 操作数改用 `__need_mask`，严格

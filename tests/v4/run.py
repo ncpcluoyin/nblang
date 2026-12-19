@@ -471,6 +471,24 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="compare")
 
+    check("bad_field_receiver", """
+let main = lmb ()<int> {
+  let x<int> = 1;
+  let y = x.foo;
+  0
+};
+export main;
+""", 1, want_err="field receiver")
+
+    check("bad_field_assign_receiver", """
+let main = lmb ()<int> {
+  var x<int> = 1;
+  x.foo = 2;
+  0
+};
+export main;
+""", 1, want_err="field receiver")
+
     check("logic_ops", """
 let main = lmb ()<int> {
   let a<int> = 1 and 2;
