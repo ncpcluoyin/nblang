@@ -1,3 +1,7 @@
+## v4.0 GC stress 容器扩展
+
+- `gc_stress` 用例扩展为在 NB_GC=stress 下同时创建 string/map/vec/Option
+  并读写，覆盖每次分配触发收集时容器与 Option 遍历；v4 106 项通过。
 ## v4.0 vec.get_or
 
 - `std/core/vec.mud` 末尾新增 `get_or(v,i,d)`（越界返回默认值），导出加入；
