@@ -1,3 +1,10 @@
+## v4.0 and/or 操作数严格检查
+
+- `stage1b/typecheck.mud`：`and` / `or` 操作数改用 `__need_mask`，严格
+  上下文非 int 报 type mismatch。
+- 新增 logic_ops / bad_logic；v4 回归 73 项；140 项回归与自编译通过；seed
+  fixpoint 验证。
+
 ## v4.0 `in` / `not in` 元素兼容检查
 
 - `stage1b/typecheck.mud`：严格上下文下 `x in arr` / `x not in arr` 对

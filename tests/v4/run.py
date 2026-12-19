@@ -471,6 +471,24 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="compare")
 
+    check("logic_ops", """
+let main = lmb ()<int> {
+  let a<int> = 1 and 2;
+  let b<int> = 0 or 3;
+  let c<int> = not 0;
+  0
+};
+export main;
+""", 0)
+
+    check("bad_logic", """
+let main = lmb ()<int> {
+  let a<int> = "s" and 1;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("in_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

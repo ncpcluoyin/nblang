@@ -923,8 +923,8 @@ let __expr = lmb (let st, let ctx, let node) {
   if k == "Logical" {
     let l = __expr(st, ctx, node.l);
     let r = __expr(st, ctx, node.r);
-    __constrain(st, l, B_INT, node, "and/or operand");
-    __constrain(st, r, B_INT, node, "and/or operand");
+    __need_mask(st, node, l, B_INT, "and/or operand");
+    __need_mask(st, node, r, B_INT, "and/or operand");
     return T_INT
   };
   if k == "Compare" { return __compare(st, ctx, node) };
