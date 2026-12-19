@@ -317,6 +317,28 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
         if (argc != 1 || args->items[0].tag != NB_TAG_STR) return nb_null();
         return args->items[0];
     }
+    {
+        const char *fb = (const char *)memchr(tpl->bytes, '{', (size_t)n);
+        const char *rb = (const char *)memchr(tpl->bytes, '}', (size_t)n);
+        if (fb != NULL && rb == fb + 1 && argc == 1
+            && args->items[0].tag == NB_TAG_STR
+            && memchr(fb + 2, '{', (size_t)(tpl->bytes + n - (fb + 2))) == NULL
+            && memchr(fb + 2, '}', (size_t)(tpl->bytes + n - (fb + 2))) == NULL) {
+            NbStr *as = (NbStr *)args->items[0].u.p;
+            int64_t pre = (int64_t)(fb - tpl->bytes);
+            int64_t suf = n - pre - 2;
+            char *dst;
+            char *q;
+            if (as->len > INT64_MAX - n) nbx_oom();
+            cap = pre + as->len + suf;
+            dst = (char *)nbx_alloc_mul(cap > 0 ? cap : 1, 1);
+            q = dst;
+            if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
+            if (as->len > 0) { memcpy(q, as->bytes, (size_t)as->len); q += as->len; }
+            if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
+            return nb_str(dst, cap);
+        }
+    }
     cap = n;
     for (i = 0; i < argc; i++) {
         NbStr *s;

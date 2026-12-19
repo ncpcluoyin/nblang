@@ -1,3 +1,10 @@
+## v4.0 format 单占位符通用快路径
+
+- `runtime/nbrt_value.c` `nb_format_fast`：模板仅含一个 `{}`（任意前后缀）时
+  用 memchr 定位并一次按精确长度拼接 prefix+arg+suffix，避免通用扫描/上界分配；
+- 不改变生成 C / nbrt.h / seed；140 + v4 115 回归通过；perf 4 项与 bench 护栏
+  （min/median 21%）通过。
+
 ## v4.0 rfind 越界 panic 回归
 
 - 新增 `panic_rfind_range`：string.rfind from > len 时 panic 退出码 2 且消息含
