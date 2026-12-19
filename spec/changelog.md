@@ -1,3 +1,7 @@
+## v4.0 rfind 越界 panic 回归
+
+- 新增 `panic_rfind_range`：string.rfind from > len 时 panic 退出码 2 且消息含
+  `rfind: from out of range`；v4 115 项通过。
 ## v4.0 c_bind 全家族静态签名回归扩展
 
 - `cbind_static` 追加 c_bind_field_set / c_bind_deref / c_bind_deref_set 的

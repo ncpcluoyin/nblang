@@ -316,6 +316,15 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="empty separator", run_it=True)
 
+    check("panic_rfind_range", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.rfind("abc", "b", 4);
+  0
+};
+export main;
+""", 2, want_err="rfind: from out of range", run_it=True)
+
     check("cbind_static", """
 let main = lmb ()<int> {
   let at_opt = c_bind_func("nb_at_opt", [value, value], value);
