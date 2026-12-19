@@ -1,3 +1,14 @@
+## v4.0 string.parse_int_opt / parse_float_opt
+
+- `runtime/nbrt_value.c` / `nbrt.h`：新增 `nb_parse_int_opt`（与 parse_int
+  同规则含 INT64_MIN / 溢出，非法给 none）与 `nb_parse_float_opt`（复用
+  parse_float 校验，非法给 none）；使用静态 Option has/value shape；
+- `std/core/string.mud` 末尾绑定并导出 `parse_int_opt` / `parse_float_opt`；
+- typechecker `__bind_func_type` 与 `__string_call` 增加静态 Option 签名；
+- `string_ops` 覆盖合法/越界 none，`bad_string_prefix` 覆盖参数类型错误；
+  basic/control IR 与 golden modules/shapes 快照更新；genesis seed 重建
+  （SAME:0）；140 + v4 101 通过；bench min/median 19% PASS。
+
 ## v4.0 io.read_line_opt
 
 - `std/core/io.mud` 末尾新增 `read_line_opt(fd) -> Option<str>`（read_line 的

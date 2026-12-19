@@ -404,8 +404,7 @@ NbVal nb_from_bytes(NbVal arr, NbVal fromv, NbVal tov) {
 
 /* parse_float：首尾 trim ASCII 空白后交给 strtod，必须整串消费；
  * 格式不符 panic。临时副本可以 malloc（不是 panic 路径）。 */
-NbVal nb_parse_float(NbVal sv) {
-    NbStr *str = nbx_str_arg(sv, "parse_float");
+static int nbx_parse_float_val(NbStr *str, double *out) {
     const char *s = str->bytes;
     int64_t len = str->len;
     int64_t begin = 0;
@@ -418,7 +417,7 @@ NbVal nb_parse_float(NbVal sv) {
     end = len;
     while (begin < end && nbx_is_space(s[begin])) begin++;
     while (end > begin && nbx_is_space(s[end - 1])) end--;
-    if (begin >= end) nb_panic_msg("parse_float: invalid float");
+    if (begin >= end) return 0;
 
     buf = (char *)malloc((size_t)(end - begin) + 1);
     if (buf == NULL) nbx_oom();
@@ -427,10 +426,77 @@ NbVal nb_parse_float(NbVal sv) {
     value = strtod(buf, &stop);
     if (stop == buf || stop != buf + (end - begin)) {
         free(buf);
-        nb_panic_msg("parse_float: invalid float");
+        return 0;
     }
     free(buf);
+    *out = value;
+    return 1;
+}
+
+NbVal nb_parse_float(NbVal sv) {
+    NbStr *str = nbx_str_arg(sv, "parse_float");
+    double value;
+    if (nbx_parse_float_val(str, &value) == 0)
+        nb_panic_msg("parse_float: invalid float");
     return nb_float(value);
+}
+
+static const char *const nbx_po_names[] = {"has", "value"};
+static const int64_t nbx_po_klens[] = {3, 5};
+static const NbShape nbx_po_shape = {2, nbx_po_names, nbx_po_klens, 0};
+
+static NbVal nbx_opt_result(int has, NbVal val) {
+    NbVal r = nb_rec_new_shape(&nbx_po_shape);
+    nb_rec_put(r, 0, nb_int(has));
+    if (has) nb_rec_put(r, 1, val);
+    return r;
+}
+
+/* parse_float_opt：同 parse_float 但不 panic，非法给 none()。 */
+NbVal nb_parse_float_opt(NbVal sv) {
+    NbStr *str = nbx_str_arg(sv, "parse_float_opt");
+    double value;
+    if (nbx_parse_float_val(str, &value) == 0) return nbx_opt_result(0, nb_null());
+    return nbx_opt_result(1, nb_float(value));
+}
+
+static int nbx_is_int_space(unsigned char c) {
+    return c == 32 || c == 9 || c == 10 || c == 13;
+}
+
+/* parse_int_opt：与 std/core/string.parse_int 同规则（trim 四类空白、可选 '-'、
+ * 负数域处理 INT64_MIN、溢出/非法给 none）。 */
+NbVal nb_parse_int_opt(NbVal sv) {
+    NbStr *str = nbx_str_arg(sv, "parse_int_opt");
+    const unsigned char *s = (const unsigned char *)str->bytes;
+    int64_t n = str->len;
+    int64_t i = 0;
+    int64_t end = n;
+    int negative = 0;
+    uint64_t mag = 0;
+
+    while (i < end && nbx_is_int_space(s[i])) i++;
+    while (end > i && nbx_is_int_space(s[end - 1])) end--;
+    if (i >= end) return nbx_opt_result(0, nb_null());
+    if (s[i] == '-') { negative = 1; i++; }
+    if (i >= end) return nbx_opt_result(0, nb_null());
+    while (i < end) {
+        unsigned char c = s[i];
+        unsigned int d;
+        if (c < 48 || c > 57) return nbx_opt_result(0, nb_null());
+        d = (unsigned int)(c - 48);
+        if (mag > 922337203685477580ULL) return nbx_opt_result(0, nb_null());
+        if (mag == 922337203685477580ULL && d > (negative ? 8u : 7u))
+            return nbx_opt_result(0, nb_null());
+        mag = mag * 10u + (uint64_t)d;
+        i++;
+    }
+    if (negative) {
+        if (mag == 9223372036854775808ULL)
+            return nbx_opt_result(1, nb_int(INT64_MIN));
+        return nbx_opt_result(1, nb_int(-(int64_t)mag));
+    }
+    return nbx_opt_result(1, nb_int((int64_t)mag));
 }
 
 /* to_string_float：snprintf "%.17g"。 */

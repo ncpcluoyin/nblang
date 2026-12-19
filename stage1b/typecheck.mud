@@ -702,6 +702,12 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_vec_push" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_NULL, 0)
   };
+  if sym == "nb_parse_int_opt" {
+    return __fn(st, [T_STR], __option(st, T_INT), 0)
+  };
+  if sym == "nb_parse_float_opt" {
+    return __fn(st, [T_STR], __option(st, T_FLOAT), 0)
+  };
   if sym == "nb_field" {
     return __fn(st, [T_UNKNOWN, T_STR], T_UNKNOWN, 0)
   };
@@ -1582,6 +1588,14 @@ let __string_call = lmb (let st, let ctx, let node) {
   if name == "parse_float" and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "parse_float string");
     return T_FLOAT
+  };
+  if name == "parse_int_opt" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "parse_int_opt string");
+    return __option(st, T_INT)
+  };
+  if name == "parse_float_opt" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "parse_float_opt string");
+    return __option(st, T_FLOAT)
   };
   if name == "to_string" and argc == 1 { return T_STR };
   if name == "slice" and argc == 3 {

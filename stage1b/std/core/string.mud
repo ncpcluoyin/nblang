@@ -333,7 +333,7 @@ let format = lmb (let tpl, let args) {
 };
 
 export format, join, find, find_opt, rfind, rfind_opt, contains, starts_with, ends_with, trim, replace, repeat, split, character_code, character, from_bytes,
-       parse_int, parse_float, to_string, slice;
+       parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
 let __fmt_fast = c_bind_func("nb_format_fast", [value, value, value], value);
@@ -430,4 +430,15 @@ let repeat = lmb (let s, let count) {
   if count < 0 { panic("repeat: negative count") };
   let parts = array.filled(count, s);
   __join_n(parts, count, "")
+};
+
+let __parse_int_opt = c_bind_func("nb_parse_int_opt", [value], value);
+let __parse_float_opt = c_bind_func("nb_parse_float_opt", [value], value);
+
+let parse_int_opt = lmb (let s) {
+  __parse_int_opt(s)
+};
+
+let parse_float_opt = lmb (let s) {
+  __parse_float_opt(s)
 };
