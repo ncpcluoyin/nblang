@@ -308,6 +308,15 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
     argc = argc_v.u.i;
     if (argc < 0 || argc > args->len) return nb_null();
     n = tpl->len;
+    if (n == 0 || (memchr(tpl->bytes, '{', (size_t)n) == NULL
+                   && memchr(tpl->bytes, '}', (size_t)n) == NULL)) {
+        if (argc != 0) return nb_null();
+        return tplv;
+    }
+    if (n == 2 && tpl->bytes[0] == '{' && tpl->bytes[1] == '}') {
+        if (argc != 1 || args->items[0].tag != NB_TAG_STR) return nb_null();
+        return args->items[0];
+    }
     i = 0;
     while (i < n) {
         unsigned char c = (unsigned char)tpl->bytes[i];

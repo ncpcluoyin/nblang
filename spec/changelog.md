@@ -1,3 +1,10 @@
+## v4.0 format 快路径
+
+- `runtime/nbrt_value.c` `nb_format_fast`：
+  - 无花括号模板且 argc=0 时直接返回原模板串（不分配）；
+  - 模板恰为 "{}" 且单实参 str 时直接返回该实参串（不分配）；
+- 140 + v4 100 回归通过；mainline bootstrap + bench 护栏通过。
+
 ## v4.0 运行时拷贝路径 memcpy 化
 
 - `runtime/nbrt_value.c`：`nbx_str_copy` / `nbx_cstr_copy` 用 memcpy；
