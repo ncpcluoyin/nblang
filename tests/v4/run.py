@@ -549,6 +549,18 @@ export main;
     else:
         print("PASS v4/strict_std_type")
 
+    strict_std_vec = os.path.join(BUILD, "strict_std_vec.mud")
+    with open(strict_std_vec, "w", encoding="utf-8") as f:
+        f.write("let vec = import(\"std/core/vec\");\n"
+                "let main = lmb ()<int> { 0 };\n"
+                "export main;\n")
+    rc, out, err = run([nblc, "--strict-std", strict_std_vec, "-I",
+                        os.path.join(ROOT, "stage1b"), "-c"])
+    if rc != 1 or "std/core/vec" not in err or "unresolved" not in err:
+        fails.append("v4/strict_std_vec: rc=%d err=%r" % (rc, err))
+    else:
+        print("PASS v4/strict_std_vec")
+
     check("match_ops", """
 let main = lmb ()<int> {
   let s = match 2 { 1 -> "a", _ -> "b" };

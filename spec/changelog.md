@@ -1,3 +1,10 @@
+## v4.0 strict 未解析类型归属模块修复
+
+- typechecker strict 未解析类型报错改用 `mr.mod`（原先用循环结束时残留的
+  `st.mod_name`，会把 std 模块的未解析类型错报到入口模块）；
+- 新增 `strict_std_vec` 回归：断言错误归属 `std/core/vec` 且为 unresolved；
+  v4 100 项通过；genesis seed 重建（SAME:0）；bench min/median 与护栏通过。
+
 ## v4.0 string.repeat
 
 - `std/core/string.mud` 末尾新增 `repeat(s, count)`（负 count panic，用

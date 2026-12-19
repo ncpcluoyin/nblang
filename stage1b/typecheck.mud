@@ -2677,9 +2677,9 @@ let analyze = lmb (let order, let strict_all) {
         if nn.kind == "var" and nn.poly == 0 { unresolved = unresolved + 1 };
         ni = ni + 1
       };
-      if unresolved > 0 {
-        __hard_plain(st, string.format("type mismatch: strict module has {} unresolved type(s)",
-                                       [unresolved]))
+      if unresolved > 0 and vec.len(st.hard) < 100 {
+        vec.push(st.hard, string.format("{}:1:1: type mismatch: strict module has {} unresolved type(s)",
+                                        [mr.mod, unresolved]))
       }
     };
     ri = ri + 1
