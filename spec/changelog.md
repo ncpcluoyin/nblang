@@ -1,3 +1,11 @@
+## v4.0 string.contains
+
+- `std/core/string.mud` 末尾新增 `contains(s, sub)`（find>=0 返回 1/0），导出
+  加入；typechecker `__string_call` 增加 `(str,str)->int` 静态签名；
+- `string_ops` 增加命中/未命中用例；basic/control IR 快照与 genesis seed
+  重建（自编译 SAME:0）；
+- mainline bootstrap 后 bench min 19% / median 21% PASS。
+
 ## v4.0 string.replace
 
 - `std/core/string.mud` 末尾新增 `replace(s, old, neu)`（按 find 循环切片拼接，

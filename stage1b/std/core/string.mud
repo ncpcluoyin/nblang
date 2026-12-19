@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, starts_with, ends_with, trim, replace, split, character_code, character, from_bytes,
+export format, join, find, find_opt, contains, starts_with, ends_with, trim, replace, split, character_code, character, from_bytes,
        parse_int, parse_float, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -396,4 +396,8 @@ let replace = lmb (let s, let old, let neu) {
   array.set_at(parts, count, slice(s, pos, n));
   count = count + 1;
   __join_n(parts, count, "")
+};
+
+let contains = lmb (let s, let sub) {
+  if find(s, sub, 0) >= 0 { 1 } else { 0 }
 };

@@ -313,6 +313,8 @@ let main = lmb ()<int> {
   io.say(string.ends_with(s, "x"));
   io.say(string.trim("  hi \t"));
   io.say(string.replace("a-b-c", "-", "+"));
+  io.say(string.contains("a+b", "+"));
+  io.say(string.contains("a+b", "q"));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -323,7 +325,7 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");
