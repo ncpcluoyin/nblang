@@ -452,6 +452,25 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("compare_ops", """
+let main = lmb ()<int> {
+  let a<int> = 1 == 1.0;
+  let b<int> = "x" == "x";
+  let s<str?> = "x";
+  let c<int> = s == null;
+  0
+};
+export main;
+""", 0)
+
+    check("bad_compare", """
+let main = lmb ()<int> {
+  let b<int> = 1 == "s";
+  0
+};
+export main;
+""", 1, want_err="compare")
+
     check("nested_annot", """
 let option = import("std/core/option");
 let vec = import("std/core/vec");

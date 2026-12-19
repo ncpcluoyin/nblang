@@ -1023,6 +1023,19 @@ let __compare = lmb (let st, let ctx, let node) {
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
   if op == "==" or op == "!=" or op == "is" or op == "is not" {
+    let kl = __kind(st, lt);
+    let kr = __kind(st, rt);
+    if st.strict > 0 and kl != "unknown" and kl != "var"
+       and kr != "unknown" and kr != "var" and kl != kr {
+      var ok = 0;
+      if (kl == "int" and kr == "float") or (kl == "float" and kr == "int") { ok = 1 };
+      if kl == "null" or kr == "null" { ok = 1 };
+      if kl == "nullable" or kr == "nullable" { ok = 1 };
+      if ok == 0 {
+        __hard(st, node, string.format("type mismatch: compare ({} vs {})",
+                                       [kl, kr]))
+      }
+    };
     return T_INT
   };
   if op == "in" or op == "not in" {

@@ -1,3 +1,11 @@
+## v4.0 比较运算静态类型检查
+
+- `stage1b/typecheck.mud`：严格上下文下 `==` / `!=` / `is` / `is not`
+  两侧已知类型不同时报 `type mismatch: compare (A vs B)`；允许 int/float
+  互通、null 与 nullable 比较。
+- 新增 compare_ops / bad_compare；v4 回归 69 项；140 项回归与自编译通过；
+  seed fixpoint 验证。
+
 ## v4.0 GC 闭包/作用域遍历回归
 
 - 新增 gc_closures 用例：小限额 GC 下反复创建捕获闭包与字符串，验证
