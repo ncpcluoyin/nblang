@@ -1209,7 +1209,7 @@ let __map_call = lmb (let st, let ctx, let node) {
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
     return __arr(st, kt)
   };
-  if (name == "get" or name == "get_opt" or name == "has" or name == "remove") and argc == 2 {
+  if (name == "get" or name == "get_opt" or name == "has" or name == "remove" or name == "remove_opt") and argc == 2 {
     let mt = __expr(st, ctx, array.at(node.args, 0));
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
     let vt = __elem_type(st, __rec_field_type(st, mt, "vals"));
@@ -1221,7 +1221,7 @@ let __map_call = lmb (let st, let ctx, let node) {
       __unify_hard(st, node, kt, karg, "map key")
     };
     if name == "get" { return vt };
-    if name == "get_opt" { return __option(st, vt) };
+    if name == "get_opt" or name == "remove_opt" { return __option(st, vt) };
     if name == "has" { return T_INT };
     return T_NULL
   };

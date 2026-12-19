@@ -233,6 +233,23 @@ let len = lmb (let m) {
   m.size
 };
 
-export new, put, get, get_opt, has, remove, keys, len;
+;; 删并返回被删值：不存在 none，存在 some(旧值)。
+let remove_opt = lmb (let m, let k) {
+  let pos = __find(m, k);
+  if pos < 0 { record[has: 0] } else {
+    let old = array.at(m.vals, pos);
+    var i = pos;
+    while i < m.size - 1 {
+      array.set_at(m.keys, i, array.at(m.keys, i + 1));
+      array.set_at(m.vals, i, array.at(m.vals, i + 1));
+      i = i + 1
+    };
+    m.size = m.size - 1;
+    if m.size > __small { __rebuild(m) };
+    record[has: 1, value: old]
+  }
+};
+
+export new, put, get, get_opt, has, remove, remove_opt, keys, len;
 
 let __is_str = c_bind_func("nb_is_str", [value], value);
