@@ -139,6 +139,8 @@ let main = lmb ()<int> {
   let serr<int> = io.stderr;
   let raw<str> = io.read_fd(0, 1);
   let line<str?> = io.read_line(0);
+  let lineopt<Option<str>> = io.read_line_opt(0);
+  let byteopt<Option<int>> = io.read_byte_opt(0);
   let all<str> = io.read_all(0);
   let go<int> = gc.on();
   gc.enable();
@@ -163,6 +165,7 @@ export main;
 let io = import("std/core/io");
 let main = lmb ()<int> {
   io.read_fd("x", 1);
+  io.read_line_opt("x");
   0
 };
 export main;

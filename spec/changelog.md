@@ -1,3 +1,12 @@
+## v4.0 io.read_line_opt
+
+- `std/core/io.mud` 末尾新增 `read_line_opt(fd) -> Option<str>`（read_line 的
+  Option 包装，导出加入，保持既有行号）；
+- typechecker `__io_call` 增加 `read_line_opt(int)->Option<str>` 静态签名；
+- `io_ops` 增加 read_line_opt/read_byte_opt 类型检查，`bad_io_arg` 覆盖
+  read_line_opt 参数类型错误；basic/control IR 快照与 genesis seed 重建
+  （SAME:0）；v4 101 / 140 回归与 bench 护栏通过。
+
 ## v4.0 repeat 负计数 panic 回归
 
 - 新增 `panic_repeat_neg`：string.repeat("a", -1) 退出码 2 且 stderr 含

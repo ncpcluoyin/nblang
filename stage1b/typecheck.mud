@@ -1985,6 +1985,10 @@ let __io_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_INT, "read_line fd");
     return __nullable(st, T_STR)
   };
+  if name == "read_line_opt" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_INT, "read_line_opt fd");
+    return __option(st, T_STR)
+  };
   if name == "read_all" and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_INT, "read_all fd");
     return T_STR

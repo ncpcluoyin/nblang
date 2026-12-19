@@ -118,5 +118,10 @@ let print = lmb (let x) {
 };
 
 export read_fd, write_fd, open, close, isatty, environment, arguments, exit,
-       panic, read_byte, read_byte_opt, read_line, read_all, write, say, print,
-       executable_path, stdin, stdout, stderr;
+       panic, read_byte, read_byte_opt, read_line, read_line_opt, read_all,
+       write, say, print, executable_path, stdin, stdout, stderr;
+
+let read_line_opt = lmb (let fd) {
+  let s = read_line(fd);
+  if s is null { record[has: 0] } else { record[has: 1, value: s] }
+};
