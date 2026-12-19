@@ -1347,6 +1347,17 @@ let __array_call = lmb (let st, let ctx, let node) {
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return T_UNKNOWN
   };
+  if name == "at_opt" and argc == 2 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, it, B_INT, "index");
+    let k = __kind(st, rt2);
+    if k == "arr" { return __option(st, __elem_type(st, rt2)) };
+    if k == "str" { return __option(st, T_INT) };
+    if k == "var" or k == "unknown" { return __option(st, __var(st)) };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return __option(st, __var(st))
+  };
   if name == "set_at" and argc == 3 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));
     let it = __expr(st, ctx, array.at(node.args, 1));

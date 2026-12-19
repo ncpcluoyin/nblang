@@ -315,6 +315,21 @@ let main = lmb () {
 export main;
 """, 0)
 
+    check("array_at_opt", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<arr<int>> = [4, 5];
+  let x<Option<int>> = array.at_opt(a, 1);
+  let y<Option<int>> = array.at_opt(a, 3);
+  io.say(option.unwrap_or(x, 0));
+  io.say(option.is_none(y));
+  0
+};
+export main;
+""", 0, want_out="5\n1\n", run_it=True)
+
     check("bad_array_set", """
 let array = import("std/core/array");
 let main = lmb ()<int> {

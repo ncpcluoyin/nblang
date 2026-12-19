@@ -281,6 +281,34 @@ NbVal nb_filled(NbVal n, NbVal v) {
     return arr;
 }
 
+NbVal nb_at_opt(NbVal av, NbVal iv) {
+    int64_t idx = nbx_int_arg(iv, "at_opt");
+    int64_t len = 0;
+    NbVal val = nb_null();
+    NbVal r;
+    int has = 0;
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        len = a->len;
+        if (idx >= 0 && idx < len) { has = 1; val = a->items[idx]; }
+    } else if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        len = s->len;
+        if (idx >= 0 && idx < len) {
+            has = 1;
+            val = nb_int((unsigned char)s->bytes[idx]);
+        }
+    } else {
+        nb_panic_fmt("at_opt: want str or arr, got %s", nbx_tag_name(av.tag));
+    }
+    r = nb_rec_new(2);
+    nb_rec_key(r, 0, "has", 3);
+    nb_rec_key(r, 1, "value", 5);
+    nb_rec_put(r, 0, nb_int(has));
+    nb_rec_put(r, 1, val);
+    return r;
+}
+
 /* has_field：0/1。 */
 NbVal nb_has_field(NbVal rec, const char *key, int64_t klen) {
     NbRec *r = nbx_rec(rec, "has_field");

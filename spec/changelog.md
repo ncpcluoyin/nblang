@@ -1,3 +1,13 @@
+## v4.0 array.at_opt（Option 返回）
+
+- `runtime/nbrt_data.c` / `nbrt.h`：新增 `nb_at_opt`（arr/str 越界返回
+  none 形状 record，否则 some 形状 record）。
+- `stage1b/std/core/array.mud`：at_opt 绑定 nb_at_opt（c_bind 保持
+  --strict-std 通过）。
+- `stage1b/typecheck.mud`：`__array_call` 支持 at_opt 返回 `Option<T>`
+  （arr 元素 / str 字节）。
+- 新增 array_at_opt；basic/control IR 与 golden 快照更新；v4 回归 92 项。
+
 ## v4.0 vec.get_opt（Option 返回）
 
 - `stage1b/std/core/vec.mud`：新增 get_opt（越界 none，否则 some）。

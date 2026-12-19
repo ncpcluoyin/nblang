@@ -184,6 +184,7 @@ void nb_panic_arity(int64_t want, int64_t got);
 void nb_panic_status(const char *who, int64_t code);
 
 NbVal nb_filled(NbVal n, NbVal v);
+NbVal nb_at_opt(NbVal v, NbVal idx);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);
 NbVal nb_join(NbVal arr, NbVal sep);
 NbVal nb_join_n(NbVal arr, NbVal count, NbVal sep);

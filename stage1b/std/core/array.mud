@@ -16,4 +16,7 @@ let set_at = c_bind_func("nb_set_at",   [value, value, value], none);
 let slice  = c_bind_func("nb_slice",    [value, value, value], value);
 let grow   = c_bind_func("nb_arr_grow", [value, value], value);
 
-export filled, len, at, set_at, slice, grow;
+;; 读但不 panic：越界返回 none()，否则 some(元素)。
+let at_opt = c_bind_func("nb_at_opt", [value, value], value);
+
+export filled, len, at, at_opt, set_at, slice, grow;
