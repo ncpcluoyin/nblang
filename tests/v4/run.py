@@ -321,12 +321,18 @@ let main = lmb ()<int> {
   let at_opt = c_bind_func("nb_at_opt", [value, value], value);
   let o<Option<int>> = at_opt([1, 2], 0);
   let g = c_bind_field("struct S", "x", int);
+  let gs = c_bind_field_set("struct S", "x", int);
+  let d = c_bind_deref("int", int);
+  let ds = c_bind_deref_set("int", int);
   let a = c_bind_alloc("struct S");
   let h = a();
   let y<int> = g(h);
+  gs(h, 4);
+  ds(h, 5);
+  let w<int> = d(h);
   let v = c_bind_value("errno", int);
   let z<int> = v;
-  y + z
+  y + w + z
 };
 export main;
 """, 0)

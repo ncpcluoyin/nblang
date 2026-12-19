@@ -1,3 +1,7 @@
+## v4.0 c_bind 全家族静态签名回归扩展
+
+- `cbind_static` 追加 c_bind_field_set / c_bind_deref / c_bind_deref_set 的
+  静态类型调用校验；v4 114 项通过。
 ## v4.0 option.map_or
 
 - `std/core/option.mud` 末尾新增 `map_or(o, default, fn(T)->U) -> U`，导出加入；
