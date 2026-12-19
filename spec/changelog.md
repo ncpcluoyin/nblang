@@ -1,3 +1,9 @@
+## v4.0 nb_at_opt 使用静态 Option 形状
+
+- `runtime/nbrt_data.c`：nb_at_opt 使用静态 has/value NbShape 与
+  nb_rec_new_shape，避免每次调用创建动态 shape/名字表。
+- v4 array_at_opt 与 140 项回归通过。
+
 ## v4.0 GC 对象表缓冲复用
 
 - `runtime/nbrt_gc.c`：对象地址表及其基数排序临时数组按需扩容后缓存复用，

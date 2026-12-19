@@ -281,6 +281,10 @@ NbVal nb_filled(NbVal n, NbVal v) {
     return arr;
 }
 
+static const char *const nbx_opt_names[] = {"has", "value"};
+static const int64_t nbx_opt_klens[] = {3, 5};
+static const NbShape nbx_opt_shape = {2, nbx_opt_names, nbx_opt_klens, 0};
+
 NbVal nb_at_opt(NbVal av, NbVal iv) {
     int64_t idx = nbx_int_arg(iv, "at_opt");
     int64_t len = 0;
@@ -301,9 +305,7 @@ NbVal nb_at_opt(NbVal av, NbVal iv) {
     } else {
         nb_panic_fmt("at_opt: want str or arr, got %s", nbx_tag_name(av.tag));
     }
-    r = nb_rec_new(2);
-    nb_rec_key(r, 0, "has", 3);
-    nb_rec_key(r, 1, "value", 5);
+    r = nb_rec_new_shape(&nbx_opt_shape);
     nb_rec_put(r, 0, nb_int(has));
     nb_rec_put(r, 1, val);
     return r;
