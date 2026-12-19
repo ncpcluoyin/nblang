@@ -1,3 +1,13 @@
+## v4.0 string.pad_left / pad_right
+
+- `std/core/string.mud` 末尾新增 `pad_left(s,width,fill)` /
+  `pad_right(s,width,fill)`（fill 必须是单字节，宽度不足时补到 width），导出
+  加入；
+- typechecker `__string_call` 增加 `(str,int,str)->str` 静态签名；
+- `string_ops` 覆盖左右补齐，`bad_string_prefix` 覆盖参数类型错误；
+  basic/control IR 与 genesis seed 重建（SAME:0）；140 + v4 106 回归与 bench
+  护栏通过。
+
 ## v4.0 GC stress 容器扩展
 
 - `gc_stress` 用例扩展为在 NB_GC=stress 下同时创建 string/map/vec/Option
