@@ -184,6 +184,7 @@ void nb_panic_arity(int64_t want, int64_t got);
 void nb_panic_status(const char *who, int64_t code);
 
 NbVal nb_filled(NbVal n, NbVal v);
+void nb_vec_push(NbVal v, NbVal x);
 NbVal nb_at_opt(NbVal v, NbVal idx);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);
 NbVal nb_join(NbVal arr, NbVal sep);
@@ -912,6 +913,7 @@ static NbVal nbx_g_std_S_core_S_vec_16 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_vec_17 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_vec_18 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_vec_19 = {NB_TAG_UNINIT, {0}};
+static NbVal nbx_g_std_S_core_S_vec_20 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_io_0 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_io_1 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_io_2 = {NB_TAG_UNINIT, {0}};
@@ -1755,6 +1757,15 @@ static NbVal nb_c_std_S_core_S_vec_g6(NScope *env, NbVal *av, int64_t n) {
     NbVal x1 = av[1];
     NbVal rv = nb_vec_to_arr(x0, x1);
     return rv;
+}
+
+static NbVal nb_c_std_S_core_S_vec_g7(NScope *env, NbVal *av, int64_t n) {
+    (void)env;
+    if (n != 2) nb_panic_arity(2, n);
+    NbVal x0 = av[0];
+    NbVal x1 = av[1];
+    (void)(nb_vec_push(x0, x1));
+    return nb_null();
 }
 
 static NbVal nb_c_std_S_core_S_io_g0(NScope *env, NbVal *av, int64_t n) {
@@ -4130,15 +4141,8 @@ static NbVal fn_22(NScope *env, NbVal *argv, int64_t argc) {
 }
 
 static NbVal fn_23(NScope *env, NbVal *argv, int64_t argc) {
-    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16;
-    NbVal a0[1];
-    static int64_t nbx_fc_0 = -1;
-    static int64_t nbx_fc_1 = -1;
-    static int64_t nbx_fc_2 = -1;
-    static int64_t nbx_fc_3 = -1;
-    static int64_t nbx_fc_4 = -1;
-    static int64_t nbx_fc_5 = -1;
-    static int64_t nbx_fc_6 = -1;
+    NbVal t0, t1;
+    NbVal a0[2];
     NbVal nbx_lv_23_0;
     NbVal nbx_lv_23_1;
     NScope nbx_sc_0;
@@ -4147,31 +4151,10 @@ static NbVal fn_23(NScope *env, NbVal *argv, int64_t argc) {
     nb_arity(argc, 2);
     nbx_lv_23_0 = argv[0];
     nbx_lv_23_1 = argv[1];
-    t1 = nb_field_c(nbx_lv_23_0, "size", 4, &nbx_fc_0);
-    t2 = nb_div(t1, nbx_g_std_S_core_S_vec_7);
-    t3 = nb_add(t2, nb_int(1LL));
-    t4 = nb_field_c(nbx_lv_23_0, "blocks", 6, &nbx_fc_1);
-    if (!(nbx_cmp_ib(0, nbx_len_i(t4), t3))) goto L0;
     a0[0] = nbx_lv_23_0;
-    t5 = fn_22(NULL, a0, 1);
-    t6 = t5;
-    t7 = t6;
-    goto L1;
-    L0:;
-    t7 = nb_null();
-    L1:;
-    (void)t7;
-    t8 = nb_field_c(nbx_lv_23_0, "blocks", 6, &nbx_fc_2);
-    t9 = nb_field_c(nbx_lv_23_0, "size", 4, &nbx_fc_3);
-    t10 = nb_div(t9, nbx_g_std_S_core_S_vec_7);
-    t11 = nb_at(t8, t10);
-    t12 = nb_field_c(nbx_lv_23_0, "size", 4, &nbx_fc_4);
-    t13 = nb_mod(t12, nbx_g_std_S_core_S_vec_7);
-    nb_set_at(t11, t13, nbx_lv_23_1); t14 = nb_null();
-    (void)t14;
-    t15 = nb_field_c(nbx_lv_23_0, "size", 4, &nbx_fc_5);
-    t16 = nb_add(t15, nb_int(1LL));
-    nb_set_field_c(nbx_lv_23_0, "size", 4, t16, &nbx_fc_6);
+    a0[1] = nbx_lv_23_1;
+    t1 = nb_call(nbx_lget(&nbx_g_std_S_core_S_vec_20, "__push"), a0, 2);
+    (void)t1;
     t0 = nb_null();
     return t0;
 }
@@ -4500,13 +4483,13 @@ static NbVal fn_31(NScope *env, NbVal *argv, int64_t argc) {
 }
 
 static NbVal init_std_S_core_S_vec(void) {
-    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18;
-    static const char *const nbx_nm_0[] = {"array", "panic", "__at", "__set_at", "__len", "__filled", "__grow", "__block", "new", "__grow_blocks", "push", "pop", "get", "set", "len", "reserve", "to_array", "get_opt", "pop_opt", "__to_arr"};
-    static const uint8_t nbx_fr_0[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19;
+    static const char *const nbx_nm_0[] = {"array", "panic", "__at", "__set_at", "__len", "__filled", "__grow", "__block", "new", "__grow_blocks", "push", "pop", "get", "set", "len", "reserve", "to_array", "get_opt", "pop_opt", "__to_arr", "__push"};
+    static const uint8_t nbx_fr_0[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
     static const char *const nbx_shn_0[] = {"new", "push", "pop", "get", "get_opt", "set", "len", "reserve", "to_array", "pop_opt"};
     static const int64_t nbx_shk_0[] = {3, 4, 3, 3, 7, 3, 3, 7, 8, 7};
     static const NbShape nbx_shd_0 = {10, nbx_shn_0, nbx_shk_0, 1};
-    NScope *cur = nb_scope_new(NULL, 20, nbx_nm_0, nbx_fr_0);
+    NScope *cur = nb_scope_new(NULL, 21, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nbx_g_std_S_core_S_vec_0 = nb_mod_std_S_core_S_array;
     t0 = nb_closure_new((void *)nb_c_std_S_core_S_vec_g0, cur, 1);
@@ -4546,19 +4529,21 @@ static NbVal init_std_S_core_S_vec(void) {
     nbx_g_std_S_core_S_vec_18 = t16;
     t17 = nb_closure_new((void *)nb_c_std_S_core_S_vec_g6, cur, 2);
     nbx_g_std_S_core_S_vec_19 = t17;
-    t18 = nb_rec_new_shape_u(&nbx_shd_0);
-    nbx_rec_put_u(t18, 0, nbx_g_std_S_core_S_vec_8);
-    nbx_rec_put_u(t18, 1, nbx_g_std_S_core_S_vec_10);
-    nbx_rec_put_u(t18, 2, nbx_g_std_S_core_S_vec_11);
-    nbx_rec_put_u(t18, 3, nbx_g_std_S_core_S_vec_12);
-    nbx_rec_put_u(t18, 4, nbx_g_std_S_core_S_vec_17);
-    nbx_rec_put_u(t18, 5, nbx_g_std_S_core_S_vec_13);
-    nbx_rec_put_u(t18, 6, nbx_g_std_S_core_S_vec_14);
-    nbx_rec_put_u(t18, 7, nbx_g_std_S_core_S_vec_15);
-    nbx_rec_put_u(t18, 8, nbx_g_std_S_core_S_vec_16);
-    nbx_rec_put_u(t18, 9, nbx_g_std_S_core_S_vec_18);
-    nb_mod_std_S_core_S_vec = t18;
-    return t18;
+    t18 = nb_closure_new((void *)nb_c_std_S_core_S_vec_g7, cur, 2);
+    nbx_g_std_S_core_S_vec_20 = t18;
+    t19 = nb_rec_new_shape_u(&nbx_shd_0);
+    nbx_rec_put_u(t19, 0, nbx_g_std_S_core_S_vec_8);
+    nbx_rec_put_u(t19, 1, nbx_g_std_S_core_S_vec_10);
+    nbx_rec_put_u(t19, 2, nbx_g_std_S_core_S_vec_11);
+    nbx_rec_put_u(t19, 3, nbx_g_std_S_core_S_vec_12);
+    nbx_rec_put_u(t19, 4, nbx_g_std_S_core_S_vec_17);
+    nbx_rec_put_u(t19, 5, nbx_g_std_S_core_S_vec_13);
+    nbx_rec_put_u(t19, 6, nbx_g_std_S_core_S_vec_14);
+    nbx_rec_put_u(t19, 7, nbx_g_std_S_core_S_vec_15);
+    nbx_rec_put_u(t19, 8, nbx_g_std_S_core_S_vec_16);
+    nbx_rec_put_u(t19, 9, nbx_g_std_S_core_S_vec_18);
+    nb_mod_std_S_core_S_vec = t19;
+    return t19;
 }
 
 static NbVal fn_32(NScope *env, NbVal *argv, int64_t argc) {
@@ -50829,7 +50814,7 @@ static NbVal fn_456(NScope *env, NbVal *argv, int64_t argc) {
 }
 
 static NbVal fn_457(NScope *env, NbVal *argv, int64_t argc) {
-    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, t26, t27, t28, t29, t30, t31, t32, t33, t34, t35, t36, t37, t38, t39, t40, t41, t42, t43, t44, t45, t46, t47, t48, t49, t50, t51, t52, t53, t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t66, t67, t68, t69, t70, t71, t72, t73, t74, t75, t76, t77, t78, t79, t80, t81, t82, t83, t84, t85, t86, t87, t88, t89, t90, t91, t92, t93, t94, t95, t96, t97, t98, t99, t100, t101, t102, t103, t104, t105, t106, t107, t108, t109, t110, t111, t112, t113, t114, t115, t116, t117, t118, t119, t120, t121, t122, t123, t124, t125, t126, t127, t128, t129, t130, t131, t132, t133, t134, t135, t136, t137, t138, t139, t140, t141, t142, t143, t144, t145, t146, t147, t148, t149, t150, t151, t152, t153, t154, t155, t156, t157, t158, t159, t160, t161, t162, t163, t164, t165, t166, t167, t168, t169, t170, t171, t172, t173, t174, t175, t176, t177, t178, t179, t180, t181, t182, t183, t184, t185, t186, t187, t188, t189, t190, t191, t192, t193, t194, t195, t196, t197, t198, t199, t200, t201, t202, t203, t204, t205, t206, t207, t208, t209, t210, t211, t212, t213, t214, t215, t216, t217, t218, t219, t220, t221, t222, t223, t224, t225, t226, t227, t228, t229, t230, t231, t232, t233, t234, t235, t236, t237, t238, t239, t240, t241, t242, t243, t244, t245, t246, t247, t248, t249, t250;
+    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, t26, t27, t28, t29, t30, t31, t32, t33, t34, t35, t36, t37, t38, t39, t40, t41, t42, t43, t44, t45, t46, t47, t48, t49, t50, t51, t52, t53, t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t66, t67, t68, t69, t70, t71, t72, t73, t74, t75, t76, t77, t78, t79, t80, t81, t82, t83, t84, t85, t86, t87, t88, t89, t90, t91, t92, t93, t94, t95, t96, t97, t98, t99, t100, t101, t102, t103, t104, t105, t106, t107, t108, t109, t110, t111, t112, t113, t114, t115, t116, t117, t118, t119, t120, t121, t122, t123, t124, t125, t126, t127, t128, t129, t130, t131, t132, t133, t134, t135, t136, t137, t138, t139, t140, t141, t142, t143, t144, t145, t146, t147, t148, t149, t150, t151, t152, t153, t154, t155, t156, t157, t158, t159, t160, t161, t162, t163, t164, t165, t166, t167, t168, t169, t170, t171, t172, t173, t174, t175, t176, t177, t178, t179, t180, t181, t182, t183, t184, t185, t186, t187, t188, t189, t190, t191, t192, t193, t194, t195, t196, t197, t198, t199, t200, t201, t202, t203, t204, t205, t206, t207, t208, t209, t210, t211, t212, t213, t214, t215, t216, t217, t218, t219, t220, t221, t222, t223, t224, t225, t226, t227, t228, t229, t230, t231, t232, t233, t234, t235, t236, t237, t238, t239, t240, t241, t242, t243, t244, t245, t246, t247, t248, t249, t250, t251, t252, t253, t254, t255;
     NbVal a0[6];
     NbVal a1[2];
     NbVal a2[4];
@@ -50904,11 +50889,12 @@ static NbVal fn_457(NScope *env, NbVal *argv, int64_t argc) {
     NbVal a71[4];
     NbVal a72[4];
     NbVal a73[4];
-    NbVal a74[1];
-    NbVal a75[2];
-    NbVal a76[1];
+    NbVal a74[4];
+    NbVal a75[1];
+    NbVal a76[2];
     NbVal a77[1];
-    NbVal a78[4];
+    NbVal a78[1];
+    NbVal a79[4];
     static int64_t nbx_fc_0 = -1;
     static NbStr nbx_lit_0 = {(char *)"nb_len", 6};
     static NbStr nbx_lit_1 = {(char *)"var", 3};
@@ -50961,11 +50947,12 @@ static NbVal fn_457(NScope *env, NbVal *argv, int64_t argc) {
     static NbStr nbx_lit_41 = {(char *)"nb_format_ok", 12};
     static NbStr nbx_lit_42 = {(char *)"nb_format_fast", 14};
     static NbStr nbx_lit_43 = {(char *)"nb_vec_to_arr", 13};
-    static NbStr nbx_lit_44 = {(char *)"nb_field", 8};
-    static NbStr nbx_lit_45 = {(char *)"nb_set_field", 12};
+    static NbStr nbx_lit_44 = {(char *)"nb_vec_push", 11};
+    static NbStr nbx_lit_45 = {(char *)"nb_field", 8};
+    static NbStr nbx_lit_46 = {(char *)"nb_set_field", 12};
     static int64_t nbx_fc_8 = -1;
     static int64_t nbx_fc_9 = -1;
-    static NbStr nbx_lit_46 = {(char *)"rest", 4};
+    static NbStr nbx_lit_47 = {(char *)"rest", 4};
     static int64_t nbx_fc_10 = -1;
     NbVal nbx_lv_457_0;
     NbVal nbx_lv_457_1;
@@ -51007,7 +50994,7 @@ static NbVal fn_457(NScope *env, NbVal *argv, int64_t argc) {
     NbVal nbx_lb_32_0 = {NB_TAG_UNINIT, {0}};
     NbVal nbx_lb_32_1 = {NB_TAG_UNINIT, {0}};
     NScope nbx_sc_9;
-    NbVal nbx_lb_35_0 = {NB_TAG_UNINIT, {0}};
+    NbVal nbx_lb_36_0 = {NB_TAG_UNINIT, {0}};
     NScope nbx_sc_10;
     NScope nbx_sc_11;
     NScope *cur = nb_scope_stack(&nbx_sc_11, env, NULL, 0, NULL, NULL);
@@ -51863,10 +51850,10 @@ static NbVal fn_457(NScope *env, NbVal *argv, int64_t argc) {
     if (!nb_truth(t225)) goto L66;
     t226 = nb_arr_new_u(2);
     nbx_arr_put_u(t226, 0, nbx_g_typecheck_10);
-    nbx_arr_put_u(t226, 1, nbx_g_typecheck_7);
+    nbx_arr_put_u(t226, 1, nbx_g_typecheck_10);
     a72[0] = nbx_lv_457_0;
     a72[1] = t226;
-    a72[2] = nbx_g_typecheck_10;
+    a72[2] = nbx_g_typecheck_8;
     a72[3] = nb_int(0LL);
     t227 = fn_426(NULL, a72, 4);
     return t227;
@@ -51879,13 +51866,12 @@ static NbVal fn_457(NScope *env, NbVal *argv, int64_t argc) {
     (void)t229;
     t230 = nb_eq(nbx_lv_457_2, nb_str_ref(&nbx_lit_45));
     if (!nb_truth(t230)) goto L68;
-    t231 = nb_arr_new_u(3);
+    t231 = nb_arr_new_u(2);
     nbx_arr_put_u(t231, 0, nbx_g_typecheck_10);
     nbx_arr_put_u(t231, 1, nbx_g_typecheck_7);
-    nbx_arr_put_u(t231, 2, nbx_g_typecheck_10);
     a73[0] = nbx_lv_457_0;
     a73[1] = t231;
-    a73[2] = nbx_g_typecheck_8;
+    a73[2] = nbx_g_typecheck_10;
     a73[3] = nb_int(0LL);
     t232 = fn_426(NULL, a73, 4);
     return t232;
@@ -51896,54 +51882,73 @@ static NbVal fn_457(NScope *env, NbVal *argv, int64_t argc) {
     t234 = nb_null();
     L69:;
     (void)t234;
-    t235 = fn_21(NULL, NULL, 0);
-    nbx_lv_457_3 = t235;
+    t235 = nb_eq(nbx_lv_457_2, nb_str_ref(&nbx_lit_46));
+    if (!nb_truth(t235)) goto L70;
+    t236 = nb_arr_new_u(3);
+    nbx_arr_put_u(t236, 0, nbx_g_typecheck_10);
+    nbx_arr_put_u(t236, 1, nbx_g_typecheck_7);
+    nbx_arr_put_u(t236, 2, nbx_g_typecheck_10);
+    a74[0] = nbx_lv_457_0;
+    a74[1] = t236;
+    a74[2] = nbx_g_typecheck_8;
+    a74[3] = nb_int(0LL);
+    t237 = fn_426(NULL, a74, 4);
+    return t237;
+    t238 = nb_null();
+    t239 = t238;
+    goto L71;
+    L70:;
+    t239 = nb_null();
+    L71:;
+    (void)t239;
+    t240 = fn_21(NULL, NULL, 0);
+    nbx_lv_457_3 = t240;
     nbx_lv_457_4 = 0LL;
     nbx_lv_457_5 = 0LL;
-    t246 = nb_null();
-    L70:;
-    t236 = nb_field_c(nbx_lv_457_1, "params", 6, &nbx_fc_8);
-    if (!((((nbx_lv_457_5) < (nbx_len_i(t236))) ? 1LL : 0LL))) goto L71;
+    t251 = nb_null();
+    L72:;
+    t241 = nb_field_c(nbx_lv_457_1, "params", 6, &nbx_fc_8);
+    if (!((((nbx_lv_457_5) < (nbx_len_i(t241))) ? 1LL : 0LL))) goto L73;
     NScope *save10 = cur;
     cur = nb_scope_stack(&nbx_sc_10, save10, NULL, 0, NULL, NULL);
-    nbx_lb_35_0.tag = NB_TAG_UNINIT;
-    t238 = nb_field_c(nbx_lv_457_1, "params", 6, &nbx_fc_9);
-    t239 = nbx_at_i(t238, nbx_lv_457_5);
-    nbx_lb_35_0 = t239;
-    t240 = nb_eq(nbx_lb_35_0, nb_str_ref(&nbx_lit_46));
-    if (!nb_truth(t240)) goto L73;
+    nbx_lb_36_0.tag = NB_TAG_UNINIT;
+    t243 = nb_field_c(nbx_lv_457_1, "params", 6, &nbx_fc_9);
+    t244 = nbx_at_i(t243, nbx_lv_457_5);
+    nbx_lb_36_0 = t244;
+    t245 = nb_eq(nbx_lb_36_0, nb_str_ref(&nbx_lit_47));
+    if (!nb_truth(t245)) goto L75;
     nbx_lv_457_4 = 1LL;
-    t241 = nb_null();
-    t245 = t241;
-    goto L74;
-    L73:;
-    a74[0] = nbx_lb_35_0;
-    t242 = fn_456(NULL, a74, 1);
-    a75[0] = nbx_lv_457_3;
-    a75[1] = t242;
-    t243 = fn_23(NULL, a75, 2);
-    t244 = t243;
-    t245 = t244;
-    L74:;
-    (void)t245;
-    nbx_lv_457_5 = ((int64_t)((uint64_t)(nbx_lv_457_5) + (uint64_t)(1LL)));
-    t237 = nb_null();
-    cur = save10;
-    (void)t237;
-    goto L70;
-    L71:;
-    (void)t246;
+    t246 = nb_null();
+    t250 = t246;
+    goto L76;
+    L75:;
+    a75[0] = nbx_lb_36_0;
+    t247 = fn_456(NULL, a75, 1);
     a76[0] = nbx_lv_457_3;
-    t247 = fn_29(NULL, a76, 1);
-    t248 = nb_field_c(nbx_lv_457_1, "ret", 3, &nbx_fc_10);
-    a77[0] = t248;
-    t249 = fn_456(NULL, a77, 1);
-    a78[0] = nbx_lv_457_0;
-    a78[1] = t247;
-    a78[2] = t249;
-    a78[3] = nb_int(nbx_lv_457_4);
-    t250 = fn_426(NULL, a78, 4);
-    t0 = t250;
+    a76[1] = t247;
+    t248 = fn_23(NULL, a76, 2);
+    t249 = t248;
+    t250 = t249;
+    L76:;
+    (void)t250;
+    nbx_lv_457_5 = ((int64_t)((uint64_t)(nbx_lv_457_5) + (uint64_t)(1LL)));
+    t242 = nb_null();
+    cur = save10;
+    (void)t242;
+    goto L72;
+    L73:;
+    (void)t251;
+    a77[0] = nbx_lv_457_3;
+    t252 = fn_29(NULL, a77, 1);
+    t253 = nb_field_c(nbx_lv_457_1, "ret", 3, &nbx_fc_10);
+    a78[0] = t253;
+    t254 = fn_456(NULL, a78, 1);
+    a79[0] = nbx_lv_457_0;
+    a79[1] = t252;
+    a79[2] = t254;
+    a79[3] = nb_int(nbx_lv_457_4);
+    t255 = fn_426(NULL, a79, 4);
+    t0 = t255;
     return t0;
 }
 
@@ -70052,12 +70057,12 @@ static NbVal init_nblc(void) {
     return t23;
 }
 
-static NbVal *const nbx_globals[] = {&nb_mod_std_S_core_S_array, &nbx_g_std_S_core_S_array_0, &nbx_g_std_S_core_S_array_1, &nbx_g_std_S_core_S_array_2, &nbx_g_std_S_core_S_array_3, &nbx_g_std_S_core_S_array_4, &nbx_g_std_S_core_S_array_5, &nbx_g_std_S_core_S_array_6, &nb_mod_std_S_core_S_type, &nbx_g_std_S_core_S_type_0, &nbx_g_std_S_core_S_type_1, &nbx_g_std_S_core_S_type_2, &nb_mod_std_S_core_S_string, &nbx_g_std_S_core_S_string_0, &nbx_g_std_S_core_S_string_1, &nbx_g_std_S_core_S_string_2, &nbx_g_std_S_core_S_string_3, &nbx_g_std_S_core_S_string_4, &nbx_g_std_S_core_S_string_5, &nbx_g_std_S_core_S_string_6, &nbx_g_std_S_core_S_string_7, &nbx_g_std_S_core_S_string_8, &nbx_g_std_S_core_S_string_9, &nbx_g_std_S_core_S_string_10, &nbx_g_std_S_core_S_string_11, &nbx_g_std_S_core_S_string_12, &nbx_g_std_S_core_S_string_13, &nbx_g_std_S_core_S_string_14, &nbx_g_std_S_core_S_string_15, &nbx_g_std_S_core_S_string_16, &nbx_g_std_S_core_S_string_17, &nbx_g_std_S_core_S_string_18, &nbx_g_std_S_core_S_string_19, &nbx_g_std_S_core_S_string_20, &nbx_g_std_S_core_S_string_21, &nbx_g_std_S_core_S_string_22, &nbx_g_std_S_core_S_string_23, &nbx_g_std_S_core_S_string_24, &nbx_g_std_S_core_S_string_25, &nbx_g_std_S_core_S_string_26, &nbx_g_std_S_core_S_string_27, &nbx_g_std_S_core_S_string_28, &nbx_g_std_S_core_S_string_29, &nbx_g_std_S_core_S_string_30, &nbx_g_std_S_core_S_string_31, &nbx_g_std_S_core_S_string_32, &nbx_g_std_S_core_S_string_33, &nbx_g_std_S_core_S_string_34, &nbx_g_std_S_core_S_string_35, &nbx_g_std_S_core_S_string_36, &nb_mod_std_S_core_S_vec, &nbx_g_std_S_core_S_vec_0, &nbx_g_std_S_core_S_vec_1, &nbx_g_std_S_core_S_vec_2, &nbx_g_std_S_core_S_vec_3, &nbx_g_std_S_core_S_vec_4, &nbx_g_std_S_core_S_vec_5, &nbx_g_std_S_core_S_vec_6, &nbx_g_std_S_core_S_vec_7, &nbx_g_std_S_core_S_vec_8, &nbx_g_std_S_core_S_vec_9, &nbx_g_std_S_core_S_vec_10, &nbx_g_std_S_core_S_vec_11, &nbx_g_std_S_core_S_vec_12, &nbx_g_std_S_core_S_vec_13, &nbx_g_std_S_core_S_vec_14, &nbx_g_std_S_core_S_vec_15, &nbx_g_std_S_core_S_vec_16, &nbx_g_std_S_core_S_vec_17, &nbx_g_std_S_core_S_vec_18, &nbx_g_std_S_core_S_vec_19, &nb_mod_std_S_core_S_io, &nbx_g_std_S_core_S_io_0, &nbx_g_std_S_core_S_io_1, &nbx_g_std_S_core_S_io_2, &nbx_g_std_S_core_S_io_3, &nbx_g_std_S_core_S_io_4, &nbx_g_std_S_core_S_io_5, &nbx_g_std_S_core_S_io_6, &nbx_g_std_S_core_S_io_7, &nbx_g_std_S_core_S_io_8, &nbx_g_std_S_core_S_io_9, &nbx_g_std_S_core_S_io_10, &nbx_g_std_S_core_S_io_11, &nbx_g_std_S_core_S_io_12, &nbx_g_std_S_core_S_io_13, &nbx_g_std_S_core_S_io_14, &nbx_g_std_S_core_S_io_15, &nbx_g_std_S_core_S_io_16, &nbx_g_std_S_core_S_io_17, &nbx_g_std_S_core_S_io_18, &nbx_g_std_S_core_S_io_19, &nbx_g_std_S_core_S_io_20, &nbx_g_std_S_core_S_io_21, &nbx_g_std_S_core_S_io_22, &nb_mod_std_S_core_S_fs, &nbx_g_std_S_core_S_fs_0, &nbx_g_std_S_core_S_fs_1, &nbx_g_std_S_core_S_fs_2, &nbx_g_std_S_core_S_fs_3, &nb_mod_diag, &nbx_g_diag_0, &nbx_g_diag_1, &nbx_g_diag_2, &nbx_g_diag_3, &nbx_g_diag_4, &nbx_g_diag_5, &nbx_g_diag_6, &nbx_g_diag_7, &nbx_g_diag_8, &nbx_g_diag_9, &nbx_g_diag_10, &nbx_g_diag_11, &nbx_g_diag_12, &nbx_g_diag_13, &nbx_g_diag_14, &nbx_g_diag_15, &nbx_g_diag_16, &nbx_g_diag_17, &nbx_g_diag_18, &nbx_g_diag_19, &nbx_g_diag_20, &nbx_g_diag_21, &nbx_g_diag_22, &nbx_g_diag_23, &nbx_g_diag_24, &nbx_g_diag_25, &nb_mod_lexer, &nbx_g_lexer_0, &nbx_g_lexer_1, &nbx_g_lexer_2, &nbx_g_lexer_3, &nbx_g_lexer_4, &nbx_g_lexer_5, &nbx_g_lexer_6, &nbx_g_lexer_7, &nbx_g_lexer_8, &nbx_g_lexer_9, &nbx_g_lexer_10, &nbx_g_lexer_11, &nbx_g_lexer_12, &nbx_g_lexer_13, &nbx_g_lexer_14, &nbx_g_lexer_15, &nbx_g_lexer_16, &nbx_g_lexer_17, &nbx_g_lexer_18, &nbx_g_lexer_19, &nbx_g_lexer_20, &nbx_g_lexer_21, &nb_mod_std_S_core_S_map, &nbx_g_std_S_core_S_map_0, &nbx_g_std_S_core_S_map_1, &nbx_g_std_S_core_S_map_2, &nbx_g_std_S_core_S_map_3, &nbx_g_std_S_core_S_map_4, &nbx_g_std_S_core_S_map_5, &nbx_g_std_S_core_S_map_6, &nbx_g_std_S_core_S_map_7, &nbx_g_std_S_core_S_map_8, &nbx_g_std_S_core_S_map_9, &nbx_g_std_S_core_S_map_10, &nbx_g_std_S_core_S_map_11, &nbx_g_std_S_core_S_map_12, &nbx_g_std_S_core_S_map_13, &nbx_g_std_S_core_S_map_14, &nbx_g_std_S_core_S_map_15, &nbx_g_std_S_core_S_map_16, &nbx_g_std_S_core_S_map_17, &nbx_g_std_S_core_S_map_18, &nbx_g_std_S_core_S_map_19, &nbx_g_std_S_core_S_map_20, &nbx_g_std_S_core_S_map_21, &nbx_g_std_S_core_S_map_22, &nbx_g_std_S_core_S_map_23, &nbx_g_std_S_core_S_map_24, &nbx_g_std_S_core_S_map_25, &nbx_g_std_S_core_S_map_26, &nbx_g_std_S_core_S_map_27, &nb_mod_std_S_core_S_record, &nbx_g_std_S_core_S_record_0, &nbx_g_std_S_core_S_record_1, &nbx_g_std_S_core_S_record_2, &nbx_g_std_S_core_S_record_3, &nb_mod_modules, &nbx_g_modules_0, &nbx_g_modules_1, &nbx_g_modules_2, &nbx_g_modules_3, &nbx_g_modules_4, &nbx_g_modules_5, &nbx_g_modules_6, &nbx_g_modules_7, &nbx_g_modules_8, &nbx_g_modules_9, &nbx_g_modules_10, &nbx_g_modules_11, &nbx_g_modules_12, &nbx_g_modules_13, &nbx_g_modules_14, &nbx_g_modules_15, &nbx_g_modules_16, &nbx_g_modules_17, &nbx_g_modules_18, &nbx_g_modules_19, &nbx_g_modules_20, &nbx_g_modules_21, &nbx_g_modules_22, &nbx_g_modules_23, &nbx_g_modules_24, &nbx_g_modules_25, &nbx_g_modules_26, &nbx_g_modules_27, &nbx_g_modules_28, &nbx_g_modules_29, &nbx_g_modules_30, &nbx_g_modules_31, &nbx_g_modules_32, &nbx_g_modules_33, &nbx_g_modules_34, &nb_mod_parser, &nbx_g_parser_0, &nbx_g_parser_1, &nbx_g_parser_2, &nbx_g_parser_3, &nbx_g_parser_4, &nbx_g_parser_5, &nbx_g_parser_6, &nbx_g_parser_7, &nbx_g_parser_8, &nbx_g_parser_9, &nbx_g_parser_10, &nbx_g_parser_11, &nbx_g_parser_12, &nbx_g_parser_13, &nbx_g_parser_14, &nbx_g_parser_15, &nbx_g_parser_16, &nbx_g_parser_17, &nbx_g_parser_18, &nbx_g_parser_19, &nbx_g_parser_20, &nbx_g_parser_21, &nbx_g_parser_22, &nbx_g_parser_23, &nbx_g_parser_24, &nbx_g_parser_25, &nbx_g_parser_26, &nbx_g_parser_27, &nbx_g_parser_28, &nbx_g_parser_29, &nbx_g_parser_30, &nbx_g_parser_31, &nbx_g_parser_32, &nbx_g_parser_33, &nbx_g_parser_34, &nbx_g_parser_35, &nbx_g_parser_36, &nbx_g_parser_37, &nbx_g_parser_38, &nbx_g_parser_39, &nbx_g_parser_40, &nbx_g_parser_41, &nbx_g_parser_42, &nbx_g_parser_43, &nbx_g_parser_44, &nbx_g_parser_45, &nbx_g_parser_46, &nbx_g_parser_47, &nbx_g_parser_48, &nbx_g_parser_49, &nbx_g_parser_50, &nbx_g_parser_51, &nbx_g_parser_52, &nbx_g_parser_53, &nbx_g_parser_54, &nbx_g_parser_55, &nbx_g_parser_56, &nbx_g_parser_57, &nbx_g_parser_58, &nbx_g_parser_59, &nbx_g_parser_60, &nbx_g_parser_61, &nbx_g_parser_62, &nbx_g_parser_63, &nbx_g_parser_64, &nbx_g_parser_65, &nbx_g_parser_66, &nbx_g_parser_67, &nbx_g_parser_68, &nbx_g_parser_69, &nbx_g_parser_70, &nbx_g_parser_71, &nbx_g_parser_72, &nbx_g_parser_73, &nbx_g_parser_74, &nbx_g_parser_75, &nbx_g_parser_76, &nbx_g_parser_77, &nbx_g_parser_78, &nbx_g_parser_79, &nbx_g_parser_80, &nbx_g_parser_81, &nbx_g_parser_82, &nbx_g_parser_83, &nbx_g_parser_84, &nbx_g_parser_85, &nbx_g_parser_86, &nbx_g_parser_87, &nbx_g_parser_88, &nbx_g_parser_89, &nbx_g_parser_90, &nbx_g_parser_91, &nbx_g_parser_92, &nbx_g_parser_93, &nbx_g_parser_94, &nbx_g_parser_95, &nbx_g_parser_96, &nbx_g_parser_97, &nbx_g_parser_98, &nbx_g_parser_99, &nbx_g_parser_100, &nbx_g_parser_101, &nbx_g_parser_102, &nbx_g_parser_103, &nbx_g_parser_104, &nbx_g_parser_105, &nbx_g_parser_106, &nbx_g_parser_107, &nbx_g_parser_108, &nbx_g_parser_109, &nbx_g_parser_110, &nbx_g_parser_111, &nbx_g_parser_112, &nbx_g_parser_113, &nbx_g_parser_114, &nbx_g_parser_115, &nbx_g_parser_116, &nbx_g_parser_117, &nbx_g_parser_118, &nbx_g_parser_119, &nbx_g_parser_120, &nbx_g_parser_121, &nbx_g_parser_122, &nbx_g_parser_123, &nbx_g_parser_124, &nbx_g_parser_125, &nbx_g_parser_126, &nbx_g_parser_127, &nbx_g_parser_128, &nbx_g_parser_129, &nbx_g_parser_130, &nbx_g_parser_131, &nbx_g_parser_132, &nbx_g_parser_133, &nbx_g_parser_134, &nbx_g_parser_135, &nbx_g_parser_136, &nbx_g_parser_137, &nbx_g_parser_138, &nbx_g_parser_139, &nbx_g_parser_140, &nbx_g_parser_141, &nbx_g_parser_142, &nbx_g_parser_143, &nbx_g_parser_144, &nbx_g_parser_145, &nbx_g_parser_146, &nbx_g_parser_147, &nbx_g_parser_148, &nbx_g_parser_149, &nbx_g_parser_150, &nbx_g_parser_151, &nbx_g_parser_152, &nbx_g_parser_153, &nbx_g_parser_154, &nbx_g_parser_155, &nb_mod_lower, &nbx_g_lower_0, &nbx_g_lower_1, &nbx_g_lower_2, &nbx_g_lower_3, &nbx_g_lower_4, &nbx_g_lower_5, &nbx_g_lower_6, &nbx_g_lower_7, &nbx_g_lower_8, &nbx_g_lower_9, &nbx_g_lower_10, &nbx_g_lower_11, &nbx_g_lower_12, &nbx_g_lower_13, &nbx_g_lower_14, &nbx_g_lower_15, &nbx_g_lower_16, &nbx_g_lower_17, &nbx_g_lower_18, &nbx_g_lower_19, &nbx_g_lower_20, &nbx_g_lower_21, &nbx_g_lower_22, &nbx_g_lower_23, &nbx_g_lower_24, &nbx_g_lower_25, &nbx_g_lower_26, &nbx_g_lower_27, &nbx_g_lower_28, &nbx_g_lower_29, &nbx_g_lower_30, &nbx_g_lower_31, &nbx_g_lower_32, &nbx_g_lower_33, &nbx_g_lower_34, &nbx_g_lower_35, &nbx_g_lower_36, &nbx_g_lower_37, &nbx_g_lower_38, &nbx_g_lower_39, &nbx_g_lower_40, &nbx_g_lower_41, &nbx_g_lower_42, &nbx_g_lower_43, &nbx_g_lower_44, &nbx_g_lower_45, &nbx_g_lower_46, &nbx_g_lower_47, &nbx_g_lower_48, &nbx_g_lower_49, &nbx_g_lower_50, &nbx_g_lower_51, &nbx_g_lower_52, &nbx_g_lower_53, &nbx_g_lower_54, &nbx_g_lower_55, &nbx_g_lower_56, &nbx_g_lower_57, &nbx_g_lower_58, &nbx_g_lower_59, &nbx_g_lower_60, &nbx_g_lower_61, &nbx_g_lower_62, &nbx_g_lower_63, &nbx_g_lower_64, &nbx_g_lower_65, &nbx_g_lower_66, &nbx_g_lower_67, &nbx_g_lower_68, &nbx_g_lower_69, &nbx_g_lower_70, &nbx_g_lower_71, &nbx_g_lower_72, &nbx_g_lower_73, &nbx_g_lower_74, &nbx_g_lower_75, &nbx_g_lower_76, &nbx_g_lower_77, &nbx_g_lower_78, &nbx_g_lower_79, &nbx_g_lower_80, &nbx_g_lower_81, &nbx_g_lower_82, &nbx_g_lower_83, &nbx_g_lower_84, &nbx_g_lower_85, &nbx_g_lower_86, &nbx_g_lower_87, &nbx_g_lower_88, &nbx_g_lower_89, &nbx_g_lower_90, &nbx_g_lower_91, &nbx_g_lower_92, &nbx_g_lower_93, &nbx_g_lower_94, &nbx_g_lower_95, &nbx_g_lower_96, &nbx_g_lower_97, &nbx_g_lower_98, &nbx_g_lower_99, &nbx_g_lower_100, &nbx_g_lower_101, &nbx_g_lower_102, &nbx_g_lower_103, &nbx_g_lower_104, &nbx_g_lower_105, &nbx_g_lower_106, &nbx_g_lower_107, &nbx_g_lower_108, &nbx_g_lower_109, &nbx_g_lower_110, &nbx_g_lower_111, &nbx_g_lower_112, &nbx_g_lower_113, &nbx_g_lower_114, &nbx_g_lower_115, &nbx_g_lower_116, &nbx_g_lower_117, &nbx_g_lower_118, &nbx_g_lower_119, &nbx_g_lower_120, &nbx_g_lower_121, &nbx_g_lower_122, &nbx_g_lower_123, &nbx_g_lower_124, &nbx_g_lower_125, &nbx_g_lower_126, &nb_mod_emit_U_c, &nbx_g_emit_U_c_0, &nbx_g_emit_U_c_1, &nbx_g_emit_U_c_2, &nbx_g_emit_U_c_3, &nbx_g_emit_U_c_4, &nbx_g_emit_U_c_5, &nbx_g_emit_U_c_6, &nbx_g_emit_U_c_7, &nbx_g_emit_U_c_8, &nbx_g_emit_U_c_9, &nbx_g_emit_U_c_10, &nbx_g_emit_U_c_11, &nbx_g_emit_U_c_12, &nbx_g_emit_U_c_13, &nbx_g_emit_U_c_14, &nbx_g_emit_U_c_15, &nbx_g_emit_U_c_16, &nbx_g_emit_U_c_17, &nbx_g_emit_U_c_18, &nbx_g_emit_U_c_19, &nbx_g_emit_U_c_20, &nbx_g_emit_U_c_21, &nbx_g_emit_U_c_22, &nb_mod_util, &nbx_g_util_0, &nb_mod_typecheck, &nbx_g_typecheck_0, &nbx_g_typecheck_1, &nbx_g_typecheck_2, &nbx_g_typecheck_3, &nbx_g_typecheck_4, &nbx_g_typecheck_5, &nbx_g_typecheck_6, &nbx_g_typecheck_7, &nbx_g_typecheck_8, &nbx_g_typecheck_9, &nbx_g_typecheck_10, &nbx_g_typecheck_11, &nbx_g_typecheck_12, &nbx_g_typecheck_13, &nbx_g_typecheck_14, &nbx_g_typecheck_15, &nbx_g_typecheck_16, &nbx_g_typecheck_17, &nbx_g_typecheck_18, &nbx_g_typecheck_19, &nbx_g_typecheck_20, &nbx_g_typecheck_21, &nbx_g_typecheck_22, &nbx_g_typecheck_23, &nbx_g_typecheck_24, &nbx_g_typecheck_25, &nbx_g_typecheck_26, &nbx_g_typecheck_27, &nbx_g_typecheck_28, &nbx_g_typecheck_29, &nbx_g_typecheck_30, &nbx_g_typecheck_31, &nbx_g_typecheck_32, &nbx_g_typecheck_33, &nbx_g_typecheck_34, &nbx_g_typecheck_35, &nbx_g_typecheck_36, &nbx_g_typecheck_37, &nbx_g_typecheck_38, &nbx_g_typecheck_39, &nbx_g_typecheck_40, &nbx_g_typecheck_41, &nbx_g_typecheck_42, &nbx_g_typecheck_43, &nbx_g_typecheck_44, &nbx_g_typecheck_45, &nbx_g_typecheck_46, &nbx_g_typecheck_47, &nbx_g_typecheck_48, &nbx_g_typecheck_49, &nbx_g_typecheck_50, &nbx_g_typecheck_51, &nbx_g_typecheck_52, &nbx_g_typecheck_53, &nbx_g_typecheck_54, &nbx_g_typecheck_55, &nbx_g_typecheck_56, &nbx_g_typecheck_57, &nbx_g_typecheck_58, &nbx_g_typecheck_59, &nbx_g_typecheck_60, &nbx_g_typecheck_61, &nbx_g_typecheck_62, &nbx_g_typecheck_63, &nbx_g_typecheck_64, &nbx_g_typecheck_65, &nbx_g_typecheck_66, &nbx_g_typecheck_67, &nbx_g_typecheck_68, &nbx_g_typecheck_69, &nbx_g_typecheck_70, &nbx_g_typecheck_71, &nbx_g_typecheck_72, &nbx_g_typecheck_73, &nbx_g_typecheck_74, &nbx_g_typecheck_75, &nbx_g_typecheck_76, &nbx_g_typecheck_77, &nbx_g_typecheck_78, &nbx_g_typecheck_79, &nbx_g_typecheck_80, &nbx_g_typecheck_81, &nbx_g_typecheck_82, &nbx_g_typecheck_83, &nbx_g_typecheck_84, &nbx_g_typecheck_85, &nbx_g_typecheck_86, &nbx_g_typecheck_87, &nbx_g_typecheck_88, &nbx_g_typecheck_89, &nbx_g_typecheck_90, &nbx_g_typecheck_91, &nbx_g_typecheck_92, &nbx_g_typecheck_93, &nbx_g_typecheck_94, &nbx_g_typecheck_95, &nbx_g_typecheck_96, &nbx_g_typecheck_97, &nbx_g_typecheck_98, &nbx_g_typecheck_99, &nbx_g_typecheck_100, &nbx_g_typecheck_101, &nbx_g_typecheck_102, &nbx_g_typecheck_103, &nbx_g_typecheck_104, &nbx_g_typecheck_105, &nbx_g_typecheck_106, &nbx_g_typecheck_107, &nbx_g_typecheck_108, &nbx_g_typecheck_109, &nbx_g_typecheck_110, &nb_mod_nblc, &nbx_g_nblc_0, &nbx_g_nblc_1, &nbx_g_nblc_2, &nbx_g_nblc_3, &nbx_g_nblc_4, &nbx_g_nblc_5, &nbx_g_nblc_6, &nbx_g_nblc_7, &nbx_g_nblc_8, &nbx_g_nblc_9, &nbx_g_nblc_10, &nbx_g_nblc_11, &nbx_g_nblc_12, &nbx_g_nblc_13, &nbx_g_nblc_14, &nbx_g_nblc_15, &nbx_g_nblc_16, &nbx_g_nblc_17, &nbx_g_nblc_18, &nbx_g_nblc_19, &nbx_g_nblc_20, &nbx_g_nblc_21, &nbx_g_nblc_22, &nbx_g_nblc_23, &nbx_g_nblc_24, &nbx_g_nblc_25, &nbx_g_nblc_26, &nbx_g_nblc_27, &nbx_g_nblc_28, &nbx_g_nblc_29, &nbx_g_nblc_30, &nbx_g_nblc_31, &nbx_g_nblc_32, &nbx_g_nblc_33, &nbx_g_nblc_34, &nbx_g_nblc_35, &nbx_g_nblc_36};
+static NbVal *const nbx_globals[] = {&nb_mod_std_S_core_S_array, &nbx_g_std_S_core_S_array_0, &nbx_g_std_S_core_S_array_1, &nbx_g_std_S_core_S_array_2, &nbx_g_std_S_core_S_array_3, &nbx_g_std_S_core_S_array_4, &nbx_g_std_S_core_S_array_5, &nbx_g_std_S_core_S_array_6, &nb_mod_std_S_core_S_type, &nbx_g_std_S_core_S_type_0, &nbx_g_std_S_core_S_type_1, &nbx_g_std_S_core_S_type_2, &nb_mod_std_S_core_S_string, &nbx_g_std_S_core_S_string_0, &nbx_g_std_S_core_S_string_1, &nbx_g_std_S_core_S_string_2, &nbx_g_std_S_core_S_string_3, &nbx_g_std_S_core_S_string_4, &nbx_g_std_S_core_S_string_5, &nbx_g_std_S_core_S_string_6, &nbx_g_std_S_core_S_string_7, &nbx_g_std_S_core_S_string_8, &nbx_g_std_S_core_S_string_9, &nbx_g_std_S_core_S_string_10, &nbx_g_std_S_core_S_string_11, &nbx_g_std_S_core_S_string_12, &nbx_g_std_S_core_S_string_13, &nbx_g_std_S_core_S_string_14, &nbx_g_std_S_core_S_string_15, &nbx_g_std_S_core_S_string_16, &nbx_g_std_S_core_S_string_17, &nbx_g_std_S_core_S_string_18, &nbx_g_std_S_core_S_string_19, &nbx_g_std_S_core_S_string_20, &nbx_g_std_S_core_S_string_21, &nbx_g_std_S_core_S_string_22, &nbx_g_std_S_core_S_string_23, &nbx_g_std_S_core_S_string_24, &nbx_g_std_S_core_S_string_25, &nbx_g_std_S_core_S_string_26, &nbx_g_std_S_core_S_string_27, &nbx_g_std_S_core_S_string_28, &nbx_g_std_S_core_S_string_29, &nbx_g_std_S_core_S_string_30, &nbx_g_std_S_core_S_string_31, &nbx_g_std_S_core_S_string_32, &nbx_g_std_S_core_S_string_33, &nbx_g_std_S_core_S_string_34, &nbx_g_std_S_core_S_string_35, &nbx_g_std_S_core_S_string_36, &nb_mod_std_S_core_S_vec, &nbx_g_std_S_core_S_vec_0, &nbx_g_std_S_core_S_vec_1, &nbx_g_std_S_core_S_vec_2, &nbx_g_std_S_core_S_vec_3, &nbx_g_std_S_core_S_vec_4, &nbx_g_std_S_core_S_vec_5, &nbx_g_std_S_core_S_vec_6, &nbx_g_std_S_core_S_vec_7, &nbx_g_std_S_core_S_vec_8, &nbx_g_std_S_core_S_vec_9, &nbx_g_std_S_core_S_vec_10, &nbx_g_std_S_core_S_vec_11, &nbx_g_std_S_core_S_vec_12, &nbx_g_std_S_core_S_vec_13, &nbx_g_std_S_core_S_vec_14, &nbx_g_std_S_core_S_vec_15, &nbx_g_std_S_core_S_vec_16, &nbx_g_std_S_core_S_vec_17, &nbx_g_std_S_core_S_vec_18, &nbx_g_std_S_core_S_vec_19, &nbx_g_std_S_core_S_vec_20, &nb_mod_std_S_core_S_io, &nbx_g_std_S_core_S_io_0, &nbx_g_std_S_core_S_io_1, &nbx_g_std_S_core_S_io_2, &nbx_g_std_S_core_S_io_3, &nbx_g_std_S_core_S_io_4, &nbx_g_std_S_core_S_io_5, &nbx_g_std_S_core_S_io_6, &nbx_g_std_S_core_S_io_7, &nbx_g_std_S_core_S_io_8, &nbx_g_std_S_core_S_io_9, &nbx_g_std_S_core_S_io_10, &nbx_g_std_S_core_S_io_11, &nbx_g_std_S_core_S_io_12, &nbx_g_std_S_core_S_io_13, &nbx_g_std_S_core_S_io_14, &nbx_g_std_S_core_S_io_15, &nbx_g_std_S_core_S_io_16, &nbx_g_std_S_core_S_io_17, &nbx_g_std_S_core_S_io_18, &nbx_g_std_S_core_S_io_19, &nbx_g_std_S_core_S_io_20, &nbx_g_std_S_core_S_io_21, &nbx_g_std_S_core_S_io_22, &nb_mod_std_S_core_S_fs, &nbx_g_std_S_core_S_fs_0, &nbx_g_std_S_core_S_fs_1, &nbx_g_std_S_core_S_fs_2, &nbx_g_std_S_core_S_fs_3, &nb_mod_diag, &nbx_g_diag_0, &nbx_g_diag_1, &nbx_g_diag_2, &nbx_g_diag_3, &nbx_g_diag_4, &nbx_g_diag_5, &nbx_g_diag_6, &nbx_g_diag_7, &nbx_g_diag_8, &nbx_g_diag_9, &nbx_g_diag_10, &nbx_g_diag_11, &nbx_g_diag_12, &nbx_g_diag_13, &nbx_g_diag_14, &nbx_g_diag_15, &nbx_g_diag_16, &nbx_g_diag_17, &nbx_g_diag_18, &nbx_g_diag_19, &nbx_g_diag_20, &nbx_g_diag_21, &nbx_g_diag_22, &nbx_g_diag_23, &nbx_g_diag_24, &nbx_g_diag_25, &nb_mod_lexer, &nbx_g_lexer_0, &nbx_g_lexer_1, &nbx_g_lexer_2, &nbx_g_lexer_3, &nbx_g_lexer_4, &nbx_g_lexer_5, &nbx_g_lexer_6, &nbx_g_lexer_7, &nbx_g_lexer_8, &nbx_g_lexer_9, &nbx_g_lexer_10, &nbx_g_lexer_11, &nbx_g_lexer_12, &nbx_g_lexer_13, &nbx_g_lexer_14, &nbx_g_lexer_15, &nbx_g_lexer_16, &nbx_g_lexer_17, &nbx_g_lexer_18, &nbx_g_lexer_19, &nbx_g_lexer_20, &nbx_g_lexer_21, &nb_mod_std_S_core_S_map, &nbx_g_std_S_core_S_map_0, &nbx_g_std_S_core_S_map_1, &nbx_g_std_S_core_S_map_2, &nbx_g_std_S_core_S_map_3, &nbx_g_std_S_core_S_map_4, &nbx_g_std_S_core_S_map_5, &nbx_g_std_S_core_S_map_6, &nbx_g_std_S_core_S_map_7, &nbx_g_std_S_core_S_map_8, &nbx_g_std_S_core_S_map_9, &nbx_g_std_S_core_S_map_10, &nbx_g_std_S_core_S_map_11, &nbx_g_std_S_core_S_map_12, &nbx_g_std_S_core_S_map_13, &nbx_g_std_S_core_S_map_14, &nbx_g_std_S_core_S_map_15, &nbx_g_std_S_core_S_map_16, &nbx_g_std_S_core_S_map_17, &nbx_g_std_S_core_S_map_18, &nbx_g_std_S_core_S_map_19, &nbx_g_std_S_core_S_map_20, &nbx_g_std_S_core_S_map_21, &nbx_g_std_S_core_S_map_22, &nbx_g_std_S_core_S_map_23, &nbx_g_std_S_core_S_map_24, &nbx_g_std_S_core_S_map_25, &nbx_g_std_S_core_S_map_26, &nbx_g_std_S_core_S_map_27, &nb_mod_std_S_core_S_record, &nbx_g_std_S_core_S_record_0, &nbx_g_std_S_core_S_record_1, &nbx_g_std_S_core_S_record_2, &nbx_g_std_S_core_S_record_3, &nb_mod_modules, &nbx_g_modules_0, &nbx_g_modules_1, &nbx_g_modules_2, &nbx_g_modules_3, &nbx_g_modules_4, &nbx_g_modules_5, &nbx_g_modules_6, &nbx_g_modules_7, &nbx_g_modules_8, &nbx_g_modules_9, &nbx_g_modules_10, &nbx_g_modules_11, &nbx_g_modules_12, &nbx_g_modules_13, &nbx_g_modules_14, &nbx_g_modules_15, &nbx_g_modules_16, &nbx_g_modules_17, &nbx_g_modules_18, &nbx_g_modules_19, &nbx_g_modules_20, &nbx_g_modules_21, &nbx_g_modules_22, &nbx_g_modules_23, &nbx_g_modules_24, &nbx_g_modules_25, &nbx_g_modules_26, &nbx_g_modules_27, &nbx_g_modules_28, &nbx_g_modules_29, &nbx_g_modules_30, &nbx_g_modules_31, &nbx_g_modules_32, &nbx_g_modules_33, &nbx_g_modules_34, &nb_mod_parser, &nbx_g_parser_0, &nbx_g_parser_1, &nbx_g_parser_2, &nbx_g_parser_3, &nbx_g_parser_4, &nbx_g_parser_5, &nbx_g_parser_6, &nbx_g_parser_7, &nbx_g_parser_8, &nbx_g_parser_9, &nbx_g_parser_10, &nbx_g_parser_11, &nbx_g_parser_12, &nbx_g_parser_13, &nbx_g_parser_14, &nbx_g_parser_15, &nbx_g_parser_16, &nbx_g_parser_17, &nbx_g_parser_18, &nbx_g_parser_19, &nbx_g_parser_20, &nbx_g_parser_21, &nbx_g_parser_22, &nbx_g_parser_23, &nbx_g_parser_24, &nbx_g_parser_25, &nbx_g_parser_26, &nbx_g_parser_27, &nbx_g_parser_28, &nbx_g_parser_29, &nbx_g_parser_30, &nbx_g_parser_31, &nbx_g_parser_32, &nbx_g_parser_33, &nbx_g_parser_34, &nbx_g_parser_35, &nbx_g_parser_36, &nbx_g_parser_37, &nbx_g_parser_38, &nbx_g_parser_39, &nbx_g_parser_40, &nbx_g_parser_41, &nbx_g_parser_42, &nbx_g_parser_43, &nbx_g_parser_44, &nbx_g_parser_45, &nbx_g_parser_46, &nbx_g_parser_47, &nbx_g_parser_48, &nbx_g_parser_49, &nbx_g_parser_50, &nbx_g_parser_51, &nbx_g_parser_52, &nbx_g_parser_53, &nbx_g_parser_54, &nbx_g_parser_55, &nbx_g_parser_56, &nbx_g_parser_57, &nbx_g_parser_58, &nbx_g_parser_59, &nbx_g_parser_60, &nbx_g_parser_61, &nbx_g_parser_62, &nbx_g_parser_63, &nbx_g_parser_64, &nbx_g_parser_65, &nbx_g_parser_66, &nbx_g_parser_67, &nbx_g_parser_68, &nbx_g_parser_69, &nbx_g_parser_70, &nbx_g_parser_71, &nbx_g_parser_72, &nbx_g_parser_73, &nbx_g_parser_74, &nbx_g_parser_75, &nbx_g_parser_76, &nbx_g_parser_77, &nbx_g_parser_78, &nbx_g_parser_79, &nbx_g_parser_80, &nbx_g_parser_81, &nbx_g_parser_82, &nbx_g_parser_83, &nbx_g_parser_84, &nbx_g_parser_85, &nbx_g_parser_86, &nbx_g_parser_87, &nbx_g_parser_88, &nbx_g_parser_89, &nbx_g_parser_90, &nbx_g_parser_91, &nbx_g_parser_92, &nbx_g_parser_93, &nbx_g_parser_94, &nbx_g_parser_95, &nbx_g_parser_96, &nbx_g_parser_97, &nbx_g_parser_98, &nbx_g_parser_99, &nbx_g_parser_100, &nbx_g_parser_101, &nbx_g_parser_102, &nbx_g_parser_103, &nbx_g_parser_104, &nbx_g_parser_105, &nbx_g_parser_106, &nbx_g_parser_107, &nbx_g_parser_108, &nbx_g_parser_109, &nbx_g_parser_110, &nbx_g_parser_111, &nbx_g_parser_112, &nbx_g_parser_113, &nbx_g_parser_114, &nbx_g_parser_115, &nbx_g_parser_116, &nbx_g_parser_117, &nbx_g_parser_118, &nbx_g_parser_119, &nbx_g_parser_120, &nbx_g_parser_121, &nbx_g_parser_122, &nbx_g_parser_123, &nbx_g_parser_124, &nbx_g_parser_125, &nbx_g_parser_126, &nbx_g_parser_127, &nbx_g_parser_128, &nbx_g_parser_129, &nbx_g_parser_130, &nbx_g_parser_131, &nbx_g_parser_132, &nbx_g_parser_133, &nbx_g_parser_134, &nbx_g_parser_135, &nbx_g_parser_136, &nbx_g_parser_137, &nbx_g_parser_138, &nbx_g_parser_139, &nbx_g_parser_140, &nbx_g_parser_141, &nbx_g_parser_142, &nbx_g_parser_143, &nbx_g_parser_144, &nbx_g_parser_145, &nbx_g_parser_146, &nbx_g_parser_147, &nbx_g_parser_148, &nbx_g_parser_149, &nbx_g_parser_150, &nbx_g_parser_151, &nbx_g_parser_152, &nbx_g_parser_153, &nbx_g_parser_154, &nbx_g_parser_155, &nb_mod_lower, &nbx_g_lower_0, &nbx_g_lower_1, &nbx_g_lower_2, &nbx_g_lower_3, &nbx_g_lower_4, &nbx_g_lower_5, &nbx_g_lower_6, &nbx_g_lower_7, &nbx_g_lower_8, &nbx_g_lower_9, &nbx_g_lower_10, &nbx_g_lower_11, &nbx_g_lower_12, &nbx_g_lower_13, &nbx_g_lower_14, &nbx_g_lower_15, &nbx_g_lower_16, &nbx_g_lower_17, &nbx_g_lower_18, &nbx_g_lower_19, &nbx_g_lower_20, &nbx_g_lower_21, &nbx_g_lower_22, &nbx_g_lower_23, &nbx_g_lower_24, &nbx_g_lower_25, &nbx_g_lower_26, &nbx_g_lower_27, &nbx_g_lower_28, &nbx_g_lower_29, &nbx_g_lower_30, &nbx_g_lower_31, &nbx_g_lower_32, &nbx_g_lower_33, &nbx_g_lower_34, &nbx_g_lower_35, &nbx_g_lower_36, &nbx_g_lower_37, &nbx_g_lower_38, &nbx_g_lower_39, &nbx_g_lower_40, &nbx_g_lower_41, &nbx_g_lower_42, &nbx_g_lower_43, &nbx_g_lower_44, &nbx_g_lower_45, &nbx_g_lower_46, &nbx_g_lower_47, &nbx_g_lower_48, &nbx_g_lower_49, &nbx_g_lower_50, &nbx_g_lower_51, &nbx_g_lower_52, &nbx_g_lower_53, &nbx_g_lower_54, &nbx_g_lower_55, &nbx_g_lower_56, &nbx_g_lower_57, &nbx_g_lower_58, &nbx_g_lower_59, &nbx_g_lower_60, &nbx_g_lower_61, &nbx_g_lower_62, &nbx_g_lower_63, &nbx_g_lower_64, &nbx_g_lower_65, &nbx_g_lower_66, &nbx_g_lower_67, &nbx_g_lower_68, &nbx_g_lower_69, &nbx_g_lower_70, &nbx_g_lower_71, &nbx_g_lower_72, &nbx_g_lower_73, &nbx_g_lower_74, &nbx_g_lower_75, &nbx_g_lower_76, &nbx_g_lower_77, &nbx_g_lower_78, &nbx_g_lower_79, &nbx_g_lower_80, &nbx_g_lower_81, &nbx_g_lower_82, &nbx_g_lower_83, &nbx_g_lower_84, &nbx_g_lower_85, &nbx_g_lower_86, &nbx_g_lower_87, &nbx_g_lower_88, &nbx_g_lower_89, &nbx_g_lower_90, &nbx_g_lower_91, &nbx_g_lower_92, &nbx_g_lower_93, &nbx_g_lower_94, &nbx_g_lower_95, &nbx_g_lower_96, &nbx_g_lower_97, &nbx_g_lower_98, &nbx_g_lower_99, &nbx_g_lower_100, &nbx_g_lower_101, &nbx_g_lower_102, &nbx_g_lower_103, &nbx_g_lower_104, &nbx_g_lower_105, &nbx_g_lower_106, &nbx_g_lower_107, &nbx_g_lower_108, &nbx_g_lower_109, &nbx_g_lower_110, &nbx_g_lower_111, &nbx_g_lower_112, &nbx_g_lower_113, &nbx_g_lower_114, &nbx_g_lower_115, &nbx_g_lower_116, &nbx_g_lower_117, &nbx_g_lower_118, &nbx_g_lower_119, &nbx_g_lower_120, &nbx_g_lower_121, &nbx_g_lower_122, &nbx_g_lower_123, &nbx_g_lower_124, &nbx_g_lower_125, &nbx_g_lower_126, &nb_mod_emit_U_c, &nbx_g_emit_U_c_0, &nbx_g_emit_U_c_1, &nbx_g_emit_U_c_2, &nbx_g_emit_U_c_3, &nbx_g_emit_U_c_4, &nbx_g_emit_U_c_5, &nbx_g_emit_U_c_6, &nbx_g_emit_U_c_7, &nbx_g_emit_U_c_8, &nbx_g_emit_U_c_9, &nbx_g_emit_U_c_10, &nbx_g_emit_U_c_11, &nbx_g_emit_U_c_12, &nbx_g_emit_U_c_13, &nbx_g_emit_U_c_14, &nbx_g_emit_U_c_15, &nbx_g_emit_U_c_16, &nbx_g_emit_U_c_17, &nbx_g_emit_U_c_18, &nbx_g_emit_U_c_19, &nbx_g_emit_U_c_20, &nbx_g_emit_U_c_21, &nbx_g_emit_U_c_22, &nb_mod_util, &nbx_g_util_0, &nb_mod_typecheck, &nbx_g_typecheck_0, &nbx_g_typecheck_1, &nbx_g_typecheck_2, &nbx_g_typecheck_3, &nbx_g_typecheck_4, &nbx_g_typecheck_5, &nbx_g_typecheck_6, &nbx_g_typecheck_7, &nbx_g_typecheck_8, &nbx_g_typecheck_9, &nbx_g_typecheck_10, &nbx_g_typecheck_11, &nbx_g_typecheck_12, &nbx_g_typecheck_13, &nbx_g_typecheck_14, &nbx_g_typecheck_15, &nbx_g_typecheck_16, &nbx_g_typecheck_17, &nbx_g_typecheck_18, &nbx_g_typecheck_19, &nbx_g_typecheck_20, &nbx_g_typecheck_21, &nbx_g_typecheck_22, &nbx_g_typecheck_23, &nbx_g_typecheck_24, &nbx_g_typecheck_25, &nbx_g_typecheck_26, &nbx_g_typecheck_27, &nbx_g_typecheck_28, &nbx_g_typecheck_29, &nbx_g_typecheck_30, &nbx_g_typecheck_31, &nbx_g_typecheck_32, &nbx_g_typecheck_33, &nbx_g_typecheck_34, &nbx_g_typecheck_35, &nbx_g_typecheck_36, &nbx_g_typecheck_37, &nbx_g_typecheck_38, &nbx_g_typecheck_39, &nbx_g_typecheck_40, &nbx_g_typecheck_41, &nbx_g_typecheck_42, &nbx_g_typecheck_43, &nbx_g_typecheck_44, &nbx_g_typecheck_45, &nbx_g_typecheck_46, &nbx_g_typecheck_47, &nbx_g_typecheck_48, &nbx_g_typecheck_49, &nbx_g_typecheck_50, &nbx_g_typecheck_51, &nbx_g_typecheck_52, &nbx_g_typecheck_53, &nbx_g_typecheck_54, &nbx_g_typecheck_55, &nbx_g_typecheck_56, &nbx_g_typecheck_57, &nbx_g_typecheck_58, &nbx_g_typecheck_59, &nbx_g_typecheck_60, &nbx_g_typecheck_61, &nbx_g_typecheck_62, &nbx_g_typecheck_63, &nbx_g_typecheck_64, &nbx_g_typecheck_65, &nbx_g_typecheck_66, &nbx_g_typecheck_67, &nbx_g_typecheck_68, &nbx_g_typecheck_69, &nbx_g_typecheck_70, &nbx_g_typecheck_71, &nbx_g_typecheck_72, &nbx_g_typecheck_73, &nbx_g_typecheck_74, &nbx_g_typecheck_75, &nbx_g_typecheck_76, &nbx_g_typecheck_77, &nbx_g_typecheck_78, &nbx_g_typecheck_79, &nbx_g_typecheck_80, &nbx_g_typecheck_81, &nbx_g_typecheck_82, &nbx_g_typecheck_83, &nbx_g_typecheck_84, &nbx_g_typecheck_85, &nbx_g_typecheck_86, &nbx_g_typecheck_87, &nbx_g_typecheck_88, &nbx_g_typecheck_89, &nbx_g_typecheck_90, &nbx_g_typecheck_91, &nbx_g_typecheck_92, &nbx_g_typecheck_93, &nbx_g_typecheck_94, &nbx_g_typecheck_95, &nbx_g_typecheck_96, &nbx_g_typecheck_97, &nbx_g_typecheck_98, &nbx_g_typecheck_99, &nbx_g_typecheck_100, &nbx_g_typecheck_101, &nbx_g_typecheck_102, &nbx_g_typecheck_103, &nbx_g_typecheck_104, &nbx_g_typecheck_105, &nbx_g_typecheck_106, &nbx_g_typecheck_107, &nbx_g_typecheck_108, &nbx_g_typecheck_109, &nbx_g_typecheck_110, &nb_mod_nblc, &nbx_g_nblc_0, &nbx_g_nblc_1, &nbx_g_nblc_2, &nbx_g_nblc_3, &nbx_g_nblc_4, &nbx_g_nblc_5, &nbx_g_nblc_6, &nbx_g_nblc_7, &nbx_g_nblc_8, &nbx_g_nblc_9, &nbx_g_nblc_10, &nbx_g_nblc_11, &nbx_g_nblc_12, &nbx_g_nblc_13, &nbx_g_nblc_14, &nbx_g_nblc_15, &nbx_g_nblc_16, &nbx_g_nblc_17, &nbx_g_nblc_18, &nbx_g_nblc_19, &nbx_g_nblc_20, &nbx_g_nblc_21, &nbx_g_nblc_22, &nbx_g_nblc_23, &nbx_g_nblc_24, &nbx_g_nblc_25, &nbx_g_nblc_26, &nbx_g_nblc_27, &nbx_g_nblc_28, &nbx_g_nblc_29, &nbx_g_nblc_30, &nbx_g_nblc_31, &nbx_g_nblc_32, &nbx_g_nblc_33, &nbx_g_nblc_34, &nbx_g_nblc_35, &nbx_g_nblc_36};
 
 int main(int argc, char **argv) {
     nb_startup(argc, argv);
     nb_gc_set_stack_base(&argc);
-    nb_gc_add_globals(nbx_globals, 681);
+    nb_gc_add_globals(nbx_globals, 682);
     init_std_S_core_S_array();
     init_std_S_core_S_type();
     init_std_S_core_S_string();

@@ -1,3 +1,15 @@
+## v4.0 vec.push runtime 快路径
+
+- `runtime/nbrt_data.c` / `runtime/nbrt.h`：新增 `nb_vec_push(v,x)`，直接读写
+  record[blocks,size]（nb_field_c 缓存 + 32 分块位运算 + 必要时批量补块），
+  避免语言层多次字段查找与通用除法取模；
+- `std/core/vec.mud`：push 委托 `__push = c_bind_func("nb_vec_push", ...)`，
+  保持原文件行号不变（冻结 panic 行号不受影响）；
+- `typecheck.__bind_func_type` 增加 nb_vec_push 静态签名；
+- 更新 basic/control IR 与 golden modules/shapes 快照；genesis seed 重建
+  （SAME:0）；v4 100 + 140 回归通过；
+- bench min 18% / median 20% PASS（min 0.209s，较此前约 0.24s 下降）。
+
 ## v4.0 nb_format_fast 单扫描
 
 - `runtime/nbrt_value.c`：`nb_format_fast` 改为先按上界（模板长度 + 各 str

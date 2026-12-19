@@ -699,6 +699,9 @@ let __bind_func_type = lmb (let st, let node) {
     let blocks = __arr(st, __arr(st, elem));
     return __fn(st, [blocks, T_INT], __arr(st, elem), 0)
   };
+  if sym == "nb_vec_push" {
+    return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_NULL, 0)
+  };
   if sym == "nb_field" {
     return __fn(st, [T_UNKNOWN, T_STR], T_UNKNOWN, 0)
   };

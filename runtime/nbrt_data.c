@@ -447,3 +447,30 @@ NbVal nb_iter_at(NbVal v, NbVal idx) {
     nb_panic_fmt("for: cannot iterate %s", nbx_tag_name(v.tag));
     return nb_null();
 }
+
+/* vec.push 快路径：直接读写 record[blocks,size]，避免语言层多次字段查找与
+ * 除法取模；行为与 std/core/vec 原实现一致（按 32 元素分块）。 */
+void nb_vec_push(NbVal v, NbVal x) {
+    static int64_t fc_blocks = -1;
+    static int64_t fc_size = -1;
+    NbVal blocksv = nb_field_c(v, "blocks", 6, &fc_blocks);
+    NbVal sizev = nb_field_c(v, "size", 4, &fc_size);
+    int64_t s = nbx_int_arg(sizev, "vec push");
+    int64_t bi = s >> 5;
+    NbArr *blocks = nbx_arr(blocksv, "vec push");
+
+    if (bi >= blocks->len) {
+        NbVal bigger = nb_arr_grow(blocksv, nb_int(bi + 1));
+        NbArr *ba = (NbArr *)bigger.u.p;
+        int64_t k;
+        for (k = blocks->len; k <= bi; k++)
+            ba->items[k] = nb_filled(nb_int(32), nb_null());
+        nb_set_field_c(v, "blocks", 6, bigger, &fc_blocks);
+        blocks = ba;
+    }
+    {
+        NbArr *blk = nbx_arr(blocks->items[bi], "vec push");
+        blk->items[s & 31] = x;
+    }
+    nb_set_field_c(v, "size", 4, nb_int(s + 1), &fc_size);
+}
