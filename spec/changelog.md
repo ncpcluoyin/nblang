@@ -1,3 +1,7 @@
+## v4.0 pad 非法 fill panic 回归
+
+- 新增 `panic_pad_fill`：pad_left 填充串长度不是 1 时 panic 退出码 2 且消息含
+  `fill must be one byte`；v4 107 项通过。
 ## v4.0 map.is_empty / clear
 
 - `std/core/map.mud` 末尾新增 `is_empty(m)` / `clear(m)`（size 归零，后续

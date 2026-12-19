@@ -298,6 +298,15 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="repeat: negative count", run_it=True)
 
+    check("panic_pad_fill", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.pad_left("a", 3, "xx");
+  0
+};
+export main;
+""", 2, want_err="fill must be one byte", run_it=True)
+
     check("cbind_static", """
 let main = lmb ()<int> {
   let at_opt = c_bind_func("nb_at_opt", [value, value], value);
