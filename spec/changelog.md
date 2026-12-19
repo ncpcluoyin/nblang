@@ -1,3 +1,7 @@
+## v4.0 vec 跨块增长 GC 回归
+
+- 新增 `gc_vec_grow`：小限额 GC 下 push 200 元素并累加读回，覆盖 vec 跨块增长
+  时 nb_vec_push 临时块/数组引用；NB_GC=stress 下手动验证通过；v4 118 项通过。
 ## v4.0 option.zip
 
 - `std/core/option.mud` 末尾新增 `zip(a, b, f) -> Option<U>`（任一 none 给

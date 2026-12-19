@@ -1340,6 +1340,28 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("gc_vec_grow", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(512);
+  let v<vec<int>> = vec.new();
+  var i = 0;
+  var sum = 0;
+  while i < 200 {
+    vec.push(v, i);
+    sum = sum + vec.get(v, i);
+    i = i + 1
+  };
+  io.say(vec.len(v));
+  io.say(sum);
+  0
+};
+export main;
+""", 0, want_out="200\n19900\n", run_it=True)
+
     check("map_clear_reuse", """
 let io = import("std/core/io");
 let map = import("std/core/map");
