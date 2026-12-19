@@ -1,3 +1,10 @@
+## v4.0 vec.pop_opt（Option 返回）
+
+- `stage1b/std/core/vec.mud`：新增 pop_opt（空向量 none，否则弹出尾元素
+  some）。
+- `stage1b/typecheck.mud`：`__vec_call` 支持 pop_opt 返回 `Option<T>`。
+- 新增 vec_pop_opt；v4 回归 90 项。
+
 ## v4.0 map.get_opt（Option 返回）
 
 - `stage1b/std/core/map.mud`：新增 get_opt（存在返回 Option<V> some，缺失

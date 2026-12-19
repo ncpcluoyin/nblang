@@ -93,6 +93,14 @@ let to_array = lmb (let v) {
   __to_arr(v.blocks, v.size)
 };
 
-export new, push, pop, get, set, len, reserve, to_array;
+;; 弹出但不 panic：空向量返回 none()，否则返回 some(尾元素)。
+let pop_opt = lmb (let v) {
+  if v.size == 0 { record[has: 0] } else {
+    v.size = v.size - 1;
+    record[has: 1, value: __at(__at(v.blocks, v.size / __block), v.size % __block)]
+  }
+};
+
+export new, push, pop, get, set, len, reserve, to_array, pop_opt;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);

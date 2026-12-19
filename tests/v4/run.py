@@ -229,6 +229,22 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("vec_pop_opt", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 7);
+  let a<Option<int>> = vec.pop_opt(v);
+  let b<Option<int>> = vec.pop_opt(v);
+  io.say(option.unwrap(a));
+  io.say(option.is_none(b));
+  0
+};
+export main;
+""", 0, want_out="7\n1\n", run_it=True)
+
     check("bad_vec_push", """
 let vec = import("std/core/vec");
 let main = lmb ()<int> {
