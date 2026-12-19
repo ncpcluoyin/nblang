@@ -1,3 +1,11 @@
+## v4.0 模块调用分派顺序优化
+
+- typechecker `__call` 的模块特判顺序改为按编译器自身高频调用排序：
+  string -> array -> map -> io -> record -> vec -> option -> type -> fs -> gc，
+  减少 string/array/map 调用前无效的模块查找；
+- 同源对比 min 93% / median 98%；genesis seed 重建（SAME:0）；
+  mainline bootstrap + bench 护栏通过。
+
 ## v4.0 strict 未解析类型归属模块修复
 
 - typechecker strict 未解析类型报错改用 `mr.mod`（原先用循环结束时残留的

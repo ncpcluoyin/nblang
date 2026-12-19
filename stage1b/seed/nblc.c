@@ -63098,7 +63098,7 @@ static NbVal fn_493(NScope *env, NbVal *argv, int64_t argc) {
     a0[0] = nbx_lv_493_0;
     a0[1] = nbx_lv_493_1;
     a0[2] = nbx_lv_493_2;
-    t1 = fn_477(NULL, a0, 3);
+    t1 = fn_483(NULL, a0, 3);
     nbx_lv_493_3 = t1;
     if (!(nbx_cmp_ib(1, 0LL, nbx_lv_493_3))) goto L0;
     return nbx_lv_493_3;
@@ -63112,7 +63112,7 @@ static NbVal fn_493(NScope *env, NbVal *argv, int64_t argc) {
     a1[0] = nbx_lv_493_0;
     a1[1] = nbx_lv_493_1;
     a1[2] = nbx_lv_493_2;
-    t4 = fn_479(NULL, a1, 3);
+    t4 = fn_481(NULL, a1, 3);
     nbx_lv_493_4 = t4;
     if (!(nbx_cmp_ib(1, 0LL, nbx_lv_493_4))) goto L2;
     return nbx_lv_493_4;
@@ -63126,7 +63126,7 @@ static NbVal fn_493(NScope *env, NbVal *argv, int64_t argc) {
     a2[0] = nbx_lv_493_0;
     a2[1] = nbx_lv_493_1;
     a2[2] = nbx_lv_493_2;
-    t7 = fn_481(NULL, a2, 3);
+    t7 = fn_477(NULL, a2, 3);
     nbx_lv_493_5 = t7;
     if (!(nbx_cmp_ib(1, 0LL, nbx_lv_493_5))) goto L4;
     return nbx_lv_493_5;
@@ -63140,7 +63140,7 @@ static NbVal fn_493(NScope *env, NbVal *argv, int64_t argc) {
     a3[0] = nbx_lv_493_0;
     a3[1] = nbx_lv_493_1;
     a3[2] = nbx_lv_493_2;
-    t10 = fn_482(NULL, a3, 3);
+    t10 = fn_490(NULL, a3, 3);
     nbx_lv_493_6 = t10;
     if (!(nbx_cmp_ib(1, 0LL, nbx_lv_493_6))) goto L6;
     return nbx_lv_493_6;
@@ -63154,7 +63154,7 @@ static NbVal fn_493(NScope *env, NbVal *argv, int64_t argc) {
     a4[0] = nbx_lv_493_0;
     a4[1] = nbx_lv_493_1;
     a4[2] = nbx_lv_493_2;
-    t13 = fn_483(NULL, a4, 3);
+    t13 = fn_479(NULL, a4, 3);
     nbx_lv_493_7 = t13;
     if (!(nbx_cmp_ib(1, 0LL, nbx_lv_493_7))) goto L8;
     return nbx_lv_493_7;
@@ -63196,7 +63196,7 @@ static NbVal fn_493(NScope *env, NbVal *argv, int64_t argc) {
     a7[0] = nbx_lv_493_0;
     a7[1] = nbx_lv_493_1;
     a7[2] = nbx_lv_493_2;
-    t22 = fn_490(NULL, a7, 3);
+    t22 = fn_482(NULL, a7, 3);
     nbx_lv_493_10 = t22;
     if (!(nbx_cmp_ib(1, 0LL, nbx_lv_493_10))) goto L14;
     return nbx_lv_493_10;
