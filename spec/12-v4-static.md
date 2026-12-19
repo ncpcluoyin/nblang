@@ -28,6 +28,7 @@
   - `and_then(Option<T>, fn(T) -> Option<U>) -> Option<U>`
   - `or_else(Option<T>, fn() -> Option<T>) -> Option<T>`
   - `or_with(Option<T>, Option<T>) -> Option<T>`
+  - `xor(Option<T>, Option<T>) -> Option<T>`
   - `flatten(Option<Option<T>>) -> Option<T>`
 - 标注/赋值/函数返回递归检查元素类型；
 - 容器/IO Option 接口：`io.read_byte_opt(int) -> Option<int>`、
