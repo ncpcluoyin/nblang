@@ -1,3 +1,11 @@
+## v4.0 vec.is_empty / clear
+
+- `std/core/vec.mud` 末尾新增 `is_empty(v) -> int` 与 `clear(v) -> null`
+  （size 归零），导出加入；
+- typechecker `__vec_call` 增加 receiver 检查与静态签名；
+- `vec_get_or` 用例扩展覆盖非空/clear 后为空；basic/control IR 与 genesis
+  seed 重建（SAME:0）；140 + v4 106 回归与 bench 护栏通过。
+
 ## v4.0 string.trim_start / trim_end
 
 - `std/core/string.mud` 末尾新增 `trim_start(s)` / `trim_end(s)`，导出加入；

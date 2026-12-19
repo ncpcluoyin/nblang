@@ -1198,10 +1198,13 @@ let main = lmb ()<int> {
   io.say(option.unwrap(fo));
   io.say(option.unwrap(lo));
   io.say(option.is_none(eo));
+  io.say(vec.is_empty(v));
+  vec.clear(v);
+  io.say(vec.is_empty(v));
   0
 };
 export main;
-""", 0, want_out="5\n-2\n9\n5\n5\n1\n", run_it=True)
+""", 0, want_out="5\n-2\n9\n5\n5\n1\n0\n1\n", run_it=True)
 
     check("bad_vec_get_or", """
 let vec = import("std/core/vec");
