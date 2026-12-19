@@ -471,6 +471,25 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="compare")
 
+    check("in_ops", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2];
+  let b<int> = 1 in a;
+  let c<int> = 3 not in a;
+  0
+};
+export main;
+""", 0)
+
+    check("bad_in_ops", """
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2];
+  let b<int> = "s" in a;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("nested_annot", """
 let option = import("std/core/option");
 let vec = import("std/core/vec");

@@ -1,3 +1,11 @@
+## v4.0 `in` / `not in` 元素兼容检查
+
+- `stage1b/typecheck.mud`：严格上下文下 `x in arr` / `x not in arr` 对
+  具体 `arr<T>` 检查左值类型与元素类型兼容，失配报 `type mismatch: in
+  element (...)`；int/float 互通。
+- 新增 in_ops / bad_in_ops；v4 回归 71 项；140 项回归与自编译通过；seed
+  fixpoint 验证。
+
 ## v4.0 比较运算静态类型检查
 
 - `stage1b/typecheck.mud`：严格上下文下 `==` / `!=` / `is` / `is not`

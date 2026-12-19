@@ -1040,6 +1040,25 @@ let __compare = lmb (let st, let ctx, let node) {
   };
   if op == "in" or op == "not in" {
     __need_mask(st, node, rt, B_ARR, "in");
+    let rk = __kind(st, rt);
+    if rk == "arr" and st.strict > 0 {
+      let ek = __kind(st, __elem_type(st, rt));
+      let lk = __kind(st, lt);
+      if lk != "var" and lk != "unknown" and ek != "var" and ek != "unknown" {
+        if ek == "null" or lk == "null" {
+          if ek == "null" and lk != "null" {
+            __hard(st, node, string.format("type mismatch: in element ({} vs {})",
+                                           [lk, ek]))
+          }
+        } else if lk != ek and not ((lk == "int" and ek == "float")
+                                    or (lk == "float" and ek == "int")) {
+          if __compat(st, lt, __elem_type(st, rt), 0) == 0 {
+            __hard(st, node, string.format("type mismatch: in element ({} vs {})",
+                                           [lk, ek]))
+          }
+        }
+      }
+    };
     return T_INT
   };
   ;; < <= > >=：数值或 str。
