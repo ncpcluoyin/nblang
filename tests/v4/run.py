@@ -946,6 +946,28 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n1\n7\n8\n", run_it=True)
 
+    check("option_map_or", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<int> = option.map_or(option.some(3), 0, lmb (let x<int>)<int> { x + 1 });
+  let b<int> = option.map_or(option.none(), 9, lmb (let x<int>)<int> { x + 1 });
+  io.say(a);
+  io.say(b);
+  0
+};
+export main;
+""", 0, want_out="4\n9\n", run_it=True)
+
+    check("bad_option_map_or", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<int> = option.map_or(option.some(3), "s", lmb (let x<int>)<int> { x + 1 });
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_option_flatten", """
 let option = import("std/core/option");
 let main = lmb ()<int> {

@@ -1,3 +1,11 @@
+## v4.0 option.map_or
+
+- `std/core/option.mud` 末尾新增 `map_or(o, default, fn(T)->U) -> U`，导出加入；
+- typechecker `__option_call` 增加静态检查（回调 1 参、参数与 T 统一、返回值与
+  default 统一为 U）；
+- 新增 `option_map_or` / `bad_option_map_or`，v4 114 项通过；genesis seed 重建
+  （SAME:0）；140 回归与 bench 护栏通过。
+
 ## v4.0 parse_int_opt 边界回归
 
 - `string_ops` 增加 INT64_MIN / INT64_MAX 解析与尾随非数字 none 校验；

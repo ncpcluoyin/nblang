@@ -1905,6 +1905,40 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return et
   };
+  if name == "map_or" and argc == 3 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    let dt = __expr(st, ctx, array.at(node.args, 1));
+    let ft = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, ot, B_OPTION, "option.map_or argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    var et = __var(st);
+    if n.kind == "option" { et = n.a };
+    let fk = __kind(st, ft);
+    if fk == "fn" {
+      let fnode = vec.get(st.nodes, __resolve(st, ft));
+      if array.len(fnode.xs) != 1 {
+        if st.strict > 0 { __hard(st, node, "type mismatch: option.map_or function arity") }
+      } else if st.strict > 0 {
+        __unify_hard(st, node, array.at(fnode.xs, 0), et, "option.map_or function arg")
+      } else {
+        __unify(st, node, array.at(fnode.xs, 0), et, "option.map_or function arg")
+      };
+      let rk = __kind(st, fnode.a);
+      if st.strict > 0 {
+        __unify_hard(st, node, fnode.a, dt, "option.map_or default")
+      } else {
+        __unify(st, node, fnode.a, dt, "option.map_or default")
+      };
+      return fnode.a
+    } else if fk == "var" or fk == "unknown" {
+      return dt
+    };
+    if st.strict > 0 {
+      __hard(st, node, string.format("type mismatch: option.map_or function ({})", [fk]))
+    };
+    return dt
+  };
   if name == "map" and argc == 2 {
     let ot = __expr(st, ctx, array.at(node.args, 0));
     let ft = __expr(st, ctx, array.at(node.args, 1));
