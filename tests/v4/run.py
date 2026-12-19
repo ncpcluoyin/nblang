@@ -272,6 +272,30 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("cbind_static", """
+let main = lmb ()<int> {
+  let at_opt = c_bind_func("nb_at_opt", [value, value], value);
+  let o<Option<int>> = at_opt([1, 2], 0);
+  let g = c_bind_field("struct S", "x", int);
+  let a = c_bind_alloc("struct S");
+  let h = a();
+  let y<int> = g(h);
+  let v = c_bind_value("errno", int);
+  let z<int> = v;
+  y + z
+};
+export main;
+""", 0)
+
+    check("bad_cbind_static", """
+let main = lmb ()<int> {
+  let f = c_bind_func("nb_file_exists", [value], value);
+  let x<int> = f(1);
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("string_ops", """
 let string = import("std/core/string");
 let option = import("std/core/option");
@@ -288,6 +312,7 @@ let main = lmb ()<int> {
   io.say(string.starts_with(s, "1"));
   io.say(string.ends_with(s, "x"));
   io.say(string.trim("  hi \t"));
+  io.say(string.replace("a-b-c", "-", "+"));
   let parts<arr<str>> = string.split("a,b", ",");
   let n<int> = string.parse_int("42");
   let f<float> = string.parse_float("2.5");
@@ -298,7 +323,7 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");
@@ -314,6 +339,7 @@ let string = import("std/core/string");
 let main = lmb ()<int> {
   string.starts_with(1, "a");
   string.trim(2);
+  string.replace("a", "b", 3);
   0
 };
 export main;

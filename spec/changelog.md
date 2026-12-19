@@ -1,3 +1,23 @@
+## v4.0 string.replace
+
+- `std/core/string.mud` 末尾新增 `replace(s, old, neu)`（按 find 循环切片拼接，
+  empty old 原样返回），导出加入；typechecker `__string_call` 增加
+  `(str,str,str)->str` 静态签名；`string_ops` / `bad_string_prefix` 覆盖；
+- basic/control IR 快照同步。
+
+## v4.0 c_bind_* 静态签名
+
+- typechecker `__bind_func_type` 为 std/core 使用的 runtime 原语补充静态签名：
+  `nb_at_opt`（Option<elem>）、`nb_open/close/read_fd/write_fd/isatty`、
+  `nb_is_str`、`nb_environment`（str?）、`nb_arguments`、
+  `nb_executable_path`、`nb_exit`、`nb_file_exists`、`nb_to_float`/`nb_to_int`、
+  `nb_format_ok`/`nb_format_fast`、`nb_vec_to_arr`、`nb_field`/`nb_set_field`；
+  c_bind_field/deref/alloc 继续由角色表静态定类型；
+- 新增 `cbind_static`（Option/field/alloc/value 静态检查）与
+  `bad_cbind_static`（nb_file_exists 传 int 报错），v4 98 项通过；
+- spec/12 增加 c_bind_* 静态签名说明；genesis seed 重建（SAME:0）；
+- bench min 21% / median 22% PASS。
+
 ## v4.0 string.trim
 
 - `std/core/string.mud` 末尾新增 `trim(s)`，按 `__is_space` 去除首尾空白并

@@ -644,6 +644,67 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_arguments" {
     return __fn(st, [], __arr(st, T_STR), 0)
   };
+  if sym == "nb_executable_path" {
+    return __fn(st, [], T_STR, 0)
+  };
+  if sym == "nb_at_opt" {
+    let p = __new_node(st, "var", -1, B_STR | B_ARR, [], []);
+    let nd_p = vec.get(st.nodes, p);
+    nd_p.poly = 1;
+    let out = __poly_var(st);
+    __rule(st, "at", sym, p, -1, out);
+    return __fn(st, [p, T_INT], __option(st, out), 0)
+  };
+  if sym == "nb_is_str" {
+    return __fn(st, [T_UNKNOWN], T_INT, 0)
+  };
+  if sym == "nb_read_fd" {
+    return __fn(st, [T_INT, T_INT], T_STR, 0)
+  };
+  if sym == "nb_write_fd" {
+    return __fn(st, [T_INT, T_STR], T_NULL, 0)
+  };
+  if sym == "nb_open" {
+    return __fn(st, [T_STR, T_INT, T_INT], T_INT, 0)
+  };
+  if sym == "nb_close" {
+    return __fn(st, [T_INT], T_NULL, 0)
+  };
+  if sym == "nb_isatty" {
+    return __fn(st, [T_INT], T_INT, 0)
+  };
+  if sym == "nb_environment" {
+    return __fn(st, [T_STR], __nullable(st, T_STR), 0)
+  };
+  if sym == "nb_exit" {
+    return __fn(st, [T_INT], T_NULL, 0)
+  };
+  if sym == "nb_file_exists" {
+    return __fn(st, [T_STR], T_INT, 0)
+  };
+  if sym == "nb_to_float" {
+    return __fn(st, [T_UNKNOWN], T_FLOAT, 0)
+  };
+  if sym == "nb_to_int" {
+    return __fn(st, [T_UNKNOWN], T_INT, 0)
+  };
+  if sym == "nb_format_ok" {
+    return __fn(st, [T_STR, T_INT], T_INT, 0)
+  };
+  if sym == "nb_format_fast" {
+    return __fn(st, [T_STR, __arr(st, T_STR), T_INT], T_STR, 0)
+  };
+  if sym == "nb_vec_to_arr" {
+    let elem = __poly_var(st);
+    let blocks = __arr(st, __arr(st, elem));
+    return __fn(st, [blocks, T_INT], __arr(st, elem), 0)
+  };
+  if sym == "nb_field" {
+    return __fn(st, [T_UNKNOWN, T_STR], T_UNKNOWN, 0)
+  };
+  if sym == "nb_set_field" {
+    return __fn(st, [T_UNKNOWN, T_STR, T_UNKNOWN], T_NULL, 0)
+  };
   ;; 通用：按角色表；rest 记 rest 标志（任意元数）。
   let params = vec.new();
   var rest = 0;
@@ -1467,6 +1528,12 @@ let __string_call = lmb (let st, let ctx, let node) {
   };
   if name == "trim" and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "trim string");
+    return T_STR
+  };
+  if name == "replace" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "replace string");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "replace old");
+    __need_mask(st, node, vec.get(av, 2), B_STR, "replace new");
     return T_STR
   };
   if name == "split" and argc == 2 {
