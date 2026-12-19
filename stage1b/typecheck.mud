@@ -702,6 +702,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_vec_push" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_NULL, 0)
   };
+  if sym == "nb_array_get_or" {
+    return __fn(st, [T_UNKNOWN, T_UNKNOWN, T_UNKNOWN], T_UNKNOWN, 0)
+  };
   if sym == "nb_parse_int_opt" {
     return __fn(st, [T_STR], __option(st, T_INT), 0)
   };
@@ -1452,6 +1455,34 @@ let __array_call = lmb (let st, let ctx, let node) {
     if k == "var" or k == "unknown" { return __option(st, __var(st)) };
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return __option(st, __var(st))
+  };
+  if name == "get_or" and argc == 3 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    let dt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, it, B_INT, "index");
+    let k = __kind(st, rt2);
+    if k == "arr" {
+      let et = __elem_type(st, rt2);
+      let ek = __kind(st, et);
+      if st.strict > 0 and ek != "var" and ek != "unknown" {
+        __unify_hard(st, node, et, dt, "array default")
+      } else {
+        __unify(st, node, et, dt, "array default")
+      };
+      return et
+    };
+    if k == "str" {
+      if st.strict > 0 {
+        __unify_hard(st, node, T_INT, dt, "array default")
+      } else {
+        __unify(st, node, T_INT, dt, "array default")
+      };
+      return T_INT
+    };
+    if k == "var" or k == "unknown" { return dt };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return dt
   };
   if name == "set_at" and argc == 3 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));

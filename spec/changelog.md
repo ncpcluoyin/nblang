@@ -1,3 +1,13 @@
+## v4.0 array.get_or
+
+- `runtime/nbrt_data.c` / `nbrt.h` 新增 `nb_array_get_or(a,i,d)`（arr/str 越界
+  返回默认值，str 给字节码位）；`std/core/array.mud` 以 c_bind 暴露 `get_or`
+  （不引入未标注 lambda，保持 strict_std_array_record 通过）；
+- typechecker `__array_call` 与 `__bind_func_type` 增加静态签名；
+- 新增 `array_get_or` 运行用例，v4 108 项通过；basic/control IR 与 golden
+  modules/shapes 快照更新；genesis seed 重建（SAME:0）；140 回归与 bench
+  护栏通过。
+
 ## v4.0 vec.extend 及已缺的 vec 静态特判
 
 - `std/core/vec.mud` 末尾新增 `extend(v, arr)`（逐个 push），导出加入；

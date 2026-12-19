@@ -424,6 +424,23 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("array_get_or", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2, 3];
+  let x<int> = array.get_or(a, 1, 0);
+  let y<int> = array.get_or(a, 5, -1);
+  let s<str> = "A";
+  let z<int> = array.get_or(s, 0, 0);
+  io.say(x);
+  io.say(y);
+  io.say(z);
+  0
+};
+export main;
+""", 0, want_out="2\n-1\n65\n", run_it=True)
+
     check("array_ops", """
 let array = import("std/core/array");
 let typ = import("std/core/type");

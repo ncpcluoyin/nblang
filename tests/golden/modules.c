@@ -186,6 +186,7 @@ void nb_panic_status(const char *who, int64_t code);
 NbVal nb_filled(NbVal n, NbVal v);
 void nb_vec_push(NbVal v, NbVal x);
 NbVal nb_at_opt(NbVal v, NbVal idx);
+NbVal nb_array_get_or(NbVal av, NbVal iv, NbVal dv);
 NbVal nb_parse_int_opt(NbVal s);
 NbVal nb_parse_float_opt(NbVal s);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);

@@ -490,3 +490,22 @@ void nb_vec_push(NbVal v, NbVal x) {
     }
     r->vals[is] = nb_int(s + 1);
 }
+
+/* array.get_or：arr/str 越界返回默认值，否则取元素（str 给字节码位）。 */
+NbVal nb_array_get_or(NbVal av, NbVal iv, NbVal dv) {
+    int64_t idx = nbx_int_arg(iv, "get_or");
+
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        if (idx >= 0 && idx < a->len) return a->items[idx];
+        return dv;
+    }
+    if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        if (idx >= 0 && idx < s->len)
+            return nb_int((unsigned char)s->bytes[idx]);
+        return dv;
+    }
+    nb_panic_fmt("get_or: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}
