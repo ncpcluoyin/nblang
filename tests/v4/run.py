@@ -369,6 +369,9 @@ let main = lmb ()<int> {
   io.say(option.is_none(string.parse_int_opt("9223372036854775808")));
   io.say(string.pad_left("7", 3, "0"));
   io.say(string.pad_right("a", 3, "."));
+  io.say(option.unwrap(string.parse_int_opt("-9223372036854775808")));
+  io.say(option.unwrap(string.parse_int_opt("9223372036854775807")));
+  io.say(option.is_none(string.parse_int_opt("9223372036854775807x")));
   let cr<str> = string.character(13);
   let nl<str> = string.character(10);
   io.say(string.join(string.lines(string.join(["a", cr, nl, "b", nl], "")), "|"));
@@ -395,7 +398,7 @@ let main = lmb ()<int> {
   0
 };
 export main;
-""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\na|b\n\nABC!\nabc!\n1\n3\n1\nhi \n  hi\na|b=c\n1\nbar\nfoo\n", run_it=True)
+""", 0, want_out="0\n1\n1\n1\n0\n0\nhi\na+b+c\n1\n0\n4\n1\n1\nababab\n-42\n2.5\n1\n007\na..\n-9223372036854775808\n9223372036854775807\n1\na|b\n\nABC!\nabc!\n1\n3\n1\nhi \n  hi\na|b=c\n1\nbar\nfoo\n", run_it=True)
 
     check("bad_string_arg", """
 let string = import("std/core/string");

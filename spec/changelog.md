@@ -1,3 +1,7 @@
+## v4.0 parse_int_opt 边界回归
+
+- `string_ops` 增加 INT64_MIN / INT64_MAX 解析与尾随非数字 none 校验；
+  v4 112 项通过。
 ## v4.0 NB_GC 小限额环境变量回归
 
 - 新增 `gc_limit_env`：编译含 map/string 创建循环的程序，以 NB_GC=64 运行，
