@@ -296,8 +296,8 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
     int64_t argc;
     int64_t n;
     int64_t i;
-    int64_t total = 0;
     int64_t ai = 0;
+    int64_t cap;
     char *buf;
     char *p;
 
@@ -317,54 +317,25 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
         if (argc != 1 || args->items[0].tag != NB_TAG_STR) return nb_null();
         return args->items[0];
     }
-    i = 0;
-    while (i < n) {
-        unsigned char c = (unsigned char)tpl->bytes[i];
-        if (c == 123) {
-            if (i + 1 < n && tpl->bytes[i + 1] == 123) {
-                if (total >= INT64_MAX) nbx_oom();
-                total++;
-                i += 2;
-            } else if (i + 1 < n && tpl->bytes[i + 1] == 125) {
-                NbStr *s;
-                if (ai >= argc) return nb_null();
-                if (args->items[ai].tag != NB_TAG_STR) return nb_null();
-                s = (NbStr *)args->items[ai].u.p;
-                if (s->len > INT64_MAX - total) nbx_oom();
-                total += s->len;
-                ai++;
-                i += 2;
-            } else {
-                return nb_null();
-            }
-        } else if (c == 125) {
-            if (i + 1 < n && tpl->bytes[i + 1] == 125) {
-                if (total >= INT64_MAX) nbx_oom();
-                total++;
-                i += 2;
-            } else {
-                return nb_null();
-            }
-        } else {
-            int64_t j = i + 1;
-            while (j < n && (unsigned char)tpl->bytes[j] != 123
-                   && (unsigned char)tpl->bytes[j] != 125) j++;
-            if (j - i > INT64_MAX - total) nbx_oom();
-            total += j - i;
-            i = j;
-        }
+    cap = n;
+    for (i = 0; i < argc; i++) {
+        NbStr *s;
+        if (args->items[i].tag != NB_TAG_STR) return nb_null();
+        s = (NbStr *)args->items[i].u.p;
+        if (s->len > INT64_MAX - cap) nbx_oom();
+        cap += s->len;
     }
-    if (ai != argc) return nb_null();
-    buf = (char *)nbx_alloc_mul(total > 0 ? total : 1, 1);
+    buf = (char *)nbx_alloc_mul(cap > 0 ? cap : 1, 1);
     p = buf;
-    ai = 0;
     for (i = 0; i < n;) {
         unsigned char c = (unsigned char)tpl->bytes[i];
         if (c == 123 || c == 125) {
-            if (i + 1 < n && tpl->bytes[i + 1] == c) {
+            if (i + 1 < n && (unsigned char)tpl->bytes[i + 1] == c) {
                 *p++ = (char)c;
                 i += 2;
-            } else {
+            } else if (c == 123 && i + 1 < n
+                       && (unsigned char)tpl->bytes[i + 1] == 125
+                       && ai < argc) {
                 NbStr *s = (NbStr *)args->items[ai].u.p;
                 if (s->len > 0) {
                     memcpy(p, s->bytes, (size_t)s->len);
@@ -372,6 +343,8 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
                 }
                 ai++;
                 i += 2;
+            } else {
+                return nb_null();
             }
         } else {
             int64_t j = i + 1;
@@ -384,7 +357,8 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
             i = j;
         }
     }
-    return nb_str(buf, total);
+    if (ai != argc) return nb_null();
+    return nb_str(buf, (int64_t)(p - buf));
 }
 
 NbVal nb_character(NbVal nv) {

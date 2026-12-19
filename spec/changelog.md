@@ -1,3 +1,10 @@
+## v4.0 nb_format_fast 单扫描
+
+- `runtime/nbrt_value.c`：`nb_format_fast` 改为先按上界（模板长度 + 各 str
+  实参长度）一次分配，再单扫描校验并写出，消除原先的模板预扫描/总长计算；
+- `tests/perf.py` 中 format("{}: {}",[1,2]) x 100k 由 0.027s 降至 0.023s；
+- 140 + v4 100 回归通过；bootstrap perf 0.228s；bench 护栏通过。
+
 ## v4.0 format 快路径
 
 - `runtime/nbrt_value.c` `nb_format_fast`：
