@@ -1905,6 +1905,46 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return et
   };
+  if name == "zip" and argc == 3 {
+    let at = __expr(st, ctx, array.at(node.args, 0));
+    let bt = __expr(st, ctx, array.at(node.args, 1));
+    let ft = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, at, B_OPTION, "option.zip first argument");
+    __need_mask(st, node, bt, B_OPTION, "option.zip second argument");
+    let ar = __resolve(st, at);
+    let an = vec.get(st.nodes, ar);
+    var ae = __var(st);
+    if an.kind == "option" { ae = an.a };
+    let br = __resolve(st, bt);
+    let bn = vec.get(st.nodes, br);
+    var be = __var(st);
+    if bn.kind == "option" { be = bn.a };
+    let fk = __kind(st, ft);
+    if fk == "fn" {
+      let fnode = vec.get(st.nodes, __resolve(st, ft));
+      if array.len(fnode.xs) != 2 {
+        if st.strict > 0 { __hard(st, node, "type mismatch: option.zip function arity") }
+      } else {
+        if st.strict > 0 {
+          __unify_hard(st, node, array.at(fnode.xs, 0), ae, "option.zip function arg0")
+        } else {
+          __unify(st, node, array.at(fnode.xs, 0), ae, "option.zip function arg0")
+        };
+        if st.strict > 0 {
+          __unify_hard(st, node, array.at(fnode.xs, 1), be, "option.zip function arg1")
+        } else {
+          __unify(st, node, array.at(fnode.xs, 1), be, "option.zip function arg1")
+        }
+      };
+      return __option(st, fnode.a)
+    } else if fk == "var" or fk == "unknown" {
+      return __option(st, __var(st))
+    };
+    if st.strict > 0 {
+      __hard(st, node, string.format("type mismatch: option.zip function ({})", [fk]))
+    };
+    return __option(st, __var(st))
+  };
   if name == "map_or" and argc == 3 {
     let ot = __expr(st, ctx, array.at(node.args, 0));
     let dt = __expr(st, ctx, array.at(node.args, 1));

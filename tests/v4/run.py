@@ -983,6 +983,31 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_zip", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.zip(option.some(2), option.some(3),
+                                   lmb (let x<int>, let y<int>)<int> { x + y });
+  let b<Option<int>> = option.zip(option.some(2), option.none(),
+                                   lmb (let x<int>, let y<int>)<int> { x + y });
+  io.say(option.unwrap(a));
+  io.say(option.is_none(b));
+  0
+};
+export main;
+""", 0, want_out="5\n1\n", run_it=True)
+
+    check("bad_option_zip", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<Option<int>> = option.zip(option.some(2), option.some("s"),
+                                   lmb (let x<int>, let y<int>)<int> { x + y });
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_option_flatten", """
 let option = import("std/core/option");
 let main = lmb ()<int> {

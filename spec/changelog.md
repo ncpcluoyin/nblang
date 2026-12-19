@@ -1,3 +1,12 @@
+## v4.0 option.zip
+
+- `std/core/option.mud` 末尾新增 `zip(a, b, f) -> Option<U>`（任一 none 给
+  none，否则 some(f(a.value, b.value))），导出加入；
+- typechecker `__option_call` 增加静态检查（函数 2 参、参数分别与两侧元素
+  统一，返回 Option<f 返回类型>）；
+- 新增 `option_zip` / `bad_option_zip`，v4 117 项通过；genesis seed 重建
+  （SAME:0）；140 回归与 bench 护栏通过。
+
 ## v4.0 format 单占位符通用快路径
 
 - `runtime/nbrt_value.c` `nb_format_fast`：模板仅含一个 `{}`（任意前后缀）时
