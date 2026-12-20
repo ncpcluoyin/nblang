@@ -1,3 +1,8 @@
+## v4.0 GC array 操作回归
+
+- 新增 `gc_array_ops`：小限额 GC 下循环执行 array.sort/reverse/swap/copy/
+  fill/min/max/sum 并校验结果；v4 162 项通过。
+
 ## v4.0 批次：array.sum
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_sum`（空数组 0，否则

@@ -1691,6 +1691,29 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="10\n40\n0\n", run_it=True)
 
+    check("gc_array_ops", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(512);
+  var n = 0;
+  while n < 20 {
+    let a<arr<int>> = [5, 1, 4, 2, 3];
+    array.sort(a);
+    array.reverse(a);
+    array.swap(a, 0, 4);
+    let c<arr<int>> = array.copy(a);
+    array.fill(c, 7);
+    if array.min(a) == 1 and array.max(a) == 5 and array.sum(a) == 15 { n = n + 1 } else { n = n + 100 }
+  };
+  io.say(n);
+  0
+};
+export main;
+""", 0, want_out="20\n", run_it=True)
+
     check("gc_new_apis", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");
