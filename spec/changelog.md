@@ -1,3 +1,10 @@
+## v4.0 批次：vec.sort
+
+- `std/core/vec.mud` 末尾新增 `sort(v)`：原地升序插入排序，导出加入；
+  typechecker 与 clear/reverse 同组做 receiver 检查；
+- 新增 `vec_sort` 用例；basic/control IR 与 genesis seed 重建（SAME:0）；
+  v4 138 项通过。
+
 ## v4.0 批次：string.bytes + string.is_empty
 
 - `std/core/string.mud` 末尾新增 `bytes(s)->arr<int>` 与 `is_empty(s)->int`，

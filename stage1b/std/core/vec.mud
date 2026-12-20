@@ -108,7 +108,7 @@ let pop_opt = lmb (let v) {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, extend, reverse, swap, contains, index_of, last_index_of, count;
+export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, extend, reverse, sort, swap, contains, index_of, last_index_of, count;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
@@ -246,5 +246,23 @@ let insert_at = lmb (let v, let i, let x) {
     j = j - 1
   };
   set(v, i, x);
+  null
+};
+
+let sort = lmb (let v) {
+  let n = v.size;
+  var i = 1;
+  while i < n {
+    let key = get(v, i);
+    var j = i - 1;
+    while j >= 0 {
+      let cur = get(v, j);
+      if cur <= key { break };
+      set(v, j + 1, cur);
+      j = j - 1
+    };
+    set(v, j + 1, key);
+    i = i + 1
+  };
   null
 };
