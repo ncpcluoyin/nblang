@@ -804,6 +804,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.6 增量：array 增补 `swap/fill`，string 增补 `trim_chars`
+  系列并修正 `remove_prefix/suffix` 静态返回类型，map 增补 `extend`，fs 增补
+  `append_file`；v4 回归 147 项。
 - 2026-12-20 v4.5 容器 API 收尾：array 增补 `first_opt/last_opt/is_empty/
   reverse`，vec 增补 `fill` 等；同步 golden/IR 快照与 genesis seed；v4 144 项。
 - 2026-12-20 v4.4 容器/字符串迭代：vec 增补 `insert_at/remove_at/sort/swap/
