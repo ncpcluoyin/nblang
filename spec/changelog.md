@@ -1,3 +1,8 @@
+## v4.0 批次验证（vec.reverse/contains + nbx_alloc_mul 内联）
+
+- 更新 basic/control IR 快照；140 回归、v4 127 项通过；
+- `nbx_alloc_mul` 内联后重新 bootstrap mainline，bench min/median 21% PASS。
+
 ## v4.0 vec.reverse / vec.contains 批次验证
 
 - 补 `vec_contains` 用例；定向验证 `vec_reverse` / `vec_contains` 通过；
