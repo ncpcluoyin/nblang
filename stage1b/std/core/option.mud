@@ -63,7 +63,7 @@ let flatten = lmb (let o) {
   if o.has == 0 { record[has: 0] } else { o.value }
 };
 
-export some, none, is_some, is_none, unwrap, unwrap_or, unwrap_or_else, map_or, map_or_else, map, filter, expect, and_then, or_else, or_with, xor, flatten, zip, to_array;
+export some, none, is_some, is_none, unwrap, unwrap_or, unwrap_or_else, map_or, map_or_else, map, filter, expect, and_then, or_else, or_with, xor, flatten, zip, to_array, contains;
 
 let unwrap_or_else = lmb (let o, let f) {
   if o.has == 0 { f() } else { o.value }
@@ -93,4 +93,10 @@ let map_or_else = lmb (let o, let d, let f) {
 
 let to_array = lmb (let o) {
   if o.has == 0 { [] } else { [o.value] }
+};
+
+let contains = lmb (let o, let v) {
+  if o.has == 0 { 0 } else {
+    if o.value == v { 1 } else { 0 }
+  }
 };

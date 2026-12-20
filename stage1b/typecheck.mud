@@ -1944,6 +1944,21 @@ let __option_call = lmb (let st, let ctx, let node) {
     if n.kind == "option" { return __arr(st, n.a) };
     return __arr(st, __var(st))
   };
+  if name == "contains" and argc == 2 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    let vt = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, ot, B_OPTION, "option.contains argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    if n.kind == "option" {
+      if st.strict > 0 {
+        __unify_hard(st, node, n.a, vt, "option.contains value")
+      } else {
+        __unify(st, node, n.a, vt, "option.contains value")
+      }
+    };
+    return T_INT
+  };
   if name == "xor" and argc == 2 {
     let at = __expr(st, ctx, array.at(node.args, 0));
     let bt = __expr(st, ctx, array.at(node.args, 1));
