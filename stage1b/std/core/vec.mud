@@ -108,7 +108,7 @@ let pop_opt = lmb (let v) {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, is_empty, clear, extend, reverse;
+export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, is_empty, clear, extend, reverse, contains;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
@@ -169,4 +169,15 @@ let reverse = lmb (let v) {
     j = j - 1
   };
   null
+};
+
+let contains = lmb (let v, let x) {
+  let n = v.size;
+  var i = 0;
+  while i < n {
+    let bi = __at(v.blocks, i / __block);
+    if __at(bi, i % __block) == x { return 1 };
+    i = i + 1
+  };
+  0
 };
