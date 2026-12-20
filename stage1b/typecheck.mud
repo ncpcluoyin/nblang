@@ -1688,6 +1688,11 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_STR, "reverse string");
     return T_STR
   };
+  if name == "split_at" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "split_at string");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "split_at index");
+    return __arr(st, T_STR)
+  };
   if (name == "pad_left" or name == "pad_right") and argc == 3 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "pad string");
     __need_mask(st, node, vec.get(av, 1), B_INT, "pad width");

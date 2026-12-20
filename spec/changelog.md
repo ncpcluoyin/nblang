@@ -1,3 +1,9 @@
+## v4.0 批次：string.split_at
+
+- `std/core/string.mud` 末尾新增 `split_at(s,i)`：返回 `[前半, 后半]`，
+  i 越界 panic；typecheck 增加静态签名；新增 `string_split_at` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 151 项通过。
+
 ## v4.0 批次：string.reverse
 
 - `std/core/string.mud` 末尾新增 `reverse(s)`（按字节反转，空串返回空串）；

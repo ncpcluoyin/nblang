@@ -452,6 +452,18 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="a|b:c\na|b|c\na:b:c\n", run_it=True)
 
+    check("string_split_at", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  let p<arr<str>> = string.split_at("hello", 2);
+  io.say(p[0]);
+  io.say(p[1]);
+  0
+};
+export main;
+""", 0, want_out="he\nllo\n", run_it=True)
+
     check("string_reverse", """
 let io = import("std/core/io");
 let string = import("std/core/string");
