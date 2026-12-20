@@ -1,3 +1,10 @@
+## v4.0 批次：array.sum
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_sum`（空数组 0，否则
+  nb_add 累加）；`std/core/array.mud` 暴露 c_bind；typechecker 增加静态签名；
+- `array_get_or` 用例扩展覆盖 sum=15；basic/control IR 与 golden
+  modules/shapes 快照更新；genesis seed 重建（SAME:0）；v4 161 项通过。
+
 ## v4.0 边界 panic 回归批次
 
 - 新增 `panic_vec_first_empty` / `panic_array_first_empty` /

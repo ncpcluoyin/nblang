@@ -730,3 +730,16 @@ NbVal nb_array_max(NbVal av) {
         if (nb_gt(a->items[i], m).u.i != 0) m = a->items[i];
     return m;
 }
+
+NbVal nb_array_sum(NbVal av) {
+    NbArr *a;
+    NbVal total;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("sum: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    if (a->len == 0) return nb_int(0);
+    total = a->items[0];
+    for (i = 1; i < a->len; i++) total = nb_add(total, a->items[i]);
+    return total;
+}

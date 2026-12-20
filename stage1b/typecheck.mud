@@ -729,7 +729,7 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_sort" {
     return __fn(st, [T_UNKNOWN], T_NULL, 0)
   };
-  if sym == "nb_array_first" or sym == "nb_array_last" or sym == "nb_array_min" or sym == "nb_array_max" {
+  if sym == "nb_array_first" or sym == "nb_array_last" or sym == "nb_array_min" or sym == "nb_array_max" or sym == "nb_array_sum" {
     return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
   };
   if sym == "nb_file_remove" {
@@ -1577,6 +1577,14 @@ let __array_call = lmb (let st, let ctx, let node) {
     let k = __kind(st, rt2);
     if k == "arr" { return __elem_type(st, rt2) };
     if k == "str" { return T_INT };
+    if k == "var" or k == "unknown" { return __var(st) };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return __var(st)
+  };
+  if name == "sum" and argc == 1 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let k = __kind(st, rt2);
+    if k == "arr" { return __elem_type(st, rt2) };
     if k == "var" or k == "unknown" { return __var(st) };
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return __var(st)
