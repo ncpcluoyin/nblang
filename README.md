@@ -804,6 +804,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.18 增量：string 增补 `is_alnum`；v4 回归 164 项。
 - 2026-12-20 v4.17 增量：string 增补 `is_digit/is_alpha/is_whitespace`；
   v4 回归 164 项。
 - 2026-12-20 v4.16 回归补齐：fs 缺失文件路径覆盖；v4 回归 163 项。
