@@ -1684,6 +1684,10 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_STR, "trim string");
     return T_STR
   };
+  if name == "reverse" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "reverse string");
+    return T_STR
+  };
   if (name == "pad_left" or name == "pad_right") and argc == 3 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "pad string");
     __need_mask(st, node, vec.get(av, 1), B_INT, "pad width");

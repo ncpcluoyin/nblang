@@ -1,3 +1,9 @@
+## v4.0 批次：string.reverse
+
+- `std/core/string.mud` 末尾新增 `reverse(s)`（按字节反转，空串返回空串）；
+  typecheck 增加静态签名；新增 `string_reverse` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 150 项通过。
+
 ## v4.0 批次：vec.sorted
 
 - `std/core/vec.mud` 末尾新增 `sorted(v)`：复制后升序排序并返回新向量；

@@ -2654,8 +2654,40 @@ fn_43 @std/core/string:658
   t0 = t11
   ret t0
 
+fn_44 @std/core/string:671
+  scope_stack env 0
+  (void)cur
+  arity 1
+  slot_set 0 0 argv 0
+  here 2 672 3
+  slot_set 0 1 dcall nb_len slot_get 0 0
+  here 2 673 3
+  t1 = dcall nb_filled slot_get 0 1 int 0
+  slot_set 0 2 t1
+  here 2 674 3
+  slot_set 0 3 int 0
+  here 2 675 3
+  t5 = null
+  L0:
+  br_false lt slot_get 0 3 slot_get 0 1 L1
+  here 2 676 5
+  t2 = at slot_get 0 0 sub sub slot_get 0 1 int 1 slot_get 0 3
+  t3 = set_at slot_get 0 2 slot_get 0 3 t2
+  drop t3
+  here 2 677 5
+  slot_set 0 3 add slot_get 0 3 int 1
+  t4 = null
+  drop t4
+  goto L0
+  L1:
+  drop t5
+  here 2 679 3
+  t6 = dcall nb_from_bytes slot_get 0 2 int 0 slot_get 0 1
+  t0 = t6
+  ret t0
+
 init_std_S_core_S_string @std/core/string:1
-  scope_new NULL 62
+  scope_new NULL 63
   (void)cur
   here 2 22 1
   slot_set 0 0 mod std_S_core_S_array
@@ -2841,53 +2873,57 @@ init_std_S_core_S_string @std/core/string:1
   here 2 658 1
   t59 = closure fn_43 2
   slot_set 0 61 t59
-  t60 = rec_new 42
-  t60 rec_put 0 slot_get 0 24
-  t60 rec_put 1 slot_get 0 2
-  t60 rec_put 2 slot_get 0 15
-  t60 rec_put 3 slot_get 0 28
-  t60 rec_put 4 slot_get 0 34
-  t60 rec_put 5 slot_get 0 35
-  t60 rec_put 6 slot_get 0 33
-  t60 rec_put 7 slot_get 0 46
-  t60 rec_put 8 slot_get 0 29
-  t60 rec_put 9 slot_get 0 30
-  t60 rec_put 10 slot_get 0 50
-  t60 rec_put 11 slot_get 0 51
-  t60 rec_put 12 slot_get 0 31
-  t60 rec_put 13 slot_get 0 47
-  t60 rec_put 14 slot_get 0 48
-  t60 rec_put 15 slot_get 0 61
-  t60 rec_put 16 slot_get 0 59
-  t60 rec_put 17 slot_get 0 60
-  t60 rec_put 18 slot_get 0 41
-  t60 rec_put 19 slot_get 0 42
-  t60 rec_put 20 slot_get 0 32
-  t60 rec_put 21 slot_get 0 54
-  t60 rec_put 22 slot_get 0 36
-  t60 rec_put 23 slot_get 0 17
-  t60 rec_put 24 slot_get 0 49
-  t60 rec_put 25 slot_get 0 53
-  t60 rec_put 26 slot_get 0 52
-  t60 rec_put 27 slot_get 0 43
-  t60 rec_put 28 slot_get 0 55
-  t60 rec_put 29 slot_get 0 56
-  t60 rec_put 30 slot_get 0 57
-  t60 rec_put 31 slot_get 0 44
-  t60 rec_put 32 slot_get 0 45
-  t60 rec_put 33 slot_get 0 14
-  t60 rec_put 34 slot_get 0 3
-  t60 rec_put 35 slot_get 0 4
-  t60 rec_put 36 slot_get 0 19
-  t60 rec_put 37 slot_get 0 5
-  t60 rec_put 38 slot_get 0 39
-  t60 rec_put 39 slot_get 0 40
-  t60 rec_put 40 slot_get 0 22
-  t60 rec_put 41 slot_get 0 12
-  nb_mod_std_S_core_S_string = t60
-  ret t60
+  here 2 671 1
+  t60 = closure fn_44 1
+  slot_set 0 62 t60
+  t61 = rec_new 43
+  t61 rec_put 0 slot_get 0 24
+  t61 rec_put 1 slot_get 0 2
+  t61 rec_put 2 slot_get 0 15
+  t61 rec_put 3 slot_get 0 28
+  t61 rec_put 4 slot_get 0 34
+  t61 rec_put 5 slot_get 0 35
+  t61 rec_put 6 slot_get 0 33
+  t61 rec_put 7 slot_get 0 46
+  t61 rec_put 8 slot_get 0 29
+  t61 rec_put 9 slot_get 0 30
+  t61 rec_put 10 slot_get 0 50
+  t61 rec_put 11 slot_get 0 51
+  t61 rec_put 12 slot_get 0 31
+  t61 rec_put 13 slot_get 0 47
+  t61 rec_put 14 slot_get 0 48
+  t61 rec_put 15 slot_get 0 61
+  t61 rec_put 16 slot_get 0 59
+  t61 rec_put 17 slot_get 0 60
+  t61 rec_put 18 slot_get 0 62
+  t61 rec_put 19 slot_get 0 41
+  t61 rec_put 20 slot_get 0 42
+  t61 rec_put 21 slot_get 0 32
+  t61 rec_put 22 slot_get 0 54
+  t61 rec_put 23 slot_get 0 36
+  t61 rec_put 24 slot_get 0 17
+  t61 rec_put 25 slot_get 0 49
+  t61 rec_put 26 slot_get 0 53
+  t61 rec_put 27 slot_get 0 52
+  t61 rec_put 28 slot_get 0 43
+  t61 rec_put 29 slot_get 0 55
+  t61 rec_put 30 slot_get 0 56
+  t61 rec_put 31 slot_get 0 57
+  t61 rec_put 32 slot_get 0 44
+  t61 rec_put 33 slot_get 0 45
+  t61 rec_put 34 slot_get 0 14
+  t61 rec_put 35 slot_get 0 3
+  t61 rec_put 36 slot_get 0 4
+  t61 rec_put 37 slot_get 0 19
+  t61 rec_put 38 slot_get 0 5
+  t61 rec_put 39 slot_get 0 39
+  t61 rec_put 40 slot_get 0 40
+  t61 rec_put 41 slot_get 0 22
+  t61 rec_put 42 slot_get 0 12
+  nb_mod_std_S_core_S_string = t61
+  ret t61
 
-fn_44 @std/core/vec:34
+fn_45 @std/core/vec:34
   scope_stack env 0
   (void)cur
   (void)argv
@@ -2900,7 +2936,7 @@ fn_44 @std/core/vec:34
   t0 = t2
   ret t0
 
-fn_45 @std/core/vec:39
+fn_46 @std/core/vec:39
   scope_stack env 0
   (void)cur
   arity 1
@@ -2921,7 +2957,7 @@ fn_45 @std/core/vec:39
   t0 = null
   ret t0
 
-fn_46 @std/core/vec:47
+fn_47 @std/core/vec:47
   scope_stack env 0
   (void)cur
   arity 2
@@ -2936,7 +2972,7 @@ fn_46 @std/core/vec:47
   t0 = null
   ret t0
 
-fn_47 @std/core/vec:54
+fn_48 @std/core/vec:54
   scope_stack env 0
   (void)cur
   arity 1
@@ -2964,7 +3000,7 @@ fn_47 @std/core/vec:54
   t0 = t8
   ret t0
 
-fn_48 @std/core/vec:61
+fn_49 @std/core/vec:61
   scope_stack env 0
   (void)cur
   arity 2
@@ -2999,7 +3035,7 @@ fn_48 @std/core/vec:61
   t0 = t9
   ret t0
 
-fn_49 @std/core/vec:67
+fn_50 @std/core/vec:67
   scope_stack env 0
   (void)cur
   arity 3
@@ -3035,7 +3071,7 @@ fn_49 @std/core/vec:67
   t0 = t9
   ret t0
 
-fn_50 @std/core/vec:72
+fn_51 @std/core/vec:72
   scope_stack env 0
   (void)cur
   arity 1
@@ -3045,7 +3081,7 @@ fn_50 @std/core/vec:72
   t0 = t1
   ret t0
 
-fn_51 @std/core/vec:77
+fn_52 @std/core/vec:77
   scope_stack env 0
   (void)cur
   arity 2
@@ -3102,7 +3138,7 @@ fn_51 @std/core/vec:77
   t0 = t16
   ret t0
 
-fn_52 @std/core/vec:92
+fn_53 @std/core/vec:92
   scope_stack env 0
   (void)cur
   arity 1
@@ -3116,7 +3152,7 @@ fn_52 @std/core/vec:92
   t0 = t3
   ret t0
 
-fn_53 @std/core/vec:97
+fn_54 @std/core/vec:97
   scope_stack env 0
   (void)cur
   arity 2
@@ -3156,7 +3192,7 @@ fn_53 @std/core/vec:97
   t0 = t13
   ret t0
 
-fn_54 @std/core/vec:104
+fn_55 @std/core/vec:104
   scope_stack env 0
   (void)cur
   arity 1
@@ -3192,7 +3228,7 @@ fn_54 @std/core/vec:104
   t0 = t15
   ret t0
 
-fn_55 @std/core/vec:117
+fn_56 @std/core/vec:117
   scope_stack env 0
   (void)cur
   arity 3
@@ -3228,7 +3264,7 @@ fn_55 @std/core/vec:117
   t0 = t11
   ret t0
 
-fn_56 @std/core/vec:123
+fn_57 @std/core/vec:123
   scope_stack env 0
   (void)cur
   arity 1
@@ -3256,7 +3292,7 @@ fn_56 @std/core/vec:123
   t0 = t9
   ret t0
 
-fn_57 @std/core/vec:129
+fn_58 @std/core/vec:129
   scope_stack env 0
   (void)cur
   arity 1
@@ -3294,7 +3330,7 @@ fn_57 @std/core/vec:129
   t0 = t13
   ret t0
 
-fn_58 @std/core/vec:136
+fn_59 @std/core/vec:136
   scope_stack env 0
   (void)cur
   arity 1
@@ -3314,7 +3350,7 @@ fn_58 @std/core/vec:136
   t0 = t4
   ret t0
 
-fn_59 @std/core/vec:140
+fn_60 @std/core/vec:140
   scope_stack env 0
   (void)cur
   arity 1
@@ -3325,7 +3361,7 @@ fn_59 @std/core/vec:140
   t0 = null
   ret t0
 
-fn_60 @std/core/vec:145
+fn_61 @std/core/vec:145
   scope_stack env 0
   (void)cur
   arity 2
@@ -3343,7 +3379,7 @@ fn_60 @std/core/vec:145
   t1 = at slot_get 0 1 slot_get 0 3
   a0[0] = slot_get 0 0
   a0[1] = t1
-  t2 = dcall fn_46 a0 2
+  t2 = dcall fn_47 a0 2
   drop t2
   here 5 150 5
   slot_set 0 3 add slot_get 0 3 int 1
@@ -3356,7 +3392,7 @@ fn_60 @std/core/vec:145
   t0 = null
   ret t0
 
-fn_61 @std/core/vec:155
+fn_62 @std/core/vec:155
   scope_stack env 0
   (void)cur
   arity 1
@@ -3424,7 +3460,7 @@ fn_61 @std/core/vec:155
   t0 = null
   ret t0
 
-fn_62 @std/core/vec:174
+fn_63 @std/core/vec:174
   scope_stack env 0
   (void)cur
   arity 2
@@ -3473,7 +3509,7 @@ fn_62 @std/core/vec:174
   t0 = int 0
   ret t0
 
-fn_63 @std/core/vec:185
+fn_64 @std/core/vec:185
   scope_stack env 0
   (void)cur
   arity 2
@@ -3522,7 +3558,7 @@ fn_63 @std/core/vec:185
   t0 = int -1
   ret t0
 
-fn_64 @std/core/vec:196
+fn_65 @std/core/vec:196
   scope_stack env 0
   (void)cur
   arity 2
@@ -3573,7 +3609,7 @@ fn_64 @std/core/vec:196
   t0 = slot_get 0 4
   ret t0
 
-fn_65 @std/core/vec:208
+fn_66 @std/core/vec:208
   scope_stack env 0
   (void)cur
   arity 2
@@ -3603,7 +3639,7 @@ fn_65 @std/core/vec:208
   here 5 210 3
   a1[0] = slot_get 0 0
   a1[1] = slot_get 0 1
-  t6 = dcall fn_48 a1 2
+  t6 = dcall fn_49 a1 2
   slot_set 0 2 t6
   here 5 211 3
   slot_set 0 3 slot_get 0 1
@@ -3617,11 +3653,11 @@ fn_65 @std/core/vec:208
   t9 = add slot_get 0 3 int 1
   a2[0] = slot_get 0 0
   a2[1] = t9
-  t10 = dcall fn_48 a2 2
+  t10 = dcall fn_49 a2 2
   a3[0] = slot_get 0 0
   a3[1] = slot_get 0 3
   a3[2] = t10
-  t11 = dcall fn_49 a3 3
+  t11 = dcall fn_50 a3 3
   drop t11
   here 5 214 5
   t12 = add slot_get 0 3 int 1
@@ -3638,7 +3674,7 @@ fn_65 @std/core/vec:208
   t0 = slot_get 0 2
   ret t0
 
-fn_66 @std/core/vec:220
+fn_67 @std/core/vec:220
   scope_stack env 0
   (void)cur
   arity 3
@@ -3688,30 +3724,30 @@ fn_66 @std/core/vec:220
   here 5 223 3
   a1[0] = slot_get 0 0
   a1[1] = slot_get 0 1
-  t9 = dcall fn_48 a1 2
+  t9 = dcall fn_49 a1 2
   slot_set 0 4 t9
   here 5 224 3
   a2[0] = slot_get 0 0
   a2[1] = slot_get 0 2
-  t10 = dcall fn_48 a2 2
+  t10 = dcall fn_49 a2 2
   slot_set 0 5 t10
   here 5 225 3
   a3[0] = slot_get 0 0
   a3[1] = slot_get 0 1
   a3[2] = slot_get 0 5
-  t11 = dcall fn_49 a3 3
+  t11 = dcall fn_50 a3 3
   drop t11
   here 5 226 3
   a4[0] = slot_get 0 0
   a4[1] = slot_get 0 2
   a4[2] = slot_get 0 4
-  t12 = dcall fn_49 a4 3
+  t12 = dcall fn_50 a4 3
   drop t12
   here 5 227 3
   t0 = null
   ret t0
 
-fn_67 @std/core/vec:230
+fn_68 @std/core/vec:230
   scope_stack env 0
   (void)cur
   arity 2
@@ -3760,7 +3796,7 @@ fn_67 @std/core/vec:230
   t0 = int -1
   ret t0
 
-fn_68 @std/core/vec:240
+fn_69 @std/core/vec:240
   scope_stack env 0
   (void)cur
   arity 3
@@ -3791,7 +3827,7 @@ fn_68 @std/core/vec:240
   here 5 242 3
   a1[0] = slot_get 0 0
   a1[1] = slot_get 0 2
-  t6 = dcall fn_46 a1 2
+  t6 = dcall fn_47 a1 2
   drop t6
   here 5 243 3
   t7 = sub rec_at slot_get 0 0 1 int 1
@@ -3805,11 +3841,11 @@ fn_68 @std/core/vec:240
   t9 = sub slot_get 0 3 int 1
   a2[0] = slot_get 0 0
   a2[1] = t9
-  t10 = dcall fn_48 a2 2
+  t10 = dcall fn_49 a2 2
   a3[0] = slot_get 0 0
   a3[1] = slot_get 0 3
   a3[2] = t10
-  t11 = dcall fn_49 a3 3
+  t11 = dcall fn_50 a3 3
   drop t11
   here 5 246 5
   t12 = sub slot_get 0 3 int 1
@@ -3823,13 +3859,13 @@ fn_68 @std/core/vec:240
   a4[0] = slot_get 0 0
   a4[1] = slot_get 0 1
   a4[2] = slot_get 0 2
-  t15 = dcall fn_49 a4 3
+  t15 = dcall fn_50 a4 3
   drop t15
   here 5 249 3
   t0 = null
   ret t0
 
-fn_69 @std/core/vec:252
+fn_70 @std/core/vec:252
   scope_stack env 0
   (void)cur
   arity 1
@@ -3849,7 +3885,7 @@ fn_69 @std/core/vec:252
   here 5 256 5
   a0[0] = slot_get 1 0
   a0[1] = slot_get 1 2
-  t2 = dcall fn_48 a0 2
+  t2 = dcall fn_49 a0 2
   slot_set 0 0 t2
   here 5 257 5
   slot_set 0 1 sub slot_get 1 2 int 1
@@ -3863,7 +3899,7 @@ fn_69 @std/core/vec:252
   here 5 259 7
   a1[0] = slot_get 2 0
   a1[1] = slot_get 1 1
-  t4 = dcall fn_48 a1 2
+  t4 = dcall fn_49 a1 2
   slot_set 0 0 t4
   here 5 260 7
   t5 = le slot_get 0 0 slot_get 1 0
@@ -3883,7 +3919,7 @@ fn_69 @std/core/vec:252
   a2[0] = slot_get 2 0
   a2[1] = t8
   a2[2] = slot_get 0 0
-  t9 = dcall fn_49 a2 3
+  t9 = dcall fn_50 a2 3
   drop t9
   here 5 262 7
   t10 = sub slot_get 1 1 int 1
@@ -3900,7 +3936,7 @@ fn_69 @std/core/vec:252
   a3[0] = slot_get 1 0
   a3[1] = t12
   a3[2] = slot_get 0 0
-  t13 = dcall fn_49 a3 3
+  t13 = dcall fn_50 a3 3
   drop t13
   here 5 265 5
   slot_set 1 2 add slot_get 1 2 int 1
@@ -3914,7 +3950,7 @@ fn_69 @std/core/vec:252
   t0 = null
   ret t0
 
-fn_70 @std/core/vec:270
+fn_71 @std/core/vec:270
   scope_stack env 0
   (void)cur
   arity 2
@@ -3932,7 +3968,7 @@ fn_70 @std/core/vec:270
   a0[0] = slot_get 0 0
   a0[1] = slot_get 0 3
   a0[2] = slot_get 0 1
-  t1 = dcall fn_49 a0 3
+  t1 = dcall fn_50 a0 3
   drop t1
   here 5 275 5
   slot_set 0 3 add slot_get 0 3 int 1
@@ -3945,7 +3981,7 @@ fn_70 @std/core/vec:270
   t0 = null
   ret t0
 
-fn_71 @std/core/vec:280
+fn_72 @std/core/vec:280
   scope_stack env 0
   (void)cur
   arity 3
@@ -3971,7 +4007,7 @@ fn_71 @std/core/vec:280
   br_false t4 L3
   here 5 282 22
   a1[0] = slot_get 0 0
-  t5 = dcall fn_47 a1 1
+  t5 = dcall fn_48 a1 1
   t6 = t5
   drop t6
   goto L2
@@ -3985,7 +4021,7 @@ fn_71 @std/core/vec:280
   here 5 283 22
   a2[0] = slot_get 0 0
   a2[1] = slot_get 0 2
-  t9 = dcall fn_46 a2 2
+  t9 = dcall fn_47 a2 2
   t10 = t9
   drop t10
   goto L5
@@ -3995,13 +4031,13 @@ fn_71 @std/core/vec:280
   t0 = null
   ret t0
 
-fn_72 @std/core/vec:287
+fn_73 @std/core/vec:287
   scope_stack env 0
   (void)cur
   arity 1
   slot_set 0 0 argv 0
   here 5 288 3
-  t1 = dcall fn_44 NULL 0
+  t1 = dcall fn_45 NULL 0
   slot_set 0 1 t1
   here 5 289 3
   slot_set 0 2 rec_at slot_get 0 0 1
@@ -4014,10 +4050,10 @@ fn_72 @std/core/vec:287
   here 5 292 5
   a0[0] = slot_get 0 0
   a0[1] = slot_get 0 3
-  t2 = dcall fn_48 a0 2
+  t2 = dcall fn_49 a0 2
   a1[0] = slot_get 0 1
   a1[1] = t2
-  t3 = dcall fn_46 a1 2
+  t3 = dcall fn_47 a1 2
   drop t3
   here 5 293 5
   slot_set 0 3 add slot_get 0 3 int 1
@@ -4028,7 +4064,7 @@ fn_72 @std/core/vec:287
   drop t5
   here 5 295 3
   a2[0] = slot_get 0 1
-  t6 = dcall fn_69 a2 1
+  t6 = dcall fn_70 a2 1
   drop t6
   here 5 296 3
   t0 = slot_get 0 1
@@ -4060,37 +4096,37 @@ init_std_S_core_S_vec @std/core/vec:1
   here 5 31 1
   slot_set 0 7 int 32
   here 5 34 1
-  t6 = closure fn_44 0
+  t6 = closure fn_45 0
   slot_set 0 8 t6
   here 5 39 1
-  t7 = closure fn_45 1
+  t7 = closure fn_46 1
   slot_set 0 9 t7
   here 5 47 1
-  t8 = closure fn_46 2
+  t8 = closure fn_47 2
   slot_set 0 10 t8
   here 5 54 1
-  t9 = closure fn_47 1
+  t9 = closure fn_48 1
   slot_set 0 11 t9
   here 5 61 1
-  t10 = closure fn_48 2
+  t10 = closure fn_49 2
   slot_set 0 12 t10
   here 5 67 1
-  t11 = closure fn_49 3
+  t11 = closure fn_50 3
   slot_set 0 13 t11
   here 5 72 1
-  t12 = closure fn_50 1
+  t12 = closure fn_51 1
   slot_set 0 14 t12
   here 5 77 1
-  t13 = closure fn_51 2
+  t13 = closure fn_52 2
   slot_set 0 15 t13
   here 5 92 1
-  t14 = closure fn_52 1
+  t14 = closure fn_53 1
   slot_set 0 16 t14
   here 5 97 1
-  t15 = closure fn_53 2
+  t15 = closure fn_54 2
   slot_set 0 17 t15
   here 5 104 1
-  t16 = closure fn_54 1
+  t16 = closure fn_55 1
   slot_set 0 18 t16
   here 5 113 1
   t17 = closure nb_c_std_S_core_S_vec_g6 2
@@ -4099,58 +4135,58 @@ init_std_S_core_S_vec @std/core/vec:1
   t18 = closure nb_c_std_S_core_S_vec_g7 2
   slot_set 0 20 t18
   here 5 117 1
-  t19 = closure fn_55 3
+  t19 = closure fn_56 3
   slot_set 0 21 t19
   here 5 123 1
-  t20 = closure fn_56 1
+  t20 = closure fn_57 1
   slot_set 0 22 t20
   here 5 129 1
-  t21 = closure fn_57 1
+  t21 = closure fn_58 1
   slot_set 0 23 t21
   here 5 136 1
-  t22 = closure fn_58 1
+  t22 = closure fn_59 1
   slot_set 0 24 t22
   here 5 140 1
-  t23 = closure fn_59 1
+  t23 = closure fn_60 1
   slot_set 0 25 t23
   here 5 145 1
-  t24 = closure fn_60 2
+  t24 = closure fn_61 2
   slot_set 0 26 t24
   here 5 155 1
-  t25 = closure fn_61 1
+  t25 = closure fn_62 1
   slot_set 0 27 t25
   here 5 174 1
-  t26 = closure fn_62 2
+  t26 = closure fn_63 2
   slot_set 0 28 t26
   here 5 185 1
-  t27 = closure fn_63 2
+  t27 = closure fn_64 2
   slot_set 0 29 t27
   here 5 196 1
-  t28 = closure fn_64 2
+  t28 = closure fn_65 2
   slot_set 0 30 t28
   here 5 208 1
-  t29 = closure fn_65 2
+  t29 = closure fn_66 2
   slot_set 0 31 t29
   here 5 220 1
-  t30 = closure fn_66 3
+  t30 = closure fn_67 3
   slot_set 0 32 t30
   here 5 230 1
-  t31 = closure fn_67 2
+  t31 = closure fn_68 2
   slot_set 0 33 t31
   here 5 240 1
-  t32 = closure fn_68 3
+  t32 = closure fn_69 3
   slot_set 0 34 t32
   here 5 252 1
-  t33 = closure fn_69 1
+  t33 = closure fn_70 1
   slot_set 0 35 t33
   here 5 270 1
-  t34 = closure fn_70 2
+  t34 = closure fn_71 2
   slot_set 0 36 t34
   here 5 280 1
-  t35 = closure fn_71 3
+  t35 = closure fn_72 3
   slot_set 0 37 t35
   here 5 287 1
-  t36 = closure fn_72 1
+  t36 = closure fn_73 1
   slot_set 0 38 t36
   t37 = rec_new 28
   t37 rec_put 0 slot_get 0 8
@@ -4184,7 +4220,7 @@ init_std_S_core_S_vec @std/core/vec:1
   nb_mod_std_S_core_S_vec = t37
   ret t37
 
-fn_73 @std/core/io:41
+fn_74 @std/core/io:41
   scope_stack env 0
   (void)cur
   arity 1
@@ -4208,7 +4244,7 @@ fn_73 @std/core/io:41
   t0 = t5
   ret t0
 
-fn_74 @std/core/io:47
+fn_75 @std/core/io:47
   scope_stack env 0
   (void)cur
   arity 1
@@ -4237,13 +4273,13 @@ fn_74 @std/core/io:47
   t0 = t7
   ret t0
 
-fn_75 @std/core/io:60
+fn_76 @std/core/io:60
   scope_stack env 0
   (void)cur
   arity 1
   slot_set 0 0 argv 0
   here 1 61 3
-  t1 = dcall fn_44 NULL 0
+  t1 = dcall fn_45 NULL 0
   slot_set 0 1 t1
   here 1 62 3
   slot_set 0 2 int 0
@@ -4292,7 +4328,7 @@ fn_75 @std/core/io:60
   here 1 74 9
   a1[0] = slot_get 2 1
   a1[1] = slot_get 1 0
-  t9 = dcall fn_46 a1 2
+  t9 = dcall fn_47 a1 2
   drop t9
   here 1 75 9
   slot_set 2 4 int 1
@@ -4311,21 +4347,21 @@ fn_75 @std/core/io:60
   drop t13
   here 1 81 3
   a2[0] = slot_get 0 1
-  t14 = dcall fn_50 a2 1
+  t14 = dcall fn_51 a2 1
   br_false gt t14 int 0 L10
   here 1 82 5
   a3[0] = slot_get 0 1
-  t15 = dcall fn_50 a3 1
+  t15 = dcall fn_51 a3 1
   t16 = sub t15 int 1
   a4[0] = slot_get 0 1
   a4[1] = t16
-  t17 = dcall fn_48 a4 2
+  t17 = dcall fn_49 a4 2
   a5[0] = t17
   t18 = dcall fn_3 a5 1
   br_false eq t18 int 13 L8
   here 1 83 7
   a6[0] = slot_get 0 1
-  t19 = dcall fn_47 a6 1
+  t19 = dcall fn_48 a6 1
   drop t19
   t20 = null
   t21 = t20
@@ -4354,7 +4390,7 @@ fn_75 @std/core/io:60
   L13:
   here 1 86 45
   a7[0] = slot_get 0 1
-  t26 = dcall fn_52 a7 1
+  t26 = dcall fn_53 a7 1
   t27 = dcall nb_join t26 str ""
   t28 = t27
   t29 = t28
@@ -4362,13 +4398,13 @@ fn_75 @std/core/io:60
   t0 = t29
   ret t0
 
-fn_76 @std/core/io:90
+fn_77 @std/core/io:90
   scope_stack env 0
   (void)cur
   arity 1
   slot_set 0 0 argv 0
   here 1 91 3
-  t1 = dcall fn_44 NULL 0
+  t1 = dcall fn_45 NULL 0
   slot_set 0 1 t1
   here 1 92 3
   t2 = dcall nb_read_fd slot_get 0 0 int 4096
@@ -4380,7 +4416,7 @@ fn_76 @std/core/io:90
   here 1 94 5
   a0[0] = slot_get 0 1
   a0[1] = slot_get 0 2
-  t3 = dcall fn_46 a0 2
+  t3 = dcall fn_47 a0 2
   drop t3
   here 1 95 5
   t4 = dcall nb_read_fd slot_get 0 0 int 4096
@@ -4392,12 +4428,12 @@ fn_76 @std/core/io:90
   drop t6
   here 1 97 3
   a1[0] = slot_get 0 1
-  t7 = dcall fn_52 a1 1
+  t7 = dcall fn_53 a1 1
   t8 = dcall nb_join t7 str ""
   t0 = t8
   ret t0
 
-fn_77 @std/core/io:103
+fn_78 @std/core/io:103
   scope_stack env 0
   (void)cur
   arity 2
@@ -4410,7 +4446,7 @@ fn_77 @std/core/io:103
   t0 = t1
   ret t0
 
-fn_78 @std/core/io:110
+fn_79 @std/core/io:110
   scope_stack env 0
   (void)cur
   arity 1
@@ -4420,16 +4456,16 @@ fn_78 @std/core/io:110
   t1 = dcall fn_10 a0 1
   a1[0] = slot_get 1 14
   a1[1] = t1
-  t2 = dcall fn_77 a1 2
+  t2 = dcall fn_78 a1 2
   drop t2
   here 1 112 3
   a2[0] = slot_get 1 14
   a2[1] = str "\n"
-  t3 = dcall fn_77 a2 2
+  t3 = dcall fn_78 a2 2
   t0 = t3
   ret t0
 
-fn_79 @std/core/io:116
+fn_80 @std/core/io:116
   scope_stack env 0
   (void)cur
   arity 1
@@ -4439,18 +4475,18 @@ fn_79 @std/core/io:116
   t1 = dcall fn_10 a0 1
   a1[0] = slot_get 1 14
   a1[1] = t1
-  t2 = dcall fn_77 a1 2
+  t2 = dcall fn_78 a1 2
   t0 = t2
   ret t0
 
-fn_80 @std/core/io:124
+fn_81 @std/core/io:124
   scope_stack env 0
   (void)cur
   arity 1
   slot_set 0 0 argv 0
   here 1 125 3
   a0[0] = slot_get 0 0
-  t1 = dcall fn_75 a0 1
+  t1 = dcall fn_76 a0 1
   slot_set 0 1 t1
   here 1 126 3
   t2 = is slot_get 0 1 null
@@ -4518,28 +4554,28 @@ init_std_S_core_S_io @std/core/io:1
   here 1 36 1
   slot_set 0 15 int 2
   here 1 41 1
-  t10 = closure fn_73 1
+  t10 = closure fn_74 1
   slot_set 0 16 t10
   here 1 47 1
-  t11 = closure fn_74 1
+  t11 = closure fn_75 1
   slot_set 0 17 t11
   here 1 60 1
-  t12 = closure fn_75 1
+  t12 = closure fn_76 1
   slot_set 0 18 t12
   here 1 90 1
-  t13 = closure fn_76 1
+  t13 = closure fn_77 1
   slot_set 0 19 t13
   here 1 103 1
-  t14 = closure fn_77 2
+  t14 = closure fn_78 2
   slot_set 0 20 t14
   here 1 110 1
-  t15 = closure fn_78 1
+  t15 = closure fn_79 1
   slot_set 0 21 t15
   here 1 116 1
-  t16 = closure fn_79 1
+  t16 = closure fn_80 1
   slot_set 0 22 t16
   here 1 124 1
-  t17 = closure fn_80 1
+  t17 = closure fn_81 1
   slot_set 0 23 t17
   t18 = rec_new 21
   t18 rec_put 0 slot_get 0 3
@@ -4566,7 +4602,7 @@ init_std_S_core_S_io @std/core/io:1
   nb_mod_std_S_core_S_io = t18
   ret t18
 
-fn_81 @basic:4
+fn_82 @basic:4
   scope_stack env 0
   (void)cur
   arity 2
@@ -4577,7 +4613,7 @@ fn_81 @basic:4
   t0 = t1
   ret t0
 
-fn_82 @basic:8
+fn_83 @basic:8
   scope_stack env 0
   (void)cur
   (void)argv
@@ -4585,9 +4621,9 @@ fn_82 @basic:8
   here 0 9 3
   a0[0] = int 1
   a0[1] = int 2
-  t1 = dcall fn_81 a0 2
+  t1 = dcall fn_82 a0 2
   a1[0] = t1
-  t2 = dcall fn_78 a1 1
+  t2 = dcall fn_79 a1 1
   t0 = t2
   ret t0
 
@@ -4597,10 +4633,10 @@ init_basic @basic:1
   here 0 2 1
   slot_set 0 0 mod std_S_core_S_io
   here 0 4 1
-  t0 = closure fn_81 2
+  t0 = closure fn_82 2
   slot_set 0 1 t0
   here 0 8 1
-  t1 = closure fn_82 0
+  t1 = closure fn_83 0
   slot_set 0 2 t1
   t2 = rec_new 2
   t2 rec_put 0 slot_get 0 1

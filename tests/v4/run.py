@@ -452,6 +452,17 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="a|b:c\na|b|c\na:b:c\n", run_it=True)
 
+    check("string_reverse", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.reverse("abc"));
+  io.say(string.reverse(""));
+  0
+};
+export main;
+""", 0, want_out="cba\n\n", run_it=True)
+
     check("string_trim_chars", """
 let io = import("std/core/io");
 let string = import("std/core/string");
