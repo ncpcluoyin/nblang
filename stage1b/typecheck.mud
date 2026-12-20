@@ -732,6 +732,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_first" or sym == "nb_array_last" {
     return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
   };
+  if sym == "nb_file_remove" {
+    return __fn(st, [T_STR], T_INT, 0)
+  };
   if sym == "nb_parse_int_opt" {
     return __fn(st, [T_STR], __option(st, T_INT), 0)
   };
@@ -2671,6 +2674,10 @@ let __fs_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_STR, "copy_file src");
     __need_mask(st, node, vec.get(av, 1), B_STR, "copy_file dst");
     return T_NULL
+  };
+  if name == "remove_file" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "remove_file path");
+    return T_INT
   };
   -1
 };

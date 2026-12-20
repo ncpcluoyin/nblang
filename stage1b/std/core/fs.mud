@@ -41,7 +41,7 @@ let write_file = lmb (let path, let s) {
   io.close(fd)
 };
 
-export file_exists, read_file, read_file_opt, write_file, append_file, copy_file;
+export file_exists, read_file, read_file_opt, write_file, append_file, copy_file, remove_file;
 
 let read_file_opt = lmb (let path) {
   if file_exists(path) == 0 { record[has: 0] } else {
@@ -61,3 +61,5 @@ let copy_file = lmb (let src, let dst) {
   write_file(dst, text);
   null
 };
+
+let remove_file = c_bind_func("nb_file_remove", [value], value);

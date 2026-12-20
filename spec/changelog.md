@@ -1,3 +1,10 @@
+## v4.0 批次：fs.remove_file
+
+- `runtime/nbrt.h` / `nbrt_io.c` 新增 `nb_file_remove`；`std/core/fs.mud`
+  暴露 `remove_file(path)`（成功 1/失败 0）；typechecker 增加静态签名；
+- `fs_append_file` 用例扩展验证删除后 file_exists 为 0；golden
+  modules/shapes 快照更新；genesis seed 重建（SAME:0）；v4 155 项通过。
+
 ## v4.0 批次：fs.copy_file
 
 - `std/core/fs.mud` 末尾新增 `copy_file(src,dst)`；`typecheck.__fs_call` 增加

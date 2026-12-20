@@ -27,6 +27,13 @@ NbVal nb_file_exists(NbVal p) {
     return nb_int(nbx_os_exists(path) ? 1 : 0);
 }
 
+/* 删除路径：成功 1，失败 0。 */
+NbVal nb_file_remove(NbVal p) {
+    char *path = nbx_cstr_arg(p, "remove_file");
+
+    return nb_int(remove(path) == 0 ? 1 : 0);
+}
+
 /* 一次 read，最多 max 字节；max < 0 panic；返回实际读到的 str，
  * "" 表示 EOF，读失败 panic。缓冲从 arena 拿。 */
 NbVal nb_read_fd(NbVal fdv, NbVal maxv) {
