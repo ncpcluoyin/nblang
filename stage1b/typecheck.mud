@@ -1965,6 +1965,59 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return __option(st, __var(st))
   };
+  if name == "map_or_else" and argc == 3 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    let dt = __expr(st, ctx, array.at(node.args, 1));
+    let ft = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, ot, B_OPTION, "option.map_or_else argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    var et = __var(st);
+    if n.kind == "option" { et = n.a };
+    let dk = __kind(st, dt);
+    let fk = __kind(st, ft);
+    var has_d = 0;
+    var has_f = 0;
+    var dnode = null;
+    var fnode = null;
+    if dk == "fn" {
+      dnode = vec.get(st.nodes, __resolve(st, dt));
+      has_d = 1;
+      if array.len(dnode.xs) != 0 {
+        if st.strict > 0 { __hard(st, node, "type mismatch: option.map_or_else default function arity") }
+      }
+    } else if dk != "var" and dk != "unknown" {
+      if st.strict > 0 {
+        __hard(st, node, string.format("type mismatch: option.map_or_else default function ({})", [dk]))
+      }
+    };
+    if fk == "fn" {
+      fnode = vec.get(st.nodes, __resolve(st, ft));
+      has_f = 1;
+      if array.len(fnode.xs) != 1 {
+        if st.strict > 0 { __hard(st, node, "type mismatch: option.map_or_else function arity") }
+      } else if st.strict > 0 {
+        __unify_hard(st, node, array.at(fnode.xs, 0), et, "option.map_or_else function arg")
+      } else {
+        __unify(st, node, array.at(fnode.xs, 0), et, "option.map_or_else function arg")
+      }
+    } else if fk != "var" and fk != "unknown" {
+      if st.strict > 0 {
+        __hard(st, node, string.format("type mismatch: option.map_or_else function ({})", [fk]))
+      }
+    };
+    if has_d == 1 and has_f == 1 {
+      if st.strict > 0 {
+        __unify_hard(st, node, fnode.a, dnode.a, "option.map_or_else returns")
+      } else {
+        __unify(st, node, fnode.a, dnode.a, "option.map_or_else returns")
+      };
+      return fnode.a
+    };
+    if has_d == 1 { return dnode.a };
+    if has_f == 1 { return fnode.a };
+    return __var(st)
+  };
   if name == "map_or" and argc == 3 {
     let ot = __expr(st, ctx, array.at(node.args, 0));
     let dt = __expr(st, ctx, array.at(node.args, 1));

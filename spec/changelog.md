@@ -1,3 +1,11 @@
+## v4.0 option.map_or_else
+
+- `std/core/option.mud` 末尾新增 `map_or_else(o, default_fn, f)`（none 调
+  零参 default_fn，some 调 f），导出加入；
+- typechecker `__option_call` 增加静态检查（两个回调元数与参数/返回类型统一）；
+- 新增 `option_map_or_else` / `bad_option_map_or_else`，v4 124 项通过；
+  genesis seed 重建（SAME:0）；140 回归与 bench 护栏通过。
+
 ## v4.0 option.xor
 
 - `std/core/option.mud` 末尾新增 `xor(a,b)`（恰有一个 some 时返回该 some，

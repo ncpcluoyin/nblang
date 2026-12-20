@@ -1048,6 +1048,31 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_map_or_else", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<int> = option.map_or_else(option.some(3), lmb ()<int> { 0 },
+                                  lmb (let x<int>)<int> { x + 1 });
+  let b<int> = option.map_or_else(option.none(), lmb ()<int> { 9 },
+                                  lmb (let x<int>)<int> { x + 1 });
+  io.say(a);
+  io.say(b);
+  0
+};
+export main;
+""", 0, want_out="4\n9\n", run_it=True)
+
+    check("bad_option_map_or_else", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<int> = option.map_or_else(option.some(3), lmb ()<str> { "s" },
+                                  lmb (let x<int>)<int> { x + 1 });
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("bad_option_flatten", """
 let option = import("std/core/option");
 let main = lmb ()<int> {
