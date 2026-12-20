@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, trim_chars, trim_start_chars, trim_end_chars, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -625,4 +625,45 @@ let bytes = lmb (let s) {
 
 let is_empty = lmb (let s) {
   if __len(s) == 0 { 1 } else { 0 }
+};
+
+let __char_in = lmb (let c, let chars) {
+  let m = __len(chars);
+  var j = 0;
+  while j < m {
+    if __at(chars, j) == c { return 1 };
+    j = j + 1
+  };
+  0
+};
+
+let trim_start_chars = lmb (let s, let chars) {
+  let n = __len(s);
+  var i = 0;
+  while i < n and __char_in(__at(s, i), chars) == 1 {
+    i = i + 1
+  };
+  slice(s, i, n)
+};
+
+let trim_end_chars = lmb (let s, let chars) {
+  let n = __len(s);
+  var j = n;
+  while j > 0 and __char_in(__at(s, j - 1), chars) == 1 {
+    j = j - 1
+  };
+  slice(s, 0, j)
+};
+
+let trim_chars = lmb (let s, let chars) {
+  let n = __len(s);
+  var i = 0;
+  var j = n;
+  while i < j and __char_in(__at(s, i), chars) == 1 {
+    i = i + 1
+  };
+  while j > i and __char_in(__at(s, j - 1), chars) == 1 {
+    j = j - 1
+  };
+  slice(s, i, j)
 };

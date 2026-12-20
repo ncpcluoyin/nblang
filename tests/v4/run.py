@@ -440,6 +440,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="a|b:c\na|b|c\na:b:c\n", run_it=True)
 
+    check("string_trim_chars", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.trim_chars("xxheyxx", "x"));
+  io.say(string.trim_start_chars("--a--", "-"));
+  io.say(string.trim_end_chars("--a--", "-"));
+  io.say(string.remove_prefix("foobar", "foo"));
+  io.say(string.remove_suffix("foobar", "bar"));
+  0
+};
+export main;
+""", 0, want_out="hey\na--\n--a\nbar\nfoo\n", run_it=True)
+
     check("string_split_ws", """
 let io = import("std/core/io");
 let string = import("std/core/string");

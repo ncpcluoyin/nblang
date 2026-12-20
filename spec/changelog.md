@@ -1,3 +1,11 @@
+## v4.0 批次：string.trim_chars 系列
+
+- `std/core/string.mud` 末尾新增 `trim_chars(s,chars)`、
+  `trim_start_chars`、`trim_end_chars`；修为 `remove_prefix`/`remove_suffix`
+  的静态返回类型为 `str`；typechecker 增加对应签名；
+- 新增 `string_trim_chars` 用例；basic/control IR 与 genesis seed 重建
+  （SAME:0）；v4 145 项通过。
+
 ## v4.0 批次：array.swap / array.fill
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_swap`（越界 panic）与

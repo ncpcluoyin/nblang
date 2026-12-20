@@ -1658,10 +1658,20 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 2), B_INT, "find_opt start");
     return __option(st, T_INT)
   };
-  if (name == "starts_with" or name == "ends_with" or name == "remove_prefix" or name == "remove_suffix" or name == "contains" or name == "count") and argc == 2 {
+  if (name == "starts_with" or name == "ends_with" or name == "contains" or name == "count") and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "prefix/suffix/contains string");
     __need_mask(st, node, vec.get(av, 1), B_STR, "prefix/suffix/contains part");
     return T_INT
+  };
+  if (name == "remove_prefix" or name == "remove_suffix") and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "remove prefix/suffix string");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "remove prefix/suffix part");
+    return T_STR
+  };
+  if (name == "trim_chars" or name == "trim_start_chars" or name == "trim_end_chars") and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "trim chars string");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "trim chars set");
+    return T_STR
   };
   if (name == "trim" or name == "trim_start" or name == "trim_end") and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "trim string");
