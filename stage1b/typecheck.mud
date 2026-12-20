@@ -705,6 +705,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_get_or" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN, T_UNKNOWN], T_UNKNOWN, 0)
   };
+  if sym == "nb_array_first_opt" or sym == "nb_array_last_opt" {
+    return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
+  };
   if sym == "nb_parse_int_opt" {
     return __fn(st, [T_STR], __option(st, T_INT), 0)
   };
@@ -1449,6 +1452,15 @@ let __array_call = lmb (let st, let ctx, let node) {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));
     let it = __expr(st, ctx, array.at(node.args, 1));
     __need_mask(st, node, it, B_INT, "index");
+    let k = __kind(st, rt2);
+    if k == "arr" { return __option(st, __elem_type(st, rt2)) };
+    if k == "str" { return __option(st, T_INT) };
+    if k == "var" or k == "unknown" { return __option(st, __var(st)) };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return __option(st, __var(st))
+  };
+  if (name == "first_opt" or name == "last_opt") and argc == 1 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
     let k = __kind(st, rt2);
     if k == "arr" { return __option(st, __elem_type(st, rt2)) };
     if k == "str" { return __option(st, T_INT) };

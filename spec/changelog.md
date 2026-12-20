@@ -1,3 +1,13 @@
+## v4.0 array.first_opt / last_opt
+
+- `runtime/nbrt_data.c` / `nbrt.h` 新增 `nb_array_first_opt` / `nb_array_last_opt`
+  （arr/str 空给 none，否则 some(首/尾元素)，复用静态 Option shape）；
+- `std/core/array.mud` 以 c_bind 暴露 first_opt/last_opt（保持 strict_std 通过）；
+- typechecker `__array_call` / `__bind_func_type` 增加静态签名；
+- `array_get_or` 用例扩展覆盖 arr/空数组/str；v4 124 项通过；basic/control IR
+  与 golden modules/shapes 更新；genesis seed 重建（SAME:0）；140 回归与 bench
+  护栏通过。
+
 ## v4.0 option.map_or_else
 
 - `std/core/option.mud` 末尾新增 `map_or_else(o, default_fn, f)`（none 调

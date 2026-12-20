@@ -306,6 +306,13 @@ static const char *const nbx_opt_names[] = {"has", "value"};
 static const int64_t nbx_opt_klens[] = {3, 5};
 static const NbShape nbx_opt_shape = {2, nbx_opt_names, nbx_opt_klens, 0};
 
+static NbVal nbx_opt_val(int has, NbVal val) {
+    NbVal r = nb_rec_new_shape(&nbx_opt_shape);
+    nb_rec_put(r, 0, nb_int(has));
+    if (has) nb_rec_put(r, 1, val);
+    return r;
+}
+
 NbVal nb_at_opt(NbVal av, NbVal iv) {
     int64_t idx = nbx_int_arg(iv, "at_opt");
     int64_t len = 0;
@@ -507,5 +514,37 @@ NbVal nb_array_get_or(NbVal av, NbVal iv, NbVal dv) {
         return dv;
     }
     nb_panic_fmt("get_or: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}
+
+/* array.first_opt / last_opt：arr/str 空给 none，否则 some(首/尾元素)。 */
+NbVal nb_array_first_opt(NbVal av) {
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        if (a->len > 0) return nbx_opt_val(1, a->items[0]);
+        return nbx_opt_val(0, nb_null());
+    }
+    if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        if (s->len > 0) return nbx_opt_val(1, nb_int((unsigned char)s->bytes[0]));
+        return nbx_opt_val(0, nb_null());
+    }
+    nb_panic_fmt("first_opt: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}
+
+NbVal nb_array_last_opt(NbVal av) {
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        if (a->len > 0) return nbx_opt_val(1, a->items[a->len - 1]);
+        return nbx_opt_val(0, nb_null());
+    }
+    if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        if (s->len > 0)
+            return nbx_opt_val(1, nb_int((unsigned char)s->bytes[s->len - 1]));
+        return nbx_opt_val(0, nb_null());
+    }
+    nb_panic_fmt("last_opt: want str or arr, got %s", nbx_tag_name(av.tag));
     return nb_null();
 }

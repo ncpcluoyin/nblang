@@ -1,5 +1,5 @@
 init_std_S_core_S_array @std/core/array:1
-  scope_new NULL 8
+  scope_new NULL 10
   (void)cur
   here 3 12 1
   t0 = closure nb_c_std_S_core_S_array_g0 2
@@ -25,17 +25,25 @@ init_std_S_core_S_array @std/core/array:1
   here 3 24 1
   t7 = closure nb_c_std_S_core_S_array_g7 3
   slot_set 0 7 t7
-  t8 = rec_new 8
-  t8 rec_put 0 slot_get 0 0
-  t8 rec_put 1 slot_get 0 1
-  t8 rec_put 2 slot_get 0 2
-  t8 rec_put 3 slot_get 0 6
-  t8 rec_put 4 slot_get 0 7
-  t8 rec_put 5 slot_get 0 3
-  t8 rec_put 6 slot_get 0 4
-  t8 rec_put 7 slot_get 0 5
-  nb_mod_std_S_core_S_array = t8
-  ret t8
+  here 3 26 1
+  t8 = closure nb_c_std_S_core_S_array_g8 1
+  slot_set 0 8 t8
+  here 3 27 1
+  t9 = closure nb_c_std_S_core_S_array_g9 1
+  slot_set 0 9 t9
+  t10 = rec_new 10
+  t10 rec_put 0 slot_get 0 0
+  t10 rec_put 1 slot_get 0 1
+  t10 rec_put 2 slot_get 0 2
+  t10 rec_put 3 slot_get 0 6
+  t10 rec_put 4 slot_get 0 7
+  t10 rec_put 5 slot_get 0 8
+  t10 rec_put 6 slot_get 0 9
+  t10 rec_put 7 slot_get 0 3
+  t10 rec_put 8 slot_get 0 4
+  t10 rec_put 9 slot_get 0 5
+  nb_mod_std_S_core_S_array = t10
+  ret t10
 
 init_std_S_core_S_type @std/core/type:1
   scope_new NULL 3

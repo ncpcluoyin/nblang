@@ -471,19 +471,28 @@ export main;
     check("array_get_or", """
 let io = import("std/core/io");
 let array = import("std/core/array");
+let option = import("std/core/option");
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2, 3];
   let x<int> = array.get_or(a, 1, 0);
   let y<int> = array.get_or(a, 5, -1);
   let s<str> = "A";
   let z<int> = array.get_or(s, 0, 0);
+  let fo<Option<int>> = array.first_opt(a);
+  let lo<Option<int>> = array.last_opt(a);
+  let e1<Option<int>> = array.first_opt(array.filled(0, 0));
+  let so<Option<int>> = array.first_opt(s);
   io.say(x);
   io.say(y);
   io.say(z);
+  io.say(option.unwrap(fo));
+  io.say(option.unwrap(lo));
+  io.say(option.is_none(e1));
+  io.say(option.unwrap(so));
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");
