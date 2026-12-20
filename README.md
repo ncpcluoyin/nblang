@@ -804,6 +804,8 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.7 增量：vec 增补 `resize/sorted`，string 增补 `reverse/
+  split_at`；同步 IR 快照与 genesis seed；v4 回归 151 项。
 - 2026-12-20 v4.6 增量：array 增补 `swap/fill`，string 增补 `trim_chars`
   系列并修正 `remove_prefix/suffix` 静态返回类型，map 增补 `extend`，fs 增补
   `append_file`；v4 回归 147 项。
