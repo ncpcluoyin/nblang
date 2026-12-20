@@ -1628,6 +1628,14 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_STR, "chars string");
     return __arr(st, T_STR)
   };
+  if name == "bytes" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "bytes string");
+    return __arr(st, T_INT)
+  };
+  if name == "is_empty" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "is_empty string");
+    return T_INT
+  };
   if name == "rfind" and argc == 3 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "rfind haystack");
     __need_mask(st, node, vec.get(av, 1), B_STR, "rfind needle");

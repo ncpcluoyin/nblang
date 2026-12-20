@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -610,4 +610,19 @@ let chars = lmb (let s) {
     i = i + 1
   };
   out
+};
+
+let bytes = lmb (let s) {
+  let n = __len(s);
+  let out = array.filled(n, 0);
+  var i = 0;
+  while i < n {
+    array.set_at(out, i, __at(s, i));
+    i = i + 1
+  };
+  out
+};
+
+let is_empty = lmb (let s) {
+  if __len(s) == 0 { 1 } else { 0 }
 };

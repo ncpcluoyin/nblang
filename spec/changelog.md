@@ -1,3 +1,10 @@
+## v4.0 批次：string.bytes + string.is_empty
+
+- `std/core/string.mud` 末尾新增 `bytes(s)->arr<int>` 与 `is_empty(s)->int`，
+  导出加入；typechecker 增加静态签名；
+- `string_replace_chars` 用例扩展覆盖 bytes/is_empty；basic/control IR 与
+  genesis seed 重建（SAME:0）；v4 137 项通过。
+
 ## v4.0 批次：vec.insert_at
 
 - `std/core/vec.mud` 末尾新增 `insert_at(v,i,x)`（i in [0,size]，越界 panic，

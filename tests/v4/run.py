@@ -377,10 +377,15 @@ let main = lmb ()<int> {
   io.say(string.replace_first("abc", "-", "+"));
   let cs<arr<str>> = string.chars("ab");
   io.say(string.join(cs, "|"));
+  let bs<arr<int>> = string.bytes("AB");
+  io.say(bs[0]);
+  io.say(bs[1]);
+  io.say(string.is_empty(""));
+  io.say(string.is_empty("a"));
   0
 };
 export main;
-""", 0, want_out="a+b-c\nabc\na|b\n", run_it=True)
+""", 0, want_out="a+b-c\nabc\na|b\n65\n66\n1\n0\n", run_it=True)
 
     check("string_splitn", """
 let io = import("std/core/io");
