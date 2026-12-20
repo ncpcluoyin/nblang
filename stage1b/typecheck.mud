@@ -1917,6 +1917,14 @@ let __option_call = lmb (let st, let ctx, let node) {
     };
     return et
   };
+  if name == "to_array" and argc == 1 {
+    let ot = __expr(st, ctx, array.at(node.args, 0));
+    __need_mask(st, node, ot, B_OPTION, "option.to_array argument");
+    let r = __resolve(st, ot);
+    let n = vec.get(st.nodes, r);
+    if n.kind == "option" { return __arr(st, n.a) };
+    return __arr(st, __var(st))
+  };
   if name == "xor" and argc == 2 {
     let at = __expr(st, ctx, array.at(node.args, 0));
     let bt = __expr(st, ctx, array.at(node.args, 1));

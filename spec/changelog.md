@@ -1,3 +1,10 @@
+## v4.0 option.to_array
+
+- `std/core/option.mud` 末尾新增 `to_array(o) -> arr<T>`（none -> []，some -> [x]），
+  导出加入；typechecker `__option_call` 增加静态检查；
+- 新增 `option_to_array` 用例，v4 125 项通过；genesis seed 重建（SAME:0）；
+  140 回归与 bench 护栏通过。
+
 ## v4.0 array.first_opt / last_opt
 
 - `runtime/nbrt_data.c` / `nbrt.h` 新增 `nb_array_first_opt` / `nb_array_last_opt`
