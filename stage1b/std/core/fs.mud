@@ -41,7 +41,7 @@ let write_file = lmb (let path, let s) {
   io.close(fd)
 };
 
-export file_exists, read_file, read_file_opt, write_file, append_file;
+export file_exists, read_file, read_file_opt, write_file, append_file, copy_file;
 
 let read_file_opt = lmb (let path) {
   if file_exists(path) == 0 { record[has: 0] } else {
@@ -54,4 +54,10 @@ let append_file = lmb (let path, let s) {
   let fd = io.open(path, 1089, 438);
   io.write_fd(fd, s);
   io.close(fd)
+};
+
+let copy_file = lmb (let src, let dst) {
+  let text = read_file(src);
+  write_file(dst, text);
+  null
 };

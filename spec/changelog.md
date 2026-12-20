@@ -1,3 +1,9 @@
+## v4.0 批次：fs.copy_file
+
+- `std/core/fs.mud` 末尾新增 `copy_file(src,dst)`；`typecheck.__fs_call` 增加
+  静态参数检查；扩展 `fs_append_file` 用例；
+- 既有 golden/IR 快照无漂移；genesis seed 重建（SAME:0）；v4 155 项通过。
+
 ## v4.0 批次：vec.min / vec.max
 
 - `std/core/vec.mud` 末尾新增 `min(v)` / `max(v)`：空向量 panic，否则按

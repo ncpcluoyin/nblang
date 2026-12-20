@@ -2667,6 +2667,11 @@ let __fs_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_STR, "append_file content");
     return T_NULL
   };
+  if name == "copy_file" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "copy_file src");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "copy_file dst");
+    return T_NULL
+  };
   -1
 };
 
