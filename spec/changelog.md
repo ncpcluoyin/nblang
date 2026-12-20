@@ -1,3 +1,8 @@
+## v4.0 fs 失败路径回归
+
+- `fs_append_file` 用例扩展覆盖 `read_file_opt` 缺失 none、`file_size`
+  缺失 -1、`remove_file` 再删返回 0；v4 163 项通过。
+
 ## v4.0 GC map 操作回归
 
 - 新增 `gc_map_ops`：小限额 GC 下循环执行 map.put/put_if_absent/extend/get

@@ -127,6 +127,7 @@ export main;
     check("fs_append_file", """
 let io = import("std/core/io");
 let fs = import("std/core/fs");
+let option = import("std/core/option");
 let main = lmb ()<int> {
   fs.write_file("build/tmp_append.txt", "a");
   fs.append_file("build/tmp_append.txt", "b");
@@ -136,10 +137,14 @@ let main = lmb ()<int> {
   io.say(fs.file_size("build/tmp_append.txt"));
   io.say(fs.remove_file("build/tmp_copy.txt"));
   io.say(fs.file_exists("build/tmp_copy.txt"));
+  let gone<Option<str>> = fs.read_file_opt("build/tmp_copy.txt");
+  io.say(option.is_none(gone));
+  io.say(fs.file_size("build/tmp_copy.txt"));
+  io.say(fs.remove_file("build/tmp_copy.txt"));
   0
 };
 export main;
-""", 0, want_out="ab\nab\n2\n1\n0\n", run_it=True)
+""", 0, want_out="ab\nab\n2\n1\n0\n1\n-1\n0\n", run_it=True)
 
     check("io_ops", """
 let io = import("std/core/io");
