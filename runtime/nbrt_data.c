@@ -602,3 +602,30 @@ void nb_array_fill(NbVal av, NbVal v) {
     a = (NbArr *)av.u.p;
     for (i = 0; i < a->len; i++) a->items[i] = v;
 }
+
+NbVal nb_array_index_of(NbVal av, NbVal v) {
+    NbArr *a;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("index_of: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    for (i = 0; i < a->len; i++)
+        if (nb_eq(a->items[i], v).u.i != 0) return nb_int(i);
+    return nb_int(-1);
+}
+
+NbVal nb_array_last_index_of(NbVal av, NbVal v) {
+    NbArr *a;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("last_index_of: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    for (i = a->len - 1; i >= 0; i--)
+        if (nb_eq(a->items[i], v).u.i != 0) return nb_int(i);
+    return nb_int(-1);
+}
+
+NbVal nb_array_contains(NbVal av, NbVal v) {
+    NbVal r = nb_array_index_of(av, v);
+    return nb_int(r.u.i >= 0);
+}

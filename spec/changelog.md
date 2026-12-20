@@ -1,3 +1,11 @@
+## v4.0 批次：array 查找原语
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_index_of` /
+  `nb_array_last_index_of` / `nb_array_contains`；`std/core/array.mud` 暴露
+  对应 c_bind；typechecker 增加静态签名与元素检查；
+- `array_get_or` 用例扩展覆盖；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 152 项通过。
+
 ## v4.0 GC 新 API 组合回归
 
 - 新增 `gc_new_apis`：小限额 GC 下组合执行 vec.sorted/resize/fill、
