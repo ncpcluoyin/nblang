@@ -1,3 +1,8 @@
+## v4.0 vec.reverse / vec.contains 批次验证
+
+- 补 `vec_contains` 用例；定向验证 `vec_reverse` / `vec_contains` 通过；
+  genesis seed 重建（SAME:0）；basic/control IR 快照待下次批次更新。
+
 ## v4.0 vec.reverse
 
 - `std/core/vec.mud` 末尾新增 `reverse(v) -> null`（原地首尾交换），导出加入；

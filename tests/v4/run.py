@@ -1494,6 +1494,22 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_contains", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  io.say(vec.contains(v, 2));
+  io.say(vec.contains(v, 3));
+  let e<vec<int>> = vec.new();
+  io.say(vec.contains(e, 0));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n0\n", run_it=True)
+
     check("map_clear_reuse", """
 let io = import("std/core/io");
 let map = import("std/core/map");
