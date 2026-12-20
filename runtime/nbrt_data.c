@@ -548,3 +548,12 @@ NbVal nb_array_last_opt(NbVal av) {
     nb_panic_fmt("last_opt: want str or arr, got %s", nbx_tag_name(av.tag));
     return nb_null();
 }
+
+NbVal nb_array_is_empty(NbVal av) {
+    if (av.tag == NB_TAG_ARR)
+        return nb_int(((NbArr *)av.u.p)->len == 0);
+    if (av.tag == NB_TAG_STR)
+        return nb_int(((NbStr *)av.u.p)->len == 0);
+    nb_panic_fmt("is_empty: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}

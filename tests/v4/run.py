@@ -573,10 +573,14 @@ let main = lmb ()<int> {
   io.say(option.unwrap(lo));
   io.say(option.is_none(e1));
   io.say(option.unwrap(so));
+  io.say(array.is_empty(array.filled(0, 0)));
+  io.say(array.is_empty(a));
+  io.say(array.is_empty(""));
+  io.say(array.is_empty("x"));
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");

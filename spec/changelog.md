@@ -1,3 +1,10 @@
+## v4.0 批次：array.is_empty
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_is_empty`（arr/str）；
+  `std/core/array.mud` c_bind 暴露 `is_empty`；typechecker 增加静态签名；
+- `array_get_or` 用例扩展覆盖空/非空 arr/str；basic/control IR 与 golden
+  modules/shapes 快照更新；genesis seed 重建（SAME:0）；v4 142 项通过。
+
 ## v4.0 vec/splitn 边界 panic 测试批次
 
 - 新增 `panic_vec_insert_range` / `panic_vec_remove_range` /
