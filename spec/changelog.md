@@ -1,3 +1,10 @@
+## v4.0 批次：vec.fill
+
+- `std/core/vec.mud` 末尾新增 `fill(v,x)`（元素全部置 x，size 不变），导出
+  加入；typechecker 增加元素类型检查；
+- 新增 `vec_fill` 用例；basic/control IR 与 genesis seed 重建（SAME:0）；
+  v4 143 项通过。
+
 ## v4.0 批次：array.is_empty
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_is_empty`（arr/str）；

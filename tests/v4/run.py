@@ -1603,6 +1603,22 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_fill", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  vec.push(v, 3);
+  vec.fill(v, 7);
+  io.say(vec.get(v, 0));
+  io.say(vec.get(v, 2));
+  0
+};
+export main;
+""", 0, want_out="7\n7\n", run_it=True)
+
     check("vec_sort", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
