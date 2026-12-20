@@ -369,6 +369,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="plain\nx5y\nz\n{}\n1: 2\n", run_it=True)
 
+    check("string_split_ws", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  let p<arr<str>> = string.split_whitespace("  a\tb  c ");
+  io.say(string.join(p, "|"));
+  let e<arr<str>> = string.split_whitespace("   ");
+  io.say(string.join(e, "|"));
+  0
+};
+export main;
+""", 0, want_out="a|b|c\n\n", run_it=True)
+
     check("string_ops", """
 let string = import("std/core/string");
 let option = import("std/core/option");

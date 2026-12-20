@@ -1,3 +1,8 @@
+## v4.0 string.split_whitespace
+
+- `std/core/string.mud` 末尾新增按 ASCII 空白切分；typechecker 增加静态签名；
+  新增 `string_split_ws` 用例；待批次运行与 seed 重建。
+
 ## v4.0 option.contains
 
 - `std/core/option.mud` 末尾新增 `contains(o,v)->int`；typechecker 增加静态检查；
