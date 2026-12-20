@@ -133,12 +133,13 @@ let main = lmb ()<int> {
   io.say(fs.read_file("build/tmp_append.txt"));
   fs.copy_file("build/tmp_append.txt", "build/tmp_copy.txt");
   io.say(fs.read_file("build/tmp_copy.txt"));
+  io.say(fs.file_size("build/tmp_append.txt"));
   io.say(fs.remove_file("build/tmp_copy.txt"));
   io.say(fs.file_exists("build/tmp_copy.txt"));
   0
 };
 export main;
-""", 0, want_out="ab\nab\n1\n0\n", run_it=True)
+""", 0, want_out="ab\nab\n2\n1\n0\n", run_it=True)
 
     check("io_ops", """
 let io = import("std/core/io");

@@ -34,6 +34,18 @@ NbVal nb_file_remove(NbVal p) {
     return nb_int(remove(path) == 0 ? 1 : 0);
 }
 
+/* 文件字节大小；打不开返回 -1。 */
+NbVal nb_file_size(NbVal p) {
+    char *path = nbx_cstr_arg(p, "file_size");
+    FILE *f = fopen(path, "rb");
+    long n;
+    if (!f) return nb_int(-1);
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return nb_int(-1); }
+    n = ftell(f);
+    fclose(f);
+    return nb_int(n < 0 ? -1 : (int64_t)n);
+}
+
 /* 一次 read，最多 max 字节；max < 0 panic；返回实际读到的 str，
  * "" 表示 EOF，读失败 panic。缓冲从 arena 拿。 */
 NbVal nb_read_fd(NbVal fdv, NbVal maxv) {

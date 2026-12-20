@@ -218,6 +218,7 @@ NbVal nb_to_float(NbVal v);
 NbVal nb_to_int(NbVal v);
 NbVal nb_file_exists(NbVal p);
 NbVal nb_file_remove(NbVal p);
+NbVal nb_file_size(NbVal p);
 NbVal nb_read_fd(NbVal fd, NbVal max);
 void nb_write_fd(NbVal fd, NbVal s);
 int64_t nb_open(NbVal p, NbVal flags, NbVal mode);

@@ -1,3 +1,10 @@
+## v4.0 批次：fs.file_size
+
+- `runtime/nbrt.h` / `nbrt_io.c` 新增 `nb_file_size`；`std/core/fs.mud`
+  暴露 `file_size(path)`（失败 -1）；typechecker 增加静态签名；
+- `fs_append_file` 用例扩展验证大小 2；golden modules/shapes 快照更新；
+  genesis seed 重建（SAME:0）；v4 155 项通过。
+
 ## v4.0 批次：fs.remove_file
 
 - `runtime/nbrt.h` / `nbrt_io.c` 新增 `nb_file_remove`；`std/core/fs.mud`
