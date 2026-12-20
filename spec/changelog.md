@@ -1,3 +1,8 @@
+## v4.0 GC map 操作回归
+
+- 新增 `gc_map_ops`：小限额 GC 下循环执行 map.put/put_if_absent/extend/get
+  并校验结果；v4 163 项通过。
+
 ## v4.0 GC array 操作回归
 
 - 新增 `gc_array_ops`：小限额 GC 下循环执行 array.sort/reverse/swap/copy/

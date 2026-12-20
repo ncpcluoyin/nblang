@@ -1691,6 +1691,36 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="10\n40\n0\n", run_it=True)
 
+    check("gc_map_ops", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(512);
+  var ok = 1;
+  var n = 0;
+  while n < 20 {
+    let a<map<str, int>> = map.new();
+    let b<map<str, int>> = map.new();
+    var i = 0;
+    while i < 12 {
+      map.put(a, "k", i);
+      i = i + 1
+    };
+    map.put_if_absent(a, "k", 99);
+    map.put_if_absent(b, "x", 7);
+    map.extend(a, b);
+    if map.get(a, "k") != 11 { ok = 0 };
+    if map.get(a, "x") != 7 { ok = 0 };
+    n = n + 1
+  };
+  io.say(ok);
+  0
+};
+export main;
+""", 0, want_out="1\n", run_it=True)
+
     check("gc_array_ops", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");
