@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, repeat, split, split_once, lines, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, repeat, split, split_once, split_whitespace, lines, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -551,4 +551,20 @@ let remove_prefix = lmb (let s, let pre) {
 let remove_suffix = lmb (let s, let suf) {
   if ends_with(s, suf) == 0 { return s };
   slice(s, 0, __len(s) - __len(suf))
+};
+
+let split_whitespace = lmb (let s) {
+  let n = __len(s);
+  let parts = array.filled(n + 1, "");
+  var count = 0;
+  var i = 0;
+  while i < n {
+    while i < n and __is_space(__at(s, i)) != 0 { i = i + 1 };
+    if i >= n { break };
+    let start = i;
+    while i < n and __is_space(__at(s, i)) == 0 { i = i + 1 };
+    array.set_at(parts, count, slice(s, start, i));
+    count = count + 1
+  };
+  array.slice(parts, 0, count)
 };

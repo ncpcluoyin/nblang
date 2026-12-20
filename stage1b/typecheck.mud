@@ -1646,8 +1646,8 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_STR, "split separator");
     return __arr(st, T_STR)
   };
-  if name == "lines" and argc == 1 {
-    __need_mask(st, node, vec.get(av, 0), B_STR, "lines string");
+  if (name == "lines" or name == "split_whitespace") and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "string list input");
     return __arr(st, T_STR)
   };
   if name == "split_once" and argc == 2 {
