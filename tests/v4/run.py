@@ -1538,6 +1538,32 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("gc_vec_ops", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(512);
+  let v<vec<int>> = vec.new();
+  var i = 0;
+  while i < 40 {
+    vec.push(v, (i * 7) % 11);
+    i = i + 1
+  };
+  vec.sort(v);
+  vec.reverse(v);
+  vec.insert_at(v, 0, 99);
+  let old<int> = vec.remove_at(v, 1);
+  vec.swap(v, 0, vec.len(v) - 1);
+  io.say(old);
+  io.say(vec.len(v));
+  io.say(vec.get(v, 0));
+  0
+};
+export main;
+""", 0, want_out="10\n40\n0\n", run_it=True)
+
     check("gc_map_grow", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

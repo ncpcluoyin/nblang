@@ -1,3 +1,8 @@
+## v4.0 GC vec 操作回归
+
+- 新增 `gc_vec_ops`：小限额 GC 下执行 push/sort/reverse/insert_at/remove_at/
+  swap，校验被删元素/长度/交换结果；NB_GC=stress 下输出一致；v4 144 项通过。
+
 ## v4.0 批次：vec.fill
 
 - `std/core/vec.mud` 末尾新增 `fill(v,x)`（元素全部置 x，size 不变），导出
