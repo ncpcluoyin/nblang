@@ -1,3 +1,9 @@
+## v4.0 vec.reverse
+
+- `std/core/vec.mud` 末尾新增 `reverse(v) -> null`（原地首尾交换），导出加入；
+  typechecker `__vec_call` 增加 receiver 检查；新增 `vec_reverse` 用例；
+  待批次运行与 seed 重建。
+
 ## v4.0 map.values
 
 - `std/core/map.mud` 末尾新增 `values(m) -> arr<V>`（按插入序返回 vals 切片），

@@ -1472,6 +1472,28 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="200\n19900\n", run_it=True)
 
+    check("vec_reverse", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  vec.push(v, 3);
+  vec.push(v, 4);
+  vec.reverse(v);
+  io.say(vec.get(v, 0));
+  io.say(vec.get(v, 1));
+  io.say(vec.get(v, 2));
+  io.say(vec.get(v, 3));
+  let e<vec<int>> = vec.new();
+  vec.reverse(e);
+  io.say(vec.len(e));
+  0
+};
+export main;
+""", 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
+
     check("map_clear_reuse", """
 let io = import("std/core/io");
 let map = import("std/core/map");
