@@ -1,3 +1,9 @@
+## v4.0 批次：map.extend
+
+- `std/core/map.mud` 末尾新增 `extend(m,other)`：按 other 键序合并/覆盖；
+  typecheck 增加对应调用检查；新增 `map_extend` 用例；
+- 既有 golden/IR 快照无漂移；genesis seed 重建（SAME:0）；v4 146 项通过。
+
 ## v4.0 批次：string.trim_chars 系列
 
 - `std/core/string.mud` 末尾新增 `trim_chars(s,chars)`、

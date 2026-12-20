@@ -1787,6 +1787,24 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n0\n0\n", run_it=True)
 
+    check("map_extend", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let a<map<str, int>> = map.new();
+  let b<map<str, int>> = map.new();
+  map.put(a, "x", 1);
+  map.put(b, "x", 2);
+  map.put(b, "y", 3);
+  map.extend(a, b);
+  io.say(map.get(a, "x"));
+  io.say(map.get(a, "y"));
+  io.say(map.len(a));
+  0
+};
+export main;
+""", 0, want_out="2\n3\n2\n", run_it=True)
+
     check("map_clear_reuse", """
 let io = import("std/core/io");
 let map = import("std/core/map");

@@ -1307,6 +1307,13 @@ let __map_call = lmb (let st, let ctx, let node) {
     if name == "is_empty" { return T_INT };
     return T_NULL
   };
+  if name == "extend" and argc == 2 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    let ot = __expr(st, ctx, array.at(node.args, 1));
+    __expr(st, ctx, array.at(node.args, 0));
+    __expr(st, ctx, array.at(node.args, 1));
+    return T_NULL
+  };
   if (name == "get" or name == "get_opt" or name == "has" or name == "remove" or name == "remove_opt") and argc == 2 {
     let mt = __expr(st, ctx, array.at(node.args, 0));
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
