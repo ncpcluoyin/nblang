@@ -1,3 +1,9 @@
+## v4.0 批次：vec.resize
+
+- `std/core/vec.mud` 末尾新增 `resize(v,n,x)`（缩小截断/扩大补 x，n<0
+  panic）；typecheck 增加 size 与元素检查；新增 `vec_resize` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 148 项通过。
+
 ## v4.0 批次：fs.append_file
 
 - `std/core/fs.mud` 末尾新增 `append_file(path,s)`（O_WRONLY|O_CREAT|O_APPEND）；
