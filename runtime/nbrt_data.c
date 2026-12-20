@@ -557,3 +557,22 @@ NbVal nb_array_is_empty(NbVal av) {
     nb_panic_fmt("is_empty: want str or arr, got %s", nbx_tag_name(av.tag));
     return nb_null();
 }
+
+/* array.reverse：原地反转数组元素（str 不可变，只接受 arr）。 */
+void nb_array_reverse(NbVal av) {
+    NbArr *a;
+    int64_t i;
+    int64_t j;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("reverse: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    i = 0;
+    j = a->len - 1;
+    while (i < j) {
+        NbVal t = a->items[i];
+        a->items[i] = a->items[j];
+        a->items[j] = t;
+        i++;
+        j--;
+    }
+}

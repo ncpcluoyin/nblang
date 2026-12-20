@@ -711,6 +711,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_is_empty" {
     return __fn(st, [T_UNKNOWN], T_INT, 0)
   };
+  if sym == "nb_array_reverse" {
+    return __fn(st, [T_UNKNOWN], T_NULL, 0)
+  };
   if sym == "nb_parse_int_opt" {
     return __fn(st, [T_STR], __option(st, T_INT), 0)
   };
@@ -1474,6 +1477,14 @@ let __array_call = lmb (let st, let ctx, let node) {
       if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
     };
     return T_INT
+  };
+  if name == "reverse" and argc == 1 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let k = __kind(st, rt2);
+    if k != "arr" and k != "var" and k != "unknown" {
+      if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
+    };
+    return T_NULL
   };
   if (name == "first_opt" or name == "last_opt") and argc == 1 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));

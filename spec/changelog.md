@@ -1,3 +1,10 @@
+## v4.0 批次：array.reverse
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_reverse`（原地反转 arr）；
+  `std/core/array.mud` c_bind 暴露 `reverse`；typechecker 增加静态签名；
+- `array_get_or` 用例扩展覆盖 reverse；basic/control IR 与 golden
+  modules/shapes 快照更新；genesis seed 重建（SAME:0）；v4 144 项通过。
+
 ## v4.0 GC vec 操作回归
 
 - 新增 `gc_vec_ops`：小限额 GC 下执行 push/sort/reverse/insert_at/remove_at/

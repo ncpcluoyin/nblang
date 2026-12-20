@@ -577,10 +577,14 @@ let main = lmb ()<int> {
   io.say(array.is_empty(a));
   io.say(array.is_empty(""));
   io.say(array.is_empty("x"));
+  let r<arr<int>> = [1, 2, 3];
+  array.reverse(r);
+  io.say(r[0]);
+  io.say(r[2]);
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");
