@@ -1666,6 +1666,24 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_resize", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  vec.resize(v, 4, 9);
+  io.say(vec.len(v));
+  io.say(vec.get(v, 3));
+  vec.resize(v, 1, 0);
+  io.say(vec.len(v));
+  io.say(vec.get(v, 0));
+  0
+};
+export main;
+""", 0, want_out="4\n9\n1\n1\n", run_it=True)
+
     check("vec_fill", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
