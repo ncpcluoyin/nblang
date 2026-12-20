@@ -1,7 +1,8 @@
 ## v4.0 option.contains
 
 - `std/core/option.mud` 末尾新增 `contains(o,v)->int`；typechecker 增加静态检查；
-  新增 `option_contains` / `bad_option_contains` 用例；待批次运行与 seed 重建。
+  新增 `option_contains` / `bad_option_contains` 用例；v4 129 项通过，genesis
+  seed 重建（SAME:0）。
 
 ## v4.0 批次验证（vec.reverse/contains + nbx_alloc_mul 内联）
 
