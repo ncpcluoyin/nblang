@@ -1,3 +1,10 @@
+## v4.0 批次：vec.swap + vec.last_index_of
+
+- `std/core/vec.mud` 末尾新增 `swap(v,i,j)`（越界 panic）与 `last_index_of(v,x)`
+  （最后匹配下标或 -1），导出加入；typechecker 增加静态签名；
+- 新增 `vec_swap` / `vec_last_index` 用例；basic/control IR 与 genesis seed
+  重建（SAME:0）；v4 136 项通过。
+
 ## v4.0 批次：string.replace_first/chars + vec.remove_at
 
 - `std/core/string.mud` 末尾新增 `replace_first(s,old,new)` 与 `chars(s)`

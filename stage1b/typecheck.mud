@@ -1808,7 +1808,7 @@ let __vec_call = lmb (let st, let ctx, let node) {
     __vec_check(st, node, vt);
     return T_INT
   };
-  if (name == "contains" or name == "index_of" or name == "count") and argc == 2 {
+  if (name == "contains" or name == "index_of" or name == "last_index_of" or name == "count") and argc == 2 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     let xt = __expr(st, ctx, array.at(node.args, 1));
     if __vec_check(st, node, vt) == 1 {
@@ -1821,6 +1821,15 @@ let __vec_call = lmb (let st, let ctx, let node) {
       }
     };
     return T_INT
+  };
+  if name == "swap" and argc == 3 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    let jt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, it, B_INT, "vec index");
+    __need_mask(st, node, jt, B_INT, "vec index");
+    __vec_check(st, node, vt);
+    return T_NULL
   };
   if (name == "clear" or name == "reverse") and argc == 1 {
     let vt = __expr(st, ctx, array.at(node.args, 0));

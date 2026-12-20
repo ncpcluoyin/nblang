@@ -108,7 +108,7 @@ let pop_opt = lmb (let v) {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, remove_at, is_empty, clear, extend, reverse, contains, index_of, count;
+export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, remove_at, is_empty, clear, extend, reverse, swap, contains, index_of, last_index_of, count;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
@@ -215,4 +215,24 @@ let remove_at = lmb (let v, let i) {
   };
   v.size = v.size - 1;
   old
+};
+
+let swap = lmb (let v, let i, let j) {
+  let n = v.size;
+  if i < 0 or i >= n or j < 0 or j >= n { panic("vec: index out of range") };
+  let a = get(v, i);
+  let b = get(v, j);
+  set(v, i, b);
+  set(v, j, a);
+  null
+};
+
+let last_index_of = lmb (let v, let x) {
+  var i = v.size - 1;
+  while i >= 0 {
+    let bi = __at(v.blocks, i / __block);
+    if __at(bi, i % __block) == x { return i };
+    i = i - 1
+  };
+  -1
 };
