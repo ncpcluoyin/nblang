@@ -1285,6 +1285,11 @@ let __map_call = lmb (let st, let ctx, let node) {
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
     return __arr(st, kt)
   };
+  if name == "values" and argc == 1 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    let vt = __elem_type(st, __rec_field_type(st, mt, "vals"));
+    return __arr(st, vt)
+  };
   if (name == "is_empty" or name == "clear") and argc == 1 {
     __expr(st, ctx, array.at(node.args, 0));
     if name == "is_empty" { return T_INT };

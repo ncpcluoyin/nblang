@@ -250,7 +250,7 @@ let remove_opt = lmb (let m, let k) {
   }
 };
 
-export new, put, get, get_opt, get_or, has, remove, remove_opt, keys, len, is_empty, clear;
+export new, put, get, get_opt, get_or, has, remove, remove_opt, keys, values, len, is_empty, clear;
 
 let __is_str = c_bind_func("nb_is_str", [value], value);
 
@@ -266,4 +266,8 @@ let is_empty = lmb (let m) {
 let clear = lmb (let m) {
   m.size = 0;
   null
+};
+
+let values = lmb (let m) {
+  array.slice(m.vals, 0, m.size)
 };
