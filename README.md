@@ -804,6 +804,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.4 容器/字符串迭代：vec 增补 `insert_at/remove_at/sort/swap/
+  index_of/last_index_of/count`，string 增补 `splitn/split_whitespace/
+  replace_first/chars/bytes/is_empty` 等；新增大量 panic/边界回归（v4 142 项），
+  bench 护栏约 19–20%。
 - 2026-12-20 v4.3 Option 组合子补全（`unwrap_or_else/map_or/map_or_else/
   zip/xor`）与 GC 容器/扩容回归（v4 124 项）。
 - 2026-12-19 v4.2 容器/字符串静态 API 扩充：`array.get_or`（runtime 原语）、
