@@ -1,3 +1,9 @@
+## v4.0 批次：vec.sorted
+
+- `std/core/vec.mud` 末尾新增 `sorted(v)`：复制后升序排序并返回新向量；
+  typecheck 返回同 vec 类型；新增 `vec_sorted` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 149 项通过。
+
 ## v4.0 批次：vec.resize
 
 - `std/core/vec.mud` 末尾新增 `resize(v,n,x)`（缩小截断/扩大补 x，n<0
