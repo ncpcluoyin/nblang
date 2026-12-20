@@ -1,3 +1,9 @@
+## v4.0 批次：vec.min / vec.max
+
+- `std/core/vec.mud` 末尾新增 `min(v)` / `max(v)`：空向量 panic，否则按
+  `<`/`>` 返回极值；typecheck 返回元素类型；新增 `vec_minmax` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 155 项通过。
+
 ## v4.0 批次：vec.first / vec.last
 
 - `std/core/vec.mud` 末尾新增 `first(v)` / `last(v)`：空向量 panic，否则返回

@@ -2058,6 +2058,11 @@ let __vec_call = lmb (let st, let ctx, let node) {
     __vec_check(st, node, vt);
     return T_NULL
   };
+  if (name == "min" or name == "max") and argc == 1 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    __vec_check(st, node, vt);
+    return __vec_elem(st, vt)
+  };
   if name == "sorted" and argc == 1 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     __vec_check(st, node, vt);

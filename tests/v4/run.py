@@ -1740,6 +1740,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_minmax", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 3);
+  vec.push(v, 1);
+  vec.push(v, 2);
+  io.say(vec.min(v));
+  io.say(vec.max(v));
+  0
+};
+export main;
+""", 0, want_out="1\n3\n", run_it=True)
+
     check("vec_ends", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
