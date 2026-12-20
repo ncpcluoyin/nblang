@@ -804,6 +804,8 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.3 Option 组合子补全（`unwrap_or_else/map_or/map_or_else/
+  zip/xor`）与 GC 容器/扩容回归（v4 124 项）。
 - 2026-12-19 v4.2 容器/字符串静态 API 扩充：`array.get_or`（runtime 原语）、
   `map.get_or/is_empty/clear`、`vec.get_or/first_opt/last_opt/is_empty/clear/
   extend`、`fs.read_file_opt`、`io.read_line_opt`、`string` 追加

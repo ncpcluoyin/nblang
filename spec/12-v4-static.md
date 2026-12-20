@@ -22,6 +22,7 @@
   - `unwrap_or_else(Option<T>, fn() -> T) -> T`
   - `map(Option<T>, fn(T) -> U) -> Option<U>`
   - `map_or(Option<T>, U, fn(T) -> U) -> U`
+  - `map_or_else(Option<T>, fn() -> U, fn(T) -> U) -> U`
   - `zip(Option<A>, Option<B>, fn(A, B) -> C) -> Option<C>`
   - `filter(Option<T>, fn(T) -> int) -> Option<T>`
   - `expect(Option<T>, str) -> T`
