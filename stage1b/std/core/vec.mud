@@ -108,7 +108,7 @@ let pop_opt = lmb (let v) {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, is_empty, clear, extend, reverse, contains, index_of, count;
+export new, push, pop, get, get_opt, get_or, first_opt, last_opt, set, len, reserve, to_array, pop_opt, remove_at, is_empty, clear, extend, reverse, contains, index_of, count;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
@@ -203,4 +203,16 @@ let count = lmb (let v, let x) {
     i = i + 1
   };
   c
+};
+
+let remove_at = lmb (let v, let i) {
+  if i < 0 or i >= v.size { panic("vec: index out of range") };
+  let old = get(v, i);
+  var j = i;
+  while j < v.size - 1 {
+    set(v, j, get(v, j + 1));
+    j = j + 1
+  };
+  v.size = v.size - 1;
+  old
 };

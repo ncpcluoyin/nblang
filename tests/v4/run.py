@@ -369,6 +369,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="plain\nx5y\nz\n{}\n1: 2\n", run_it=True)
 
+    check("string_replace_chars", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.replace_first("a-b-c", "-", "+"));
+  io.say(string.replace_first("abc", "-", "+"));
+  let cs<arr<str>> = string.chars("ab");
+  io.say(string.join(cs, "|"));
+  0
+};
+export main;
+""", 0, want_out="a+b-c\nabc\na|b\n", run_it=True)
+
     check("string_splitn", """
 let io = import("std/core/io");
 let string = import("std/core/string");
@@ -1542,6 +1555,23 @@ let main = lmb ()<int> {
 };
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
+
+    check("vec_remove_at", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  vec.push(v, 3);
+  let old<int> = vec.remove_at(v, 1);
+  io.say(old);
+  io.say(vec.len(v));
+  io.say(vec.get(v, 1));
+  0
+};
+export main;
+""", 0, want_out="2\n2\n3\n", run_it=True)
 
     check("vec_index_count", """
 let io = import("std/core/io");

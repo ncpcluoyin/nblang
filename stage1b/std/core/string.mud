@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, repeat, split, split_once, splitn, split_whitespace, lines, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -587,4 +587,27 @@ let splitn = lmb (let s, let sep, let max) {
   array.set_at(parts, count, slice(s, start, n));
   count = count + 1;
   array.slice(parts, 0, count)
+};
+
+let replace_first = lmb (let s, let old, let neu) {
+  if __len(old) == 0 { return s };
+  let idx = find(s, old, 0);
+  if idx < 0 { return s };
+  let m = __len(old);
+  let parts = array.filled(3, "");
+  array.set_at(parts, 0, slice(s, 0, idx));
+  array.set_at(parts, 1, neu);
+  array.set_at(parts, 2, slice(s, idx + m, __len(s)));
+  __join_n(parts, 3, "")
+};
+
+let chars = lmb (let s) {
+  let n = __len(s);
+  let out = array.filled(n, "");
+  var i = 0;
+  while i < n {
+    array.set_at(out, i, character(__at(s, i)));
+    i = i + 1
+  };
+  out
 };

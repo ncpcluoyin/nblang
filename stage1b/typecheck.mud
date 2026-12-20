@@ -1618,11 +1618,15 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 2), B_STR, "pad fill");
     return T_STR
   };
-  if name == "replace" and argc == 3 {
+  if (name == "replace" or name == "replace_first") and argc == 3 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "replace string");
     __need_mask(st, node, vec.get(av, 1), B_STR, "replace old");
     __need_mask(st, node, vec.get(av, 2), B_STR, "replace new");
     return T_STR
+  };
+  if name == "chars" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "chars string");
+    return __arr(st, T_STR)
   };
   if name == "rfind" and argc == 3 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "rfind haystack");
@@ -1761,6 +1765,13 @@ let __vec_call = lmb (let st, let ctx, let node) {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     if __vec_check(st, node, vt) == 0 { return __option(st, __var(st)) };
     return __option(st, __vec_elem(st, vt))
+  };
+  if name == "remove_at" and argc == 2 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    __need_mask(st, node, it, B_INT, "vec index");
+    if __vec_check(st, node, vt) == 0 { return T_UNKNOWN };
+    return __vec_elem(st, vt)
   };
   if (name == "get" or name == "get_opt") and argc == 2 {
     let vt = __expr(st, ctx, array.at(node.args, 0));

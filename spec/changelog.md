@@ -1,3 +1,12 @@
+## v4.0 批次：string.replace_first/chars + vec.remove_at
+
+- `std/core/string.mud` 末尾新增 `replace_first(s,old,new)` 与 `chars(s)`
+  （按字节生成单字节字符串数组），导出加入；typechecker 增加静态签名；
+- `std/core/vec.mud` 末尾新增 `remove_at(v,i)`（越界 panic，返回被删元素并
+  左移），导出加入；typechecker 返回元素类型；
+- 新增 `string_replace_chars` / `vec_remove_at` 用例；basic/control IR 与
+  genesis seed 重建（SAME:0）；v4 134 项通过。
+
 ## v4.0 批次：vec.index_of/count + string.splitn
 
 - `std/core/vec.mud` 末尾新增 `index_of(v,x)`（首下标或 -1）与 `count(v,x)`，
