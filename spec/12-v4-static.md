@@ -38,7 +38,7 @@
   `map.get_or(m,k,default) -> V`、`map.is_empty/clear/values`、
   `vec.get_opt/pop_opt -> Option<T>`、
   `vec.get_or(v,i,default) -> T`、`vec.first_opt/last_opt -> Option<T>`、
-  `vec.is_empty/clear/extend/reverse/contains`、`array.at_opt(v,i) -> Option<T>`、
+  `vec.is_empty/clear/extend/reverse/contains/index_of/count`、`array.at_opt(v,i) -> Option<T>`、
   `array.get_or(a,i,default) -> T`、`array.first_opt/last_opt -> Option<T>`、
   `fs.read_file_opt(str) -> Option<str>`、
   `string.find_opt/rfind_opt -> Option<int>`、
@@ -98,7 +98,7 @@ GC 需要生成代码在 `main` 中调用 `nb_gc_set_stack_base(&argc)` 并注�
 外，静态签名的追加接口：
 
 - 查找：`find_opt/rfind/rfind_opt/contains/count/starts_with/ends_with/remove_prefix/remove_suffix`
-- 变换：`trim/trim_start/trim_end/replace/repeat/split/split_once/lines/pad_left/pad_right`
+- 变换：`trim/trim_start/trim_end/replace/repeat/split/split_once/splitn/split_whitespace/lines/pad_left/pad_right`
 - 大小写：`to_upper/to_lower`
 - 数值 Option：`parse_int_opt -> Option<int>`、`parse_float_opt -> Option<float>`
 - 所有新增函数末尾追加于 `string.mud`，保持既有函数行号（冻结 panic 行号稳定）。

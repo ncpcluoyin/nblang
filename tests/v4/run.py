@@ -369,6 +369,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="plain\nx5y\nz\n{}\n1: 2\n", run_it=True)
 
+    check("string_splitn", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  let a<arr<str>> = string.splitn("a:b:c", ":", 2);
+  let b<arr<str>> = string.splitn("a:b:c", ":", 5);
+  let c<arr<str>> = string.splitn("a:b:c", ":", 1);
+  io.say(string.join(a, "|"));
+  io.say(string.join(b, "|"));
+  io.say(string.join(c, "|"));
+  0
+};
+export main;
+""", 0, want_out="a|b:c\na|b|c\na:b:c\n", run_it=True)
+
     check("string_split_ws", """
 let io = import("std/core/io");
 let string = import("std/core/string");
@@ -1527,6 +1542,23 @@ let main = lmb ()<int> {
 };
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
+
+    check("vec_index_count", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 4);
+  vec.push(v, 2);
+  vec.push(v, 4);
+  io.say(vec.index_of(v, 2));
+  io.say(vec.index_of(v, 9));
+  io.say(vec.count(v, 4));
+  io.say(vec.count(v, 9));
+  0
+};
+export main;
+""", 0, want_out="1\n-1\n2\n0\n", run_it=True)
 
     check("vec_contains", """
 let io = import("std/core/io");

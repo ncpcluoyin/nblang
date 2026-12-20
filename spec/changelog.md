@@ -1,3 +1,12 @@
+## v4.0 批次：vec.index_of/count + string.splitn
+
+- `std/core/vec.mud` 末尾新增 `index_of(v,x)`（首下标或 -1）与 `count(v,x)`，
+  导出加入；typechecker 与 contains 同组做元素类型统一；
+- `std/core/string.mud` 末尾新增 `splitn(s,sep,max)`（最多 max 段；max<=0
+  或空分隔符 panic），导出加入；typechecker 增加 `(str,str,int)->arr<str>`；
+- 新增 `vec_index_count` / `string_splitn` 用例；basic/control IR 与 genesis
+  seed 重建（SAME:0）；v4 132 项通过；140 回归通过。
+
 ## v4.0 format 双占位符快路径
 
 - `runtime/nbrt_value.c` `nb_format_fast`：模板恰含两个 `{}` 且无其他花括号、

@@ -1655,6 +1655,12 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_STR, "split_once separator");
     return __option(st, __arr(st, T_STR))
   };
+  if name == "splitn" and argc == 3 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "splitn string");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "splitn separator");
+    __need_mask(st, node, vec.get(av, 2), B_INT, "splitn max");
+    return __arr(st, T_STR)
+  };
   if (name == "to_upper" or name == "to_lower") and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "case string");
     return T_STR
@@ -1791,16 +1797,16 @@ let __vec_call = lmb (let st, let ctx, let node) {
     __vec_check(st, node, vt);
     return T_INT
   };
-  if name == "contains" and argc == 2 {
+  if (name == "contains" or name == "index_of" or name == "count") and argc == 2 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     let xt = __expr(st, ctx, array.at(node.args, 1));
     if __vec_check(st, node, vt) == 1 {
       let et = __vec_elem(st, vt);
       let ek = __kind(st, et);
       if st.strict > 0 and ek != "var" and ek != "unknown" {
-        __unify_hard(st, node, et, xt, "vec contains element")
+        __unify_hard(st, node, et, xt, "vec element")
       } else {
-        __unify(st, node, et, xt, "vec contains element")
+        __unify(st, node, et, xt, "vec element")
       }
     };
     return T_INT
