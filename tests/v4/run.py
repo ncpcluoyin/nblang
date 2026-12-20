@@ -1740,6 +1740,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_ends", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 4);
+  vec.push(v, 5);
+  io.say(vec.first(v));
+  io.say(vec.last(v));
+  0
+};
+export main;
+""", 0, want_out="4\n5\n", run_it=True)
+
     check("vec_resize", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");

@@ -1,3 +1,9 @@
+## v4.0 批次：vec.first / vec.last
+
+- `std/core/vec.mud` 末尾新增 `first(v)` / `last(v)`：空向量 panic，否则返回
+  首/尾元素；typecheck 返回元素类型；新增 `vec_ends` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 154 项通过。
+
 ## v4.0 批次：array.first / array.last
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_first` / `nb_array_last`

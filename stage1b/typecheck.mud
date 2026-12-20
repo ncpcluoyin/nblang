@@ -1974,6 +1974,11 @@ let __vec_call = lmb (let st, let ctx, let node) {
     };
     return __var(st)
   };
+  if (name == "first" or name == "last") and argc == 1 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    if __vec_check(st, node, vt) == 0 { return __var(st) };
+    return __vec_elem(st, vt)
+  };
   if (name == "first_opt" or name == "last_opt") and argc == 1 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     if __vec_check(st, node, vt) == 0 { return __option(st, __var(st)) };
