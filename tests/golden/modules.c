@@ -191,6 +191,8 @@ NbVal nb_array_first_opt(NbVal av);
 NbVal nb_array_last_opt(NbVal av);
 NbVal nb_array_is_empty(NbVal av);
 void nb_array_reverse(NbVal av);
+void nb_array_swap(NbVal av, NbVal iv, NbVal jv);
+void nb_array_fill(NbVal av, NbVal v);
 NbVal nb_parse_int_opt(NbVal s);
 NbVal nb_parse_float_opt(NbVal s);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);

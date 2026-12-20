@@ -576,3 +576,29 @@ void nb_array_reverse(NbVal av) {
         j--;
     }
 }
+
+void nb_array_swap(NbVal av, NbVal iv, NbVal jv) {
+    NbArr *a;
+    int64_t i;
+    int64_t j;
+    NbVal t;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("swap: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    i = nbx_int_arg(iv, "swap");
+    j = nbx_int_arg(jv, "swap");
+    if (i < 0 || i >= a->len || j < 0 || j >= a->len)
+        nb_panic_msg("swap: index out of range");
+    t = a->items[i];
+    a->items[i] = a->items[j];
+    a->items[j] = t;
+}
+
+void nb_array_fill(NbVal av, NbVal v) {
+    NbArr *a;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("fill: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    for (i = 0; i < a->len; i++) a->items[i] = v;
+}

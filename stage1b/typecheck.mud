@@ -714,6 +714,12 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_reverse" {
     return __fn(st, [T_UNKNOWN], T_NULL, 0)
   };
+  if sym == "nb_array_swap" {
+    return __fn(st, [T_UNKNOWN, T_UNKNOWN, T_UNKNOWN], T_NULL, 0)
+  };
+  if sym == "nb_array_fill" {
+    return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_NULL, 0)
+  };
   if sym == "nb_parse_int_opt" {
     return __fn(st, [T_STR], __option(st, T_INT), 0)
   };
@@ -1482,6 +1488,33 @@ let __array_call = lmb (let st, let ctx, let node) {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));
     let k = __kind(st, rt2);
     if k != "arr" and k != "var" and k != "unknown" {
+      if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
+    };
+    return T_NULL
+  };
+  if name == "swap" and argc == 3 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let it = __expr(st, ctx, array.at(node.args, 1));
+    let jt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, it, B_INT, "array swap index");
+    __need_mask(st, node, jt, B_INT, "array swap index");
+    let k = __kind(st, rt2);
+    if k != "arr" and k != "var" and k != "unknown" {
+      if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
+    };
+    return T_NULL
+  };
+  if name == "fill" and argc == 2 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let vt = __expr(st, ctx, array.at(node.args, 1));
+    let k = __kind(st, rt2);
+    if k == "arr" {
+      if st.strict > 0 {
+        __unify_hard(st, node, __elem_type(st, rt2), vt, "array fill element")
+      } else {
+        __unify(st, node, __elem_type(st, rt2), vt, "array fill element")
+      }
+    } else if k != "var" and k != "unknown" {
       if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
     };
     return T_NULL

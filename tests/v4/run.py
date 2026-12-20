@@ -581,10 +581,17 @@ let main = lmb ()<int> {
   array.reverse(r);
   io.say(r[0]);
   io.say(r[2]);
+  array.swap(r, 0, 2);
+  io.say(r[0]);
+  io.say(r[2]);
+  array.fill(r, 9);
+  io.say(r[0]);
+  io.say(r[1]);
+  io.say(r[2]);
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");

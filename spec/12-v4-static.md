@@ -40,7 +40,7 @@
   `vec.get_or(v,i,default) -> T`、`vec.first_opt/last_opt -> Option<T>`、
   `vec.is_empty/clear/fill/extend/reverse/sort/swap/contains/index_of/last_index_of/count/insert_at/remove_at`、`array.at_opt(v,i) -> Option<T>`、
   `array.get_or(a,i,default) -> T`、`array.first_opt/last_opt -> Option<T>`、
-  `array.is_empty -> int`、`array.reverse`、`fs.read_file_opt(str) -> Option<str>`、
+  `array.is_empty -> int`、`array.reverse`、`array.swap/fill`、`fs.read_file_opt(str) -> Option<str>`、
   `string.find_opt/rfind_opt -> Option<int>`、
   `string.parse_int_opt -> Option<int>`、`string.parse_float_opt -> Option<float>`。
 

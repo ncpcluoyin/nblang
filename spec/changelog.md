@@ -1,3 +1,11 @@
+## v4.0 批次：array.swap / array.fill
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_swap`（越界 panic）与
+  `nb_array_fill`；`std/core/array.mud` c_bind 暴露 `swap` / `fill`；
+  typechecker 增加静态签名与元素类型检查；
+- `array_get_or` 用例扩展覆盖 swap/fill；basic/control IR 与 golden
+  modules/shapes 快照更新；genesis seed 重建（SAME:0）；v4 144 项通过。
+
 ## v4.0 批次：array.reverse
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_reverse`（原地反转 arr）；
