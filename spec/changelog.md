@@ -1,3 +1,9 @@
+## v4.0 批次：vec.slice
+
+- `std/core/vec.mud` 末尾新增 `slice(v,from,to)`：半开区间新向量，越界或
+  to<from panic；typecheck 增加整数检查与返回类型；新增 `vec_slice` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 156 项通过。
+
 ## v4.0 批次：array.min / array.max
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_min` / `nb_array_max`

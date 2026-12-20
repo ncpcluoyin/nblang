@@ -2077,6 +2077,15 @@ let __vec_call = lmb (let st, let ctx, let node) {
     __vec_check(st, node, vt);
     return __vec_elem(st, vt)
   };
+  if name == "slice" and argc == 3 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let ft = __expr(st, ctx, array.at(node.args, 1));
+    let tt = __expr(st, ctx, array.at(node.args, 2));
+    __need_mask(st, node, ft, B_INT, "vec slice from");
+    __need_mask(st, node, tt, B_INT, "vec slice to");
+    __vec_check(st, node, vt);
+    return vt
+  };
   if name == "sorted" and argc == 1 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     __vec_check(st, node, vt);
