@@ -647,10 +647,15 @@ let main = lmb ()<int> {
   array.set_at(wc, 0, 8);
   io.say(w[0]);
   io.say(wc[0]);
+  let srt<arr<int>> = [3, 1, 2];
+  array.sort(srt);
+  io.say(srt[0]);
+  io.say(srt[1]);
+  io.say(srt[2]);
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n2\n4\n8\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n2\n4\n8\n1\n2\n3\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");

@@ -198,6 +198,7 @@ NbVal nb_array_last_index_of(NbVal av, NbVal v);
 NbVal nb_array_contains(NbVal av, NbVal v);
 NbVal nb_array_count(NbVal av, NbVal v);
 NbVal nb_array_copy(NbVal av);
+void nb_array_sort(NbVal av);
 NbVal nb_parse_int_opt(NbVal s);
 NbVal nb_parse_float_opt(NbVal s);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);

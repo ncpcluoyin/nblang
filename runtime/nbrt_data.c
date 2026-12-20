@@ -655,3 +655,20 @@ NbVal nb_array_copy(NbVal av) {
     for (i = 0; i < a->len; i++) d->items[i] = a->items[i];
     return out;
 }
+
+void nb_array_sort(NbVal av) {
+    NbArr *a;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("sort: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    for (i = 1; i < a->len; i++) {
+        NbVal key = a->items[i];
+        int64_t j = i - 1;
+        while (j >= 0 && nb_le(a->items[j], key).u.i == 0) {
+            a->items[j + 1] = a->items[j];
+            j--;
+        }
+        a->items[j + 1] = key;
+    }
+}
