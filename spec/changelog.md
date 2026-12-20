@@ -1,3 +1,9 @@
+## v4.0 vec/splitn 边界 panic 测试批次
+
+- 新增 `panic_vec_insert_range` / `panic_vec_remove_range` /
+  `panic_splitn_max` / `panic_splitn_empty` 四个退出码 2 的 panic 回归；
+  v4 142 项通过。
+
 ## v4.0 批次：vec.sort
 
 - `std/core/vec.mud` 末尾新增 `sort(v)`：原地升序插入排序，导出加入；

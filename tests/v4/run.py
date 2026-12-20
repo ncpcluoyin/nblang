@@ -316,6 +316,44 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="empty separator", run_it=True)
 
+    check("panic_vec_insert_range", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.insert_at(v, 1, 9);
+  0
+};
+export main;
+""", 2, want_err="vec: index out of range", run_it=True)
+
+    check("panic_splitn_max", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.splitn("a", ":", 0);
+  0
+};
+export main;
+""", 2, want_err="splitn: max must be positive", run_it=True)
+
+    check("panic_vec_remove_range", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.remove_at(v, 0);
+  0
+};
+export main;
+""", 2, want_err="vec: index out of range", run_it=True)
+
+    check("panic_splitn_empty", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.splitn("a", "", 2);
+  0
+};
+export main;
+""", 2, want_err="splitn: empty separator", run_it=True)
+
     check("panic_rfind_range", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
