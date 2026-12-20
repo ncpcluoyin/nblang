@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, trim_chars, trim_start_chars, trim_end_chars, reverse, split_at, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, trim_chars, trim_start_chars, trim_end_chars, reverse, split_at, is_digit, is_alpha, is_whitespace, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -683,4 +683,40 @@ let split_at = lmb (let s, let i) {
   let n = __len(s);
   if i < 0 or i > n { panic("split_at: out of range") };
   [slice(s, 0, i), slice(s, i, n)]
+};
+
+let is_digit = lmb (let s) {
+  let n = __len(s);
+  if n == 0 { return 0 };
+  var i = 0;
+  while i < n {
+    let c = __at(s, i);
+    if c < 48 or c > 57 { return 0 };
+    i = i + 1
+  };
+  1
+};
+
+let is_alpha = lmb (let s) {
+  let n = __len(s);
+  if n == 0 { return 0 };
+  var i = 0;
+  while i < n {
+    let c = __at(s, i);
+    if not ((c >= 65 and c <= 90) or (c >= 97 and c <= 122)) { return 0 };
+    i = i + 1
+  };
+  1
+};
+
+let is_whitespace = lmb (let s) {
+  let n = __len(s);
+  if n == 0 { return 0 };
+  var i = 0;
+  while i < n {
+    let c = __at(s, i);
+    if c != 32 and c != 9 and c != 10 and c != 13 { return 0 };
+    i = i + 1
+  };
+  1
 };

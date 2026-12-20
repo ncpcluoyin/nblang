@@ -1,3 +1,10 @@
+## v4.0 批次：string 字符类谓词
+
+- `std/core/string.mud` 末尾新增 `is_digit` / `is_alpha` / `is_whitespace`
+  （非空且全部字节满足字符类返回 1）；typecheck 增加静态签名；
+- 新增 `string_char_classes` 用例；basic/control IR 与 genesis seed 重建
+  （SAME:0）；v4 164 项通过。
+
 ## v4.0 fs 失败路径回归
 
 - `fs_append_file` 用例扩展覆盖 `read_file_opt` 缺失 none、`file_size`

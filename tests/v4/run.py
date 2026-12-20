@@ -513,6 +513,22 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="he\nllo\n", run_it=True)
 
+    check("string_char_classes", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.is_digit("123"));
+  io.say(string.is_digit("12a"));
+  io.say(string.is_alpha("AbZ"));
+  io.say(string.is_alpha("A1"));
+  io.say(string.is_whitespace(" \\t\\n"));
+  io.say(string.is_whitespace(" x "));
+  io.say(string.is_digit(""));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n1\n0\n1\n0\n0\n", run_it=True)
+
     check("string_reverse", """
 let io = import("std/core/io");
 let string = import("std/core/string");

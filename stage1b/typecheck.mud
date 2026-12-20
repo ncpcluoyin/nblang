@@ -1802,6 +1802,10 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_INT, "split_at index");
     return __arr(st, T_STR)
   };
+  if (name == "is_digit" or name == "is_alpha" or name == "is_whitespace") and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "char class string");
+    return T_INT
+  };
   if (name == "pad_left" or name == "pad_right") and argc == 3 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "pad string");
     __need_mask(st, node, vec.get(av, 1), B_INT, "pad width");
