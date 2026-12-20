@@ -19,7 +19,7 @@ let grow   = c_bind_func("nb_arr_grow", [value, value], value);
 ;; 读但不 panic：越界返回 none()，否则 some(元素)。
 let at_opt = c_bind_func("nb_at_opt", [value, value], value);
 
-export filled, len, at, at_opt, get_or, first_opt, last_opt, is_empty, reverse, sort, swap, fill, index_of, last_index_of, contains, count, copy, set_at, slice, grow;
+export filled, len, at, at_opt, get_or, first, last, first_opt, last_opt, is_empty, reverse, sort, swap, fill, index_of, last_index_of, contains, count, copy, set_at, slice, grow;
 
 let get_or = c_bind_func("nb_array_get_or", [value, value, value], value);
 
@@ -41,3 +41,6 @@ let count = c_bind_func("nb_array_count", [value, value], value);
 let copy = c_bind_func("nb_array_copy", [value], value);
 
 let sort = c_bind_func("nb_array_sort", [value], none);
+
+let first = c_bind_func("nb_array_first", [value], value);
+let last = c_bind_func("nb_array_last", [value], value);

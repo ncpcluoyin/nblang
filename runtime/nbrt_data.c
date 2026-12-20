@@ -672,3 +672,33 @@ void nb_array_sort(NbVal av) {
         a->items[j + 1] = key;
     }
 }
+
+NbVal nb_array_first(NbVal av) {
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        if (a->len == 0) nb_panic_msg("first: empty");
+        return a->items[0];
+    }
+    if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        if (s->len == 0) nb_panic_msg("first: empty");
+        return nb_int((unsigned char)s->bytes[0]);
+    }
+    nb_panic_fmt("first: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}
+
+NbVal nb_array_last(NbVal av) {
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        if (a->len == 0) nb_panic_msg("last: empty");
+        return a->items[a->len - 1];
+    }
+    if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        if (s->len == 0) nb_panic_msg("last: empty");
+        return nb_int((unsigned char)s->bytes[s->len - 1]);
+    }
+    nb_panic_fmt("last: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}

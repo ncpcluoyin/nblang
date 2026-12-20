@@ -1,5 +1,5 @@
 init_std_S_core_S_array @std/core/array:1
-  scope_new NULL 20
+  scope_new NULL 22
   (void)cur
   here 3 12 1
   t0 = closure nb_c_std_S_core_S_array_g0 2
@@ -61,29 +61,37 @@ init_std_S_core_S_array @std/core/array:1
   here 3 43 1
   t19 = closure nb_c_std_S_core_S_array_g19 1
   slot_set 0 19 t19
-  t20 = rec_new 20
-  t20 rec_put 0 slot_get 0 0
-  t20 rec_put 1 slot_get 0 1
-  t20 rec_put 2 slot_get 0 2
-  t20 rec_put 3 slot_get 0 6
-  t20 rec_put 4 slot_get 0 7
-  t20 rec_put 5 slot_get 0 8
-  t20 rec_put 6 slot_get 0 9
-  t20 rec_put 7 slot_get 0 10
-  t20 rec_put 8 slot_get 0 11
-  t20 rec_put 9 slot_get 0 19
-  t20 rec_put 10 slot_get 0 12
-  t20 rec_put 11 slot_get 0 13
-  t20 rec_put 12 slot_get 0 14
-  t20 rec_put 13 slot_get 0 15
-  t20 rec_put 14 slot_get 0 16
-  t20 rec_put 15 slot_get 0 17
-  t20 rec_put 16 slot_get 0 18
-  t20 rec_put 17 slot_get 0 3
-  t20 rec_put 18 slot_get 0 4
-  t20 rec_put 19 slot_get 0 5
-  nb_mod_std_S_core_S_array = t20
-  ret t20
+  here 3 45 1
+  t20 = closure nb_c_std_S_core_S_array_g20 1
+  slot_set 0 20 t20
+  here 3 46 1
+  t21 = closure nb_c_std_S_core_S_array_g21 1
+  slot_set 0 21 t21
+  t22 = rec_new 22
+  t22 rec_put 0 slot_get 0 0
+  t22 rec_put 1 slot_get 0 1
+  t22 rec_put 2 slot_get 0 2
+  t22 rec_put 3 slot_get 0 6
+  t22 rec_put 4 slot_get 0 7
+  t22 rec_put 5 slot_get 0 20
+  t22 rec_put 6 slot_get 0 21
+  t22 rec_put 7 slot_get 0 8
+  t22 rec_put 8 slot_get 0 9
+  t22 rec_put 9 slot_get 0 10
+  t22 rec_put 10 slot_get 0 11
+  t22 rec_put 11 slot_get 0 19
+  t22 rec_put 12 slot_get 0 12
+  t22 rec_put 13 slot_get 0 13
+  t22 rec_put 14 slot_get 0 14
+  t22 rec_put 15 slot_get 0 15
+  t22 rec_put 16 slot_get 0 16
+  t22 rec_put 17 slot_get 0 17
+  t22 rec_put 18 slot_get 0 18
+  t22 rec_put 19 slot_get 0 3
+  t22 rec_put 20 slot_get 0 4
+  t22 rec_put 21 slot_get 0 5
+  nb_mod_std_S_core_S_array = t22
+  ret t22
 
 init_std_S_core_S_type @std/core/type:1
   scope_new NULL 3

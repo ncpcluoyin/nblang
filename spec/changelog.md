@@ -1,3 +1,11 @@
+## v4.0 批次：array.first / array.last
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_first` / `nb_array_last`
+  （arr/str，空时 panic）；`std/core/array.mud` c_bind 暴露；typechecker 增加
+  静态签名；
+- `array_get_or` 用例扩展覆盖；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 153 项通过。
+
 ## v4.0 批次：map.put_if_absent
 
 - `std/core/map.mud` 末尾新增 `put_if_absent(m,k,v)`：不存在写入返回 1，
