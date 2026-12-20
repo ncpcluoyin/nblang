@@ -1,3 +1,10 @@
+## v4.0 批次：map.put_if_absent
+
+- `std/core/map.mud` 末尾新增 `put_if_absent(m,k,v)`：不存在写入返回 1，
+  已存在不覆盖返回 0；typecheck 增加 key/value 检查；新增
+  `map_put_if_absent` 用例；
+- 既有 golden/IR 快照无漂移；genesis seed 重建（SAME:0）；v4 153 项通过。
+
 ## v4.0 批次：array.sort
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_sort`（原地升序插入排序，

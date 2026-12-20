@@ -1359,6 +1359,26 @@ let __map_call = lmb (let st, let ctx, let node) {
     };
     return vt
   };
+  if name == "put_if_absent" and argc == 3 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));
+    let vt = __elem_type(st, __rec_field_type(st, mt, "vals"));
+    let karg = __expr(st, ctx, array.at(node.args, 1));
+    let varg = __expr(st, ctx, array.at(node.args, 2));
+    let kk = __kind(st, kt);
+    if kk == "var" or kk == "unknown" {
+      __unify(st, node, kt, karg, "map key")
+    } else {
+      __unify_hard(st, node, kt, karg, "map key")
+    };
+    let vk = __kind(st, vt);
+    if vk == "var" or vk == "unknown" {
+      __unify(st, node, vt, varg, "map value")
+    } else {
+      __unify_hard(st, node, vt, varg, "map value")
+    };
+    return T_INT
+  };
   if name == "put" and argc == 3 {
     let mt = __expr(st, ctx, array.at(node.args, 0));
     let kt = __elem_type(st, __rec_field_type(st, mt, "keys"));

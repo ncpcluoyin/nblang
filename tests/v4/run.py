@@ -1904,6 +1904,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n0\n0\n", run_it=True)
 
+    check("map_put_if_absent", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m<map<str, int>> = map.new();
+  io.say(map.put_if_absent(m, "a", 1));
+  io.say(map.put_if_absent(m, "a", 2));
+  io.say(map.get(m, "a"));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n1\n", run_it=True)
+
     check("map_extend", """
 let io = import("std/core/io");
 let map = import("std/core/map");
