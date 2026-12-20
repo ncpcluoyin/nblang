@@ -764,3 +764,24 @@ NbVal nb_array_find_opt(NbVal av, NbVal v) {
     nb_panic_fmt("find_opt: want str or arr, got %s", nbx_tag_name(av.tag));
     return nb_null();
 }
+
+NbVal nb_array_find_last_opt(NbVal av, NbVal v) {
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        int64_t i;
+        for (i = a->len - 1; i >= 0; i--)
+            if (nb_eq(a->items[i], v).u.i != 0) return nbx_opt_val(1, a->items[i]);
+        return nbx_opt_val(0, nb_null());
+    }
+    if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        int64_t i;
+        int64_t want = nbx_int_arg(v, "find_last_opt");
+        for (i = s->len - 1; i >= 0; i--)
+            if ((int64_t)(unsigned char)s->bytes[i] == want)
+                return nbx_opt_val(1, nb_int(want));
+        return nbx_opt_val(0, nb_null());
+    }
+    nb_panic_fmt("find_last_opt: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}

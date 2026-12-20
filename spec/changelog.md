@@ -1,3 +1,10 @@
+## v4.0 批次：array.find_last_opt
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_find_last_opt`；
+  `std/core/array.mud` 暴露 c_bind；typechecker 与 find_opt 同组并增加签名；
+- `array_get_or` 用例扩展覆盖；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 164 项通过。
+
 ## v4.0 批次：array.find_opt
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_find_opt`（arr 按元素 /
