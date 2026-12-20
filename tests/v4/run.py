@@ -333,6 +333,45 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="empty separator", run_it=True)
 
+    check("panic_vec_first_empty", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.first(v);
+  0
+};
+export main;
+""", 2, want_err="vec: empty", run_it=True)
+
+    check("panic_array_first_empty", """
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  let a<arr<int>> = array.filled(0, 0);
+  array.first(a);
+  0
+};
+export main;
+""", 2, want_err="first: empty", run_it=True)
+
+    check("panic_string_split_at_range", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.split_at("a", 2);
+  0
+};
+export main;
+""", 2, want_err="split_at: out of range", run_it=True)
+
+    check("panic_vec_resize_neg", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.resize(v, -1, 0);
+  0
+};
+export main;
+""", 2, want_err="vec: negative size", run_it=True)
+
     check("panic_vec_insert_range", """
 let vec = import("std/core/vec");
 let main = lmb ()<int> {

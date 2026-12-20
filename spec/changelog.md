@@ -1,3 +1,8 @@
+## v4.0 边界 panic 回归批次
+
+- 新增 `panic_vec_first_empty` / `panic_array_first_empty` /
+  `panic_string_split_at_range` / `panic_vec_resize_neg`；v4 161 项通过。
+
 ## v4.0 批次：vec.sum
 
 - `std/core/vec.mud` 末尾新增 `sum(v)`：空向量返回 0，否则以首元素起累加，
