@@ -1,3 +1,10 @@
+## v4.0 批次：vec.insert_at
+
+- `std/core/vec.mud` 末尾新增 `insert_at(v,i,x)`（i in [0,size]，越界 panic，
+  右移后插入），导出加入；typechecker 增加索引/元素类型检查；
+- 新增 `vec_insert_at` 用例；basic/control IR 与 genesis seed 重建（SAME:0）；
+  v4 137 项通过。
+
 ## v4.0 批次：vec.swap + vec.last_index_of
 
 - `std/core/vec.mud` 末尾新增 `swap(v,i,j)`（越界 panic）与 `last_index_of(v,x)`

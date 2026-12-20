@@ -1556,6 +1556,25 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_insert_at", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 3);
+  vec.insert_at(v, 1, 2);
+  vec.insert_at(v, 3, 4);
+  io.say(vec.len(v));
+  io.say(vec.get(v, 0));
+  io.say(vec.get(v, 1));
+  io.say(vec.get(v, 2));
+  io.say(vec.get(v, 3));
+  0
+};
+export main;
+""", 0, want_out="4\n1\n2\n3\n4\n", run_it=True)
+
     check("vec_last_index", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");

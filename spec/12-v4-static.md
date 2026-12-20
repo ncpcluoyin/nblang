@@ -38,7 +38,7 @@
   `map.get_or(m,k,default) -> V`、`map.is_empty/clear/values`、
   `vec.get_opt/pop_opt -> Option<T>`、
   `vec.get_or(v,i,default) -> T`、`vec.first_opt/last_opt -> Option<T>`、
-  `vec.is_empty/clear/extend/reverse/swap/contains/index_of/last_index_of/count/remove_at`、`array.at_opt(v,i) -> Option<T>`、
+  `vec.is_empty/clear/extend/reverse/swap/contains/index_of/last_index_of/count/insert_at/remove_at`、`array.at_opt(v,i) -> Option<T>`、
   `array.get_or(a,i,default) -> T`、`array.first_opt/last_opt -> Option<T>`、
   `fs.read_file_opt(str) -> Option<str>`、
   `string.find_opt/rfind_opt -> Option<int>`、
