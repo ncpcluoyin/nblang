@@ -1,3 +1,9 @@
+## v4.0 format 双占位符快路径
+
+- `runtime/nbrt_value.c` `nb_format_fast`：模板恰含两个 `{}` 且无其他花括号、
+  两个实参均为 str 时，用 memchr 精确定位并一次按精确长度拼接，避免通用扫描；
+- 临时用例验证多模板输出一致；待批次 bench/回归确认。
+
 ## v4.0 split_whitespace 批次验证
 
 - `string_split_ws` 定向通过；genesis seed 重建（SAME:0）。

@@ -339,6 +339,41 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
             return nb_str(dst, cap);
         }
     }
+    {
+        const char *fb = (const char *)memchr(tpl->bytes, '{', (size_t)n);
+        const char *rb = (const char *)memchr(tpl->bytes, '}', (size_t)n);
+        if (fb != NULL && rb == fb + 1 && argc == 2
+            && args->items[0].tag == NB_TAG_STR
+            && args->items[1].tag == NB_TAG_STR) {
+            const char *rest = fb + 2;
+            size_t rn = (size_t)(tpl->bytes + n - rest);
+            const char *f2 = (const char *)memchr(rest, '{', rn);
+            const char *r2 = (const char *)memchr(rest, '}', rn);
+            if (f2 != NULL && r2 == f2 + 1
+                && memchr(f2 + 2, '{', (size_t)(tpl->bytes + n - (f2 + 2))) == NULL
+                && memchr(f2 + 2, '}', (size_t)(tpl->bytes + n - (f2 + 2))) == NULL) {
+                NbStr *a0 = (NbStr *)args->items[0].u.p;
+                NbStr *a1 = (NbStr *)args->items[1].u.p;
+                int64_t pre = (int64_t)(fb - tpl->bytes);
+                int64_t mid = (int64_t)(f2 - (fb + 2));
+                int64_t suf = n - (int64_t)(f2 - tpl->bytes) - 2;
+                int64_t tot;
+                char *dst;
+                char *q;
+                if (a0->len > INT64_MAX - n || a1->len > INT64_MAX - n - a0->len)
+                    nbx_oom();
+                tot = pre + a0->len + mid + a1->len + suf;
+                dst = (char *)nbx_alloc_mul(tot > 0 ? tot : 1, 1);
+                q = dst;
+                if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
+                if (a0->len > 0) { memcpy(q, a0->bytes, (size_t)a0->len); q += a0->len; }
+                if (mid > 0) { memcpy(q, fb + 2, (size_t)mid); q += mid; }
+                if (a1->len > 0) { memcpy(q, a1->bytes, (size_t)a1->len); q += a1->len; }
+                if (suf > 0) memcpy(q, f2 + 2, (size_t)suf);
+                return nb_str(dst, tot);
+            }
+        }
+    }
     cap = n;
     for (i = 0; i < argc; i++) {
         NbStr *s;
