@@ -702,3 +702,31 @@ NbVal nb_array_last(NbVal av) {
     nb_panic_fmt("last: want str or arr, got %s", nbx_tag_name(av.tag));
     return nb_null();
 }
+
+NbVal nb_array_min(NbVal av) {
+    NbArr *a;
+    NbVal m;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("min: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    if (a->len == 0) nb_panic_msg("min: empty");
+    m = a->items[0];
+    for (i = 1; i < a->len; i++)
+        if (nb_lt(a->items[i], m).u.i != 0) m = a->items[i];
+    return m;
+}
+
+NbVal nb_array_max(NbVal av) {
+    NbArr *a;
+    NbVal m;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("max: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    if (a->len == 0) nb_panic_msg("max: empty");
+    m = a->items[0];
+    for (i = 1; i < a->len; i++)
+        if (nb_gt(a->items[i], m).u.i != 0) m = a->items[i];
+    return m;
+}

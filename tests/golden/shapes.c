@@ -202,6 +202,8 @@ NbVal nb_array_copy(NbVal av);
 void nb_array_sort(NbVal av);
 NbVal nb_array_first(NbVal av);
 NbVal nb_array_last(NbVal av);
+NbVal nb_array_min(NbVal av);
+NbVal nb_array_max(NbVal av);
 NbVal nb_parse_int_opt(NbVal s);
 NbVal nb_parse_float_opt(NbVal s);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);
@@ -873,6 +875,8 @@ static NbVal nbx_g_std_S_core_S_array_18 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_array_19 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_array_20 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_std_S_core_S_array_21 = {NB_TAG_UNINIT, {0}};
+static NbVal nbx_g_std_S_core_S_array_22 = {NB_TAG_UNINIT, {0}};
+static NbVal nbx_g_std_S_core_S_array_23 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_shapes_0 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_shapes_1 = {NB_TAG_UNINIT, {0}};
 static NbVal nbx_g_shapes_2 = {NB_TAG_UNINIT, {0}};
@@ -1076,6 +1080,22 @@ static NbVal nb_c_std_S_core_S_array_g21(NScope *env, NbVal *av, int64_t n) {
     return rv;
 }
 
+static NbVal nb_c_std_S_core_S_array_g22(NScope *env, NbVal *av, int64_t n) {
+    (void)env;
+    if (n != 1) nb_panic_arity(1, n);
+    NbVal x0 = av[0];
+    NbVal rv = nb_array_min(x0);
+    return rv;
+}
+
+static NbVal nb_c_std_S_core_S_array_g23(NScope *env, NbVal *av, int64_t n) {
+    (void)env;
+    if (n != 1) nb_panic_arity(1, n);
+    NbVal x0 = av[0];
+    NbVal rv = nb_array_max(x0);
+    return rv;
+}
+
 static NbVal nb_c_shapes_g0(NScope *env, NbVal *av, int64_t n) {
     (void)env;
     if (n != 1) nb_panic_arity(1, n);
@@ -1089,13 +1109,13 @@ static NbVal fn_2(NScope *env, NbVal *argv, int64_t argc);
 static NbVal fn_3(NScope *env, NbVal *argv, int64_t argc);
 
 static NbVal init_std_S_core_S_array(void) {
-    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22;
-    static const char *const nbx_nm_0[] = {"filled", "len", "at", "set_at", "slice", "grow", "at_opt", "get_or", "first_opt", "last_opt", "is_empty", "reverse", "swap", "fill", "index_of", "last_index_of", "contains", "count", "copy", "sort", "first", "last"};
-    static const uint8_t nbx_fr_0[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-    static const char *const nbx_shn_0[] = {"filled", "len", "at", "at_opt", "get_or", "first", "last", "first_opt", "last_opt", "is_empty", "reverse", "sort", "swap", "fill", "index_of", "last_index_of", "contains", "count", "copy", "set_at", "slice", "grow"};
-    static const int64_t nbx_shk_0[] = {6, 3, 2, 6, 6, 5, 4, 9, 8, 8, 7, 4, 4, 4, 8, 13, 8, 5, 4, 6, 5, 4};
-    static const NbShape nbx_shd_0 = {22, nbx_shn_0, nbx_shk_0, 1};
-    NScope *cur = nb_scope_new(NULL, 22, nbx_nm_0, nbx_fr_0);
+    NbVal t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24;
+    static const char *const nbx_nm_0[] = {"filled", "len", "at", "set_at", "slice", "grow", "at_opt", "get_or", "first_opt", "last_opt", "is_empty", "reverse", "swap", "fill", "index_of", "last_index_of", "contains", "count", "copy", "sort", "first", "last", "min", "max"};
+    static const uint8_t nbx_fr_0[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    static const char *const nbx_shn_0[] = {"filled", "len", "at", "at_opt", "get_or", "first", "last", "min", "max", "first_opt", "last_opt", "is_empty", "reverse", "sort", "swap", "fill", "index_of", "last_index_of", "contains", "count", "copy", "set_at", "slice", "grow"};
+    static const int64_t nbx_shk_0[] = {6, 3, 2, 6, 6, 5, 4, 3, 3, 9, 8, 8, 7, 4, 4, 4, 8, 13, 8, 5, 4, 6, 5, 4};
+    static const NbShape nbx_shd_0 = {24, nbx_shn_0, nbx_shk_0, 1};
+    NScope *cur = nb_scope_new(NULL, 24, nbx_nm_0, nbx_fr_0);
     (void)cur;
     nb_set_here(1, 12, 1);
     t0 = nb_closure_new((void *)nb_c_std_S_core_S_array_g0, cur, 2);
@@ -1163,31 +1183,39 @@ static NbVal init_std_S_core_S_array(void) {
     nb_set_here(1, 46, 1);
     t21 = nb_closure_new((void *)nb_c_std_S_core_S_array_g21, cur, 1);
     nbx_g_std_S_core_S_array_21 = t21;
-    t22 = nb_rec_new_shape_u(&nbx_shd_0);
-    nbx_rec_put_u(t22, 0, nbx_g_std_S_core_S_array_0);
-    nbx_rec_put_u(t22, 1, nbx_g_std_S_core_S_array_1);
-    nbx_rec_put_u(t22, 2, nbx_g_std_S_core_S_array_2);
-    nbx_rec_put_u(t22, 3, nbx_g_std_S_core_S_array_6);
-    nbx_rec_put_u(t22, 4, nbx_g_std_S_core_S_array_7);
-    nbx_rec_put_u(t22, 5, nbx_g_std_S_core_S_array_20);
-    nbx_rec_put_u(t22, 6, nbx_g_std_S_core_S_array_21);
-    nbx_rec_put_u(t22, 7, nbx_g_std_S_core_S_array_8);
-    nbx_rec_put_u(t22, 8, nbx_g_std_S_core_S_array_9);
-    nbx_rec_put_u(t22, 9, nbx_g_std_S_core_S_array_10);
-    nbx_rec_put_u(t22, 10, nbx_g_std_S_core_S_array_11);
-    nbx_rec_put_u(t22, 11, nbx_g_std_S_core_S_array_19);
-    nbx_rec_put_u(t22, 12, nbx_g_std_S_core_S_array_12);
-    nbx_rec_put_u(t22, 13, nbx_g_std_S_core_S_array_13);
-    nbx_rec_put_u(t22, 14, nbx_g_std_S_core_S_array_14);
-    nbx_rec_put_u(t22, 15, nbx_g_std_S_core_S_array_15);
-    nbx_rec_put_u(t22, 16, nbx_g_std_S_core_S_array_16);
-    nbx_rec_put_u(t22, 17, nbx_g_std_S_core_S_array_17);
-    nbx_rec_put_u(t22, 18, nbx_g_std_S_core_S_array_18);
-    nbx_rec_put_u(t22, 19, nbx_g_std_S_core_S_array_3);
-    nbx_rec_put_u(t22, 20, nbx_g_std_S_core_S_array_4);
-    nbx_rec_put_u(t22, 21, nbx_g_std_S_core_S_array_5);
-    nb_mod_std_S_core_S_array = t22;
-    return t22;
+    nb_set_here(1, 48, 1);
+    t22 = nb_closure_new((void *)nb_c_std_S_core_S_array_g22, cur, 1);
+    nbx_g_std_S_core_S_array_22 = t22;
+    nb_set_here(1, 49, 1);
+    t23 = nb_closure_new((void *)nb_c_std_S_core_S_array_g23, cur, 1);
+    nbx_g_std_S_core_S_array_23 = t23;
+    t24 = nb_rec_new_shape_u(&nbx_shd_0);
+    nbx_rec_put_u(t24, 0, nbx_g_std_S_core_S_array_0);
+    nbx_rec_put_u(t24, 1, nbx_g_std_S_core_S_array_1);
+    nbx_rec_put_u(t24, 2, nbx_g_std_S_core_S_array_2);
+    nbx_rec_put_u(t24, 3, nbx_g_std_S_core_S_array_6);
+    nbx_rec_put_u(t24, 4, nbx_g_std_S_core_S_array_7);
+    nbx_rec_put_u(t24, 5, nbx_g_std_S_core_S_array_20);
+    nbx_rec_put_u(t24, 6, nbx_g_std_S_core_S_array_21);
+    nbx_rec_put_u(t24, 7, nbx_g_std_S_core_S_array_22);
+    nbx_rec_put_u(t24, 8, nbx_g_std_S_core_S_array_23);
+    nbx_rec_put_u(t24, 9, nbx_g_std_S_core_S_array_8);
+    nbx_rec_put_u(t24, 10, nbx_g_std_S_core_S_array_9);
+    nbx_rec_put_u(t24, 11, nbx_g_std_S_core_S_array_10);
+    nbx_rec_put_u(t24, 12, nbx_g_std_S_core_S_array_11);
+    nbx_rec_put_u(t24, 13, nbx_g_std_S_core_S_array_19);
+    nbx_rec_put_u(t24, 14, nbx_g_std_S_core_S_array_12);
+    nbx_rec_put_u(t24, 15, nbx_g_std_S_core_S_array_13);
+    nbx_rec_put_u(t24, 16, nbx_g_std_S_core_S_array_14);
+    nbx_rec_put_u(t24, 17, nbx_g_std_S_core_S_array_15);
+    nbx_rec_put_u(t24, 18, nbx_g_std_S_core_S_array_16);
+    nbx_rec_put_u(t24, 19, nbx_g_std_S_core_S_array_17);
+    nbx_rec_put_u(t24, 20, nbx_g_std_S_core_S_array_18);
+    nbx_rec_put_u(t24, 21, nbx_g_std_S_core_S_array_3);
+    nbx_rec_put_u(t24, 22, nbx_g_std_S_core_S_array_4);
+    nbx_rec_put_u(t24, 23, nbx_g_std_S_core_S_array_5);
+    nb_mod_std_S_core_S_array = t24;
+    return t24;
 }
 
 static NbVal fn_0(NScope *env, NbVal *argv, int64_t argc) {
@@ -1416,12 +1444,12 @@ static NbVal init_shapes(void) {
     return t5;
 }
 
-static NbVal *const nbx_globals[] = {&nb_mod_std_S_core_S_array, &nbx_g_std_S_core_S_array_0, &nbx_g_std_S_core_S_array_1, &nbx_g_std_S_core_S_array_2, &nbx_g_std_S_core_S_array_3, &nbx_g_std_S_core_S_array_4, &nbx_g_std_S_core_S_array_5, &nbx_g_std_S_core_S_array_6, &nbx_g_std_S_core_S_array_7, &nbx_g_std_S_core_S_array_8, &nbx_g_std_S_core_S_array_9, &nbx_g_std_S_core_S_array_10, &nbx_g_std_S_core_S_array_11, &nbx_g_std_S_core_S_array_12, &nbx_g_std_S_core_S_array_13, &nbx_g_std_S_core_S_array_14, &nbx_g_std_S_core_S_array_15, &nbx_g_std_S_core_S_array_16, &nbx_g_std_S_core_S_array_17, &nbx_g_std_S_core_S_array_18, &nbx_g_std_S_core_S_array_19, &nbx_g_std_S_core_S_array_20, &nbx_g_std_S_core_S_array_21, &nb_mod_shapes, &nbx_g_shapes_0, &nbx_g_shapes_1, &nbx_g_shapes_2, &nbx_g_shapes_3, &nbx_g_shapes_4, &nbx_g_shapes_5, &nbx_g_shapes_6, &nbx_g_shapes_7, &nbx_g_shapes_8};
+static NbVal *const nbx_globals[] = {&nb_mod_std_S_core_S_array, &nbx_g_std_S_core_S_array_0, &nbx_g_std_S_core_S_array_1, &nbx_g_std_S_core_S_array_2, &nbx_g_std_S_core_S_array_3, &nbx_g_std_S_core_S_array_4, &nbx_g_std_S_core_S_array_5, &nbx_g_std_S_core_S_array_6, &nbx_g_std_S_core_S_array_7, &nbx_g_std_S_core_S_array_8, &nbx_g_std_S_core_S_array_9, &nbx_g_std_S_core_S_array_10, &nbx_g_std_S_core_S_array_11, &nbx_g_std_S_core_S_array_12, &nbx_g_std_S_core_S_array_13, &nbx_g_std_S_core_S_array_14, &nbx_g_std_S_core_S_array_15, &nbx_g_std_S_core_S_array_16, &nbx_g_std_S_core_S_array_17, &nbx_g_std_S_core_S_array_18, &nbx_g_std_S_core_S_array_19, &nbx_g_std_S_core_S_array_20, &nbx_g_std_S_core_S_array_21, &nbx_g_std_S_core_S_array_22, &nbx_g_std_S_core_S_array_23, &nb_mod_shapes, &nbx_g_shapes_0, &nbx_g_shapes_1, &nbx_g_shapes_2, &nbx_g_shapes_3, &nbx_g_shapes_4, &nbx_g_shapes_5, &nbx_g_shapes_6, &nbx_g_shapes_7, &nbx_g_shapes_8};
 
 int main(int argc, char **argv) {
     nb_startup(argc, argv);
     nb_gc_set_stack_base(&argc);
-    nb_gc_add_globals(nbx_globals, 33);
+    nb_gc_add_globals(nbx_globals, 35);
     init_std_S_core_S_array();
     init_shapes();
     nb_call(nb_field(nb_mod_shapes, "main", 4), NULL, 0);

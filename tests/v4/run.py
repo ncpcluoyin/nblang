@@ -661,10 +661,13 @@ let main = lmb ()<int> {
   io.say(array.last(srt));
   io.say(array.first("AZ"));
   io.say(array.last("AZ"));
+  let mm<arr<int>> = [5, 2, 8];
+  io.say(array.min(mm));
+  io.say(array.max(mm));
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n2\n4\n8\n1\n2\n3\n1\n3\n65\n90\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n2\n4\n8\n1\n2\n3\n1\n3\n65\n90\n2\n8\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");
