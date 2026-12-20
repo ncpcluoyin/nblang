@@ -206,12 +206,7 @@ void *nbx_arena_alloc(size_t n) {
     return nbx_arena_bump(n);
 }
 
-/* count * elem 字节的分配；乘法溢出或 count 为负一律算 OOM。 */
-void *nbx_alloc_mul(int64_t count, size_t elem) {
-    if (count < 0) nbx_oom();
-    if (elem != 0 && (uint64_t)count > (uint64_t)(SIZE_MAX / elem)) nbx_oom();
-    return nbx_arena_alloc_kind(NBX_GC_BLOB, (size_t)count * elem);
-}
+
 
 void nbx_gc_scan_arena(void (*visit)(uintptr_t)) {
     NbxBlock *b = nbx_blocks;
