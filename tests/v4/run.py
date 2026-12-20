@@ -1624,6 +1624,38 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="10\n40\n0\n", run_it=True)
 
+    check("gc_new_apis", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let vec = import("std/core/vec");
+let map = import("std/core/map");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  gc.enable();
+  gc.limit(512);
+  let v<vec<int>> = vec.new();
+  var i = 0;
+  while i < 20 {
+    vec.push(v, 20 - i);
+    i = i + 1
+  };
+  let s<vec<int>> = vec.sorted(v);
+  vec.resize(s, 3, 0);
+  vec.fill(s, 5);
+  let a<map<str, int>> = map.new();
+  let b<map<str, int>> = map.new();
+  map.put(b, "k", 1);
+  map.extend(a, b);
+  let t<str> = string.trim_chars(string.reverse("xxabcxx"), "x");
+  let p<arr<str>> = string.split_at(t, 1);
+  io.say(p[0]);
+  io.say(p[1]);
+  io.say(map.get(a, "k"));
+  0
+};
+export main;
+""", 0, want_out="c\nba\n1\n", run_it=True)
+
     check("gc_map_grow", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

@@ -1,3 +1,8 @@
+## v4.0 GC 新 API 组合回归
+
+- 新增 `gc_new_apis`：小限额 GC 下组合执行 vec.sorted/resize/fill、
+  map.extend、string.reverse/trim_chars/split_at；v4 152 项通过。
+
 ## v4.0 批次：string.split_at
 
 - `std/core/string.mud` 末尾新增 `split_at(s,i)`：返回 `[前半, 后半]`，
