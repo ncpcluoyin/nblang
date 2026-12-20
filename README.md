@@ -804,6 +804,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.9 增量：vec 增补 `first/last/min/max`；v4 回归 155 项。
 - 2026-12-20 v4.8 增量：array 增补 `index_of/last_index_of/contains/count/
   copy/sort/first/last`，map 增补 `put_if_absent`；快照与 genesis seed
   同步；v4 回归 153 项。
