@@ -1,3 +1,8 @@
+## v4.0 map.values
+
+- `std/core/map.mud` 末尾新增 `values(m) -> arr<V>`（按插入序返回 vals 切片），
+  导出加入；typechecker `__map_call` 增加 `values` 静态返回类型；
+- `map_get_or` 用例扩展覆盖 values；待批次回归/seed 重建。
 ## v4.0 option.to_array
 
 - `std/core/option.mud` 末尾新增 `to_array(o) -> arr<T>`（none -> []，some -> [x]），

@@ -1500,6 +1500,7 @@ export main;
     check("map_get_or", """
 let io = import("std/core/io");
 let map = import("std/core/map");
+let array = import("std/core/array");
 let main = lmb ()<int> {
   let m<map<str,int>> = map.new();
   map.put(m, "a", 4);
@@ -1508,12 +1509,15 @@ let main = lmb ()<int> {
   io.say(x);
   io.say(y);
   io.say(map.is_empty(m));
+  let vals<arr<int>> = map.values(m);
+  io.say(array.len(vals));
+  io.say(vals[0]);
   map.clear(m);
   io.say(map.is_empty(m));
   0
 };
 export main;
-""", 0, want_out="4\n-1\n0\n1\n", run_it=True)
+""", 0, want_out="4\n-1\n0\n1\n4\n1\n", run_it=True)
 
     check("bad_map_get_or", """
 let map = import("std/core/map");
