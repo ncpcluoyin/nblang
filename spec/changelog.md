@@ -1,3 +1,9 @@
+## v4.0 批次：string.is_alnum
+
+- `std/core/string.mud` 末尾新增 `is_alnum(s)`：非空且全部字节为数字或
+  ASCII 字母返回 1；typecheck 增加静态签名；扩展 `string_char_classes`；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 164 项通过。
+
 ## v4.0 批次：string 字符类谓词
 
 - `std/core/string.mud` 末尾新增 `is_digit` / `is_alpha` / `is_whitespace`
