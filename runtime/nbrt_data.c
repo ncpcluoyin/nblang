@@ -629,3 +629,29 @@ NbVal nb_array_contains(NbVal av, NbVal v) {
     NbVal r = nb_array_index_of(av, v);
     return nb_int(r.u.i >= 0);
 }
+
+NbVal nb_array_count(NbVal av, NbVal v) {
+    NbArr *a;
+    int64_t i;
+    int64_t n = 0;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("count: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    for (i = 0; i < a->len; i++)
+        if (nb_eq(a->items[i], v).u.i != 0) n++;
+    return nb_int(n);
+}
+
+NbVal nb_array_copy(NbVal av) {
+    NbArr *a;
+    NbVal out;
+    NbArr *d;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("copy: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    out = nb_arr_new(a->len);
+    d = (NbArr *)out.u.p;
+    for (i = 0; i < a->len; i++) d->items[i] = a->items[i];
+    return out;
+}

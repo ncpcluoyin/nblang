@@ -720,8 +720,11 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_fill" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_NULL, 0)
   };
-  if sym == "nb_array_index_of" or sym == "nb_array_last_index_of" or sym == "nb_array_contains" {
+  if sym == "nb_array_index_of" or sym == "nb_array_last_index_of" or sym == "nb_array_contains" or sym == "nb_array_count" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_INT, 0)
+  };
+  if sym == "nb_array_copy" {
+    return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
   };
   if sym == "nb_parse_int_opt" {
     return __fn(st, [T_STR], __option(st, T_INT), 0)
@@ -1528,6 +1531,29 @@ let __array_call = lmb (let st, let ctx, let node) {
       if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
     };
     return T_NULL
+  };
+  if name == "copy" and argc == 1 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let k = __kind(st, rt2);
+    if k == "arr" { return rt2 };
+    if k == "var" or k == "unknown" { return __arr(st, __var(st)) };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return __arr(st, __var(st))
+  };
+  if name == "count" and argc == 2 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let xt = __expr(st, ctx, array.at(node.args, 1));
+    let k = __kind(st, rt2);
+    if k == "arr" {
+      if st.strict > 0 {
+        __unify_hard(st, node, __elem_type(st, rt2), xt, "array count element")
+      } else {
+        __unify(st, node, __elem_type(st, rt2), xt, "array count element")
+      }
+    } else if k != "var" and k != "unknown" {
+      if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) }
+    };
+    return T_INT
   };
   if (name == "index_of" or name == "last_index_of" or name == "contains") and argc == 2 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));

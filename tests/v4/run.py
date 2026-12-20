@@ -642,10 +642,15 @@ let main = lmb ()<int> {
   io.say(array.last_index_of(w, 4));
   io.say(array.contains(w, 5));
   io.say(array.contains(w, 7));
+  io.say(array.count(w, 4));
+  let wc<arr<int>> = array.copy(w);
+  array.set_at(wc, 0, 8);
+  io.say(w[0]);
+  io.say(wc[0]);
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n2\n4\n8\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");
