@@ -35,9 +35,10 @@
 - 标注/赋值/函数返回递归检查元素类型；
 - 容器/IO Option 接口：`io.read_byte_opt(int) -> Option<int>`、
   `io.read_line_opt(int) -> Option<str>`、`map.get_opt/remove_opt -> Option<V>`、
-  `map.get_or(m,k,default) -> V`、`map.is_empty/clear`、`vec.get_opt/pop_opt -> Option<T>`、
+  `map.get_or(m,k,default) -> V`、`map.is_empty/clear/values`、
+  `vec.get_opt/pop_opt -> Option<T>`、
   `vec.get_or(v,i,default) -> T`、`vec.first_opt/last_opt -> Option<T>`、
-  `vec.is_empty/clear/extend`、`array.at_opt(v,i) -> Option<T>`、
+  `vec.is_empty/clear/extend/reverse/contains`、`array.at_opt(v,i) -> Option<T>`、
   `array.get_or(a,i,default) -> T`、`array.first_opt/last_opt -> Option<T>`、
   `fs.read_file_opt(str) -> Option<str>`、
   `string.find_opt/rfind_opt -> Option<int>`、
