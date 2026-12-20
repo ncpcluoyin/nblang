@@ -1,3 +1,9 @@
+## v4.0 批次：vec.sum
+
+- `std/core/vec.mud` 末尾新增 `sum(v)`：空向量返回 0，否则以首元素起累加，
+  支持 int/float；typecheck 返回元素类型；新增 `vec_sum` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 157 项通过。
+
 ## v4.0 批次：vec.slice
 
 - `std/core/vec.mud` 末尾新增 `slice(v,from,to)`：半开区间新向量，越界或
