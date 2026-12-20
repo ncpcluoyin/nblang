@@ -1,3 +1,9 @@
+## v4.0 批次：fs.append_file
+
+- `std/core/fs.mud` 末尾新增 `append_file(path,s)`（O_WRONLY|O_CREAT|O_APPEND）；
+  `typecheck.__fs_call` 增加静态签名；新增 `fs_append_file` 用例；
+- 既有 golden/IR 快照无漂移；genesis seed 重建（SAME:0）；v4 147 项通过。
+
 ## v4.0 批次：map.extend
 
 - `std/core/map.mud` 末尾新增 `extend(m,other)`：按 other 键序合并/覆盖；

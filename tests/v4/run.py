@@ -124,6 +124,18 @@ let main = lmb () { f(1) };
 export main;
 """, 1, want_err="type mismatch")
 
+    check("fs_append_file", """
+let io = import("std/core/io");
+let fs = import("std/core/fs");
+let main = lmb ()<int> {
+  fs.write_file("build/tmp_append.txt", "a");
+  fs.append_file("build/tmp_append.txt", "b");
+  io.say(fs.read_file("build/tmp_append.txt"));
+  0
+};
+export main;
+""", 0, want_out="ab\n", run_it=True)
+
     check("io_ops", """
 let io = import("std/core/io");
 let fs = import("std/core/fs");
