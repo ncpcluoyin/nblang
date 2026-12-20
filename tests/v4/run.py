@@ -1082,6 +1082,27 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("option_contains", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  io.say(option.contains(option.some(3), 3));
+  io.say(option.contains(option.some(3), 2));
+  io.say(option.contains(option.none(), 0));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n0\n", run_it=True)
+
+    check("bad_option_contains", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  option.contains(option.some(3), "s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
     check("option_to_array", """
 let io = import("std/core/io");
 let array = import("std/core/array");
