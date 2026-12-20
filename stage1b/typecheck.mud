@@ -732,6 +732,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_first" or sym == "nb_array_last" or sym == "nb_array_min" or sym == "nb_array_max" or sym == "nb_array_sum" {
     return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
   };
+  if sym == "nb_array_find_opt" {
+    return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_UNKNOWN, 0)
+  };
   if sym == "nb_file_remove" {
     return __fn(st, [T_STR], T_INT, 0)
   };
@@ -1580,6 +1583,26 @@ let __array_call = lmb (let st, let ctx, let node) {
     if k == "var" or k == "unknown" { return __var(st) };
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return __var(st)
+  };
+  if name == "find_opt" and argc == 2 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let xt = __expr(st, ctx, array.at(node.args, 1));
+    let k = __kind(st, rt2);
+    if k == "arr" {
+      if st.strict > 0 {
+        __unify_hard(st, node, __elem_type(st, rt2), xt, "array find element")
+      } else {
+        __unify(st, node, __elem_type(st, rt2), xt, "array find element")
+      };
+      return __option(st, __elem_type(st, rt2))
+    };
+    if k == "str" {
+      __need_mask(st, node, xt, B_INT, "str find element");
+      return __option(st, T_INT)
+    };
+    if k == "var" or k == "unknown" { return __option(st, __var(st)) };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return __option(st, __var(st))
   };
   if name == "sum" and argc == 1 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));

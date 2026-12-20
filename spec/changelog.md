@@ -1,3 +1,11 @@
+## v4.0 批次：array.find_opt
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_find_opt`（arr 按元素 /
+  str 按字节匹配返回 Option）；`std/core/array.mud` 暴露 c_bind；typechecker
+  增加静态签名与元素检查；
+- `array_get_or` 用例扩展覆盖；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 164 项通过。
+
 ## v4.0 批次：string.is_alnum
 
 - `std/core/string.mud` 末尾新增 `is_alnum(s)`：非空且全部字节为数字或

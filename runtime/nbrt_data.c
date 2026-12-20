@@ -743,3 +743,24 @@ NbVal nb_array_sum(NbVal av) {
     for (i = 1; i < a->len; i++) total = nb_add(total, a->items[i]);
     return total;
 }
+
+NbVal nb_array_find_opt(NbVal av, NbVal v) {
+    if (av.tag == NB_TAG_ARR) {
+        NbArr *a = (NbArr *)av.u.p;
+        int64_t i;
+        for (i = 0; i < a->len; i++)
+            if (nb_eq(a->items[i], v).u.i != 0) return nbx_opt_val(1, a->items[i]);
+        return nbx_opt_val(0, nb_null());
+    }
+    if (av.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)av.u.p;
+        int64_t i;
+        int64_t want = nbx_int_arg(v, "find_opt");
+        for (i = 0; i < s->len; i++)
+            if ((int64_t)(unsigned char)s->bytes[i] == want)
+                return nbx_opt_val(1, nb_int(want));
+        return nbx_opt_val(0, nb_null());
+    }
+    nb_panic_fmt("find_opt: want str or arr, got %s", nbx_tag_name(av.tag));
+    return nb_null();
+}
