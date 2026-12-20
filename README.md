@@ -804,6 +804,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.13 增量：vec 增补 `sum`；v4 回归 157 项。
 - 2026-12-20 v4.12 增量：array 增补 `min/max`，vec 增补 `slice`；v4 回归
   156 项。
 - 2026-12-20 v4.11 增量：fs 增补 `remove_file/file_size`；v4 回归 155 项。
