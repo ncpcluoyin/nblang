@@ -1,3 +1,7 @@
+## v4.0 split_whitespace 批次验证
+
+- `string_split_ws` 定向通过；genesis seed 重建（SAME:0）。
+
 ## v4.0 string.split_whitespace
 
 - `std/core/string.mud` 末尾新增按 ASCII 空白切分；typechecker 增加静态签名；
