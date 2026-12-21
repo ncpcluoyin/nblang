@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 lower 追加/算术 helper 标注
+
+- `stage2/lower.mud` 的 `__append_vec`、`__builtin_arity`、
+  `__builtin_ret_ty` 改为 v4 标注（nullable symbol 用 `str?`）；
+- `tests/bootstrap_new.py` 固定点 PASS（2530133 bytes）。
+
 ## v4.0 批次：stage2 lower 运算符 helper 标注
 
 - `stage2/lower.mud` 的 `__unary_c/__unary_ir/__binary_c/__binary_ir/

@@ -2535,7 +2535,7 @@ let __lower_match = lmb (let st, let ctx, let node) {
 ;;     的块在 parent 链上，09 §2）；
 ;;   * 实参在块入口先 def 后 set（值来自 argv[i]）；
 ;;   * 没有形参时补一行 (void)argv; 消 warning。
-let __builtin_ret_ty = lmb (let sym) {
+let __builtin_ret_ty = lmb (let sym<str?>)<int> {
   if sym == "nb_len" or sym == "nb_to_int" { return 1 };
   if sym == "nb_to_float" or sym == "nb_parse_float" { return 2 };
   0
@@ -3002,9 +3002,9 @@ let __lower_array = lmb (let st, let ctx, let node) {
 ;; ═══════════════════════════════════════════════════════════════════════
 
 ;; vec 追加（把 src 的全部元素 push 到 dst）。glue 生成里到处是"拼一段"。
-let __append_vec = lmb (let dst, let src) {
-  let arr = vec.to_array(src);
-  var i = 0;
+let __append_vec = lmb (let dst<vec<str>>, let src<vec<str>>)<null> {
+  let arr<arr<str>> = vec.to_array(src);
+  var i<int> = 0;
   while i < array.len(arr) {
     vec.push(dst, array.at(arr, i));
     i = i + 1
@@ -3020,7 +3020,7 @@ let __all_value_params = lmb (let node) {
   1
 };
 
-let __builtin_arity = lmb (let sym, let argc) {
+let __builtin_arity = lmb (let sym<str?>, let argc<int>)<int> {
   if sym == "nb_len" and argc == 1 { return 1 };
   if sym == "nb_at" and argc == 2 { return 1 };
   if sym == "nb_filled" and argc == 2 { return 1 };
