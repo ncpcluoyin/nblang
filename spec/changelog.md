@@ -1,3 +1,11 @@
+## perf: nb_vec_push 内联 size 类型检查
+
+- `runtime/nbrt_data.c`: `nb_vec_push` 快路径直接检查 size 字段 tag 并读
+  `u.i`，消除每次 push 对 `nbx_int_arg` 的跨编译单元调用；错误文本保持
+  `vec push: want int, got ...`；
+- 相对前一版 stage2 编译器 min/median 约 97%/98%；
+- tests 140 + v4 179 通过；bench 对 stage0 约 22–23%，guardrail PASS。
+
 ## tools: profiler 过滤非函数节采样
 
 - `tools/prof.py` winsample 聚合时跳过 addr2line 解析为节名（如 `.rsrc`）

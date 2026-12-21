@@ -506,7 +506,9 @@ void nb_vec_push(NbVal v, NbVal x) {
     }
     blocksv = r->vals[ib];
     sizev = r->vals[is];
-    s = nbx_int_arg(sizev, "vec push");
+    if (NBX_UNLIKELY(sizev.tag != NB_TAG_INT))
+        nb_panic_fmt("vec push: want int, got %s", nbx_tag_name(sizev.tag));
+    s = sizev.u.i;
     bi = s >> 5;
     blocks = nbx_arr(blocksv, "vec push");
     if (bi >= blocks->len) {
