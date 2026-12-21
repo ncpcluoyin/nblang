@@ -1,3 +1,12 @@
+## v4: parser 关键字首字节分派
+
+- `stage2/parser.mud`: 新增 `__kw_id`（按首字节分组比较）统一识别关键字；
+  `__is_keyword`、`__parse_primary`、`__parse_statement` 改用整数关键字 id，
+  替代逐条字符串比较；保留 `-ast`/诊断文本不变；
+- 注解覆盖率 536/634（84.5%，新增 `__kw_id`）；
+- bootstrap_new PASS（2542458 bytes）；tests/run 140 + v4 179（stage2）
+  通过；bench 相对前一版约 99–101%（Windows 噪声范围内）。
+
 ## v4: io.say/print 参数使用有限类型集合
 
 - `stage2/std/core/io.mud`: `say` / `print` 的参数标注为

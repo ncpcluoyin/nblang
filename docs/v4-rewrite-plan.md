@@ -65,7 +65,7 @@
     集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **535/633 (84.5%)**，
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **536/634 (84.5%)**，
     对非设计性遗漏返回非零；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
   以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）。

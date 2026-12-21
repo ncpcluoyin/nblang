@@ -45,15 +45,63 @@ let map         = import("std/core/map");
 
 ;; 00 §1 的关键字 + 07 的四个绑定关键字。任何一级都不许把保留字当
 ;; 变量名 / 参数名 / 字段名。与 stage0 的 parser.KEYWORDS 是同一张表。
+;; 关键字编号（1..24 为保留字；25..29 为仅表达式位置识别的 c_bind_*）。
+;;   1 lmb  2 let  3 var  4 return  5 break  6 continue  7 if  8 else
+;;   9 while 10 for 11 in 12 match 13 record 14 and 15 or 16 not 17 is
+;;   18 null 19 import 20 export 21 c_header 22 c_link
+;;   23 c_bind_func 24 c_bind_value 25 c_bind_field 26 c_bind_field_set
+;;   27 c_bind_deref 28 c_bind_deref_set 29 c_bind_alloc
+let __kw_id = lmb (let name<str>)<int> {
+  let c = string.byte_at(name, 0);
+  if c == 108 {                      ;; l
+    if name == "lmb" { return 1 };
+    if name == "let" { return 2 }
+  } else if c == 118 {               ;; v
+    if name == "var" { return 3 }
+  } else if c == 114 {               ;; r
+    if name == "return" { return 4 };
+    if name == "record" { return 13 }
+  } else if c == 98 {                ;; b
+    if name == "break" { return 5 }
+  } else if c == 99 {                ;; c
+    if name == "continue" { return 6 };
+    if name == "c_header" { return 21 };
+    if name == "c_link" { return 22 };
+    if name == "c_bind_func" { return 23 };
+    if name == "c_bind_value" { return 24 };
+    if name == "c_bind_field" { return 25 };
+    if name == "c_bind_field_set" { return 26 };
+    if name == "c_bind_deref" { return 27 };
+    if name == "c_bind_deref_set" { return 28 };
+    if name == "c_bind_alloc" { return 29 }
+  } else if c == 105 {               ;; i
+    if name == "if" { return 7 };
+    if name == "in" { return 11 };
+    if name == "is" { return 17 };
+    if name == "import" { return 19 }
+  } else if c == 101 {               ;; e
+    if name == "else" { return 8 };
+    if name == "export" { return 20 }
+  } else if c == 119 {               ;; w
+    if name == "while" { return 9 }
+  } else if c == 102 {               ;; f
+    if name == "for" { return 10 }
+  } else if c == 109 {               ;; m
+    if name == "match" { return 12 }
+  } else if c == 97 {                ;; a
+    if name == "and" { return 14 }
+  } else if c == 111 {               ;; o
+    if name == "or" { return 15 }
+  } else if c == 110 {               ;; n
+    if name == "not" { return 16 };
+    if name == "null" { return 18 }
+  };
+  0
+};
+
 let __is_keyword = lmb (let name<str>)<int> {
-  match name {
-    "lmb" -> 1, "let" -> 1, "var" -> 1, "return" -> 1, "break" -> 1,
-    "continue" -> 1, "if" -> 1, "else" -> 1, "while" -> 1, "for" -> 1,
-    "in" -> 1, "match" -> 1, "record" -> 1, "and" -> 1, "or" -> 1,
-    "not" -> 1, "is" -> 1, "null" -> 1, "import" -> 1, "export" -> 1,
-    "c_header" -> 1, "c_link" -> 1, "c_bind_func" -> 1, "c_bind_value" -> 1,
-    _ -> 0,
-  }
+  let id = __kw_id(name);
+  if id >= 1 and id <= 24 { 1 } else { 0 }
 };
 
 ;; 07 §2 的参数角色（封闭集合）。
@@ -941,34 +989,35 @@ let __parse_primary = lmb (let st) {
   if tok.kind == lexer.TK_IDENT {
     let text = tok.text;
 
-    if text == "null" {
+    let kw = __kw_id(text);
+    if kw == 18 {
       __advance(st);
       return __null(tok)
     };
-    if text == "if" { return __parse_if(st) };
-    if text == "while" { return __parse_while(st) };
-    if text == "for" { return __parse_for(st) };
-    if text == "match" { return __parse_match(st) };
-    if text == "record" { return __parse_record_literal(st) };
-    if text == "lmb" { return __parse_lambda(st) };
+    if kw == 7 { return __parse_if(st) };
+    if kw == 9 { return __parse_while(st) };
+    if kw == 10 { return __parse_for(st) };
+    if kw == 12 { return __parse_match(st) };
+    if kw == 13 { return __parse_record_literal(st) };
+    if kw == 1 { return __parse_lambda(st) };
 
     ;; FFI 绑定表达式（07 §2/§3/§8）。都是普通表达式，任何位置可写。
-    if text == "c_bind_func" { return __parse_c_bind_func(st) };
-    if text == "c_bind_value" { return __parse_c_bind_value(st) };
-    if text == "c_bind_field" { return __parse_c_bind_field(st, "c_bind_field") };
-    if text == "c_bind_field_set" {
+    if kw == 23 { return __parse_c_bind_func(st) };
+    if kw == 24 { return __parse_c_bind_value(st) };
+    if kw == 25 { return __parse_c_bind_field(st, "c_bind_field") };
+    if kw == 26 {
       return __parse_c_bind_field(st, "c_bind_field_set")
     };
-    if text == "c_bind_deref" { return __parse_c_bind_deref(st, "c_bind_deref") };
-    if text == "c_bind_deref_set" {
+    if kw == 27 { return __parse_c_bind_deref(st, "c_bind_deref") };
+    if kw == 28 {
       return __parse_c_bind_deref(st, "c_bind_deref_set")
     };
-    if text == "c_bind_alloc" { return __parse_c_bind_alloc(st) };
+    if kw == 29 { return __parse_c_bind_alloc(st) };
 
     ;; import 是表达式，但位置受限：只允许顶层 `let x = import("m")` 的
     ;; 整个右侧（04 §2.1、08 §4）。位置合法性靠 st.import_ok 判；更深一层
     ;; 的检查（右侧不是整个 Import）在扫描后 validate 里。
-    if text == "import" {
+    if kw == 19 {
       if st.import_ok == 0 {
         __error_at(st,
                    "import is only allowed in a top-level 'let x = import(\"m\")'",
@@ -982,10 +1031,10 @@ let __parse_primary = lmb (let st) {
     };
 
     ;; 其余保留字不能当表达式。
-    if text == "_" {
+    if kw == 0 and text == "_" {
       __error_at(st, "'_' is only a wildcard pattern, not an expression", tok)
     };
-    if __is_keyword(text) == 1 {
+    if kw >= 1 and kw <= 24 {
       __error_at(st, string.format("expected expression, got keyword '{}'",
                                    [text]), tok)
     };
@@ -1556,20 +1605,20 @@ let __parse_statements = lmb (let st, let open_tok)<arr<record[k:int]>> {
 ;; c_link），调用方据此决定要不要收。
 let __parse_statement = lmb (let st, let top_level) {
   let tok = __peek(st, 0);
-  var text = "";
-  if tok.kind == lexer.TK_IDENT { text = tok.text };
+  var kw = 0;
+  if tok.kind == lexer.TK_IDENT { kw = __kw_id(tok.text) };
 
-  if text == "let" { return __parse_binding(st, "let", top_level) };
-  if text == "var" { return __parse_binding(st, "var", top_level) };
-  if text == "return" { return __parse_return(st) };
-  if text == "break" { return __parse_break_continue(st, 0) };
-  if text == "continue" { return __parse_break_continue(st, 1) };
+  if kw == 2 { return __parse_binding(st, "let", top_level) };
+  if kw == 3 { return __parse_binding(st, "var", top_level) };
+  if kw == 4 { return __parse_return(st) };
+  if kw == 5 { return __parse_break_continue(st, 0) };
+  if kw == 6 { return __parse_break_continue(st, 1) };
 
   ;; 模块声明只在顶层；嵌套位置出现是好读的编译错误，不是"表达式"。
-  if text == "export" or text == "c_header" or text == "c_link" {
+  if kw == 20 or kw == 21 or kw == 22 {
     if top_level == 0 {
       __error_at(st, string.format("'{}' is only allowed at top level",
-                                   [text]), tok)
+                                   [tok.text]), tok)
     };
     return __parse_module_directive(st)
   };
