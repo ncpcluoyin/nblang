@@ -1639,7 +1639,7 @@ let __parse_statement = lmb (let st, let top_level) {
 };
 
 ;; `let NAME = expr;` / `var NAME = expr;`
-let __parse_binding = lmb (let st, let mode, let top_level) {
+let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let mode<str>, let top_level<int>)<record[k:int, line:int, col:int, name:str, value:record[k:int], types:arr<record[k:int, name:str, args:arr<record[k:int]>, fields:arr<record[name:str, type:record[k:int]]>, nullable:int]>?]> {
   let tok = __advance(st);
   let name_tok = __expect_name(st, "a binding name");
   __declare(st, name_tok.text, name_tok.line, name_tok.col);

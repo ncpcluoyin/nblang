@@ -1,3 +1,12 @@
+## v4: 注解 parser.__parse_binding
+
+- `stage2/parser.mud`: `__parse_binding` 参数（完整 Parser state / mode /
+  top_level）与返回 Let/Var 统一形状 record 补齐注解；其余异构表达式/语句
+  解析链仍待统一 AST 节点表示；
+- 覆盖率 535/632（84.7%），parser 未注解 13→12 项；
+- bootstrap_new PASS（2548107 bytes）；tests/run 140 + v4 183（两种编译器）
+  通过；文档同步。
+
 ## test: 补 int 转字符串边界回归
 
 - `tests/v4/run.py`: 新增 `to_string_limits`，覆盖 INT64_MIN/INT64_MAX 的
