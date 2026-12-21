@@ -996,6 +996,22 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("read_byte_file", """
+let io = import("std/core/io");
+let fs = import("std/core/fs");
+let main = lmb ()<int> {
+  fs.write_file("build/tmp_bytes.txt", "AZ");
+  let h<int> = io.open("build/tmp_bytes.txt", 0, 0);
+  io.say(io.read_byte(h));
+  io.say(io.read_byte(h));
+  io.say(io.read_byte(h));
+  io.close(h);
+  fs.remove_file("build/tmp_bytes.txt");
+  0
+};
+export main;
+""", 0, want_out="65\n90\nnull\n", run_it=True)
+
     check("read_byte_opt", """
 let io = import("std/core/io");
 let option = import("std/core/option");

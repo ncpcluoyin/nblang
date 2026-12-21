@@ -38,7 +38,7 @@
   与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
 - `--strict-std` 已通过 `gc/type/array/record`；`string/vec/map/option/io/fs`
   仍需泛型类型参数才能移除未解析类型变量；
-- tests/run 140 项、tests/v4 178 项（stage2 编译器同样通过全部 178 项）、
+- tests/run 140 项、tests/v4 179 项（stage2 编译器同样通过全部 179 项）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；

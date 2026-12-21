@@ -1,3 +1,10 @@
+## tests: io.read_byte 文件读取回归
+
+- `tests/v4/run.py`: 新增 `read_byte_file`，用临时文件验证
+  `io.read_byte` 依次返回字节码位 65/90，EOF 返回 null；
+- v4 回归增至 179 项，stage1b 与 stage2 两种编译器（各自 std）均通过；
+- 文档同步当前回归计数。
+
 ## tests: to_string 标量四种类型回归
 
 - `tests/v4/run.py`: 新增 `to_string_scalars`，覆盖 int/float/str/null
