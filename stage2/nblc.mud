@@ -42,7 +42,7 @@ let VERSION = util.VERSION;
 ;; 两个实现的 `-h` 输出逐字节相同。到 S2 删掉 stage0 时再把文案里的 stage0
 ;; 改成中性的说法——那时它才是产品。
 ;; 行宽是 argparse 在 80 列下的折行结果，改动任何一行都会让 diff 出现噪声。
-let USAGE_LINES = [
+let USAGE_LINES<arr<str>> = [
   "usage: nblc [-h] [-tokens | -ast | -ir | -S | -c] [-I DIR] [-deps]",
   "            [--release] [-o PATH] [-v] [-V]",
   "            [file.mud]",
@@ -77,9 +77,11 @@ let USAGE_LINES = [
 ;;   output  -o 的路径，没给是 null（写 stdout）；
 ;;   source  唯一的源文件；
 ;;   includes -I 的目录，按出现顺序。
-let options = lmb (let mode, let deps, let release, let verbose, let version,
-                   let help, let output, let source, let includes, let lib,
-                   let strict) {
+let options = lmb (let mode<str>, let deps<int>, let release<int>,
+                   let verbose<int>, let version<int>, let help<int>,
+                   let output<str>, let source<str>, let includes<arr<str>>,
+                   let lib<int>, let strict<int>)
+  <record[mode:str, deps:int, release:int, verbose:int, version:int, help:int, output:str, source:str, includes:arr<str>, lib:int, strict:int]> {
   record[ mode: mode, deps: deps, release: release, verbose: verbose,
           version: version, help: help, output: output, source: source,
           includes: includes, lib: lib, strict: strict ]
@@ -87,14 +89,14 @@ let options = lmb (let mode, let deps, let release, let verbose, let version,
 
 ;; s 是否以 tail 结尾（04 §8：源文件必须以 .mud 结尾）。str 与 arr 都能用
 ;; array.len / array.slice，这里直接按字节比较。
-let has_suffix = lmb (let s, let tail) {
+let has_suffix = lmb (let s<str>, let tail<str>)<int> {
   let n = array.len(s);
   let m = array.len(tail);
   if n < m { 0 } else { if array.slice(s, n - m, n) == tail { 1 } else { 0 } }
 };
 
 ;; 同上，但大小写不敏感（stage0 对 -o 的后缀检查用 lower().endswith(".c")）。
-let has_suffix_ci = lmb (let s, let tail) {
+let has_suffix_ci = lmb (let s<str>, let tail<str>)<int> {
   let n = array.len(s);
   let m = array.len(tail);
   if n < m { return 0 };
@@ -112,7 +114,7 @@ let has_suffix_ci = lmb (let s, let tail) {
 
 ;; 是不是选项：以 '-' 开头且不是单独的 "-"（单个 "-" 按位置参数处理，
 ;; 与 argparse 的行为一致）。
-let is_flag = lmb (let a) {
+let is_flag = lmb (let a<str>)<int> {
   if array.len(a) <= 1 {
     0
   } else {
@@ -121,19 +123,19 @@ let is_flag = lmb (let a) {
 };
 
 ;; -h：完整帮助写到 stdout，退 0（04 §8）。
-let print_usage = lmb () {
+let print_usage = lmb ()<null> {
   io.write(io.stdout, string.format("{}\n", [string.join(USAGE_LINES, "\n")]));
   io.exit(0)
 };
 
 ;; -v：版本号写到 stdout，退 0（04 §8）。
-let print_version = lmb () {
+let print_version = lmb ()<null> {
   io.write(io.stdout, string.format("nblc {}\n", [VERSION]));
   io.exit(0)
 };
 
 ;; s 是否以 prefix 开头。
-let has_prefix = lmb (let s, let prefix) {
+let has_prefix = lmb (let s<str>, let prefix<str>)<int> {
   let m = array.len(prefix);
   if array.len(s) < m { return 0 };
   if string.slice(s, 0, m) == prefix { 1 } else { 0 }
@@ -144,14 +146,14 @@ let has_prefix = lmb (let s, let prefix) {
 ;;   nblc: error: <msg>
 ;; 写完退 2。注意它**不**打汇总行（那是 messages.error 的形状，usage 参数
 ;; 解析错误由 argparse 直接退，走不到 nblc 的 main）。
-let __usage_block = lmb () {
+let __usage_block = lmb ()<null> {
   io.write(io.stderr, string.format("{}\n{}\n{}\n",
                                     [array.at(USAGE_LINES, 0),
                                      array.at(USAGE_LINES, 1),
                                      array.at(USAGE_LINES, 2)]))
 };
 
-let __argparse_fail = lmb (let msg) {
+let __argparse_fail = lmb (let msg<str>)<null> {
   __usage_block();
   io.write(io.stderr, string.format("nblc: error: {}\n", [msg]));
   io.exit(2)
@@ -159,7 +161,7 @@ let __argparse_fail = lmb (let msg) {
 
 ;; 取一个选项的值（-I/-o 后面那个）。缺失或"看起来还是选项"都按 argparse
 ;; 报 `argument <opt>: expected one argument`。
-let __option_value = lmb (let argv, let index, let opt) {
+let __option_value = lmb (let argv<arr<str>>, let index<int>, let opt<str>)<str> {
   let next = index + 1;
   if next >= array.len(argv) {
     __argparse_fail(string.format("argument {}: expected one argument", [opt]))
@@ -186,25 +188,26 @@ let __option_value = lmb (let argv, let index, let opt) {
 ;;   * -Ifoo / -ofoo / --output=PATH 这类连写形式也认。
 ;; 不支持 argparse 的长选项前缀缩写（--vers），那是 argparse 的小彩蛋，
 ;; 不值得为它复制一套前缀匹配。
-let parse_args = lmb (let argv) {
-  var mode = null;
-  var deps = 0;
-  var release = 0;
-  var verbose = 0;
-  var version = 0;
-  var help = 0;
-  var output = null;
-  var source = null;
-  var lib = 0;
-  var strict = 0;
-  let includes = vec.new();
-  let extras = vec.new();          ;; unrecognized arguments
-  var end_options = 0;
-  var i = 0;
+let parse_args = lmb (let argv<arr<str>>)
+  <record[mode:str, deps:int, release:int, verbose:int, version:int, help:int, output:str, source:str, includes:arr<str>, lib:int, strict:int]> {
+  var mode<str> = "";
+  var deps<int> = 0;
+  var release<int> = 0;
+  var verbose<int> = 0;
+  var version<int> = 0;
+  var help<int> = 0;
+  var output<str> = "";
+  var source<str> = "";
+  var lib<int> = 0;
+  var strict<int> = 0;
+  let includes<vec<str>> = vec.new();
+  let extras<vec<str>> = vec.new();          ;; unrecognized arguments
+  var end_options<int> = 0;
+  var i<int> = 0;
   while i < array.len(argv) {
-    let a = argv[i];
+    let a<str> = argv[i];
     if end_options == 1 {
-      if source == null { source = a } else { vec.push(extras, a) };
+      if source == "" { source = a } else { vec.push(extras, a) };
       i = i + 1
     } else if a == "--" {
       end_options = 1;
@@ -237,7 +240,7 @@ let parse_args = lmb (let argv) {
     } else if a == "-tokens" or a == "-ast" or a == "-ir" or a == "-S"
               or a == "-c" {
       ;; 同一个 flag 重复给是合法的（argparse 的互斥组只挡**不同**的 flag）。
-      if mode != null and mode != a {
+      if mode != "" and mode != a {
         __argparse_fail(string.format(
           "argument {}: not allowed with argument {}", [a, mode]))
       };
@@ -265,7 +268,7 @@ let parse_args = lmb (let argv) {
       vec.push(extras, a);
       i = i + 1
     } else {
-      if source == null { source = a } else { vec.push(extras, a) };
+      if source == "" { source = a } else { vec.push(extras, a) };
       i = i + 1
     }
   };
@@ -279,7 +282,7 @@ let parse_args = lmb (let argv) {
 
 ;; 读入口文件。stage0 用 OSError 的 strerror 拼原因，语言层拿不到 errno，
 ;; 这里只说"读不了"（TODO：S1 时与 stage0 的诊断文本对齐）。
-let read_source = lmb (let path) {
+let read_source = lmb (let path<str>)<str> {
   if fs.file_exists(path) == 0 {
     diag.error(string.format("cannot read '{}'",
                              [modules.entry_module_name(path)]))
@@ -290,7 +293,7 @@ let read_source = lmb (let path) {
 ;; -tokens：每行 `<kind> <text> @<line>:<col>`（04 §5）。
 ;; token 的 file 字段是**模块显示名**（04 §1），不是命令行路径；诊断里
 ;; 出现的也必须是它，所以先算出来再交给 lexer。
-let dump_tokens = lmb (let source) {
+let dump_tokens = lmb (let source<str>)<null> {
   let text = read_source(source);
   let display = modules.entry_module_name(source);
   let tokens = lexer.tokenize(text, display, 0);
@@ -303,7 +306,7 @@ let dump_tokens = lmb (let source) {
 };
 
 ;; -ast：与源码同形的紧凑形式，一条语句一行（04 §5）。
-let dump_ast = lmb (let source) {
+let dump_ast = lmb (let source<str>)<null> {
   let text = read_source(source);
   let display = modules.entry_module_name(source);
   let tokens = lexer.tokenize(text, display, 0);
@@ -315,7 +318,7 @@ let dump_ast = lmb (let source) {
 
 ;; -deps：每行 `<模块名>: <依赖>...`，依赖按出现顺序；没有依赖写 "-"（08 §6）。
 ;; 注意 -deps **不要求 main**：入口为 null 也照样打印全部可达模块。
-let dump_deps = lmb (let source, let includes) {
+let dump_deps = lmb (let source<str>, let includes<arr<str>>)<null> {
   let graph = modules.scan(source, includes);
   let order = modules.resolve(graph);
   diag.debug(string.format("deps: {} module(s)", [array.len(order)]));
@@ -375,11 +378,11 @@ let run_frontend = lmb (let source, let includes, let need_main, let strict) {
 ;;   * -o：写 C 到文件，把 "-l<名>" 逐行写进 <输出>.libs；
 ;;   * stdout：没有"输出旁边的文件"，只在 stderr 用 note 提示第三方库
 ;;     （nbrt 是运行时本身，构建脚本总会单独链它，不刷存在感）。
-let write_c = lmb (let text, let output, let links) {
-  if output == null {
+let write_c = lmb (let text<str>, let output<str>, let links<arr<str>>)<null> {
+  if output == "" {
     io.write(io.stdout, text);
     diag.debug(string.format("wrote C to stdout ({} chars)", [array.len(text)]));
-    let external = vec.new();
+    let external<vec<str>> = vec.new();
     var i = 0;
     while i < array.len(links) {
       let link = array.at(links, i);
@@ -387,7 +390,7 @@ let write_c = lmb (let text, let output, let links) {
       i = i + 1
     };
     if vec.len(external) > 0 {
-      let flags = array.filled(vec.len(external), "");
+      let flags<arr<str>> = array.filled(vec.len(external), "");
       var j = 0;
       while j < vec.len(external) {
         array.set_at(flags, j, string.format("-l{}", [vec.get(external, j)]));
@@ -409,7 +412,7 @@ let write_c = lmb (let text, let output, let links) {
     ;; 空 links 时 stage0 会删掉旧的 .libs；语言层没有删文件的原语，
     ;; 而 links 恒含 nbrt（非空），所以这条清理路径不会走到（README 已记）。
     if array.len(links) > 0 {
-      let lines = array.filled(array.len(links), "");
+      let lines<arr<str>> = array.filled(array.len(links), "");
       var k = 0;
       while k < array.len(links) {
         array.set_at(lines, k, string.format("-l{}", [array.at(links, k)]));
@@ -422,7 +425,7 @@ let write_c = lmb (let text, let output, let links) {
 };
 
 ;; -c：只跑前端，不产出任何文件，成功退 0（04 §8）。
-let run_check = lmb (let source, let includes, let strict) {
+let run_check = lmb (let source<str>, let includes<arr<str>>, let strict<int>)<null> {
   let front = run_frontend(source, includes, 1, strict);
   diag.debug(string.format("front-end check: ok, {} module(s)",
                            [array.len(front.order)]));
@@ -432,7 +435,7 @@ let run_check = lmb (let source, let includes, let strict) {
 
 ;; -ir：前端 + 降级，然后打印 09 §9 的文本（不产出 C）。（S3 之前也用它
 ;; 做降级快照；04 §8 的 -ir 就是"供快照测试"。）
-let run_ir = lmb (let source, let includes, let release, let strict) {
+let run_ir = lmb (let source<str>, let includes<arr<str>>, let release<int>, let strict<int>)<null> {
   let front = run_frontend(source, includes, 1, strict);
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
   let text = emit_c.generate_ir(front.order, lowered);
@@ -443,7 +446,7 @@ let run_ir = lmb (let source, let includes, let release, let strict) {
 
 ;; 默认：完整流水线 scan → parse → resolve → lower → emit → 写输出。
 ;; search_paths 既给模块扫描用，也给 emit 找 runtime/nbrt.h 用（见 emit_c.mud）。
-let run_compile = lmb (let source, let includes, let output, let release, let strict) {
+let run_compile = lmb (let source<str>, let includes<arr<str>>, let output<str>, let release<int>, let strict<int>)<null> {
   let search_paths = modules.build_search_path(source, includes);
   let front = run_frontend(source, includes, 1, strict);
   diag.debug(string.format("lower: {} module(s), release={}",
@@ -454,12 +457,12 @@ let run_compile = lmb (let source, let includes, let output, let release, let st
   diag.summary()
 };
 
-let run_compile_lib = lmb (let source, let includes, let output, let release, let strict) {
+let run_compile_lib = lmb (let source<str>, let includes<arr<str>>, let output<str>, let release<int>, let strict<int>)<null> {
   let search_paths = modules.build_search_path(source, includes);
   let front = run_frontend(source, includes, 0, strict);
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
   let emitted = emit_c.generate_c(front.order, lowered, search_paths, 1);
-  if output == null {
+  if output == "" {
     diag.usage_error("--lib requires -o PATH")
   };
   write_c(emitted.text, output, emitted.links);
@@ -472,7 +475,7 @@ let run_compile_lib = lmb (let source, let includes, let output, let release, le
 };
 
 ;; 入口（08 §2.1：可达模块里唯一导出 main 的那个）。
-let main = lmb () {
+let main = lmb ()<null> {
   let opts = parse_args(io.arguments());
   diag.set_debug(opts.verbose);
   diag.debug(string.format("nblc {} (stage1)", [VERSION]));
@@ -484,7 +487,7 @@ let main = lmb () {
   if opts.mode == "-S" { diag.not_implemented("-S") };
 
   ;; 源文件的三种用法错误（与 stage0 的检查顺序一致）。
-  if opts.source == null { diag.usage_error("missing source file") };
+  if opts.source == "" { diag.usage_error("missing source file") };
   if fs.file_exists(opts.source) == 0 {
     diag.usage_error(string.format("no such file: {}", [opts.source]))
   };

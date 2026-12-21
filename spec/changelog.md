@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 nblc 入口新语法迁移
+
+- `stage2/nblc.mud` 迁移到 v4 标注语法：选项记录改用具体 record 类型、
+  CLI 可空字段改为空串哨兵、helper/run/main 显式 `<T>` 标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2546325 bytes），stage2 编译器可
+  通过原有 stage1b 回归（tests/run 140 passed）。
+
 ## v4.0 批次：stage2 首批新语法迁移
 
 - `stage2/util.mud`、`stage2/diag.mud` 改为 v4 标注语法：绑定/参数/返回值
