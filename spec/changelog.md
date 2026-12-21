@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 lower 标签/成员 helper 标注
+
+- `stage2/lower.mud` 的 `__vec_has`、`__goto_label`、`__label_line` 改为
+  v4 显式标注（nullable 返回使用 `str?`）；
+- `tests/bootstrap_new.py` 固定点 PASS（2530672 bytes）。
+
 ## v4.0 批次：stage2 parser 叶子 AST 构造器标注
 
 - `stage2/parser.mud` 的叶子节点构造器 `__int/__float/__str/__null/__sym/

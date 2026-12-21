@@ -423,10 +423,10 @@ let __replay = lmb (let ctx, let cap) {
 ;; nblang 没有 re，这里手写两个小解析器（整行匹配 + 找 goto 目标）。
 
 ;; vec 里有没有 value（字符串线性查；标签数量是每函数几十个，够用）。
-let __vec_has = lmb (let items, let value) {
-  let arr = vec.to_array(items);
-  var i = 0;
-  var found = 0;
+let __vec_has = lmb (let items<vec<str>>, let value<str>)<int> {
+  let arr<arr<str>> = vec.to_array(items);
+  var i<int> = 0;
+  var found<int> = 0;
   while i < array.len(arr) and found == 0 {
     if array.at(arr, i) == value { found = 1 };
     i = i + 1
@@ -438,11 +438,11 @@ let __vec_has = lmb (let items, let value) {
 ;; 可能的两种 C 行：`goto L3;` 与 `if (!nb_truth(t0)) goto L3;`（还有 for 的
 ;; `if (t3.u.i >= t2.u.i) goto L1;`），共同点是都含 "goto " 且标签紧跟其后、
 ;; 以 ';' 结束。每行最多一个 goto，所以找到第一个就够。
-let __goto_label = lmb (let line) {
+let __goto_label = lmb (let line<str>)<str?> {
   let pos = string.find(line, "goto ", 0);
   if pos < 0 { return null };
   var i = pos + 5;
-  let n = array.len(line);
+  let n<int> = array.len(line);
   if i >= n { return null };
   if array.at(line, i) != 76 { return null };     ;; 'L'
   i = i + 1;
@@ -462,9 +462,9 @@ let __goto_label = lmb (let line) {
 ;;
 ;; 注意必须**整行**匹配：`if (x) goto L3;` 这类行虽然含 L3 但不是标签定义行，
 ;; 早退条件（首字符必须是 'L'、数字后必须立刻接 suffix、且到行尾）把它排除。
-let __label_line = lmb (let line, let suffix) {
-  let n = array.len(line);
-  let m = array.len(suffix);
+let __label_line = lmb (let line<str>, let suffix<str>)<str?> {
+  let n<int> = array.len(line);
+  let m<int> = array.len(suffix);
   if n < 2 + m { return null };
   if array.at(line, 0) != 76 { return null };     ;; 'L'
   var i = 1;
