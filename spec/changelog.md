@@ -1,3 +1,9 @@
+## v4.0 批次：vec.unique
+
+- `std/core/vec.mud` 末尾新增 `unique(v)`：按首次出现顺序去重返回新向量；
+  typecheck 与 clone 同组；新增 `vec_unique` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 176 项通过。
+
 ## v4.0 vec.product 空向量回归
 
 - `vec_product` 扩展覆盖空向量 product=1 / sum=0；v4 175 项通过。

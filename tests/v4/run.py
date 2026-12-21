@@ -1984,6 +1984,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_unique", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 4);
+  vec.push(v, 7);
+  vec.push(v, 4);
+  let u<vec<int>> = vec.unique(v);
+  io.say(vec.len(u));
+  io.say(vec.get(u, 0));
+  io.say(vec.get(u, 1));
+  0
+};
+export main;
+""", 0, want_out="2\n4\n7\n", run_it=True)
+
     check("vec_concat", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
