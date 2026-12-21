@@ -534,39 +534,45 @@ NBX_LEAF int64_t nb_truth(NbVal a) {
     return a.u.i != 0;
 }
 
-static inline NBX_UNUSED NbVal nb_at(NbVal v, NbVal idx) {
-    int64_t i;
-
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_at_fail(NbVal v, NbVal idx) {
     if (idx.tag != NB_TAG_INT)
         nb_panic_fmt("at: want int, got %s", nbx_tag_name(idx.tag));
-    i = idx.u.i;
-    if (NBX_LIKELY(v.tag == NB_TAG_ARR)) {
-        NbArr *a = (NbArr *)v.u.p;
-        if (NBX_UNLIKELY((uint64_t)i >= (uint64_t)a->len)) nb_panic_msg("index out of range");
-        return a->items[i];
-    }
-    if (v.tag == NB_TAG_STR) {
-        NbStr *s = (NbStr *)v.u.p;
-        if (NBX_UNLIKELY((uint64_t)i >= (uint64_t)s->len)) nb_panic_msg("index out of range");
-        return nb_int((int64_t)(unsigned char)s->bytes[i]);
-    }
+    if (v.tag == NB_TAG_STR || v.tag == NB_TAG_ARR)
+        nb_panic_msg("index out of range");
     nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
-    return nb_null();
+}
+
+static inline NBX_UNUSED NbVal nb_at(NbVal v, NbVal idx) {
+    if (NBX_LIKELY(idx.tag == NB_TAG_INT)) {
+        int64_t i = idx.u.i;
+        if (NBX_LIKELY(v.tag == NB_TAG_ARR)) {
+            NbArr *a = (NbArr *)v.u.p;
+            if (NBX_LIKELY((uint64_t)i < (uint64_t)a->len)) return a->items[i];
+        } else if (v.tag == NB_TAG_STR) {
+            NbStr *s = (NbStr *)v.u.p;
+            if (NBX_LIKELY((uint64_t)i < (uint64_t)s->len))
+                return nb_int((int64_t)(unsigned char)s->bytes[i]);
+        }
+    }
+    nbx_at_fail(v, idx);
+}
+
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_at_i_fail(NbVal v) {
+    if (v.tag == NB_TAG_STR || v.tag == NB_TAG_ARR)
+        nb_panic_msg("index out of range");
+    nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
 }
 
 static inline NBX_UNUSED NbVal nbx_at_i(NbVal v, int64_t i) {
-    if (v.tag == NB_TAG_STR) {
-        NbStr *s = (NbStr *)v.u.p;
-        if (i < 0 || i >= s->len) nb_panic_msg("index out of range");
-        return nb_int((int64_t)(unsigned char)s->bytes[i]);
-    }
-    if (v.tag == NB_TAG_ARR) {
+    if (NBX_LIKELY(v.tag == NB_TAG_ARR)) {
         NbArr *a = (NbArr *)v.u.p;
-        if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
-        return a->items[i];
+        if (NBX_LIKELY((uint64_t)i < (uint64_t)a->len)) return a->items[i];
+    } else if (v.tag == NB_TAG_STR) {
+        NbStr *s = (NbStr *)v.u.p;
+        if (NBX_LIKELY((uint64_t)i < (uint64_t)s->len))
+            return nb_int((int64_t)(unsigned char)s->bytes[i]);
     }
-    nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
-    return nb_null();
+    nbx_at_i_fail(v);
 }
 
 static inline NBX_UNUSED NbVal nbx_set_at_i(NbVal v, int64_t i, NbVal x) {
@@ -762,20 +768,20 @@ static inline NBX_UNUSED void nbx_rec_set_at(NbVal rec, int64_t k, NbVal v) {
     r->vals[k] = v;
 }
 
-static NBX_COLD NBX_UNUSED NBX_NOINLINE void nbx_rec_at_fail(NbVal rec) {
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_rec_at_fail(NbVal rec) {
     if (rec.tag != NB_TAG_REC)
         nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
     nb_panic_msg("no such field:");
 }
 
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
-    NbRec *r;
-
-    if (NBX_UNLIKELY(rec.tag != NB_TAG_REC)) nbx_rec_at_fail(rec);
-    r = (NbRec *)rec.u.p;
-    if (NBX_UNLIKELY(r->shape == NULL || (uint64_t)k >= (uint64_t)r->shape->n))
-        nbx_rec_at_fail(rec);
-    return r->vals[k];
+    if (NBX_LIKELY(rec.tag == NB_TAG_REC)) {
+        NbRec *r = (NbRec *)rec.u.p;
+        const NbShape *sh = r->shape;
+        if (NBX_LIKELY(sh != NULL && (uint64_t)k < (uint64_t)sh->n))
+            return r->vals[k];
+    }
+    nbx_rec_at_fail(rec);
 }
 
 NBX_LEAF NbVal nb_field(NbVal rec, const char *key, int64_t klen) {

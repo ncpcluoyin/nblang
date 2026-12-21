@@ -1,3 +1,13 @@
+## perf: 字段读取/下标访问合并快路径
+
+- `runtime/nbrt.h`:
+  - `nbx_rec_at` 合并 tag 与 shape 越界判断为单一快路径；
+  - `nb_at` / `nbx_at_i` 将错误分支抽取为 cold noinline
+    `nbx_at_fail` / `nbx_at_i_fail`，数组优先、无符号越界判断；
+- 相对前一版 stage2 编译器 median 约 97–98%；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0），刷新 golden modules/shapes；
+- tests 140 + 177 通过；bench 对 stage0 min/median 25%，guardrail PASS。
+
 ## perf: 字段读取错误路径冷处理
 
 - `runtime/nbrt.h`: 新增 `NBX_NOINLINE`，`nbx_rec_at` 的错误分支提取到
