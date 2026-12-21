@@ -1,3 +1,9 @@
+## refactor: 移除 stage2 map 未使用的 type import
+
+- `stage2/std/core/map.mud`: 删除未使用的 `std/core/type` import（键类型判断已
+  用本地 `__is_str` 绑定）；依赖注释同步；fixpoint 2546701→2546541 bytes；
+- bootstrap_new PASS；tests/run 140 + v4 186 通过；相对前一版约 99–100%。
+
 ## test: 补 vec 跨多块扩容回归
 
 - `tests/v4/run.py`: 新增 `vec_grow_many`，push 1000 个 int 后验证

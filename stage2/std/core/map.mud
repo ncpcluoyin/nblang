@@ -1,7 +1,7 @@
 ;; std/core/map.mud — 字符串键映射（spec/02-builtins.md §3.2.2、§4）
 ;;
 ;; 职责：new/put/get/has/remove/keys/len，**查找均摊 O(1)**（v3.34 硬规定）。
-;; 依赖：std/core/{array,type}、runtime 的 nb_panic（本地私有绑定，不 import
+;; 依赖：std/core/array、runtime 的 nb_panic（本地私有绑定，不 import
 ;;       io，避免 io -> map 成环；理由见 vec.mud 同款）。
 ;;
 ;; ── 为什么必须 O(1)（02 §4 的另一面）──────────────────────────────────
@@ -48,7 +48,6 @@
 ;; 操作一次 C 调用，相对一次字符串比较可以忽略。
 
 let array = import("std/core/array");
-let type  = import("std/core/type");
 
 ;; 私有 panic：理由同 vec.mud（map 不 import io，避免 io -> map 成环）。
 let panic = c_bind_func("nb_panic", [value], none);
