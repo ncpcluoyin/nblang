@@ -219,7 +219,7 @@ let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, tex
           ret_types: ret_types ]
 };
 ;; v4 显式类型转换节点：value<Type>。
-let __cast = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let value, let target) {
+let __cast = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let value, let target)<record[k:str, line:int, col:int, value:record[k:str], type:record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]]> {
   record[ k: "Cast", line: tok.line, col: tok.col,
           value: value, type: target ]
 };

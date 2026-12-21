@@ -1,3 +1,9 @@
+## stage2 静态化：parser cast 节点
+
+- stage2/parser: `__cast` 返回类型补全完整 Type 记录形状作为 target 字段类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2525438 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parser 表达式/类型/语句构造器
 
 - stage2/parser: 标注可通过严格检查的 15 个 AST 构造器：
