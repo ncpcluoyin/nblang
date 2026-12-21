@@ -804,6 +804,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.27 增量：map 增补 `clone`；v4 回归 167 项。
 - 2026-12-20 v4.26 增量：string 增补 `byte_at/char_at`；v4 回归 166 项。
 - 2026-12-20 v4.25 回归确认：stage0 136 passed + 2 skipped；stage1b
   tests/run 140 passed、v4 165 passed；seed 自编译 SAME:0。
