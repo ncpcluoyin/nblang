@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 lower 运算符 helper 标注
+
+- `stage2/lower.mud` 的 `__unary_c/__unary_ir/__binary_c/__binary_ir/
+  __compare_c/__compare_ir` 改为 `<str>` 标注；`__ctx_new` 参数 `<str>`；
+  panic 后补不可达 `""`；
+- `tests/bootstrap_new.py` 固定点 PASS（2529939 bytes）。
+
 ## v4.0 批次：stage2 emit_c runtime header helper 标注
 
 - `stage2/emit_c.mud` 的 `__find_runtime_header` 改用空串哨兵并标注返回

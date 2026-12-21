@@ -316,7 +316,7 @@ let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp,
 ;;   scopes    —— 词法块栈（vec of Frame），末尾是当前块
 ;;   loops     —— 循环栈：record[ brk, cont, save_depth ]（stage0 的三元组）
 ;;   saves_active —— 当前词法块对应的 save 变量，由内到外
-let __ctx_new = lmb (let name) {
+let __ctx_new = lmb (let name<str>) {
   record[ name: name, lines: vec.new(), ir: vec.new(), temps: 0,
           argv: vec.new(), labels: 0, saves: 0,
           scopes: vec.new(), loops: vec.new(), saves_active: vec.new(),
@@ -3556,21 +3556,23 @@ let __emit_glue = lmb (let out, let glue_name, let node) {
 ;; "not in" 等），不需要重新归一化。表里没有的 op 属于编译器不变量破坏，
 ;; 用 panic（正常语料不会到）。
 
-let __unary_c = lmb (let op) {
+let __unary_c = lmb (let op<str>)<str> {
   if op == "-" { return "nb_negate" };
   if op == "~" { return "nb_not_bits" };
   if op == "not" { return "nb_not" };
-  diag.panic(string.format("bad unary op '{}'", [op]))
+  diag.panic(string.format("bad unary op '{}'", [op]));
+  ""
 };
 
-let __unary_ir = lmb (let op) {
+let __unary_ir = lmb (let op<str>)<str> {
   if op == "-" { return "negate" };
   if op == "~" { return "not_bits" };
   if op == "not" { return "not" };
-  diag.panic(string.format("bad unary op '{}'", [op]))
+  diag.panic(string.format("bad unary op '{}'", [op]));
+  ""
 };
 
-let __binary_c = lmb (let op) {
+let __binary_c = lmb (let op<str>)<str> {
   if op == "+" { return "nb_add" };
   if op == "-" { return "nb_sub" };
   if op == "*" { return "nb_mul" };
@@ -3581,10 +3583,11 @@ let __binary_c = lmb (let op) {
   if op == "^" { return "nb_xor" };
   if op == "<<" { return "nb_shl" };
   if op == ">>" { return "nb_shr" };
-  diag.panic(string.format("bad binary op '{}'", [op]))
+  diag.panic(string.format("bad binary op '{}'", [op]));
+  ""
 };
 
-let __binary_ir = lmb (let op) {
+let __binary_ir = lmb (let op<str>)<str> {
   if op == "+" { return "add" };
   if op == "-" { return "sub" };
   if op == "*" { return "mul" };
@@ -3595,10 +3598,11 @@ let __binary_ir = lmb (let op) {
   if op == "^" { return "xor" };
   if op == "<<" { return "shl" };
   if op == ">>" { return "shr" };
-  diag.panic(string.format("bad binary op '{}'", [op]))
+  diag.panic(string.format("bad binary op '{}'", [op]));
+  ""
 };
 
-let __compare_c = lmb (let op) {
+let __compare_c = lmb (let op<str>)<str> {
   if op == "<" { return "nb_lt" };
   if op == "<=" { return "nb_le" };
   if op == ">" { return "nb_gt" };
@@ -3607,10 +3611,11 @@ let __compare_c = lmb (let op) {
   if op == "!=" { return "nb_ne" };
   if op == "is" { return "nb_is" };
   if op == "in" { return "nb_in" };
-  diag.panic(string.format("bad compare op '{}'", [op]))
+  diag.panic(string.format("bad compare op '{}'", [op]));
+  ""
 };
 
-let __compare_ir = lmb (let op) {
+let __compare_ir = lmb (let op<str>)<str> {
   if op == "<" { return "lt" };
   if op == "<=" { return "le" };
   if op == ">" { return "gt" };
@@ -3619,7 +3624,8 @@ let __compare_ir = lmb (let op) {
   if op == "!=" { return "ne" };
   if op == "is" { return "is" };
   if op == "in" { return "in" };
-  diag.panic(string.format("bad compare op '{}'", [op]))
+  diag.panic(string.format("bad compare op '{}'", [op]));
+  ""
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════
