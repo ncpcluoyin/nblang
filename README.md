@@ -804,6 +804,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.20 增量：array 增补 `find_last_opt`；v4 回归 164 项。
 - 2026-12-20 v4.19 增量：array 增补 `find_opt`；v4 回归 164 项。
 - 2026-12-20 v4.18 增量：string 增补 `is_alnum`；v4 回归 164 项。
 - 2026-12-20 v4.17 增量：string 增补 `is_digit/is_alpha/is_whitespace`；
