@@ -386,7 +386,7 @@ let __new_label = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, tem
 ;;
 ;; 可嵌套：old_lines/old_ir 记住"进入时"的缓冲（也就是外层 capture 的缓冲），
 ;; 退出时换回去，所以多层 capture 不会串。
-let __capture = lmb (let ctx) {
+let __capture = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]> {
   let cap = record[ lines: vec.new(), ir: vec.new(),
                     old_lines: ctx.lines, old_ir: ctx.ir ];
   ctx.lines = cap.lines;
@@ -394,14 +394,15 @@ let __capture = lmb (let ctx) {
   cap
 };
 
-let __capture_end = lmb (let ctx, let cap) {
+let __capture_end = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]>)<null> {
   ctx.lines = cap.old_lines;
-  ctx.ir = cap.old_ir
+  ctx.ir = cap.old_ir;
+  null
 };
 
 ;; 把暂存段追加回当前缓冲（stage0 replay）。顺序：先 lines 再 ir——两侧是
 ;; 各自独立的数组，顺序不影响内容，但照抄 stage0。
-let __replay = lmb (let ctx, let cap) {
+let __replay = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]>)<null> {
   let lines = vec.to_array(cap.lines);
   var i = 0;
   while i < array.len(lines) {
@@ -413,7 +414,8 @@ let __replay = lmb (let ctx, let cap) {
   while i < array.len(ir) {
     vec.push(ctx.ir, array.at(ir, i));
     i = i + 1
-  }
+  };
+  null
 };
 
 ;; ── 未使用标签清理（stage0 FnCtx.finish）──────────────────────────────
@@ -605,7 +607,7 @@ let __declare = lmb (let st, let frame, let name, let frozen, let value_node) {
 ;; c_bind_value 的动态项（idx = -1）没有槽位，跳过。
 ;;
 ;; 两个表在 C 里是函数内的 static const 数组，一次性初始化，块执行时零开销。
-let __table = lmb (let ctx, let frame) {
+let __table = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>)<record[names:str, frozen:str]> {
   let idx = ctx.tables;
   ctx.tables = ctx.tables + 1;
   let names = array.filled(frame.count, "");
@@ -632,7 +634,7 @@ let __table = lmb (let ctx, let frame) {
 };
 
 ;; 本地化块用的空作用域：只为保持 depth 编号（槽位都在 C 局部变量里）。
-let __local_scope = lmb (let ctx, let parent) {
+let __local_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let parent<str>)<record[c:str, ir:str]> {
   let idx = ctx.stacked;
   ctx.stacked = ctx.stacked + 1;
   let scope = string.format("nbx_sc_{}", [idx]);
@@ -643,7 +645,7 @@ let __local_scope = lmb (let ctx, let parent) {
 };
 
 ;; 不逃逸的作用域放 C 栈上：函数头的自动变量（NScope + 槽位数组）。
-let __stack_scope = lmb (let ctx, let count) {
+let __stack_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let count<int>)<record[scope:str, slots:str]> {
   let idx = ctx.stacked;
   ctx.stacked = ctx.stacked + 1;
   let scope = string.format("nbx_sc_{}", [idx]);
@@ -683,7 +685,7 @@ let __export_at = lmb (let exports<arr<str>>, let name<str>)<int> {
 
 ;; 一个调用点的字段下标缓存：record 的字段顺序一旦建好就不变，同一处访问
 ;; （模块记录尤其如此）几乎总是命中同一个下标，省掉一次线性扫描。
-let __field_cache = lmb (let ctx) {
+let __field_cache = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let n = ctx.caches;
   ctx.caches = n + 1;
   let name = string.format("nbx_fc_{}", [n]);
@@ -692,7 +694,7 @@ let __field_cache = lmb (let ctx) {
 };
 
 ;; 字符串字面量：函数内 static NbStr，求值只写 tag + 指针（str 不可变）。
-let __literal = lmb (let ctx, let data) {
+let __literal = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let data<str>)<str> {
   let name = string.format("nbx_lit_{}", [ctx.lits]);
   ctx.lits = ctx.lits + 1;
   vec.push(ctx.statics,
@@ -703,7 +705,7 @@ let __literal = lmb (let ctx, let data) {
 
 ;; 记录形状描述符（v3.43，09 §5.12）：字段名与长度放编译期静态表，对象只存
 ;; 字段值（NbRec = {shape*, vals}）。每种形状一份静态描述符，函数内声明。
-let __shape = lmb (let ctx, let names, let frozen) {
+let __shape = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let names<arr<str>>, let frozen<int>)<str> {
   let idx = ctx.shapes;
   ctx.shapes = ctx.shapes + 1;
   let cd = string.format("nbx_shd_{}", [idx]);
@@ -739,7 +741,7 @@ let __shape = lmb (let ctx, let names, let frozen) {
 
 ;; 建作用域那一行：不逃逸且槽位不多 → 栈；否则 arena。
 ;; 返回值是 record[ c: C 表达式, ir: IR 行 ]。
-let __scope_enter = lmb (let ctx, let frame, let parent, let escape) {
+let __scope_enter = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let parent<str>, let escape<int>)<record[c:str, ir:str]> {
   if frame.count == 0 {
     return record[
       c: string.format("nb_scope_new({}, 0, NULL, NULL)", [parent]),
@@ -766,7 +768,7 @@ let __scope_enter = lmb (let ctx, let frame, let parent, let escape) {
 ;; （09 §2：取槽位只需要一条规则）。
 ;; stage0 的 lookup(start_frame, name) 其实不用第一个参数（它从
 ;; self.ctx.scopes 找），这里省掉，只留 ctx。
-let __lookup = lmb (let ctx, let name) {
+let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let name<str>)<record[entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]?, depth:int]> {
   let scopes = vec.to_array(ctx.scopes);
   var depth = 0;
   var i = array.len(scopes) - 1;

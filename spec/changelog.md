@@ -1,3 +1,12 @@
+## stage2 静态化：lower capture/scope/ctx 辅助
+
+- stage2/lower: 继续应用 Entry/Frame/FnCtx 类型，标注 `__capture`、
+  `__capture_end`、`__replay`、`__table`、`__local_scope`、`__stack_scope`、
+  `__field_cache`、`__literal`、`__shape`、`__scope_enter`、`__lookup`；
+  capture 记录与 lookup 返回记录（含可空 Entry）也都具名类型化；
+- `tests/bootstrap_new.py` fixpoint PASS（2550614 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower Entry/Frame/Ctx 基础
 
 - stage2/lower: 定义并应用完整的 Entry / Frame / FnCtx record 类型，
