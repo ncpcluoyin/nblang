@@ -1,3 +1,12 @@
+## stage2 静态化：lower shape 非空与表达式返回
+
+- stage2/lower: `Entry.shape` 从 `arr<str>?` 改为非空 `arr<str>`（空数组表示
+  无已知形状），`__entry` / `__frame_declare` / `__lookup` / `__lower_stmt`
+  与字段定址处统一用空数组和 `array.len(...) > 0` 判断；
+- `__lower_expr_box` / `__lower_typed` 补全 Atom record 返回类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2525864 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower lookup 非空 Entry
 
 - stage2/lower: `__lookup` 返回记录改为 `record[found:int, entry:Entry, depth:int]`，
