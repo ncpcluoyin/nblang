@@ -53,7 +53,9 @@
     `emit_c.generate_c`（1 项），均受 AST 节点异构/递归字段阻塞；
     `generate_c` 的 `lowered` 参数类型标注会触发一条未定位的严格 mismatch，
     且通过运行时 tag-cast helper 访问 AST 会把自编译 C 产物增大 ~6.5 KB，
-    因此暂缓该函数的注解；
+    因此暂缓该函数的注解；parser AST 构造函数的子节点若用 `record[k:str]`
+    近似，会与异构子节点精确 record 形状冲突（严格调用检查），需统一节点
+    表示或显式动态边界后才能继续；
   - `std/core/fs` 已无未标注函数；`string` 仅剩多态 `to_string`，`io`
     仅剩返回 int/null 的 `read_byte`；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；

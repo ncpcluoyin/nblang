@@ -1,3 +1,9 @@
+## docs: 复核 v4 全集与 seed，记录 parser 注解阻塞
+
+- 复核 `tests/v4/run.py stage2/bin/nblc1.exe`：177 项全部通过；
+- 复核 stage1b seed 自编译与 `stage1b/seed/nblc.c` 逐字节一致（SAME:0）；
+- 记录 parser AST 构造函数的异构子节点精确 record 形状阻塞（严格调用检查）。
+
 ## docs: 记录 emit_c 注解调查结论
 
 - 记录 `emit_c.generate_c` 注解阻塞点：`lowered` 参数类型标注触发未定位严格
