@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 emit_c runtime header helper 标注
+
+- `stage2/emit_c.mud` 的 `__find_runtime_header` 改用空串哨兵并标注返回
+  `str`；`__runtime_sections` 标注参数与 `record[includes,decls]` 返回；
+- `tests/bootstrap_new.py` 固定点 PASS（2529451 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 lower/emit_c 中间表示记录类型化
 
 - `stage2/lower.mud` 的 `__finish`/`__fn_record` 标注具体 fn/init record 类型；

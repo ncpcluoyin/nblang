@@ -98,30 +98,30 @@ let __octal3 = lmb (let value<int>)<str> {
 ;; ═══════════════════════════════════════════════════════════════════════
 
 ;; 按模块搜索路径找 runtime/nbrt.h。顺序见文件头；找不到返回 null。
-let __find_runtime_header = lmb (let search_paths) {
-  var i = 0;
+let __find_runtime_header = lmb (let search_paths<arr<str>>)<str> {
+  var i<int> = 0;
   while i < array.len(search_paths) {
-    let candidate = string.format("{}/runtime/nbrt.h",
+    let candidate<str> = string.format("{}/runtime/nbrt.h",
                                   [array.at(search_paths, i)]);
     if fs.file_exists(candidate) == 1 { return candidate };
     i = i + 1
   };
   ;; 兜底：命令是在仓库根目录执行的（stage0 也是这样能找到 runtime/）。
   if fs.file_exists("runtime/nbrt.h") == 1 { return "runtime/nbrt.h" };
-  null
+  ""
 };
 
 ;; 读 nbrt.h 并切成 (标准头, 声明) 两段。
 ;; nbrt.h 的开头是连续的 `#include <...>` 行（09 §8：先 #include，再原型），
 ;; 所以把开头那段单独拎出来，好让 c_header 的 include 排在它后面。
-let __runtime_sections = lmb (let search_paths) {
-  let path = __find_runtime_header(search_paths);
-  if path == null {
+let __runtime_sections = lmb (let search_paths<arr<str>>)<record[includes:str, decls:str]> {
+  let path<str> = __find_runtime_header(search_paths);
+  if path == "" {
     diag.internal_error("cannot read runtime header runtime/nbrt.h")
   };
-  let text = fs.read_file(path);
-  let lines = string.split(text, "\n");
-  var i = 0;
+  let text<str> = fs.read_file(path);
+  let lines<arr<str>> = string.split(text, "\n");
+  var i<int> = 0;
   while i < array.len(lines) {
     if __has_prefix(array.at(lines, i), "#include ") == 0 { break };
     i = i + 1
@@ -130,9 +130,9 @@ let __runtime_sections = lmb (let search_paths) {
     diag.internal_error(string.format(
       "{}: expected leading #include lines", [path]))
   };
-  let includes = string.format("{}\n", [string.join(string.slice(lines, 0, i),
+  let includes<str> = string.format("{}\n", [string.join(array.slice(lines, 0, i),
                                                     "\n")]);
-  let decls = string.join(string.slice(lines, i, array.len(lines)), "\n");
+  let decls<str> = string.join(array.slice(lines, i, array.len(lines)), "\n");
   ;; 只有空白说明 nbrt.h 里没有声明块：编译器自身不完整。
   if array.len(__rstrip_newlines(decls)) == 0 {
     diag.internal_error(string.format("{}: no declarations after #include lines",
