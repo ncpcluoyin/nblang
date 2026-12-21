@@ -1,3 +1,16 @@
+## stage2 静态化：parser 块/if/while 与 lambda body
+
+- `stage2/parser.mud`:
+  - `__parse_block` / `__parse_block_no_scope` 补全 Block 节点返回类型；
+  - `__if` / `__parse_if` / `__while` / `__parse_while` 补全具体节点类型，
+    then/body 使用精确 Block 形状；
+  - `__for` / `__parse_for` / `__lambda` / `__parse_lambda` 的 body 类型
+    同步为精确 Block；
+  - else 分支分派提取到未标注 helper `__parse_if_els`，避免异构 AST
+    节点在本地 nullable 变量处触发严格 record 形状冲突；
+- 注解覆盖率升至 **518/629 (82.4%)**，parser 剩余 24 项；
+- fixpoint PASS（2527631 bytes），tests/run 140 + tests/v4 177 通过。
+
 ## stage2 静态化：parser for 解析入口
 
 - `stage2/parser.mud`: `__parse_for` 补全 For 节点返回类型（含完整

@@ -179,14 +179,14 @@ let __compare = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, te
 let __block = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let body)<record[k:str, line:int, col:int, body:arr<record[k:str]>]> {
   record[ k: "Block", line: tok.line, col: tok.col, body: body ]
 };
-let __if = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let cond, let then, let els) {
+let __if = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let cond, let then, let els)<record[k:str, line:int, col:int, cond:record[k:str], then:record[k:str, line:int, col:int, body:arr<record[k:str]>], els:record[k:str]?]> {
   record[ k: "If", line: tok.line, col: tok.col,
           cond: cond, then: then, els: els ]
 };
-let __while = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let cond, let body) {
+let __while = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let cond, let body)<record[k:str, line:int, col:int, cond:record[k:str], body:record[k:str, line:int, col:int, body:arr<record[k:str]>]]> {
   record[ k: "While", line: tok.line, col: tok.col, cond: cond, body: body ]
 };
-let __for = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let mode<str>, let name<str>, let iter, let body, let types)<record[k:str, line:int, col:int, mode:str, name:str, iter:record[k:str], body:record[k:str], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
+let __for = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let mode<str>, let name<str>, let iter, let body, let types)<record[k:str, line:int, col:int, mode:str, name:str, iter:record[k:str], body:record[k:str, line:int, col:int, body:arr<record[k:str]>], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ k: "For", line: tok.line, col: tok.col,
           mode: mode, name: name, iter: iter, body: body, types: types ]
 };
@@ -213,7 +213,7 @@ let __type_simple = lmb (let name)<record[k:str, name:str, args:arr<record[k:str
 let __param = lmb (let mode<str>, let name<str>, let line<int>, let col<int>, let types)<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ mode: mode, name: name, line: line, col: col, types: types ]
 };
-let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params, let body, let has_lmb<int>, let ret_types)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str], has_lmb:int, ret_types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
+let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params, let body, let has_lmb<int>, let ret_types)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str, line:int, col:int, body:arr<record[k:str]>], has_lmb:int, ret_types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ k: "Lambda", line: tok.line, col: tok.col,
           params: params, body: body, has_lmb: has_lmb,
           ret_types: ret_types ]
@@ -1007,24 +1007,23 @@ let __parse_primary = lmb (let st) {
 
 ;; ── if / while / for / match ──────────────────────────────────────────
 
-let __parse_if = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_if = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, cond:record[k:str], then:record[k:str, line:int, col:int, body:arr<record[k:str]>], els:record[k:str]?]> {
   let tok = __advance(st);
   let cond = __parse_expr(st);
   let then = __parse_block(st);
-  var els = null;
-  if __at_keyword(st, "else") == 1 {
-    __advance(st);
-    if __at_text(st, "{") == 1 {
-      els = __parse_block(st)
-    } else {
-      ;; `else if c {…}` 就是 else 后接一个 if 表达式（00 §3）。
-      els = __parse_expr(st)
-    }
-  };
+  let els = __parse_if_els(st);
+  ;; else 分支的分派放在未标注 helper 里，避免异构 AST 节点在本地变量处
+  ;; 触发严格 record 形状检查。
+  ;;
+  ;;
+  ;;
+  ;;
+  ;;
+  ;;
   __if(tok, cond, then, els)
 };
 
-let __parse_while = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_while = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, cond:record[k:str], body:record[k:str, line:int, col:int, body:arr<record[k:str]>]]> {
   let tok = __advance(st);
   let cond = __parse_expr(st);
   st.loop_depth = st.loop_depth + 1;
@@ -1037,7 +1036,7 @@ let __parse_while = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, 
 ;; 循环变量只在循环体里可见、每轮新建（01 §4.2）；它与循环体局部名共用
 ;; 一个块（09 §5.8），所以：先 push 作用域 → 声明循环变量 → 解析块时
 ;; 不再 push。
-let __parse_for = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, mode:str, name:str, iter:record[k:str], body:record[k:str], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
+let __parse_for = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, mode:str, name:str, iter:record[k:str], body:record[k:str, line:int, col:int, body:arr<record[k:str]>], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   let tok = __advance(st);
   let mode_tok = __peek(st, 0);
   var mode = "";
@@ -1240,7 +1239,7 @@ let __parse_lambda_params = lmb (let st)<vec<record[mode:str, name:str, line:int
 
 ;; `lmb (let p, var q) { ... }<T>`：()、{}、<> 三段允许任意顺序，
 ;; 每段最多一次；<> 是返回类型集合（可省略）。
-let __parse_lambda = lmb (let st)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str], has_lmb:int, ret_types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
+let __parse_lambda = lmb (let st)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str, line:int, col:int, body:arr<record[k:str]>], has_lmb:int, ret_types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   let tok = __advance(st);
   var params<vec<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>> = vec.new();
   var ret_types<arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?> = null;
@@ -1517,7 +1516,7 @@ let __check_c_field = lmb (let st<record[tokens:arr<record[kind:str, file_id:int
 ;; ═══════════════════════════════════════════════════════════════════════
 
 ;; `{ statement* }`，自己开一层作用域。
-let __parse_block = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_block = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, body:arr<record[k:str]>]> {
   let tok = __expect_text(st, "{");
   __enter_nesting(st);
   __push_scope(st);
@@ -1530,7 +1529,7 @@ let __parse_block = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, 
 
 ;; 同上，但**不**开作用域：给 for 循环体与 lmb 函数体用——它们的局部名
 ;; 与循环变量/形参共用一个块（09 §5.8、§2）。
-let __parse_block_no_scope = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_block_no_scope = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, body:arr<record[k:str]>]> {
   let tok = __expect_text(st, "{");
   __enter_nesting(st);
   let body = __parse_statements(st, tok);
@@ -1997,3 +1996,10 @@ let format_ast = lmb (let module_ast)<str> {
 };
 
 export parse, format_ast;
+
+let __parse_if_els = lmb (let st) {
+  if __at_keyword(st, "else") == 0 { return null };
+  __advance(st);
+  if __at_text(st, "{") == 1 { return __parse_block(st) };
+  __parse_expr(st)
+};
