@@ -619,7 +619,7 @@ let __expect_gt = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, li
   null
 };
 
-let __parse_type = lmb (let st) {
+let __parse_type = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __peek(st, 0);
   if tok.kind != lexer.TK_IDENT {
     __error(st, "expected a type")
@@ -694,7 +694,7 @@ let __parse_type = lmb (let st) {
 };
 
 ;; <T1, T2, ...>；返回类型数组。
-let __parse_typeset = lmb (let st) {
+let __parse_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   __expect_text_as(st, "<", "'<' before type annotation");
   let ts = vec.new();
   vec.push(ts, __parse_type(st));
@@ -706,7 +706,7 @@ let __parse_typeset = lmb (let st) {
   vec.to_array(ts)
 };
 
-let __parse_optional_typeset = lmb (let st) {
+let __parse_optional_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   if __at_text(st, "<") == 1 {
     return __parse_typeset(st)
   };
