@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 parser 叶子 AST 构造器标注
+
+- `stage2/parser.mud` 的叶子节点构造器 `__int/__float/__str/__null/__sym/
+  __wild/__break/__continue` 改为 typed token 参数 + 具体 record 返回类型；
+- `tests/bootstrap_new.py` 固定点 PASS（2530672 bytes）。
+
 ## v4.0 批次：stage2 typecheck 基础谓词标注
 
 - `stage2/typecheck.mud` 的 `__is_ref_kind`、`__kbit`、`__mask_ok`、

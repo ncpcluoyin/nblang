@@ -134,22 +134,22 @@ let __is_c_name = lmb (let text<str>, let allow_space<int>)<int> {
 ;; 与 stage0 dataclass 的声明顺序一致（泛型遍历的递归顺序因此也一致）。
 ;; 节点不带 file：一个模块的所有 token 共享同一个显示名，函数里用 st.file。
 
-let __int = lmb (let tok, let value, let big) {
+let __int = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let value<int>, let big<int>)<record[k:str, line:int, col:int, val:int, big:int]> {
   record[ k: "Int", line: tok.line, col: tok.col, val: value, big: big ]
 };
-let __float = lmb (let tok, let value) {
+let __float = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let value<float>)<record[k:str, line:int, col:int, val:float]> {
   record[ k: "Float", line: tok.line, col: tok.col, val: value ]
 };
-let __str = lmb (let tok, let value) {
+let __str = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let value<str>)<record[k:str, line:int, col:int, val:str]> {
   record[ k: "Str", line: tok.line, col: tok.col, val: value ]
 };
-let __null = lmb (let tok) {
+let __null = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Null", line: tok.line, col: tok.col ]
 };
-let __sym = lmb (let tok, let name) {
+let __sym = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<record[k:str, line:int, col:int, name:str]> {
   record[ k: "Sym", line: tok.line, col: tok.col, name: name ]
 };
-let __wild = lmb (let tok) {
+let __wild = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Wild", line: tok.line, col: tok.col ]
 };
 let __call = lmb (let tok, let callee, let args) {
@@ -278,10 +278,10 @@ let __assign = lmb (let tok, let target, let value) {
 let __return = lmb (let tok, let value) {
   record[ k: "Return", line: tok.line, col: tok.col, value: value ]
 };
-let __break = lmb (let tok) {
+let __break = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Break", line: tok.line, col: tok.col ]
 };
-let __continue = lmb (let tok) {
+let __continue = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Continue", line: tok.line, col: tok.col ]
 };
 let __expr_stmt = lmb (let tok, let expr, let semi) {
