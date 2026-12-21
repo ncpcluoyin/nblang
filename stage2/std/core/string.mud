@@ -65,7 +65,7 @@ let at = lmb (let s, let i) {
 };
 
 ;; 首字节码位：02 §3.3 规定就是 at(s, 0)；空串由 nb_at 越界 panic。
-let character_code = lmb (let s) {
+let character_code = lmb (let s<str>)<int> {
   __at(s, 0)
 };
 
@@ -98,13 +98,13 @@ let find = lmb (let s, let sub, let from) {
 ;;
 ;; 先用 __split_count 数段数，再填定长数组 —— 这样 string 不必 import vec，
 ;; 也符合 02 §3.3"split 需要 find + slice"的原语清单。
-let __split_count = lmb (let s, let sep) {
-  let n = __len(s);
-  let m = __len(sep);
+let __split_count = lmb (let s<str>, let sep<str>)<int> {
+  let n<int> = __len(s);
+  let m<int> = __len(sep);
   var start = 0;
   var count = 0;
   while start <= n {
-    let idx = find(s, sep, start);
+    let idx<int> = find(s, sep, start);
     if idx < 0 {
       count = count + 1;
       start = n + 1
@@ -116,16 +116,16 @@ let __split_count = lmb (let s, let sep) {
   count
 };
 
-let split = lmb (let s, let sep) {
-  let n = __len(s);
-  let m = __len(sep);
+let split = lmb (let s<str>, let sep<str>)<arr<str>> {
+  let n<int> = __len(s);
+  let m<int> = __len(sep);
   if m == 0 { panic("split: empty separator") };
-  let count = __split_count(s, sep);
-  let parts = array.filled(count, "");
+  let count<int> = __split_count(s, sep);
+  let parts<arr<str>> = array.filled(count, "");
   var start = 0;
   var k = 0;
   while k < count {
-    let idx = find(s, sep, start);
+    let idx<int> = find(s, sep, start);
     if idx < 0 {
       array.set_at(parts, k, array.slice(s, start, n));
       k = k + 1
@@ -145,7 +145,7 @@ let split = lmb (let s, let sep) {
 ;; INT64_MIN 的处理：不先算绝对值（2^63 不可表示），而是**在负数域累积**
 ;; val = val*10 - digit，最后正数再取负。这样 -9223372036854775808 能在
 ;; 最后一步恰好落在 INT64_MIN 上，全程不发生溢出回绕。
-let __is_space = lmb (let c) {
+let __is_space = lmb (let c<int>)<int> {
   if c == 32 { return 1 };   ;; ' '
   if c == 9  { return 1 };   ;; '\t'
   if c == 10 { return 1 };   ;; '\n'
@@ -623,12 +623,12 @@ let bytes = lmb (let s) {
   out
 };
 
-let is_empty = lmb (let s) {
+let is_empty = lmb (let s<str>)<int> {
   if __len(s) == 0 { 1 } else { 0 }
 };
 
-let __char_in = lmb (let c, let chars) {
-  let m = __len(chars);
+let __char_in = lmb (let c<int>, let chars<str>)<int> {
+  let m<int> = __len(chars);
   var j = 0;
   while j < m {
     if __at(chars, j) == c { return 1 };
@@ -637,8 +637,8 @@ let __char_in = lmb (let c, let chars) {
   0
 };
 
-let trim_start_chars = lmb (let s, let chars) {
-  let n = __len(s);
+let trim_start_chars = lmb (let s<str>, let chars<str>)<str> {
+  let n<int> = __len(s);
   var i = 0;
   while i < n and __char_in(__at(s, i), chars) == 1 {
     i = i + 1
@@ -646,8 +646,8 @@ let trim_start_chars = lmb (let s, let chars) {
   slice(s, i, n)
 };
 
-let trim_end_chars = lmb (let s, let chars) {
-  let n = __len(s);
+let trim_end_chars = lmb (let s<str>, let chars<str>)<str> {
+  let n<int> = __len(s);
   var j = n;
   while j > 0 and __char_in(__at(s, j - 1), chars) == 1 {
     j = j - 1
@@ -655,8 +655,8 @@ let trim_end_chars = lmb (let s, let chars) {
   slice(s, 0, j)
 };
 
-let trim_chars = lmb (let s, let chars) {
-  let n = __len(s);
+let trim_chars = lmb (let s<str>, let chars<str>)<str> {
+  let n<int> = __len(s);
   var i = 0;
   var j = n;
   while i < j and __char_in(__at(s, i), chars) == 1 {
@@ -668,9 +668,9 @@ let trim_chars = lmb (let s, let chars) {
   slice(s, i, j)
 };
 
-let reverse = lmb (let s) {
-  let n = __len(s);
-  let out = array.filled(n, 0);
+let reverse = lmb (let s<str>)<str> {
+  let n<int> = __len(s);
+  let out<arr<int>> = array.filled(n, 0);
   var i = 0;
   while i < n {
     array.set_at(out, i, __at(s, n - 1 - i));
@@ -679,64 +679,64 @@ let reverse = lmb (let s) {
   from_bytes(out, 0, n)
 };
 
-let split_at = lmb (let s, let i) {
-  let n = __len(s);
+let split_at = lmb (let s<str>, let i<int>)<arr<str>> {
+  let n<int> = __len(s);
   if i < 0 or i > n { panic("split_at: out of range") };
   [slice(s, 0, i), slice(s, i, n)]
 };
 
-let is_digit = lmb (let s) {
-  let n = __len(s);
+let is_digit = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   if n == 0 { return 0 };
   var i = 0;
   while i < n {
-    let c = __at(s, i);
+    let c<int> = __at(s, i);
     if c < 48 or c > 57 { return 0 };
     i = i + 1
   };
   1
 };
 
-let is_alpha = lmb (let s) {
-  let n = __len(s);
+let is_alpha = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   if n == 0 { return 0 };
   var i = 0;
   while i < n {
-    let c = __at(s, i);
+    let c<int> = __at(s, i);
     if not ((c >= 65 and c <= 90) or (c >= 97 and c <= 122)) { return 0 };
     i = i + 1
   };
   1
 };
 
-let is_whitespace = lmb (let s) {
-  let n = __len(s);
+let is_whitespace = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   if n == 0 { return 0 };
   var i = 0;
   while i < n {
-    let c = __at(s, i);
+    let c<int> = __at(s, i);
     if c != 32 and c != 9 and c != 10 and c != 13 { return 0 };
     i = i + 1
   };
   1
 };
 
-let is_alnum = lmb (let s) {
-  let n = __len(s);
+let is_alnum = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   if n == 0 { return 0 };
   var i = 0;
   while i < n {
-    let c = __at(s, i);
-    let d = if c >= 48 and c <= 57 { 1 } else { 0 };
-    let a = if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) { 1 } else { 0 };
+    let c<int> = __at(s, i);
+    let d<int> = if c >= 48 and c <= 57 { 1 } else { 0 };
+    let a<int> = if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) { 1 } else { 0 };
     if d == 0 and a == 0 { return 0 };
     i = i + 1
   };
   1
 };
 
-let is_ascii = lmb (let s) {
-  let n = __len(s);
+let is_ascii = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   if n == 0 { return 0 };
   var i = 0;
   while i < n {
@@ -746,34 +746,34 @@ let is_ascii = lmb (let s) {
   1
 };
 
-let is_lower = lmb (let s) {
-  let n = __len(s);
+let is_lower = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   if n == 0 { return 0 };
   var i = 0;
   while i < n {
-    let c = __at(s, i);
+    let c<int> = __at(s, i);
     if c < 97 or c > 122 { return 0 };
     i = i + 1
   };
   1
 };
 
-let is_upper = lmb (let s) {
-  let n = __len(s);
+let is_upper = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   if n == 0 { return 0 };
   var i = 0;
   while i < n {
-    let c = __at(s, i);
+    let c<int> = __at(s, i);
     if c < 65 or c > 90 { return 0 };
     i = i + 1
   };
   1
 };
 
-let byte_at = lmb (let s, let i) {
+let byte_at = lmb (let s<str>, let i<int>)<int> {
   __at(s, i)
 };
 
-let char_at = lmb (let s, let i) {
+let char_at = lmb (let s<str>, let i<int>)<str> {
   character(__at(s, i))
 };

@@ -1,3 +1,14 @@
+## stage2 静态化：string 谓词与裁剪/切分
+
+- stage2/std/core/string: 给 `character_code`、`__split_count`、`split`、
+  `__is_space`、`is_empty`、`__char_in`、`trim_start_chars` / `trim_end_chars` /
+  `trim_chars`、`reverse`、`split_at`、`byte_at`、`char_at` 与
+  `is_digit/is_alpha/is_alnum/is_ascii/is_lower/is_upper/is_whitespace`
+  补全 `str`/`int`/`arr<str>`/`arr<int>` 参数与返回类型；
+- `parse_int` 仍保持未标注：带 `panic` 分支的严格返回推断仍是缺口；
+- `tests/bootstrap_new.py` fixpoint PASS（2530500 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower/typecheck/io/fs
 
 - stage2/lower: 给 `__c_of` / `__ir_of` 补全 Atom 记录参数与 str 返回注解；
