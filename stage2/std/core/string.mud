@@ -21,6 +21,7 @@
 
 let array = import("std/core/array");
 let type  = import("std/core/type");
+let option = import("std/core/option");
 
 ;; ── 薄绑定（runtime 原语，02 §3 字符串表）────────────────────────────────
 ;; join 是唯一的技术性例外：字符串唯一的高效构建手段，必须一次分配一次 memcpy。
@@ -340,9 +341,9 @@ let __fmt_fast = c_bind_func("nb_format_fast", [value, value, value], value);
 var __fmt_strs = array.filled(0, "");
 
 ;; find_opt：同 find，命中给 Option<int>（some 下标 / none）。
-let find_opt = lmb (let s, let sub, let from) {
-  let idx = find(s, sub, from);
-  if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
+let find_opt = lmb (let s<str>, let sub<str>, let from<int>)<Option<int>> {
+  let idx<int> = find(s, sub, from);
+  if idx < 0 { option.none() } else { option.some(idx) }
 };
 
 let starts_with = lmb (let s<str>, let pre<str>)<int> {
@@ -421,9 +422,9 @@ let rfind = lmb (let s<str>, let sub<str>, let from<int>)<int> {
   -1
 };
 
-let rfind_opt = lmb (let s, let sub, let from) {
-  let idx = rfind(s, sub, from);
-  if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
+let rfind_opt = lmb (let s<str>, let sub<str>, let from<int>)<Option<int>> {
+  let idx<int> = rfind(s, sub, from);
+  if idx < 0 { option.none() } else { option.some(idx) }
 };
 
 let repeat = lmb (let s<str>, let count<int>)<str> {
@@ -534,13 +535,13 @@ let trim_end = lmb (let s<str>)<str> {
   slice(s, 0, b)
 };
 
-let split_once = lmb (let s, let sep) {
-  let m = __len(sep);
+let split_once = lmb (let s<str>, let sep<str>)<Option<arr<str>>> {
+  let m<int> = __len(sep);
   if m == 0 { panic("split_once: empty separator") };
-  let idx = find(s, sep, 0);
-  if idx < 0 { return record[has: 0] };
-  let n = __len(s);
-  record[has: 1, value: [slice(s, 0, idx), slice(s, idx + m, n)]]
+  let idx<int> = find(s, sep, 0);
+  if idx < 0 { return option.none() };
+  let n<int> = __len(s);
+  option.some([slice(s, 0, idx), slice(s, idx + m, n)])
 };
 
 let remove_prefix = lmb (let s<str>, let pre<str>)<str> {

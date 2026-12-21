@@ -17,6 +17,7 @@
 let string = import("std/core/string");
 let vec    = import("std/core/vec");
 let array  = import("std/core/array");
+let option = import("std/core/option");
 
 ;; ── 薄绑定（02 §3 系统表）────────────────────────────────────────────────
 let read_fd     = c_bind_func("nb_read_fd",     [value, value], value);
@@ -44,9 +45,9 @@ let read_byte = lmb (let fd) {
 };
 
 ;; v4：Option<int> 版本的逐字节读；EOF 给 none()。
-let read_byte_opt = lmb (let fd) {
-  let chunk = read_fd(fd, 1);
-  if array.len(chunk) == 0 { record[has: 0] } else { record[has: 1, value: string.character_code(chunk)] }
+let read_byte_opt = lmb (let fd<int>)<Option<int>> {
+  let chunk<str> = read_fd(fd, 1);
+  if array.len(chunk) == 0 { option.none() } else { option.some(string.character_code(chunk)) }
 };
 
 ;; 一行，不含行尾换行；EOF 且无残留给 null；末行没有换行也算一行。
@@ -121,7 +122,7 @@ export read_fd, write_fd, open, close, isatty, environment, arguments, exit,
        panic, read_byte, read_byte_opt, read_line, read_line_opt, read_all,
        write, say, print, executable_path, stdin, stdout, stderr;
 
-let read_line_opt = lmb (let fd) {
-  let s = read_line(fd);
-  if s is null { record[has: 0] } else { record[has: 1, value: s] }
+let read_line_opt = lmb (let fd<int>)<Option<str>> {
+  let s<str?> = read_line(fd);
+  if s is null { option.none() } else { option.some(s) }
 };

@@ -1,3 +1,15 @@
+## stage2 静态化：Option 返回值
+
+- stage2/std/core/string: 引入 `std/core/option`，`find_opt` / `rfind_opt` /
+  `split_once` 改用 `option.none()` / `option.some()` 并补全
+  `Option<int>` / `Option<arr<str>>` 返回类型；
+- stage2/std/core/io: `read_byte_opt` / `read_line_opt` 补全
+  `Option<int>` / `Option<str>`；
+- stage2/std/core/fs: `read_file_opt` 补全 `Option<str>`；
+- `tests/bootstrap_new.py` fixpoint PASS（2555031 bytes；因 string/io/fs
+  依赖 `std/core/option`，stage2 产物包含 option 模块），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：string slice
 
 - stage2/std/core/string: 给 `slice` 补全 `(str, int, int) -> str` 类型；

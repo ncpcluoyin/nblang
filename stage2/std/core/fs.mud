@@ -22,6 +22,7 @@
 
 let io = import("std/core/io");
 let string = import("std/core/string");
+let option = import("std/core/option");
 
 ;; 可读且存在给 1，否则 0（02 §3.1：唯一可预期失败的通道）。
 ;; 返回角色用 value：runtime 的 nb_file_exists 返回 NbVal。
@@ -45,10 +46,10 @@ let write_file = lmb (let path<str>, let s<str>)<null> {
 
 export file_exists, read_file, read_file_opt, read_lines, write_file, write_lines, append_file, copy_file, remove_file, file_size, rename_file;
 
-let read_file_opt = lmb (let path) {
-  if file_exists(path) == 0 { record[has: 0] } else {
-    let text = read_file(path);
-    record[has: 1, value: text]
+let read_file_opt = lmb (let path<str>)<Option<str>> {
+  if file_exists(path) == 0 { option.none() } else {
+    let text<str> = read_file(path);
+    option.some(text)
   }
 };
 
