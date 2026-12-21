@@ -1,3 +1,13 @@
+## v4: 同步 stage1b option.none 多态修复并补 strict 回归
+
+- `stage1b/typecheck.mud`: `option.none()` 与 stage2 同步改为返回
+  `__poly_var`，避免 `--strict` 在 `Option<T>` 分支返回场景报未解析类型；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）；
+- `tests/v4/run.py` 的 `strict_ok` 用例加入 `if ... { option.none() } else
+  { option.some(1) }` 的 `Option<int>` 返回场景，锁住该回归；
+- bootstrap_new PASS（2534667 bytes）；tests/run 140 + stage0 136+2skip + v4
+  179（两种编译器）通过。
+
 ## v4: option.none 返回多态类型变量
 
 - `stage2/typecheck.mud`: `__option_call` 的 `none()` 分支用 `__poly_var`

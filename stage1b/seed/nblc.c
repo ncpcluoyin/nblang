@@ -71046,7 +71046,7 @@ static NbVal fn_565(NScope *env, NbVal *argv, int64_t argc) {
     cur = nb_scope_stack(&nbx_sc_0, save0, NULL, 0, NULL, NULL);
     nbx_lb_4_0.tag = NB_TAG_UNINIT;
     a3[0] = nbx_lv_565_0;
-    t27 = fn_499(NULL, a3, 1);
+    t27 = fn_500(NULL, a3, 1);
     nbx_lb_4_0 = t27;
     a4[0] = nbx_lv_565_0;
     a4[1] = nbx_lb_4_0;

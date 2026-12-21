@@ -935,8 +935,13 @@ export main;
     strict_ok = os.path.join(BUILD, "strict_ok.mud")
     with open(strict_ok, "w", encoding="utf-8") as f:
         f.write("let io = import(\"std/core/io\");\n"
+                "let option = import(\"std/core/option\");\n"
+                "let f = lmb (let x<str>)<Option<int>> {\n"
+                "  if x == \"\" { option.none() } else { option.some(1) }\n"
+                "};\n"
                 "let main = lmb () {\n"
-                "  io.say(\"ok\");\n"
+                "  let r<Option<int>> = f(\"\");\n"
+                "  io.say(option.is_none(r));\n"
                 "  0\n"
                 "};\n"
                 "export main;\n")

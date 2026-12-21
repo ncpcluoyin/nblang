@@ -2293,7 +2293,7 @@ let __option_call = lmb (let st, let ctx, let node) {
   let name = callee.name;
   let argc = array.len(node.args);
   if name == "none" and argc == 0 {
-    let v = __var(st);
+    let v = __poly_var(st);
     return __option(st, v)
   };
   if name == "some" and argc == 1 {
