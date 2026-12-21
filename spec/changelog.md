@@ -1,3 +1,11 @@
+## stage2 静态化：string slice
+
+- stage2/std/core/string: 给 `slice` 补全 `(str, int, int) -> str` 类型；
+- 记录严格返回推断缺口：`parse_int` 在尾 `if` 同时 `return` 且前面有
+  `while`/`panic` 时被误判为可能落空返回 null，暂保持未标注；
+- `tests/bootstrap_new.py` fixpoint PASS（2530845 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：string replace/pad/int
 
 - stage2/std/core/string: 给 `replace`、`repeat`、`pad_left`、`pad_right`、

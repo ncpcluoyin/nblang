@@ -54,7 +54,7 @@ let len = lmb (let s) {
 };
 
 ;; 子串：转发 array.slice（半开区间，str 与 arr 都支持）。
-let slice = lmb (let s, let from, let to) {
+let slice = lmb (let s<str>, let from<int>, let to<int>)<str> {
   array.slice(s, from, to)
 };
 
