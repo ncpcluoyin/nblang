@@ -467,21 +467,21 @@ NBX_LEAF NbVal nb_not(NbVal a) {
     return nb_int(a.u.i == 0 ? 1 : 0);
 }
 
-static inline NBX_UNUSED NbVal nb_float(double f) {
+NBX_LEAF NbVal nb_float(double f) {
     NbVal v;
     v.tag = NB_TAG_FLOAT;
     v.u.f = f;
     return v;
 }
 
-static inline NBX_UNUSED NbVal nb_null(void) {
+NBX_LEAF NbVal nb_null(void) {
     NbVal v;
     v.tag = NB_TAG_NULL;
     v.u.i = 0;
     return v;
 }
 
-static inline NBX_UNUSED NbVal nb_add(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_add(NbVal a, NbVal b) {
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i + (uint64_t)b.u.i));
     nbx_want_num(a, "add");
@@ -489,7 +489,7 @@ static inline NBX_UNUSED NbVal nb_add(NbVal a, NbVal b) {
     return nb_float(nbx_as_double(a) + nbx_as_double(b));
 }
 
-static inline NBX_UNUSED NbVal nb_sub(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_sub(NbVal a, NbVal b) {
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i - (uint64_t)b.u.i));
     nbx_want_num(a, "sub");
@@ -497,7 +497,7 @@ static inline NBX_UNUSED NbVal nb_sub(NbVal a, NbVal b) {
     return nb_float(nbx_as_double(a) - nbx_as_double(b));
 }
 
-static inline NBX_UNUSED NbVal nb_mul(NbVal a, NbVal b) {
+NBX_LEAF NbVal nb_mul(NbVal a, NbVal b) {
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i * (uint64_t)b.u.i));
     nbx_want_num(a, "mul");
@@ -505,7 +505,7 @@ static inline NBX_UNUSED NbVal nb_mul(NbVal a, NbVal b) {
     return nb_float(nbx_as_double(a) * nbx_as_double(b));
 }
 
-static inline NBX_UNUSED NbVal nb_negate(NbVal a) {
+NBX_LEAF NbVal nb_negate(NbVal a) {
     if (a.tag == NB_TAG_INT) return nb_int((int64_t)(0u - (uint64_t)a.u.i));
     if (a.tag == NB_TAG_FLOAT) return nb_float(-a.u.f);
     nb_panic_fmt("negate: want int or float, got %s", nbx_tag_name(a.tag));
@@ -732,7 +732,7 @@ NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
     r->vals[i] = v;
 }
 
-static inline NBX_UNUSED int64_t nbx_cmp_ib(int64_t op, int64_t a, NbVal b) {
+NBX_LEAF int64_t nbx_cmp_ib(int64_t op, int64_t a, NbVal b) {
     if (b.tag == NB_TAG_INT) {
         int64_t bi = b.u.i;
         if (op == 0) return a < bi;
@@ -762,14 +762,14 @@ static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_len_i_fail(int64_t
     nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(tag));
 }
 
-static inline NBX_UNUSED int64_t nbx_len_i(NbVal v) {
+NBX_LEAF int64_t nbx_len_i(NbVal v) {
     if (NBX_LIKELY(v.tag == NB_TAG_ARR)) return ((NbArr *)v.u.p)->len;
     if (v.tag == NB_TAG_STR) return ((NbStr *)v.u.p)->len;
     if (v.tag == NB_TAG_REC) return ((NbRec *)v.u.p)->shape->n;
     nbx_len_i_fail(v.tag);
 }
 
-static inline NBX_UNUSED int64_t nbx_to_int_i(NbVal v) {
+NBX_LEAF int64_t nbx_to_int_i(NbVal v) {
     double x;
     if (v.tag == NB_TAG_INT) return v.u.i;
     if (v.tag != NB_TAG_FLOAT)
@@ -780,29 +780,29 @@ static inline NBX_UNUSED int64_t nbx_to_int_i(NbVal v) {
     return (int64_t)x;
 }
 
-static inline NBX_UNUSED int64_t nbx_unbox_i(NbVal v) {
+NBX_LEAF int64_t nbx_unbox_i(NbVal v) {
     if (NBX_UNLIKELY(v.tag != NB_TAG_INT))
         nb_panic_fmt("want int, got %s", nbx_tag_name(v.tag));
     return v.u.i;
 }
 
-static inline NBX_UNUSED double nbx_unbox_f(NbVal v) {
+NBX_LEAF double nbx_unbox_f(NbVal v) {
     if (NBX_UNLIKELY(v.tag != NB_TAG_FLOAT))
         nb_panic_fmt("want float, got %s", nbx_tag_name(v.tag));
     return v.u.f;
 }
 
-static inline NBX_UNUSED int64_t nbx_cast_fi(double x) {
+NBX_LEAF int64_t nbx_cast_fi(double x) {
     if (!(x >= -9223372036854775808.0 && x < 9223372036854775808.0))
         nb_panic_msg("cast: float out of int range");
     return (int64_t)x;
 }
 
-static inline NBX_UNUSED double nbx_cast_if(int64_t x) {
+NBX_LEAF double nbx_cast_if(int64_t x) {
     return (double)x;
 }
 
-static inline NBX_UNUSED double nbx_to_float_d(NbVal v) {
+NBX_LEAF double nbx_to_float_d(NbVal v) {
     if (v.tag == NB_TAG_FLOAT) return v.u.f;
     if (v.tag == NB_TAG_INT) return (double)v.u.i;
     nb_panic_fmt("cast: want int or float, got %s", nbx_tag_name(v.tag));
@@ -825,7 +825,7 @@ static inline NBX_UNUSED double nbx_lget_f(double v, uint8_t ok, const char *nam
     return v;
 }
 
-static inline NBX_UNUSED NbVal nbx_rec_val(NbRec *r) {
+NBX_LEAF NbVal nbx_rec_val(NbRec *r) {
     NbVal v;
     v.tag = NB_TAG_REC;
     v.u.p = r;

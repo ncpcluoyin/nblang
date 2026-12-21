@@ -1,3 +1,13 @@
+## perf: 标量运算/转换辅助强制内联
+
+- `runtime/nbrt.h`: `nb_float` / `nb_null` / `nb_add` / `nb_sub` /
+  `nb_mul` / `nb_negate` 与 `nbx_cmp_ib` / `nbx_len_i` /
+  `nbx_to_int_i` / `nbx_unbox_i` / `nbx_unbox_f` / `nbx_cast_fi` /
+  `nbx_cast_if` / `nbx_to_float_d` / `nbx_rec_val` 改为 `NBX_LEAF`；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）并刷新 golden modules/shapes；
+- fixpoint PASS（2534692 bytes）；tests/run 140 + stage0 136+2skip + v4 179
+  （两种编译器）通过；相对前一版 min/median 约 100–101%。
+
 ## perf: 字段/下标读写原语强制内联
 
 - `runtime/nbrt.h`: `nbx_rec_at` / `nb_at` / `nbx_at_i` /
