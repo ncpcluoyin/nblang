@@ -332,7 +332,7 @@ let format = lmb (let tpl, let args) {
   __join_n(__fmt_parts, count, "")
 };
 
-export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, trim_chars, trim_start_chars, trim_end_chars, reverse, split_at, is_digit, is_alpha, is_alnum, is_whitespace, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
+export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, trim_chars, trim_start_chars, trim_end_chars, reverse, split_at, is_digit, is_alpha, is_alnum, is_ascii, is_whitespace, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
 let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
@@ -730,6 +730,17 @@ let is_alnum = lmb (let s) {
     let d = if c >= 48 and c <= 57 { 1 } else { 0 };
     let a = if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) { 1 } else { 0 };
     if d == 0 and a == 0 { return 0 };
+    i = i + 1
+  };
+  1
+};
+
+let is_ascii = lmb (let s) {
+  let n = __len(s);
+  if n == 0 { return 0 };
+  var i = 0;
+  while i < n {
+    if __at(s, i) > 127 { return 0 };
     i = i + 1
   };
   1

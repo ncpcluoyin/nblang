@@ -1,3 +1,9 @@
+## v4.0 批次：string.is_ascii
+
+- `std/core/string.mud` 末尾新增 `is_ascii(s)`（非空且全部字节 ≤ 0x7F）；
+  typecheck 增加静态签名；扩展 `string_char_classes` 覆盖 ASCII/非 ASCII；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 164 项通过。
+
 ## v4.0 批次：array.find_last_opt
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_find_last_opt`；

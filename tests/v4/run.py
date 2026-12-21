@@ -523,13 +523,15 @@ let main = lmb ()<int> {
   io.say(string.is_alpha("A1"));
   io.say(string.is_alnum("A1z9"));
   io.say(string.is_alnum("A1-"));
+  io.say(string.is_ascii("abc"));
+  io.say(string.is_ascii("\\x80"));
   io.say(string.is_whitespace(" \\t\\n"));
   io.say(string.is_whitespace(" x "));
   io.say(string.is_digit(""));
   0
 };
 export main;
-""", 0, want_out="1\n0\n1\n0\n1\n0\n1\n0\n0\n", run_it=True)
+""", 0, want_out="1\n0\n1\n0\n1\n0\n1\n0\n1\n0\n0\n", run_it=True)
 
     check("string_reverse", """
 let io = import("std/core/io");

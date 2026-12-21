@@ -1825,7 +1825,7 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_INT, "split_at index");
     return __arr(st, T_STR)
   };
-  if (name == "is_digit" or name == "is_alpha" or name == "is_alnum" or name == "is_whitespace") and argc == 1 {
+  if (name == "is_digit" or name == "is_alpha" or name == "is_alnum" or name == "is_ascii" or name == "is_whitespace") and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "char class string");
     return T_INT
   };
