@@ -1,3 +1,8 @@
+## docs: 更新 stage2 注解覆盖率
+
+- `tools/check_static.py` 最新统计：**535/633 (84.5%)**（lexer 新增
+  `__kind_name` 已注解）；`docs/v4-rewrite-plan.md` 同步计数。
+
 ## perf: 按位与移位原语内联进 runtime 头
 
 - `runtime/nbrt.h` / `nbrt_value.c`: 将 `nb_and` / `nb_or` / `nb_xor` /
