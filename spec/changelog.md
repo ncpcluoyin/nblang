@@ -1,3 +1,13 @@
+## stage2 静态化：lower buffer record 与返回转换
+
+- stage2/lower: FFI 参数收集的 `buffer` 从可空 record 改为始终非空的
+  `record[kind, buf, extra]`（空 `kind` 表示无 buffer），避免内层字段访问
+  触发可空收窄缺口；
+- `__return_conversion` 补全 `indent`/`call`/`ret`/`symbol` 与 `buffer`
+  参数及 `vec<str>` 返回类型；`__value_getter` 传入空 buffer record；
+- `tests/bootstrap_new.py` fixpoint PASS（2555898 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parser AST 列表格式器与 lower 标注辅助
 
 - stage2/parser: `__fmt_list`、`__fmt_stmts`、`__fmt_arms`、`__fmt_params`、

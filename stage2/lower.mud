@@ -3104,9 +3104,10 @@ let __value_getter = lmb (let st, let binding_key, let symbol, let ret) {
   let lines = vec.new();
   vec.push(lines, string.format("static NbVal {}(void) {{", [name]));
   ;; getter 体内就是"调一次 C 符号 + 按返回角色转换"，与 c_bind_func 的
-  ;; 返回段共用同一个 __return_conversion（buffer = null：c_bind_value 不允许
+  ;; 返回段共用同一个 __return_conversion（空 buffer：c_bind_value 不允许
   ;; bytes 角色，parser 已挡）。
-  __append_vec(lines, __return_conversion("    ", symbol, ret, symbol, null));
+  __append_vec(lines, __return_conversion("    ", symbol, ret, symbol,
+                                          record[ kind: "", buf: "", extra: "" ]));
   vec.push(lines, "}");
   vec.push(lines, "");
   __append_vec(st.glue, lines);
@@ -3186,11 +3187,11 @@ let __is_close_like = lmb (let symbol<str>)<int> {
 ;;   * handle 角色传 `(h ? h->p : NULL)`，语言 null 就是 C 的 NULL；
 ;;   * out_bytes 的长度是 C 通过 size_t* 写回的；out_buf 的长度取 C 返回值；
 ;;   * rest 展开成 (av + n, n - n)，且**不消耗** lang（语言侧实参下标）。
-let __glue_c_args = lmb (let node)<record[lines:vec<str>, args:vec<str>, handles:vec<str>, buffer:record[kind:str, buf:str, extra:str]?]> {
+let __glue_c_args = lmb (let node)<record[lines:vec<str>, args:vec<str>, handles:vec<str>, buffer:record[kind:str, buf:str, extra:str]]> {
   let lines<vec<str>> = vec.new();
   let args<vec<str>> = vec.new();
   let handles<vec<str>> = vec.new();
-  var buffer<record[kind:str, buf:str, extra:str]?> = null;
+  var buffer<record[kind:str, buf:str, extra:str]> = record[ kind: "", buf: "", extra: "" ];
   var lang = 0;
   var position = 0;
   while position < array.len(node.params) {
@@ -3304,11 +3305,11 @@ let __glue_c_args = lmb (let node)<record[lines:vec<str>, args:vec<str>, handles
 ;; 返回角色 → 一段 C 代码（含 return）（stage0 _return_conversion）。
 ;; indent 目前只有 "    "（getter 与 glue 都是 4 空格），但保留参数与 stage0
 ;; 一致，未来 emit 想换缩进只改调用点。
-;; buffer 只在 ret == "bytes" 时非 null（out_bytes / out_buf）。
-let __return_conversion = lmb (let indent, let call, let ret, let symbol,
-                               let buffer) {
-  let binding = __cstr(symbol);
-  let lines = vec.new();
+;; buffer 只在 ret == "bytes" 时有内容（kind 为空串表示无；out_bytes / out_buf）。
+let __return_conversion = lmb (let indent<str>, let call<str>, let ret<str>, let symbol<str>,
+                               let buffer<record[kind:str, buf:str, extra:str]>)<vec<str>> {
+  let binding<str> = __cstr(symbol);
+  let lines<vec<str>> = vec.new();
   if ret == "value" {
     vec.push(lines, string.format("{}NbVal rv = {};", [indent, call]));
     vec.push(lines, string.format("{}return rv;", [indent]))
@@ -3344,7 +3345,7 @@ let __return_conversion = lmb (let indent, let call, let ret, let symbol,
                            [indent, binding]));
     vec.push(lines, string.format("{}return nb_null();", [indent]))
   } else if ret == "bytes" {
-    if buffer is null {
+    if buffer.kind == "" {
       diag.panic("return role bytes without buffer");
       return lines
     };
