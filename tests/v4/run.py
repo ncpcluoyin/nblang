@@ -558,6 +558,17 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n0\n1\n0\n1\n0\n1\n0\n1\n0\n1\n0\n1\n0\n0\n", run_it=True)
 
+    check("string_char_at", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.byte_at("AZ", 1));
+  io.say(string.char_at("AZ", 0));
+  0
+};
+export main;
+""", 0, want_out="90\nA\n", run_it=True)
+
     check("string_reverse", """
 let io = import("std/core/io");
 let string = import("std/core/string");

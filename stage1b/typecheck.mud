@@ -1836,6 +1836,16 @@ let __string_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_STR, "char class string");
     return T_INT
   };
+  if name == "byte_at" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "byte_at string");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "byte_at index");
+    return T_INT
+  };
+  if name == "char_at" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "char_at string");
+    __need_mask(st, node, vec.get(av, 1), B_INT, "char_at index");
+    return T_STR
+  };
   if (name == "pad_left" or name == "pad_right") and argc == 3 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "pad string");
     __need_mask(st, node, vec.get(av, 1), B_INT, "pad width");

@@ -1,3 +1,9 @@
+## v4.0 批次：string.byte_at / char_at
+
+- `std/core/string.mud` 末尾新增 `byte_at(s,i)` 与 `char_at(s,i)`；
+  typecheck 增加静态检查；新增 `string_char_at` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 166 项通过。
+
 ## v4.0 批次：type.is_num / is_handle
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_is_num`、`nb_is_handle`；
