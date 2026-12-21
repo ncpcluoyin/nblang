@@ -202,6 +202,7 @@ let __sanitize = lmb (let name<str>)<str> {
 };
 
 ;; 静态化用的空记录占位：只作为可空局部状态的非空初始值，不被修改。
+let __empty_specs<map<str,str>> = map.new();
 let __zero_atom = record[ kind: "atom", c: "", ir: "", ty: 0 ];
 let __zero_scope = record[ c: "", ir: "" ];
 let __zero_cap = record[ lines: vec.new(), ir: vec.new(),
@@ -269,10 +270,10 @@ let __is_temp = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<int> { 
 ;; fn_id = 该绑定是模块顶层 `let f = lmb ...` 时的函数编号（否则 -1）；
 ;; 调用点可直调 fn_<id>(NULL, argv, argc)（v3.55）。
 let __entry = lmb (let name<str>, let frozen<int>, let idx<int>, let getter<str?>, let imp<str>,
-                   let direct<str?>, let shape<arr<str>>, let local<str?>, let checked<int>)<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
+                   let direct<str?>, let shape<arr<str>>, let local<str?>, let checked<int>)<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
           direct: direct, shape: shape, local: local, checked: checked,
-          fn_id: -1, fn_ref: null, fn_specs: null, line: 0, col: 0, unbox: 0,
+          fn_id: -1, fn_ref: null, fn_specs: __empty_specs, line: 0, col: 0, unbox: 0,
           init_name: null, cb_sym: null, stack_rec: 0,
           stack_shape: null, stack_n: 0 ]
 };
@@ -280,15 +281,15 @@ let __entry = lmb (let name<str>, let frozen<int>, let idx<int>, let getter<str?
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
 ;; count 是本块已分配的槽位数。注意 table 里同名覆盖与 stage0 的 dict 一致：
 ;; parser 已经在同一作用域拒绝重复绑定，正常语料走不到覆盖分支。
-let __frame_new = lmb ()<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]> {
+let __frame_new = lmb ()<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]> {
   record[ entries: vec.new(), table: map.new(), count: 0,
           local_prefix: null ]
 };
 
 ;; 登记一个绑定并返回 Entry（stage0 Frame.declare）。
 ;; getter 非 null 时：c_bind_value 的动态读取项，frozen 恒 1、不占槽。
-let __frame_declare = lmb (let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let name<str>, let frozen<int>, let getter<str?>, let imp<str>,
-                            let direct<str?>)<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
+let __frame_declare = lmb (let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let name<str>, let frozen<int>, let getter<str?>, let imp<str>,
+                            let direct<str?>)<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
   ;; getter 是 str 或 null（不是引用值），所以用 == / != 判空；用 is 会 panic
   ;; `is needs reference values`。
   if getter != null {
@@ -322,7 +323,7 @@ let __frame_declare = lmb (let frame<record[entries:vec<record[name:str, frozen:
 ;;   scopes    —— 词法块栈（vec of Frame），末尾是当前块
 ;;   loops     —— 循环栈：record[ brk, cont, save_depth ]（stage0 的三元组）
 ;;   saves_active —— 当前词法块对应的 save 变量，由内到外
-let __ctx_new = lmb (let name<str>)<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]> {
+let __ctx_new = lmb (let name<str>)<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]> {
   record[ name: name, lines: vec.new(), ir: vec.new(), temps: 0,
           argv: vec.new(), labels: 0, saves: 0,
           scopes: vec.new(), loops: vec.new(), saves_active: vec.new(),
@@ -334,7 +335,7 @@ let __ctx_new = lmb (let name<str>)<record[name:str, lines:vec<str>, ir:vec<str>
 ;; 一条 C 语句配一条 IR 行（stage0 FnCtx.emit）。stage0 允许 ir=None 只写 C，
 ;; 但 lower.py 里所有调用点都成对给，这里保持"必须成对"，少一个参数就编译不过，
 ;; 反而能挡住漏写 IR 行的移植错误。
-let __emit = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let c_line<str>, let ir_line<str>)<null> {
+let __emit = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let c_line<str>, let ir_line<str>)<null> {
   vec.push(ctx.lines, c_line);
   vec.push(ctx.ir, ir_line);
   null
@@ -348,7 +349,7 @@ let __emit = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:in
 ;; nb_here 保持初值 line=0，panic 自动落到 01 §9.1 的 `panic: <msg>` 形式。
 ;; 所以这里不是"生成后再删"，而是生成阶段就跳过——两种模式的产物本就不该
 ;; 逐字节相同（04 §8 明文：不同模式的产物不可比）。
-let __emit_here = lmb (let st, let ctx)<null> {
+let __emit_here = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx)<null> {
   if st.release == 1 { return null };
   __emit(ctx,
          string.format("nb_set_here({}, {}, {});",
@@ -358,7 +359,7 @@ let __emit_here = lmb (let st, let ctx)<null> {
 };
 
 ;; ── 计数器（09 §4：函数内全局递增、不回收）────────────────────────────
-let __new_temp = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
+let __new_temp = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let name = string.format("t{}", [ctx.temps]);
   ctx.temps = ctx.temps + 1;
   name
@@ -366,19 +367,19 @@ let __new_temp = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temp
 
 ;; 实参数组：a<下一个数>[size]。stage0 用的是 len(self.argv)，与计数器等价
 ;; （argv 只增不减）。
-let __new_argv_slot = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let size<int>)<str> {
+let __new_argv_slot = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let size<int>)<str> {
   let name = string.format("a{}", [vec.len(ctx.argv)]);
   vec.push(ctx.argv, record[ name: name, size: size ]);
   name
 };
 
-let __new_save = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
+let __new_save = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let name = string.format("save{}", [ctx.saves]);
   ctx.saves = ctx.saves + 1;
   name
 };
 
-let __new_label = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
+let __new_label = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let name = string.format("L{}", [ctx.labels]);
   ctx.labels = ctx.labels + 1;
   name
@@ -392,7 +393,7 @@ let __new_label = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, tem
 ;;
 ;; 可嵌套：old_lines/old_ir 记住"进入时"的缓冲（也就是外层 capture 的缓冲），
 ;; 退出时换回去，所以多层 capture 不会串。
-let __capture = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]> {
+let __capture = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]> {
   let cap = record[ lines: vec.new(), ir: vec.new(),
                     old_lines: ctx.lines, old_ir: ctx.ir ];
   ctx.lines = cap.lines;
@@ -400,7 +401,7 @@ let __capture = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps
   cap
 };
 
-let __capture_end = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]>)<null> {
+let __capture_end = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]>)<null> {
   ctx.lines = cap.old_lines;
   ctx.ir = cap.old_ir;
   null
@@ -408,7 +409,7 @@ let __capture_end = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 
 ;; 把暂存段追加回当前缓冲（stage0 replay）。顺序：先 lines 再 ir——两侧是
 ;; 各自独立的数组，顺序不影响内容，但照抄 stage0。
-let __replay = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]>)<null> {
+let __replay = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]>)<null> {
   let lines = vec.to_array(cap.lines);
   var i = 0;
   while i < array.len(lines) {
@@ -567,14 +568,14 @@ let __lowerer = lmb (let module_name<str>, let module_file_id<int>,
                      let field_types<map<str,int>>,
                      let export_fn<map<str,map<str,str>>>,
                      let export_sym<map<str,map<str,str>>>,
-                     let export_specs<map<str,map<str,str>>>,
+                     let export_specs<map<str,map<str,map<str,str>>>>,
                      let auto_types<map<str,arr<arr<str>>>>)
-  <record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>?, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,str>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]> {
+  <record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]> {
   record[ module_name: module_name, module_file_id: module_file_id,
           module_exports: module_exports,
           glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
-          last_specs: null,
+          last_specs: __empty_specs,
           globals: vec.new(), global_names: vec.new(),
           glue_indices: map.new(), value_symbols: map.new(),
           ;; v3.39 模块字段定址（09 §5.5）：module_refs 记"哪些绑定是
@@ -596,7 +597,7 @@ let __lowerer = lmb (let module_name<str>, let module_file_id<int>,
 ;; ═══════════════════════════════════════════════════════════════════════
 
 ;; 当前词法块（scopes 栈顶）。
-let __top_frame = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]> {
+let __top_frame = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]> {
   vec.get(ctx.scopes, vec.len(ctx.scopes) - 1)
 };
 
@@ -604,7 +605,7 @@ let __top_frame = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, tem
 ;; （07 §8：不占槽位，每次读到都调一次零参 getter）。
 ;; 典型例子：std/core/array 的 filled = c_bind_func(...) 是普通槽位；而
 ;; `let errno = c_bind_value("nb_errno", int);` 这种才会走 getter 分支。
-let __declare = lmb (let st, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let name<str>, let frozen<int>, let value_node)<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
+let __declare = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let name<str>, let frozen<int>, let value_node)<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
   ;; import("m") 的绑定：记住它指向哪个模块，字段访问可以定址。
   var imp<str> = "";
   if value_node.k == "Import" { imp = value_node.module };
@@ -622,7 +623,7 @@ let __declare = lmb (let st, let frame<record[entries:vec<record[name:str, froze
 ;; c_bind_value 的动态项（idx = -1）没有槽位，跳过。
 ;;
 ;; 两个表在 C 里是函数内的 static const 数组，一次性初始化，块执行时零开销。
-let __table = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>)<record[names:str, frozen:str]> {
+let __table = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>)<record[names:str, frozen:str]> {
   let idx = ctx.tables;
   ctx.tables = ctx.tables + 1;
   let names = array.filled(frame.count, "");
@@ -649,7 +650,7 @@ let __table = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:i
 };
 
 ;; 本地化块用的空作用域：只为保持 depth 编号（槽位都在 C 局部变量里）。
-let __local_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let parent<str>)<record[c:str, ir:str]> {
+let __local_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let parent<str>)<record[c:str, ir:str]> {
   let idx = ctx.stacked;
   ctx.stacked = ctx.stacked + 1;
   let scope = string.format("nbx_sc_{}", [idx]);
@@ -660,7 +661,7 @@ let __local_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 };
 
 ;; 不逃逸的作用域放 C 栈上：函数头的自动变量（NScope + 槽位数组）。
-let __stack_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let count<int>)<record[scope:str, slots:str]> {
+let __stack_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let count<int>)<record[scope:str, slots:str]> {
   let idx = ctx.stacked;
   ctx.stacked = ctx.stacked + 1;
   let scope = string.format("nbx_sc_{}", [idx]);
@@ -675,7 +676,7 @@ let __stack_scope = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 ;;   * let m = import("m")  —— 绑定项记着 imp（只认 `let`：`var` 可能被改写）。
 ;; 返回值带 found 标志而不是 null：record 是引用值，`!= null` 会 panic
 ;; `use is`（null 不是引用值，不能用来比较 record）。
-let __module_of = lmb (let st, let ctx, let recv)<record[found:int, module:str]> {
+let __module_of = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let recv)<record[found:int, module:str]> {
   if recv.k == "Import" { return record[ found: 1, module: recv.module ] };
   if recv.k == "Sym" {
     let found = __lookup(ctx, recv.name);
@@ -700,7 +701,7 @@ let __export_at = lmb (let exports<arr<str>>, let name<str>)<int> {
 
 ;; 一个调用点的字段下标缓存：record 的字段顺序一旦建好就不变，同一处访问
 ;; （模块记录尤其如此）几乎总是命中同一个下标，省掉一次线性扫描。
-let __field_cache = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
+let __field_cache = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let n = ctx.caches;
   ctx.caches = n + 1;
   let name = string.format("nbx_fc_{}", [n]);
@@ -709,7 +710,7 @@ let __field_cache = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 };
 
 ;; 字符串字面量：函数内 static NbStr，求值只写 tag + 指针（str 不可变）。
-let __literal = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let data<str>)<str> {
+let __literal = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let data<str>)<str> {
   let name = string.format("nbx_lit_{}", [ctx.lits]);
   ctx.lits = ctx.lits + 1;
   vec.push(ctx.statics,
@@ -720,7 +721,7 @@ let __literal = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps
 
 ;; 记录形状描述符（v3.43，09 §5.12）：字段名与长度放编译期静态表，对象只存
 ;; 字段值（NbRec = {shape*, vals}）。每种形状一份静态描述符，函数内声明。
-let __shape = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let names<arr<str>>, let frozen<int>)<str> {
+let __shape = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let names<arr<str>>, let frozen<int>)<str> {
   let idx = ctx.shapes;
   ctx.shapes = ctx.shapes + 1;
   let cd = string.format("nbx_shd_{}", [idx]);
@@ -756,7 +757,7 @@ let __shape = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:i
 
 ;; 建作用域那一行：不逃逸且槽位不多 → 栈；否则 arena。
 ;; 返回值是 record[ c: C 表达式, ir: IR 行 ]。
-let __scope_enter = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let parent<str>, let escape<int>)<record[c:str, ir:str]> {
+let __scope_enter = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let parent<str>, let escape<int>)<record[c:str, ir:str]> {
   if frame.count == 0 {
     return record[
       c: string.format("nb_scope_new({}, 0, NULL, NULL)", [parent]),
@@ -783,7 +784,7 @@ let __scope_enter = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 ;; （09 §2：取槽位只需要一条规则）。
 ;; stage0 的 lookup(start_frame, name) 其实不用第一个参数（它从
 ;; self.ctx.scopes 找），这里省掉，只留 ctx。
-let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let name<str>)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
+let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let name<str>)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
   let scopes = vec.to_array(ctx.scopes);
   var depth = 0;
   var i = array.len(scopes) - 1;
@@ -805,7 +806,7 @@ let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:
 ;; stage1 的 diag.error_at 一步到位（打印 + 汇总 + 退 1），stderr 文本相同。
 ;; 文件名是**模块名**（04 §1），stage1 的 AST 节点不带 file，所以取
 ;; st.module_name（stage0 的 node.file 也就是 info.display = 模块名）。
-let __resolve_symbol = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let node)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
+let __resolve_symbol = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let node)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
   let found = __lookup(ctx, node.name);
   if found.found == 0 {
     diag.error_at(st.module_name, node.line, node.col,
@@ -817,7 +818,7 @@ let __resolve_symbol = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:
 ;; 读一个名字的值（stage0 load_entry）：
 ;;   * 普通槽位：不产生语句，直接内联成 nb_slot_get(cur, depth, idx)（原子）；
 ;;   * c_bind_value：产生一条 `tN = getter();` 并返回 Temp。
-let __load_entry = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let entry<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, let depth<int>)<record[kind:str, c:str, ir:str, ty:int]> {
+let __load_entry = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let entry<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, let depth<int>)<record[kind:str, c:str, ir:str, ty:int]> {
   if entry.idx < 0 {
     let temp = __new_temp(ctx);
     __emit(ctx, string.format("{} = {}();", [temp, entry.getter]),
@@ -975,7 +976,7 @@ let __index_bindings = lmb (let stmts)<map<str,int>> {
 ;;   3. init 函数：scope_new → (void)cur → 全部 slot_def → 逐条语句；
 ;;   4. 模块记录：exports 逐个 nb_rec_key/nb_rec_put，再赋给 nb_mod_*；
 ;;   5. finish() 删未使用标签，拼出 module record。
-let __lower_module = lmb (let st, let stmts)<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]> {
+let __lower_module = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let stmts)<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]> {
   st.glue_indices = __index_bindings(stmts);
 
   let frame = __frame_new();
@@ -1026,7 +1027,7 @@ let __lower_module = lmb (let st, let stmts)<record[name:str, mangled:str, file_
   let mod_direct = map.new();
   let mod_fn = map.new();
   let mod_sym = map.new();
-  let mod_specs = map.new();
+  let mod_specs<map<str,map<str,str>>> = map.new();
   ;; 模块记录是不可变快照（v3.48）：shape 带 frozen=1，写字段运行期 panic。
   let shape = __shape(ctx, exports, 1);
   __emit(ctx,
@@ -1052,7 +1053,7 @@ let __lower_module = lmb (let st, let stmts)<record[name:str, mangled:str, file_
     if found.entry.cb_sym != null {
       map.put(mod_sym, name, found.entry.cb_sym)
     };
-    if found.entry.fn_specs is not null {
+    if map.len(found.entry.fn_specs) > 0 {
       map.put(mod_specs, name, found.entry.fn_specs)
     };
     let value = __load_entry(st, ctx, found.entry, found.depth);
@@ -1084,7 +1085,7 @@ let __lower_module = lmb (let st, let stmts)<record[name:str, mangled:str, file_
 
 ;; 单条语句（stage0 lower_stmt）。每条语句（含模块顶层）先写一行 nb_set_here；
 ;; 表达式内部不插桩（09 §6：a[f(x)] 崩了报的是整条语句的位置）。
-let __lower_stmt = lmb (let st, let ctx, let stmt)<null> {
+let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let stmt)<null> {
   st.here_line = stmt.line;
   st.here_col = stmt.col;
   __emit_here(st, ctx);
@@ -1170,7 +1171,7 @@ let __lower_stmt = lmb (let st, let ctx, let stmt)<null> {
          and vec.len(ctx.scopes) == 1 {
         entry.fn_id = st.last_lambda;
         entry.fn_specs = st.last_specs;
-        st.last_specs = null
+        st.last_specs = __empty_specs
       };
       ;; v3.58：let 别名传播静态函数目标（同模块顶层函数 / 模块导出函数）。
       if stmt.k == "Let" and entry.fn_id < 0 and entry.fn_ref == null {
@@ -1264,7 +1265,7 @@ let __lower_stmt = lmb (let st, let ctx, let stmt)<null> {
 ;; break / continue（stage0 jump_loop）。生成代码是平铺的，跳出块不会自动
 ;; 恢复 cur，所以这里按"当前词法块到循环所在块"的层数逐层写回 save。
 ;; which：0 = break，1 = continue；循环记录见 __ctx_new 的 loops 说明。
-let __jump_loop = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let which<int>)<null> {
+let __jump_loop = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let which<int>)<null> {
   let loop = vec.get(ctx.loops, vec.len(ctx.loops) - 1);
   let label = if which == 0 { loop.brk } else { loop.cont };
   let save_depth = loop.save_depth;
@@ -1282,7 +1283,7 @@ let __jump_loop = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, tem
 
 ;; 赋值语句（stage0 lower_assign）。三种目标：名字 / p.f / a[i]。
 ;; 名字目标先解析：c_bind_value 的绑定不能赋值（它是 getter，不是槽位）。
-let __lower_assign = lmb (let st, let ctx, let stmt)<null> {
+let __lower_assign = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let stmt)<null> {
   let target = stmt.target;
   if target.k == "Sym" {
     let found = __resolve_symbol(st, ctx, target);
@@ -1396,7 +1397,7 @@ let __lower_assign = lmb (let st, let ctx, let stmt)<null> {
 ;; 否则 nb_field 会 panic（01 的记录字段语义）。顺序与 stage0 的 isinstance
 ;; 链一致：先字面量/符号，再运算，再调用/索引/成员，再复杂表达式，最后绑定。
 
-let __lower_expr_box = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_expr_box = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let k = node.k;
   if k == "Int" {
     ;; 原子：不分配临时变量，内联进使用处（09 §4）。
@@ -1573,7 +1574,7 @@ let __lower_expr_box = lmb (let st, let ctx, let node)<record[kind:str, c:str, i
   __atom("", "")
 };
 
-let __lower_typed = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_typed = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let k = node.k;
   if k == "Int" {
     return __atom_t(__c_int(node.val), string.format("int {}", [node.val]), 1)
@@ -1738,7 +1739,7 @@ let __lower_typed = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:s
   __lower_expr_box(st, ctx, node)
 };
 
-let __lower_expr = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_expr = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   __box_value(__lower_typed(st, ctx, node))
 };
 
@@ -1752,7 +1753,7 @@ let __emit_temp = lmb (let ctx, let c_expr<str>, let ir_expr<str>)<record[kind:s
 
 ;; 比较（stage0 lower_compare）。`not in` / `is not` 是两个节点：先算内层
 ;; 谓词到临时变量，再套 nb_not——临时变量编号因此比"直接取反"多一个。
-let __lower_compare_vals = lmb (let st, let ctx, let node, let left<record[kind:str, c:str, ir:str, ty:int]>,
+let __lower_compare_vals = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node, let left<record[kind:str, c:str, ir:str, ty:int]>,
                                  let right<record[kind:str, c:str, ir:str, ty:int]>)<record[kind:str, c:str, ir:str, ty:int]> {
   if node.op == "not in" {
     let inner = __emit_temp(ctx,
@@ -1781,7 +1782,7 @@ let __lower_compare_vals = lmb (let st, let ctx, let node, let left<record[kind:
                              __ir_of(right)]))
 };
 
-let __lower_compare = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_compare = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let left = __lower_expr(st, ctx, node.l);
   let right = __lower_expr(st, ctx, node.r);
   __lower_compare_vals(st, ctx, node, left, right)
@@ -1794,7 +1795,7 @@ let __lower_compare = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir
 ;;        goto end; false_label:; <right>; result = right; result = norm; end:;
 ;; 右侧必须 capture：它的语句不能出现在"跳转之后才该执行"的位置之前。
 ;; 注意 result/end 的取号在右侧降级**之后**（stage0 就是这样，别提前）。
-let __lower_logical = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_logical = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let left = __lower_expr(st, ctx, node.l);
   let right_cap = __capture(ctx);
   let right = __lower_expr(st, ctx, node.r);
@@ -1843,7 +1844,7 @@ let __lower_logical = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir
 ;; 两种情况闭包目标都是编译期已知的静态 glue，且 `let` 不会被改写，所以调用点
 ;; 直接调 glue，省掉"读槽位/模块字段 → 取闭包 → 间接跳转"。
 ;; `var` 绑定、非导出/非直接绑定、被局部变量遮蔽的 mod 名仍走 nb_call。
-let __direct_glue = lmb (let st, let ctx, let callee)<str?> {
+let __direct_glue = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let callee)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
@@ -1866,7 +1867,7 @@ let __direct_glue = lmb (let st, let ctx, let callee)<str?> {
 ;; 不读 env 的模块槽位，因此直调可传 NULL env（与 c_bind glue 相同）。
 ;; 只记录模块顶层 let 直绑 lmb：局部 lmb 可能捕获外层局部变量、var 可能
 ;; 被改写，均退回 nb_call。
-let __direct_sym = lmb (let st, let ctx, let callee)<str?> {
+let __direct_sym = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let callee)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
@@ -1884,7 +1885,7 @@ let __direct_sym = lmb (let st, let ctx, let callee)<str?> {
   null
 };
 
-let __direct_fn = lmb (let st, let ctx, let callee)<str?> {
+let __direct_fn = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let callee)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
@@ -1908,7 +1909,7 @@ let __direct_fn = lmb (let st, let ctx, let callee)<str?> {
   null
 };
 
-let __static_type_name = lmb (let st, let ctx, let node)<str> {
+let __static_type_name = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<str> {
   let k = node.k;
   if k == "Int" { return "int" };
   if k == "Float" { return "float" };
@@ -1935,7 +1936,7 @@ let __static_type_name = lmb (let st, let ctx, let node)<str> {
   ""
 };
 
-let __spec_pick = lmb (let st, let ctx, let specs<map<str,str>>, let args)<str?> {
+let __spec_pick = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let specs<map<str,str>>, let args)<str?> {
   let parts<vec<str>> = vec.new();
   var i<int> = 0;
   while i < array.len(args) {
@@ -1948,12 +1949,12 @@ let __spec_pick = lmb (let st, let ctx, let specs<map<str,str>>, let args)<str?>
   map.get(specs, key)
 };
 
-let __spec_target = lmb (let st, let ctx, let callee, let args)<str?> {
+let __spec_target = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let callee, let args)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
     let specs = found.entry.fn_specs;
-    if specs is null { return null };
+    if map.len(specs) == 0 { return null };
     return __spec_pick(st, ctx, specs, args)
   };
   if callee.k == "Field" {
@@ -1971,7 +1972,7 @@ let __spec_target = lmb (let st, let ctx, let callee, let args)<str?> {
   null
 };
 
-let __lower_call = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   var target = __direct_glue(st, ctx, node.callee);
   if target == null {
     target = __spec_target(st, ctx, node.callee, node.args);
@@ -2138,7 +2139,7 @@ let __prefix_len = lmb (let block)<int> {
 ;; 块尾表达式的降级（stage0 block_tail）。没有尾表达式时给原子 null。
 ;; 注意：有尾表达式时**先写这里的位置**再降级表达式——stage0 在 block_tail
 ;; 里重设 self.here 并 emit_here，这是快照里尾表达式那行 here 的来源。
-let __block_tail = lmb (let st, let ctx, let block)<record[kind:str, c:str, ir:str, ty:int]> {
+let __block_tail = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let block)<record[kind:str, c:str, ir:str, ty:int]> {
   if __is_block_tail(block) == 0 {
     return __atom("nb_null()", "null")
   };
@@ -2157,7 +2158,7 @@ let __block_tail = lmb (let st, let ctx, let block)<record[kind:str, c:str, ir:s
 ;;   t = <尾表达式>;
 ;;   cur = saveN;
 ;; 结果必须在恢复 cur 之前写进 t：尾表达式可能是 nb_slot_get(cur, …)。
-let __lower_block = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_block = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let frame = __frame_new();
   if ctx.localize == 1 {
     frame.local_prefix = string.format("nbx_lb_{}", [ctx.local_blocks]);
@@ -2253,7 +2254,7 @@ let __lower_block = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:s
 ;; 等骨架（条件跳转、两个标签）写完再依次插回。
 ;; 无 else 时：`t = nb_null();` 直接填在 else 位置（09 §5.6 的模板）。
 ;; 取号顺序：cond → then/else 内部 → result → l_else → l_end（照抄 stage0）。
-let __lower_if = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_if = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   var cond = __lower_typed(st, ctx, node.cond);
   if cond.ty == 2 { cond = __box_value(cond) };
   let then_cap = __capture(ctx);
@@ -2303,7 +2304,7 @@ let __lower_if = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str,
 ;;     看得到；
 ;;   * 标签取号顺序：l_start、l_end、l_break（注意 l_break 是第三个，
 ;;     continue 复用 l_start）。
-let __lower_while = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_while = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let l_start = __new_label(ctx);
   let l_end = __new_label(ctx);
   let l_break = __new_label(ctx);
@@ -2351,7 +2352,7 @@ let __lower_while = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:s
 ;;      start:; if (index >= len) goto end; item = iter_at(iter,index);
 ;;      <body>; cont:; index = index + 1; goto start; end:; break:;
 ;; 注意 continue 跳 cont（推进迭代变量）而不是 start，否则死循环。
-let __lower_for = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_for = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let iter_value = __lower_expr(st, ctx, node.iter);
   let length = __new_temp(ctx);
   let index = __new_temp(ctx);
@@ -2494,7 +2495,7 @@ let __match_condition = lmb (let pattern, let subject_c<str>)<str?> {
 ;;   * `_` 模式没有判定行，直接进 body；没有 `_` 时链尾是 t = null；
 ;;   * guard 的跳转 IR 行 stage0 用的是 **C 文本**（c_of 而不是 ir_of），
 ;;     照抄——这里不是笔误，改了快照就对不上。
-let __lower_match = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_match = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let subject = __lower_expr(st, ctx, node.subject);
   let arms = vec.new();
   var i = 0;
@@ -2579,7 +2580,7 @@ let __ann_scalar_ty = lmb (let types)<int> {
   0
 };
 
-let __simple_expr_ty = lmb (let st, let ctx, let frame, let node)<int> {
+let __simple_expr_ty = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let frame, let node)<int> {
   let k = node.k;
   if k == "Int" { return 1 };
   if k == "Float" { return 2 };
@@ -2667,7 +2668,7 @@ let __name_escapes = lmb (let body, let name)<int> {
   state.escapes
 };
 
-let __lower_lambda_one = lmb (let st, let ctx, let node, let forced<arr<str>>,
+let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node, let forced<arr<str>>,
                               let make_closure<int>)<record[id:int, value:record[kind:str, c:str, ir:str, ty:int]]> {
   let fn_id = st.next_fn;
   st.next_fn = st.next_fn + 1;
@@ -2887,7 +2888,7 @@ let __type_name_of = lmb (let ty)<str> {
   ""
 };
 
-let __spec_make = lmb (let st, let ctx, let node, let domains, let idx,
+let __spec_make = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node, let domains, let idx,
                        let forced, let specs)<int> {
   if idx == array.len(domains) {
     let key = string.join(vec.to_array(forced), ",");
@@ -2906,7 +2907,7 @@ let __spec_make = lmb (let st, let ctx, let node, let domains, let idx,
   0
 };
 
-let __lower_lambda = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let domains = vec.new();
   var can_spec = 1;
   var multi = 0;
@@ -2959,7 +2960,7 @@ let __lower_lambda = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:
 
 ;; record 字面量（stage0 lower_record / 09 §5.12）：先降级所有字段值，再
 ;; new，再 key，再 put。注意顺序：值在前（临时变量编号决定于此），new 在后。
-let __lower_record = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_record = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let values = vec.new();
   let names = vec.new();
   var i = 0;
@@ -2989,7 +2990,7 @@ let __lower_record = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:
 
 ;; 数组字面量（stage0 lower_array / 09 §5.12）：值先降级（保证左到右求值），
 ;; 再 nb_arr_new + 逐个 nb_arr_put。
-let __lower_array = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_array = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let values = vec.new();
   var i = 0;
   while i < array.len(node.elements) {
@@ -3079,7 +3080,7 @@ let __builtin_arity = lmb (let sym<str?>, let argc<int>)<int> {
 ;; 降级一个绑定表达式（stage0 lower_bind_func）：先生成 glue，再在当前位置
 ;; 建闭包。注意 glue 的生成是**副作用**（写 st.glue），返回的闭包只是引用
 ;; wrap 函数。
-let __lower_bind_func = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
+let __lower_bind_func = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let made = __make_glue(st, node);
   ;; 记下来给 __lower_stmt 用：`let f = c_bind_func(...)` 的调用点可以直调。
   st.last_glue = made.glue;
@@ -3098,7 +3099,7 @@ let __lower_bind_func = lmb (let st, let ctx, let node)<record[kind:str, c:str, 
 ;; 生成一个绑定的 glue 与 wrap（stage0 Lowerer.make_glue）。
 ;; 名字里的 <idx> 从 glue_indices 取：stage0 用 id(node) 做键，这里用
 ;; (line,col)——见 __index_bindings 的说明。
-let __make_glue = lmb (let st, let node)<record[glue:str, wrap:str, arity:int]> {
+let __make_glue = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let node)<record[glue:str, wrap:str, arity:int]> {
   let marker = map.get(st.glue_indices, __pos_key(node));
   if marker == null {
     diag.panic("binding node missing from <idx> table")
@@ -3114,7 +3115,7 @@ let __make_glue = lmb (let st, let node)<record[glue:str, wrap:str, arity:int]> 
 ;; c_bind_value 的零参 getter（stage0 Lowerer.value_getter）。
 ;; 同名绑定只生成一份；同名但 (symbol,ret) 不同时加 _v1/_v2 确定性后缀
 ;; （07 §8：同一模块内同名 binding 只生成一份）。
-let __value_getter = lmb (let st, let binding_key, let symbol, let ret)<str> {
+let __value_getter = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>, let binding_key, let symbol, let ret)<str> {
   let base = string.format("nb_v_{}", [__sanitize(binding_key)]);
   var name = base;
   var suffix = 1;
@@ -3672,7 +3673,7 @@ let lower = lmb (let order, let release, let field_types, let auto_types)<arr<re
   let export_direct<map<str,map<str,str>>> = map.new();
   let export_fn<map<str,map<str,str>>> = map.new();
   let export_sym<map<str,map<str,str>>> = map.new();
-  let export_specs<map<str,map<str,str>>> = map.new();
+  let export_specs<map<str,map<str,map<str,str>>>> = map.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {

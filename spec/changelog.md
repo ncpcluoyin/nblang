@@ -1,3 +1,13 @@
+## stage2 静态化：lower 全量 Lowerer 参数
+
+- stage2/lower: 所有以 `st` 为参数的函数统一标注完整 Lowerer record 类型；
+  `Entry.fn_specs` 与 `Lowerer.last_specs` 改为非空 `map<str,str>`
+  （共享 `__empty_specs` 表示无特化），`__lower_module` / `__spec_target`
+  改用 `map.len(...) > 0` / `== 0` 判断；修正 `export_specs` 为三层嵌套
+  `map<str,map<str,map<str,str>>>`；
+- `tests/bootstrap_new.py` fixpoint PASS（2527573 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower Lowerer 记录与模块元数据拆分
 
 - stage2/lower: `__lowerer` 的行内 `module` 字段拆成
