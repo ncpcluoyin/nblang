@@ -1,3 +1,10 @@
+## stage2 静态化：parser match/return 解析入口
+
+- stage2/parser: `__parse_match` 返回 Match 节点 record，`__parse_return`
+  返回 Return 节点 record；
+- `tests/bootstrap_new.py` fixpoint PASS（2525438 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parser 调用/类型/字面量解析入口
 
 - stage2/parser: 标注 `__call`、`__parse_type`、`__parse_typeset`、

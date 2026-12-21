@@ -1064,7 +1064,7 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, li
 };
 
 ;; `match subject { pattern (if guard)? -> expr, … }`
-let __parse_match = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_match = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, subject:record[k:str], arms:arr<record[k:str, pattern:record[k:str], guard:record[k:str]?, body:record[k:str]]>]> {
   let tok = __advance(st);
   let subject = __parse_expr(st);
   __expect_text_as(st, "{", "'{' after match subject");
@@ -1609,7 +1609,7 @@ let __parse_binding = lmb (let st, let mode, let top_level) {
   __var(tok, name_tok.text, value, types)
 };
 
-let __parse_return = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_return = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, value:record[k:str]?]> {
   let tok = __advance(st);
   if st.lambda_depth <= 0 {
     __error_at(st, "return outside function", tok)
