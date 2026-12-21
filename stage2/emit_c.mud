@@ -34,6 +34,7 @@
 ;; C 文本的形状只由 lowered 的数据决定。
 
 let diag   = import("diag");
+let ast = import("ast");
 let fs     = import("std/core/fs");
 let string = import("std/core/string");
 let array  = import("std/core/array");
@@ -348,8 +349,8 @@ let __emit_typed_export = lmb (let entry_info, let entry_mod, let lp, let init_f
   let stmts = entry_info.ast.statements;
   while si < array.len(stmts) {
     let st = array.at(stmts, si);
-    if (st.k == "Let" or st.k == "Var") {
-      if st.name == name and st.value.k == "Lambda" {
+    if (st.k == ast.K_LET or st.k == ast.K_VAR) {
+      if st.name == name and st.value.k == ast.K_LAMBDA {
         lam = st.value
       }
     };
@@ -427,7 +428,7 @@ let __emit_typed_export = lmb (let entry_info, let entry_mod, let lp, let init_f
   };
 };
 
-let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:str]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>, let search_paths<arr<str>>, let lib_mode<int>)<record[text:str, links:arr<str>, header:str]> {
+let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>, let search_paths<arr<str>>, let lib_mode<int>)<record[text:str, links:arr<str>, header:str]> {
   let runtime = __runtime_sections(search_paths);
   let parts = vec.new();
 

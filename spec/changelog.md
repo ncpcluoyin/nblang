@@ -1,3 +1,13 @@
+## v4: stage2 AST 节点 kind 改为整数枚举
+
+- 新增 `stage2/ast.mud`: 39 个 AST 节点 kind 整数常量与 `kind_name` 映射；
+- `stage2/parser.mud` / `lower.mud` / `typecheck.mud` / `modules.mud` /
+  `emit_c.mud` / `nblc.mud`: AST 记录字段 `k` 与相关类型注解改为 `int`，
+  JSON/`-ast` 格式化与诊断通过 `ast.kind_name` 还原名字（输出不变）；
+- 注解总数 +1（ast.kind_name 已注解），覆盖率 **536/634 (84.5%)**；
+- fixpoint PASS（2537308 bytes）；tests/run 140 + v4 179（两种编译器）
+  通过；bench 对 stage0 min/median 24–25%，guardrail PASS。
+
 ## perf: nb_call 错误冷路径与 bootstrap_new LTO
 
 - `runtime/nbrt.h`: `nb_call` 的非函数错误分支提取到 cold noinline
