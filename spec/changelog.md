@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 首批新语法迁移
+
+- `stage2/util.mud`、`stage2/diag.mud` 改为 v4 标注语法：绑定/参数/返回值
+  `<T>` 显式类型，模块级状态 `var __debug<int>` 等；
+- `tests/bootstrap_new.py` 固定点 PASS（2545378 bytes）。
+
 ## v4.0 新语法主线 stage2 + 自举回归
 
 - 新建 `stage2/`：复制 `stage1b` 当前编译器源码与自带 `std/`，作为 v4 新语法

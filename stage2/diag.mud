@@ -33,24 +33,24 @@ let string = import("std/core/string");
 let vec    = import("std/core/vec");
 
 ;; 消息前缀里的程序名，固定 "nblc"（04 §8：stage1 的可执行文件也叫这个名字）。
-let PROG = "nblc";
+let PROG<str> = "nblc";
 
 ;; 模块级状态：-V 开关与 error/warning 计数。03 §7 要求模块级 var 只做
 ;; 初始化时的绑定与计数，不产生用户可见的副作用。
-var __debug = 0;
-var __errors = 0;
-var __warnings = 0;
+var __debug<int> = 0;
+var __errors<int> = 0;
+var __warnings<int> = 0;
 
-let set_debug = lmb (let flag) {
+let set_debug = lmb (let flag<int>)<null> {
   __debug = flag
 };
 
-let debugging = lmb () {
+let debugging = lmb ()<int> {
   __debug
 };
 
 ;; 写一行 "nblc: <level>: <msg>"。消息一律走 stderr，从不进 stdout。
-let __emit = lmb (let level, let msg) {
+let __emit = lmb (let level<str>, let msg<str>)<null> {
   io.write(io.stderr, PROG);
   io.write(io.stderr, ": ");
   io.write(io.stderr, level);
@@ -61,14 +61,14 @@ let __emit = lmb (let level, let msg) {
 
 ;; 带位置的一行："<file>:<line>:<col>: <level>: <msg>"（00 §9、04 §6）。
 ;; file 是**模块名**（04 §1），不是磁盘路径。
-let __emit_at = lmb (let file, let line, let col, let level, let msg) {
+let __emit_at = lmb (let file<str>, let line<int>, let col<int>, let level<str>, let msg<str>)<null> {
   io.write(io.stderr,
            string.format("{}:{}:{}: {}: {}\n",
                          [file, line, col, level, msg]))
 };
 
 ;; "1 error" / "2 errors"（与 stage0 util.plural 相同）。
-let __plural = lmb (let count, let word) {
+let __plural = lmb (let count<int>, let word<str>)<str> {
   if count == 1 {
     string.format("{} {}", [count, word])
   } else {
@@ -77,7 +77,7 @@ let __plural = lmb (let count, let word) {
 };
 
 ;; 退出前的汇总行（00 §9）。没有 error/warning 时什么都不打印。
-let summary = lmb () {
+let summary = lmb ()<null> {
   if __errors == 0 and __warnings == 0 { return null };
   let parts = vec.new();
   if __errors > 0 { vec.push(parts, __plural(__errors, "error")) };
@@ -88,54 +88,54 @@ let summary = lmb () {
 };
 
 ;; 报完一批消息后收尾：打印汇总行，按给定码退出。
-let finish = lmb (let code) {
+let finish = lmb (let code<int>)<null> {
   summary();
   io.exit(code)
 };
 
 ;; -V 调试信息；没开就什么都不做。
-let debug = lmb (let msg) {
+let debug = lmb (let msg<str>)<null> {
   if __debug == 1 { __emit("debug", msg) }
 };
 
 ;; 只记账并打印，不退出。给"一次报多条"的阶段用（扫描期的 export 校验）。
-let report = lmb (let msg) {
+let report = lmb (let msg<str>)<null> {
   __errors = __errors + 1;
   __emit("error", msg)
 };
 
-let report_at = lmb (let file, let line, let col, let msg) {
+let report_at = lmb (let file<str>, let line<int>, let col<int>, let msg<str>)<null> {
   __errors = __errors + 1;
   __emit_at(file, line, col, "error", msg)
 };
 
 ;; 用户源码错误（没有位置信息）：报完立即退 1。
-let error = lmb (let msg) {
+let error = lmb (let msg<str>)<null> {
   report(msg);
   finish(1)
 };
 
 ;; 带位置的用户源码错误：`<file>:<line>:<col>: error: <msg>`（04 §6）。
-let error_at = lmb (let file, let line, let col, let msg) {
+let error_at = lmb (let file<str>, let line<int>, let col<int>, let msg<str>)<null> {
   report_at(file, line, col, msg);
   finish(1)
 };
 
 ;; 命令行用法错误（04 §8：退出码 2）。
-let usage_error = lmb (let msg) {
+let usage_error = lmb (let msg<str>)<null> {
   report(msg);
   finish(2)
 };
 
 ;; 尚未实现的功能：S1 骨架里各阶段用它占位。
 ;; 文本与 stage0 的 `-S is not implemented yet` 一致（报完打汇总、退 2）。
-let not_implemented = lmb (let what) {
+let not_implemented = lmb (let what<str>)<null> {
   report(string.format("{} is not implemented yet", [what]));
   finish(2)
 };
 
 ;; 编译器自身不变量被打破（04 §7）：panic 是 assert，不打印汇总。
-let panic = lmb (let msg) {
+let panic = lmb (let msg<str>)<null> {
   __emit("panic", msg);
   io.exit(2)
 };
@@ -143,13 +143,13 @@ let panic = lmb (let msg) {
 ;; 编译器自身不完整（例如找不到 runtime/nbrt.h）：退 2，不打印汇总。
 ;; 与 panic 的区别只在文本：stage0 的 runtime_h.py 用 "internal error"，
 ;; 它更准确地说明"环境缺文件"而不是"代码里有 bug"。
-let internal_error = lmb (let msg) {
+let internal_error = lmb (let msg<str>)<null> {
   io.write(io.stderr, string.format("{}: internal error: {}\n", [PROG, msg]));
   io.exit(2)
 };
 
 ;; 警告：记账并打印，不退出（例如 -o 不以 .c 结尾时的提示）。
-let warning = lmb (let msg) {
+let warning = lmb (let msg<str>)<null> {
   __warnings = __warnings + 1;
   __emit("warning", msg)
 };
@@ -157,14 +157,14 @@ let warning = lmb (let msg) {
 ;; 带位置的警告：`<file>:<line>:<col>: warning: <msg>`（00 §9）。
 ;; 目前唯一的来源是 parser：`_` 之后的 match 分支不可达（01 §4.3 不报错，
 ;; 只给 warning）。stage0 的 messages.warning(msg, loc) 就是这个形状。
-let warning_at = lmb (let file, let line, let col, let msg) {
+let warning_at = lmb (let file<str>, let line<int>, let col<int>, let msg<str>)<null> {
   __warnings = __warnings + 1;
   io.write(io.stderr,
            string.format("{}:{}:{}: warning: {}\n", [file, line, col, msg]))
 };
 
 ;; note：只打印，不计数（stage0 的 messages.note 同样不计数）。
-let note = lmb (let msg) {
+let note = lmb (let msg<str>)<null> {
   __emit("note", msg)
 };
 
