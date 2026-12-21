@@ -1,3 +1,10 @@
+## tools: 收紧 check_static allowlist
+
+- `tools/check_static.py`: 移除 `std/core/string.mud` 与 `std/core/io.mud`
+  的豁免；两者已全量注解，后续出现未标注函数会直接失败；
+- 当前允许未标注仅剩 `parser.mud`、`emit_c.mud` 动态边界与
+  `vec/map/option` 泛型容器。
+
 ## stage2 静态化：io.read_byte 有限返回类型
 
 - `stage2/std/core/io.mud`: `read_byte` 标注 `(fd<int>)<int,null>`，

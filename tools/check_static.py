@@ -9,7 +9,6 @@
   - stage2/parser.mud（AST 节点异构）
   - stage2/emit_c.mud 的 __emit_typed_export（异构 AST 动态边界）
   - stage2/std/core/{vec,map,option}.mud（泛型容器/可空值内部实现）
-  - stage2/std/core/{string,io}.mud 中多态/动态签名（to_string/read_byte）
 """
 import os
 import re
@@ -24,8 +23,6 @@ ALLOW_UNANNOTATED = {
     os.path.join("std", "core", "vec.mud"),
     os.path.join("std", "core", "map.mud"),
     os.path.join("std", "core", "option.mud"),
-    os.path.join("std", "core", "string.mud"),
-    os.path.join("std", "core", "io.mud"),
 }
 
 
