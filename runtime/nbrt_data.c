@@ -186,19 +186,7 @@ static NbArr *nbx_arr_alloc(int64_t n) {
 
 static void nbx_fill_vals(NbVal *dst, int64_t n, NbVal v) {
     int64_t i;
-    if (n <= 0) return;
-    if (n < 16) {
-        for (i = 0; i < n; i++) dst[i] = v;
-        return;
-    }
-    dst[0] = v;
-    i = 1;
-    while (i < n) {
-        int64_t take = i;
-        if (take > n - i) take = n - i;
-        memcpy(dst + i, dst, (size_t)take * sizeof(NbVal));
-        i += take;
-    }
+    for (i = 0; i < n; i++) dst[i] = v;
 }
 
 static NbVal nbx_arr_wrap(NbArr *a) {

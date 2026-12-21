@@ -1,3 +1,10 @@
+## perf: 简化 nbx_fill_vals 标量填充循环
+
+- `runtime/nbrt_data.c`: `nbx_fill_vals` 简化为单层循环，由 C 编译器
+  自行向量化/展开，去掉小块分支与 memcpy 倍增逻辑；
+- 相对前一版 stage2 编译器 min/median 约 99%；
+- tests/run 140 + v4 179 通过；bench 对 stage0 guardrail PASS。
+
 ## docs: README v4.48 修订记录
 
 - README 增加 v4.48：记录 runtime 热路径二轮优化、Token.kind 整数化、
