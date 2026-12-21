@@ -52,7 +52,7 @@
   - `emit_c` 模块所有函数已完成注解：导出 lambda 的 AST 访问集中到未标注
     helper `__emit_typed_export`，`generate_c` 的 Module/Mod/返回 record 类型
     完整标注；lower 的 init 记录与 Fn 记录字段形状统一，去掉 wrapper；
-  - 剩余未注解仅剩 `parser`（36 项：异构 AST 节点构造器与表达式/语句解析
+  - 剩余未注解仅剩 `parser`（30 项：异构 AST 节点构造器与表达式/语句解析
     链），受异构 AST 节点/递归字段阻塞；parser AST 构造函数的子节点若用
     `record[k:str]` 近似，会与异构子节点精确 record 形状冲突（严格调用检查），
     表达式解析链返回 `record[k:str]` 也会与具体节点形状冲突，需统一节点
@@ -62,7 +62,7 @@
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时与 stage1b 基本持平（min/median
     约 99%/98%）；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **505/628 (80.4%)**，
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **?**，
     对非设计性遗漏返回非零；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
   以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）。

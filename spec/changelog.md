@@ -1,3 +1,8 @@
+## docs: 更新 stage2 注解覆盖率
+
+- `tools/check_static.py` 最新统计：?；parser 剩余未注解已降至 30 项；
+- 记录严格 record 形状仍阻塞剩余异构 AST 解析链。
+
 ## stage2 静态化：parser let/var/for 构造器
 
 - stage2/parser: `__let`、`__var`、`__for` 返回类型补全，`types` 字段使用
