@@ -210,10 +210,10 @@ let __type_simple = lmb (let name)<record[k:str, name:str, args:arr<record[k:str
 
 ;; Param / RecField 带位置但不带 k：它们只作为字段元素出现，不是独立语句。
 ;; types 为 null 表示没有标注；否则是类型数组（有限类型集合，单类型长度 1）。
-let __param = lmb (let mode<str>, let name<str>, let line<int>, let col<int>, let types) {
+let __param = lmb (let mode<str>, let name<str>, let line<int>, let col<int>, let types)<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ mode: mode, name: name, line: line, col: col, types: types ]
 };
-let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params, let body, let has_lmb<int>, let ret_types)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str]>?]>, body:record[k:str], has_lmb:int, ret_types:arr<record[k:str]>?]> {
+let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params, let body, let has_lmb<int>, let ret_types)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str], has_lmb:int, ret_types:arr<record[k:str]>?]> {
   record[ k: "Lambda", line: tok.line, col: tok.col,
           params: params, body: body, has_lmb: has_lmb,
           ret_types: ret_types ]
@@ -1201,9 +1201,9 @@ let __skip_block_tokens = lmb (let st<record[tokens:arr<record[kind:str, file_id
   pos
 };
 
-let __parse_lambda_params = lmb (let st) {
+let __parse_lambda_params = lmb (let st)<vec<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>> {
   __expect_text_as(st, "(", "'(' for lambda parameters");
-  let params = vec.new();
+  let params<vec<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>> = vec.new();
   let seen = map.new();
   if __eat_text(st, ")") is null {
     var done = 0;

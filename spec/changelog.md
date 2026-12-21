@@ -1,3 +1,11 @@
+## stage2 静态化：parser 参数与 lambda 参数列表
+
+- stage2/parser: `__param` 的 `types` 字段使用完整 Type 记录类型，
+  `__parse_lambda_params` 返回 `vec<Param>`（局部容器同步标注），
+  `__lambda` 构造器的 params 字段同步完整 Type 类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2525438 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## docs: 记录静态化覆盖率检查工具
 
 - README 工具列表与 v4 重写计划补充 `tools/check_static.py`；
