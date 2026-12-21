@@ -589,7 +589,7 @@ let __top_frame = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, tem
 ;; （07 §8：不占槽位，每次读到都调一次零参 getter）。
 ;; 典型例子：std/core/array 的 filled = c_bind_func(...) 是普通槽位；而
 ;; `let errno = c_bind_value("nb_errno", int);` 这种才会走 getter 分支。
-let __declare = lmb (let st, let frame, let name, let frozen, let value_node) {
+let __declare = lmb (let st, let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let name<str>, let frozen<int>, let value_node)<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
   ;; import("m") 的绑定：记住它指向哪个模块，字段访问可以定址。
   var imp = null;
   if value_node.k == "Import" { imp = value_node.module };
@@ -788,7 +788,7 @@ let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:
 ;; stage1 的 diag.error_at 一步到位（打印 + 汇总 + 退 1），stderr 文本相同。
 ;; 文件名是**模块名**（04 §1），stage1 的 AST 节点不带 file，所以取
 ;; st.module.name（stage0 的 node.file 也就是 info.display = 模块名）。
-let __resolve_symbol = lmb (let st, let ctx, let node) {
+let __resolve_symbol = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let node)<record[entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]?, depth:int]> {
   let found = __lookup(ctx, node.name);
   if found.entry is null {
     diag.error_at(st.module.name, node.line, node.col,
@@ -800,7 +800,7 @@ let __resolve_symbol = lmb (let st, let ctx, let node) {
 ;; 读一个名字的值（stage0 load_entry）：
 ;;   * 普通槽位：不产生语句，直接内联成 nb_slot_get(cur, depth, idx)（原子）；
 ;;   * c_bind_value：产生一条 `tN = getter();` 并返回 Temp。
-let __load_entry = lmb (let st, let ctx, let entry, let depth) {
+let __load_entry = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let entry<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, let depth<int>)<record[kind:str, c:str, ir:str, ty:int]> {
   if entry.idx < 0 {
     let temp = __new_temp(ctx);
     __emit(ctx, string.format("{} = {}();", [temp, entry.getter]),
@@ -1247,7 +1247,7 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
 ;; break / continue（stage0 jump_loop）。生成代码是平铺的，跳出块不会自动
 ;; 恢复 cur，所以这里按"当前词法块到循环所在块"的层数逐层写回 save。
 ;; which：0 = break，1 = continue；循环记录见 __ctx_new 的 loops 说明。
-let __jump_loop = lmb (let ctx, let which) {
+let __jump_loop = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let which<int>)<null> {
   let loop = vec.get(ctx.loops, vec.len(ctx.loops) - 1);
   let label = if which == 0 { loop.brk } else { loop.cont };
   let save_depth = loop.save_depth;

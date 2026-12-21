@@ -1,3 +1,11 @@
+## stage2 静态化：lower 声明/符号/加载/跳转
+
+- stage2/lower: 标注 `__declare`（返回 Entry）、`__resolve_symbol`、
+  `__load_entry`（返回 Atom record）、`__jump_loop`，复用 Frame/FnCtx/Entry
+  具名类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2549833 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower capture/scope/ctx 辅助
 
 - stage2/lower: 继续应用 Entry/Frame/FnCtx 类型，标注 `__capture`、
