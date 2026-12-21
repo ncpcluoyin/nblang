@@ -1,3 +1,8 @@
+## v4.0 边界 panic 回归批次 2
+
+- 新增 `panic_array_min_empty` / `panic_vec_min_empty` /
+  `panic_vec_slice_range`；v4 171 项通过。
+
 ## v4.0 批次：vec.clone
 
 - `std/core/vec.mud` 末尾新增 `clone(v)`：复制元素到新向量；typecheck 返回
