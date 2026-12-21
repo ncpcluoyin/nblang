@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 parser c_bind 解析全量标注
+
+- `stage2/parser.mud` 的 `__bind_func`、`__parse_c_bind_func/value/field/
+  deref/alloc`、`__validate_bind_func`、`__check_c_symbol/type/field` 改为 typed
+  parser state / token + 具体绑定节点 record 返回；
+- `tests/bootstrap_new.py` 固定点 PASS（2530386 bytes）。
+
 ## v4.0 批次：stage2 parser break/directive/整数检查标注
 
 - `stage2/parser.mud` 的 `__parse_break_continue`、`__parse_module_directive`、

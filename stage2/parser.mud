@@ -232,7 +232,7 @@ let __record = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, tex
 let __array = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let elements) {
   record[ k: "Array", line: tok.line, col: tok.col, elements: elements ]
 };
-let __bind_func = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let symbol<str>, let params, let ret<str>) {
+let __bind_func = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let symbol<str>, let params<arr<str>>, let ret<str>)<record[k:str, line:int, col:int, symbol:str, params:arr<str>, ret:str]> {
   record[ k: "BindFunc", line: tok.line, col: tok.col,
           symbol: symbol, params: params, ret: ret ]
 };
@@ -1306,7 +1306,7 @@ let __parse_lambda = lmb (let st) {
 ;; 生成代码时由 lower 交给 glue。
 
 ;; `c_bind_func("sym", [role, …], ret)`
-let __parse_c_bind_func = lmb (let st) {
+let __parse_c_bind_func = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, symbol:str, params:arr<str>, ret:str]> {
   let tok = __advance(st);
   __expect_text(st, "(");
   let symbol_tok = __expect_kind(st, lexer.TK_STR, "a C symbol string");
@@ -1339,7 +1339,7 @@ let __parse_c_bind_func = lmb (let st) {
 };
 
 ;; `c_bind_value("sym", ret)`
-let __parse_c_bind_value = lmb (let st) {
+let __parse_c_bind_value = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, symbol:str, ret:str]> {
   let tok = __advance(st);
   __expect_text(st, "(");
   let symbol_tok = __expect_kind(st, lexer.TK_STR, "a C symbol string");
@@ -1354,7 +1354,7 @@ let __parse_c_bind_value = lmb (let st) {
 ;;
 ;; 读角色集合与写角色集合不同（07 §8）：读字段可以是 int/float/handle/str，
 ;; 写字段只收标量 int/float（C 隐式转换到字段类型，不做宽度校验）。
-let __parse_c_bind_field = lmb (let st, let what) {
+let __parse_c_bind_field = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let what<str>)<record[k:str, line:int, col:int, ctype:str, field:str, role:str]> {
   let tok = __advance(st);
   __expect_text(st, "(");
   let type_tok = __expect_kind(st, lexer.TK_STR, "a C type name string");
@@ -1383,7 +1383,7 @@ let __parse_c_bind_field = lmb (let st, let what) {
 };
 
 ;; `c_bind_deref(T, role)` / `c_bind_deref_set(T, role)`
-let __parse_c_bind_deref = lmb (let st, let what) {
+let __parse_c_bind_deref = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let what<str>)<record[k:str, line:int, col:int, ctype:str, role:str]> {
   let tok = __advance(st);
   __expect_text(st, "(");
   let type_tok = __expect_kind(st, lexer.TK_STR, "a C type name string");
@@ -1403,7 +1403,7 @@ let __parse_c_bind_deref = lmb (let st, let what) {
 };
 
 ;; `c_bind_alloc(T)`：0 参函数值，arena 里分配 sizeof(T) 并清零。
-let __parse_c_bind_alloc = lmb (let st) {
+let __parse_c_bind_alloc = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, ctype:str]> {
   let tok = __advance(st);
   __expect_text(st, "(");
   let type_tok = __expect_kind(st, lexer.TK_STR, "a C type name string");
@@ -1444,7 +1444,7 @@ let __count_in = lmb (let items<arr<str>>, let value<str>)<int> {
 
 ;; c_bind_func 的角色组合硬规则（07 §2、§3）。错误位置都落在符号串上，
 ;; 与 stage0 一致（那条字符串是最能指出"哪个绑定写错了"的位置）。
-let __validate_bind_func = lmb (let st, let symbol_tok, let params, let ret) {
+let __validate_bind_func = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let symbol_tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params<arr<str>>, let ret<str>)<null> {
   __check_c_symbol(st, symbol_tok);
   if __count_in(params, "out_bytes") > 1 {
     __error_at(st, "at most one out_bytes parameter", symbol_tok)
@@ -1467,11 +1467,12 @@ let __validate_bind_func = lmb (let st, let symbol_tok, let params, let ret) {
   if ret == "bytes" and __count_in(params, "out_bytes") == 0
      and __count_in(params, "out_buf") == 0 {
     __error_at(st, "return role bytes needs an out_bytes or out_buf parameter", symbol_tok)
-  }
+  };
+  null
 };
 
 ;; C 符号必须是普通 C 标识符：生成 glue 时直接当函数名用。
-let __check_c_symbol = lmb (let st, let tok) {
+let __check_c_symbol = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<null> {
   let text = tok.sval;
   if __is_ascii(text) == 0 {
     __error_at(st, "C symbol must be ascii", tok)
@@ -1479,13 +1480,14 @@ let __check_c_symbol = lmb (let st, let tok) {
   if __is_c_name(text, 0) == 0 {
     __error_at(st, string.format("C symbol is not a valid identifier: {}",
                                  [text]), tok)
-  }
+  };
+  null
 };
 
 ;; C 类型名原样拼进生成的 C（07 §4.1），只允许字母/数字/下划线/空格。
 ;; 错误消息里的 %r 在 Python 里会加单引号；语料里的类型名都不含引号/反斜杠，
 ;; 所以直接拼一对单引号就逐字一致。
-let __check_c_type = lmb (let st, let tok) {
+let __check_c_type = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<str> {
   let text = tok.sval;
   if __is_ascii(text) == 0 {
     __error_at(st, "C type name must be ascii", tok)
@@ -1498,7 +1500,7 @@ let __check_c_type = lmb (let st, let tok) {
 };
 
 ;; 字段名必须是 C 标识符（07 §8.2 原样拼进去）。
-let __check_c_field = lmb (let st, let tok) {
+let __check_c_field = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<str> {
   let text = tok.sval;
   if __is_ascii(text) == 0 {
     __error_at(st, "C field name must be ascii", tok)
