@@ -47,8 +47,10 @@
     record、所有 `ctx` 参数使用完整 FnCtx record；Entry / Frame、lookup 非空
     Entry、shape / imp / fn_specs 非空化、FFI glue、lambda 统一返回等均已完成；
     `module` 元数据已拆为 module_name/file_id/exports + 单独传 stmts；
-  - `modules` 的校验/顶层扫描辅助已标注；`parser` 剩余 68 项与 AST 节点
-    异构（表达式/语句构造函数、`generate_c`、`run_frontend`）有关；
+  - `nblc` 与 `modules`（含 Module/Graph 记录、resolve_module 哨兵、visit/dfs
+    扫描闭包）所有实际函数已完成注解；`tc` 驱动入口也已静态化；
+  - 剩余未注解仅剩 `parser`（68 项 AST 构造函数/表达式解析）与
+    `emit_c.generate_c`（1 项），均受 AST 节点异构/递归字段阻塞；
   - `std/core/fs` 已无未标注函数；`string` 仅剩多态 `to_string`，`io`
     仅剩返回 int/null 的 `read_byte`；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；

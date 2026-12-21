@@ -1,3 +1,9 @@
+## docs: 更新阶段状态（modules/nblc 全量完成）
+
+- 记录 `nblc`、`modules`、`tc` 全部函数已完成注解；
+- 明确剩余未注解仅剩 `parser` 68 项与 `emit_c.generate_c` 1 项，受异构
+  AST 节点/递归字段阻塞。
+
 ## stage2 静态化：modules 扫描闭包
 
 - stage2/modules: `visit` 补全参数与返回 Module 类型（existing 通过局部
