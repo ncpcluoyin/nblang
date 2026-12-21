@@ -1,3 +1,10 @@
+## stage2 静态化：lower 直调目标与静态类型名
+
+- stage2/lower: `__direct_glue` / `__direct_sym` / `__direct_fn` 补全
+  可空 `str?` 返回，`__static_type_name` 补全 `str` 返回；
+- `tests/bootstrap_new.py` fixpoint PASS（2527913 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 控制流/调用返回类型
 
 - stage2/lower: 增加模块级空记录占位 `__zero_atom` / `__zero_scope` /

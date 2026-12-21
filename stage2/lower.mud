@@ -1835,7 +1835,7 @@ let __lower_logical = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir
 ;; 两种情况闭包目标都是编译期已知的静态 glue，且 `let` 不会被改写，所以调用点
 ;; 直接调 glue，省掉"读槽位/模块字段 → 取闭包 → 间接跳转"。
 ;; `var` 绑定、非导出/非直接绑定、被局部变量遮蔽的 mod 名仍走 nb_call。
-let __direct_glue = lmb (let st, let ctx, let callee) {
+let __direct_glue = lmb (let st, let ctx, let callee)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
@@ -1858,7 +1858,7 @@ let __direct_glue = lmb (let st, let ctx, let callee) {
 ;; 不读 env 的模块槽位，因此直调可传 NULL env（与 c_bind glue 相同）。
 ;; 只记录模块顶层 let 直绑 lmb：局部 lmb 可能捕获外层局部变量、var 可能
 ;; 被改写，均退回 nb_call。
-let __direct_sym = lmb (let st, let ctx, let callee) {
+let __direct_sym = lmb (let st, let ctx, let callee)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
@@ -1876,7 +1876,7 @@ let __direct_sym = lmb (let st, let ctx, let callee) {
   null
 };
 
-let __direct_fn = lmb (let st, let ctx, let callee) {
+let __direct_fn = lmb (let st, let ctx, let callee)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
@@ -1900,7 +1900,7 @@ let __direct_fn = lmb (let st, let ctx, let callee) {
   null
 };
 
-let __static_type_name = lmb (let st, let ctx, let node) {
+let __static_type_name = lmb (let st, let ctx, let node)<str> {
   let k = node.k;
   if k == "Int" { return "int" };
   if k == "Float" { return "float" };
