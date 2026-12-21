@@ -1,3 +1,12 @@
+## stage2 静态化：string.to_string 有限类型集合
+
+- `stage2/std/core/string.mud`: `to_string` 参数标注有限类型集合
+  `<int,float,str,null>`、返回 `str`，分支内使用显式转换；不支持类型仍
+  走 `panic("to_string: cannot convert value")`；
+- `std/core/string.mud` 55/55 全部注解，总覆盖率 **533/632 (84.3%)**；
+- fixpoint PASS（2529898 bytes），tests/run 140 + tests/v4 177 通过；
+  bench 对 stage0 min/median 22%，guardrail PASS。
+
 ## tests: stage2 编译器使用自带 std 运行 v4 回归
 
 - `build.py`: `stage_root_for` 识别 `stage2` 路径并选择 `stage2/std`，

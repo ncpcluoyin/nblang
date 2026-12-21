@@ -241,13 +241,13 @@ let __int_to_string = lmb (let x<int>)<str> {
   from_bytes(__digits, pos, 24)
 };
 
-let to_string = lmb (let x) {
+let to_string = lmb (let x<int,float,str,null>)<str> {
   let t = type.type_of(x);
-  if t == "int"   { return __int_to_string(x) };
-  if t == "float" { return to_string_float(x) };
-  if t == "str"   { return x };
+  if t == "int"   { return __int_to_string(x<int>) };
+  if t == "float" { return to_string_float(x<float>) };
+  if t == "str"   { return x<str> };
   if t == "null"  { return "null" };
-  panic("to_string: cannot convert value")
+  panic("to_string: cannot convert value"); "null"
 };
 
 ;; ── format：模板扫描（02 §3.3 / §3.3.1）────────────────────────────────
