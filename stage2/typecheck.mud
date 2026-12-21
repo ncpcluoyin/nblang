@@ -182,7 +182,7 @@ let __hard_plain = lmb (let st, let msg<str>)<null> {
   }
 };
 
-let __defer_check = lmb (let st, let node, let tid, let what, let allowed) {
+let __defer_check = lmb (let st, let node, let tid<int>, let what<str>, let allowed<arr<int>?>)<null> {
   vec.push(st.checks, record[ mod: st.mod_name, line: node.line,
                               col: node.col, tid: tid, what: what,
                               allowed: allowed ])

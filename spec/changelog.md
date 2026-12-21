@@ -1,3 +1,13 @@
+## stage2 静态化：parse_int、parser token 返回、typecheck defer
+
+- stage2/std/core/string: `parse_int(s: str) -> int` 补全类型；末尾尾 `if`
+  改为写入 `out<int>` 后返回，绕开严格 flow 对尾 if 的落空误判；
+- stage2/parser: `__eat_text` 返回类型补全为可空 Token record；
+- stage2/typecheck: `__defer_check` 补全 `tid<int>`、`what<str>`、
+  `allowed<arr<int>?>` 与 null 返回；
+- `tests/bootstrap_new.py` fixpoint PASS（2555210 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：map 哈希与槽位辅助
 
 - stage2/std/core/map: `__make_slots(cap: int) -> arr<int>` 与

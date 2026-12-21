@@ -154,8 +154,8 @@ let __is_space = lmb (let c<int>)<int> {
   0
 };
 
-let parse_int = lmb (let s) {
-  let n = __len(s);
+let parse_int = lmb (let s<str>)<int> {
+  let n<int> = __len(s);
   var i = 0;
   while i < n and __is_space(__at(s, i)) { i = i + 1 };
   var end = n;
@@ -169,10 +169,10 @@ let parse_int = lmb (let s) {
   if i >= end { panic("parse_int: invalid integer") };
   var val = 0;               ;; 负向累积，见上面 INT64_MIN 的说明
   while i < end {
-    let c = __at(s, i);
+    let c<int> = __at(s, i);
     if c < 48 or c > 57 { panic("parse_int: invalid integer") };
-    let digit = c - 48;
-    let magnitude = 0 - val;
+    let digit<int> = c - 48;
+    let magnitude<int> = 0 - val;
     ;; 上界：正数 9223372036854775807、负数 9223372036854775808（末位 7/8）。
     if magnitude > 922337203685477580 { panic("parse_int: overflow") };
     ;; val 已经落到 INT64_MIN 时 0 - val 回绕成负数：这是"负数再多一位"，
@@ -189,7 +189,9 @@ let parse_int = lmb (let s) {
     val = val * 10 - digit;
     i = i + 1
   };
-  if negative == 1 { val } else { 0 - val }
+  var out<int> = 0;
+  if negative == 1 { out = val } else { out = 0 - val };
+  out
 };
 
 ;; ── to_string：type_of 分派（02 §3.3 / §3.3.1）───────────────────────────
