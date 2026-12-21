@@ -475,7 +475,7 @@ let __set_out = lmb (let st, let out<int>, let t<int>)<null> {
   null
 };
 
-let __solve_rules = lmb (let st) {
+let __solve_rules = lmb (let st)<null> {
   var pass = 0;
   while pass < 3 {
     var i = 0;
@@ -925,7 +925,7 @@ let __unify_hard = lmb (let st, let node, let a<int>, let b<int>, let what<str>)
 
 ;; ── lambda 签名与预声明 ───────────────────────────────────────────────
 
-let __pos_key = lmb (let node) {
+let __pos_key = lmb (let node)<str> {
   string.format("{}:{}", [node.line, node.col])
 };
 
@@ -1279,7 +1279,7 @@ let __array = lmb (let st, let ctx, let node)<int> {
   __arr(st, acc)
 };
 
-let __rec_field_type = lmb (let st, let rid, let field) {
+let __rec_field_type = lmb (let st, let rid<int>, let field<str>)<int> {
   let r = __resolve(st, rid);
   let n = vec.get(st.nodes, r);
   if n.kind != "rec" { return T_UNKNOWN };
@@ -1291,14 +1291,14 @@ let __rec_field_type = lmb (let st, let rid, let field) {
   T_UNKNOWN
 };
 
-let __elem_type = lmb (let st, let tid) {
+let __elem_type = lmb (let st, let tid<int>)<int> {
   let r = __resolve(st, tid);
   let n = vec.get(st.nodes, r);
   if n.kind == "arr" { return n.a };
   __var(st)
 };
 
-let __map_new_type = lmb (let st) {
+let __map_new_type = lmb (let st)<int> {
   let k = __var(st);
   let v = __var(st);
   let names = ["keys", "vals", "slots", "size"];
@@ -1307,7 +1307,7 @@ let __map_new_type = lmb (let st) {
 };
 
 ;; 返回 -1 表示不是 map 模块调用；否则返回类型 id。
-let __map_call = lmb (let st, let ctx, let node) {
+let __map_call = lmb (let st, let ctx, let node)<int> {
   if st.map_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" { return -1 };
@@ -1428,7 +1428,7 @@ let __map_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __rec_field_index = lmb (let st, let rid, let field) {
+let __rec_field_index = lmb (let st, let rid<int>, let field<str>)<int> {
   let r = __resolve(st, rid);
   let n = vec.get(st.nodes, r);
   if n.kind != "rec" { return -1 };
@@ -1440,7 +1440,7 @@ let __rec_field_index = lmb (let st, let rid, let field) {
   -1
 };
 
-let __record_call = lmb (let st, let ctx, let node) {
+let __record_call = lmb (let st, let ctx, let node)<int> {
   if st.record_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" { return -1 };
@@ -1494,9 +1494,9 @@ let __record_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __is_arr_kind = lmb (let k) { if k == "arr" { 1 } else { 0 } };
+let __is_arr_kind = lmb (let k<str>)<int> { if k == "arr" { 1 } else { 0 } };
 
-let __array_call = lmb (let st, let ctx, let node) {
+let __array_call = lmb (let st, let ctx, let node)<int> {
   if st.array_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
@@ -1784,7 +1784,7 @@ let __array_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __type_call = lmb (let st, let ctx, let node) {
+let __type_call = lmb (let st, let ctx, let node)<int> {
   if st.type_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
@@ -1810,7 +1810,7 @@ let __type_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __string_call = lmb (let st, let ctx, let node) {
+let __string_call = lmb (let st, let ctx, let node)<int> {
   if st.string_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
@@ -1994,20 +1994,20 @@ let __string_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __vec_new_type = lmb (let st) {
+let __vec_new_type = lmb (let st)<int> {
   let t = __var(st);
   let names = ["blocks", "size"];
   let types = [__arr(st, __arr(st, t)), T_INT];
   __rec(st, names, types)
 };
 
-let __vec_elem = lmb (let st, let vt) {
+let __vec_elem = lmb (let st, let vt<int>)<int> {
   let blocks_t = __rec_field_type(st, vt, "blocks");
   let inner = __elem_type(st, blocks_t);
   __elem_type(st, inner)
 };
 
-let __vec_check = lmb (let st, let node, let vt) {
+let __vec_check = lmb (let st, let node, let vt<int>)<int> {
   let k = __kind(st, vt);
   if k == "var" or k == "unknown" or k == "rec" { return 1 };
   if st.strict > 0 {
@@ -2016,7 +2016,7 @@ let __vec_check = lmb (let st, let node, let vt) {
   0
 };
 
-let __vec_call = lmb (let st, let ctx, let node) {
+let __vec_call = lmb (let st, let ctx, let node)<int> {
   if st.vec_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
@@ -2709,7 +2709,7 @@ let __option_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __mod_args_type = lmb (let st, let ctx, let node) {
+let __mod_args_type = lmb (let st, let ctx, let node)<vec<int>> {
   let av = vec.new();
   var i = 0;
   while i < array.len(node.args) {
@@ -2719,7 +2719,7 @@ let __mod_args_type = lmb (let st, let ctx, let node) {
   av
 };
 
-let __io_call = lmb (let st, let ctx, let node) {
+let __io_call = lmb (let st, let ctx, let node)<int> {
   if st.io_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
@@ -2793,7 +2793,7 @@ let __io_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __fs_call = lmb (let st, let ctx, let node) {
+let __fs_call = lmb (let st, let ctx, let node)<int> {
   if st.fs_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
@@ -2855,7 +2855,7 @@ let __fs_call = lmb (let st, let ctx, let node) {
   -1
 };
 
-let __gc_call = lmb (let st, let ctx, let node) {
+let __gc_call = lmb (let st, let ctx, let node)<int> {
   if st.gc_mod_tid < 0 { return -1 };
   let callee = node.callee;
   if callee.k != "Field" or callee.recv.k != "Sym" { return -1 };
@@ -3077,7 +3077,7 @@ let __lambda = lmb (let st, let ctx, let node) {
   fn
 };
 
-let __if = lmb (let st, let ctx, let node) {
+let __if = lmb (let st, let ctx, let node)<int> {
   let cond = __expr(st, ctx, node.cond);
   __need_mask(st, node, cond, B_INT, "if condition");
   let then_t = __expr(st, ctx, node.then);
@@ -3086,14 +3086,14 @@ let __if = lmb (let st, let ctx, let node) {
   __join(st, then_t, else_t)
 };
 
-let __while = lmb (let st, let ctx, let node) {
+let __while = lmb (let st, let ctx, let node)<int> {
   let cond = __expr(st, ctx, node.cond);
   __need_mask(st, node, cond, B_INT, "while condition");
   __expr(st, ctx, node.body);
   T_NULL
 };
 
-let __for = lmb (let st, let ctx, let node) {
+let __for = lmb (let st, let ctx, let node)<int> {
   let iter_t = __expr(st, ctx, node.iter);
   __need_mask(st, node, iter_t, B_STR | B_ARR, "for iterable");
   let ik = __kind(st, iter_t);
@@ -3135,7 +3135,7 @@ let __for = lmb (let st, let ctx, let node) {
   T_NULL
 };
 
-let __match = lmb (let st, let ctx, let node) {
+let __match = lmb (let st, let ctx, let node)<int> {
   let subj = __expr(st, ctx, node.subject);
   let sk = __kind(st, subj);
   let arms = node.arms;
@@ -3179,7 +3179,7 @@ let __match = lmb (let st, let ctx, let node) {
 ;; ── 语句与块 ──────────────────────────────────────────────────────────
 
 ;; 分析一个块（自己 push/pop 作用域、预声明）。
-let __block = lmb (let st, let ctx, let node) {
+let __block = lmb (let st, let ctx, let node)<int> {
   __push_scope(ctx);
   let t = __block_inner(st, ctx, node);
   __pop_scope(ctx);
@@ -3187,7 +3187,7 @@ let __block = lmb (let st, let ctx, let node) {
 };
 
 ;; 已在当前作用域里（lambda 体等）：只预声明 + 逐条分析，不 push/pop。
-let __block_inner = lmb (let st, let ctx, let node) {
+let __block_inner = lmb (let st, let ctx, let node)<int> {
   let body = node.body;
   __predeclare(st, ctx, body);
   var result = T_NULL;
@@ -3425,11 +3425,11 @@ let __analyze_module = lmb (let st, let info) {
 };
 
 ;; 一个类型是否"完全具体"（递归：arr 元素、rec 字段、fn 参数与返回都具体）。
-let __fully = lmb (let st, let id) {
+let __fully = lmb (let st, let id<int>)<int> {
   __fully_d(st, id, 0)
 };
 
-let __fully_d = lmb (let st, let id, let depth) {
+let __fully_d = lmb (let st, let id<int>, let depth<int>)<int> {
   if depth > 25 { return 0 };
   let r = __resolve(st, id);
   let n = vec.get(st.nodes, r);

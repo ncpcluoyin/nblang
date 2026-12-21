@@ -1,3 +1,13 @@
+## v4.0 批次：stage2 typecheck 调用/容器/流程分析入口标注
+
+- `stage2/typecheck.mud` 的 `__solve_rules/__pos_key/__rec_field_type/
+  __elem_type/__map_new_type/__map_call/__rec_field_index/__record_call/
+  __is_arr_kind/__array_call/__type_call/__string_call/__vec_new_type/
+  __vec_elem/__vec_check/__vec_call/__mod_args_type/__io_call/__fs_call/
+  __gc_call/__if/__while/__for/__match/__block/__block_inner/__fully/
+  __fully_d` 增加 `<int>/<str>/<null>/<vec<int>>/arr<int>` 标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530505 bytes）。
+
 ## v4.0 批次：stage2 typecheck 表达式/语句分析入口标注
 
 - `stage2/typecheck.mud` 的 `__predeclare`、`__expr`、`__binary`、`__unary`、
