@@ -1,3 +1,16 @@
+## stage2 静态化：modules Module/Graph 记录
+
+- stage2/modules: `dep_infos` 从“依赖名 → module 记录（递归类型）”改为
+  “依赖名 → path 判重键”，resolve/validate 通过 `graph.by_key` 取回模块；
+  `resolve_module` 改为非空 `str`（空串表示未找到）；init 时给 `ast`
+  一个空模块记录占位，避免可空 AST；
+- 标注 `module_info`（完整 Module 记录返回）、`scan_top_level(info<Module>)`、
+  `validate_module(info<Module>, name_to_info<map<str,Module>>)`、`scan`
+  （返回 Graph 记录）、`resolve`（arr<Module>）、`require_entry`
+  （Module）、`validate(graph, order, entry)`；
+- `tests/bootstrap_new.py` fixpoint PASS（2525240 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：tc 驱动入口
 
 - stage2/tc.mud: `main` 补全 `null` 返回；`source` 改用空串哨兵替代 null，
