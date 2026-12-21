@@ -157,7 +157,7 @@ let __mask_ok = lmb (let mask<int>, let kind<str>)<int> {
   if mask & __kbit(kind) != 0 { 1 } else { 0 }
 };
 
-let __err = lmb (let st, let ctx, let line, let col, let msg) {
+let __err = lmb (let st, let ctx, let line<int>, let col<int>, let msg<str>)<null> {
   if vec.len(st.errors) < 500 {
     vec.push(st.errors,
              string.format("{}:{}:{}: {}",
@@ -165,18 +165,18 @@ let __err = lmb (let st, let ctx, let line, let col, let msg) {
   }
 };
 
-let __err_node = lmb (let st, let node, let msg) {
+let __err_node = lmb (let st, let node, let msg<str>)<null> {
   __err(st, null, node.line, node.col, msg)
 };
 
-let __hard = lmb (let st, let node, let msg) {
+let __hard = lmb (let st, let node, let msg<str>)<null> {
   if vec.len(st.hard) < 100 {
     vec.push(st.hard, string.format("{}:{}:{}: {}",
                                     [st.mod_name, node.line, node.col, msg]))
   }
 };
 
-let __hard_plain = lmb (let st, let msg) {
+let __hard_plain = lmb (let st, let msg<str>)<null> {
   if vec.len(st.hard) < 100 {
     vec.push(st.hard, string.format("{}:1:1: {}", [st.mod_name, msg]))
   }
@@ -196,7 +196,7 @@ let __bump_mismatch = lmb (let st) {
 };
 
 ;; 给一个类型（可能是未绑定变量）加"允许 kind"约束。
-let __constrain = lmb (let st, let id, let mask, let node, let what) {
+let __constrain = lmb (let st, let id<int>, let mask<int>, let node, let what<str>)<null> {
   let r = __resolve(st, id);
   let n = vec.get(st.nodes, r);
   if n.kind == "var" {
@@ -217,7 +217,7 @@ let __constrain = lmb (let st, let id, let mask, let node, let what) {
   null
 };
 
-let __check_mask = lmb (let st, let node, let tid, let mask, let what) {
+let __check_mask = lmb (let st, let node, let tid<int>, let mask<int>, let what<str>)<null> {
   let k = __kind(st, tid);
   if k != "unknown" and k != "var" and __mask_ok(mask, k) == 0 {
     __hard(st, node, string.format("type mismatch: {} ({})", [what, k]))
@@ -225,7 +225,7 @@ let __check_mask = lmb (let st, let node, let tid, let mask, let what) {
   __constrain(st, tid, mask, node, what)
 };
 
-let __need_mask = lmb (let st, let node, let tid, let mask, let what) {
+let __need_mask = lmb (let st, let node, let tid<int>, let mask<int>, let what<str>)<null> {
   let k = __kind(st, tid);
   if st.strict > 0 and k != "unknown" and k != "var"
      and __mask_ok(mask, k) == 0 {
@@ -252,7 +252,7 @@ let __mask_name = lmb (let mask<int>)<str> {
 ;; 成功返回统一后的类型 id；失配记一条错误并返回 unknown（避免级联误报）。
 ;; 递归类型（var 绑定到含自己的类型）在 occurs check 处打断，避免构造环。
 
-let __occurs = lmb (let st, let needle, let t, let depth) {
+let __occurs = lmb (let st, let needle<int>, let t<int>, let depth<int>)<int> {
   if depth > 40 { return 0 };
   let r = __resolve(st, t);
   if r == needle { return 1 };
@@ -278,16 +278,16 @@ let __occurs = lmb (let st, let needle, let t, let depth) {
   0
 };
 
-let __unify = lmb (let st, let node, let a, let b, let what) {
+let __unify = lmb (let st, let node, let a<int>, let b<int>, let what<str>)<int> {
   __unify_d(st, node, a, b, what, 0)
 };
 
-let __poison = lmb (let st, let id) {
+let __poison = lmb (let st, let id<int>)<null> {
   let n = vec.get(st.nodes, id);
   if n.kind == "var" { n.a = T_UNKNOWN }
 };
 
-let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
+let __unify_d = lmb (let st, let node, let a<int>, let b<int>, let what<str>, let depth<int>)<int> {
   if depth > 40 { return T_UNKNOWN };
   let oa = a;
   let ob = b;
@@ -427,7 +427,7 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
 };
 
 ;; 分支合并：相同/可合并才合并，否则 unknown（T2a 不建并集）。
-let __join = lmb (let st, let a, let b) {
+let __join = lmb (let st, let a<int>, let b<int>)<int> {
   let ra = __resolve(st, a);
   let rb = __resolve(st, b);
   if ra == rb { return ra };
@@ -460,13 +460,13 @@ let __join = lmb (let st, let a, let b) {
 
 ;; ── 延迟规则（重载运算符/索引的结果类型）──────────────────────────────
 
-let __rule = lmb (let st, let kind, let op, let a, let b, let out) {
+let __rule = lmb (let st, let kind<str>, let op<str>, let a<int>, let b<int>, let out<int>)<int> {
   vec.push(st.rules, record[ kind: kind, op: op, a: a, b: b, out: out ]);
   out
 };
 
 ;; 把一个结果变量设为具体类型（已有值则不动）。
-let __set_out = lmb (let st, let out, let t) {
+let __set_out = lmb (let st, let out<int>, let t<int>)<null> {
   let r = __resolve(st, out);
   let n = vec.get(st.nodes, r);
   if n.kind == "var" and n.a < 0 {

@@ -1,3 +1,11 @@
+## v4.0 批次：stage2 typecheck 诊断/统一核心标注
+
+- `stage2/typecheck.mud` 的 `__err/__err_node/__hard/__hard_plain`、
+  `__constrain/__check_mask/__need_mask`、`__occurs/__unify/__poison/
+  __unify_d/__join/__rule/__set_out` 增加 `<int>/<str>/<null>` 标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2531640 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：修复 nullable 变量注解统一顺序
 
 - typecheck Let/Var 带注解时先约束注解类型再约束初值，修复
