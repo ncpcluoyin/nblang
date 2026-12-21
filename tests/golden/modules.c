@@ -469,26 +469,26 @@ static inline NBX_UNUSED NbVal nb_null(void) {
 }
 
 static inline NBX_UNUSED NbVal nb_add(NbVal a, NbVal b) {
-    nbx_want_num(a, "add");
-    nbx_want_num(b, "add");
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i + (uint64_t)b.u.i));
+    nbx_want_num(a, "add");
+    nbx_want_num(b, "add");
     return nb_float(nbx_as_double(a) + nbx_as_double(b));
 }
 
 static inline NBX_UNUSED NbVal nb_sub(NbVal a, NbVal b) {
-    nbx_want_num(a, "sub");
-    nbx_want_num(b, "sub");
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i - (uint64_t)b.u.i));
+    nbx_want_num(a, "sub");
+    nbx_want_num(b, "sub");
     return nb_float(nbx_as_double(a) - nbx_as_double(b));
 }
 
 static inline NBX_UNUSED NbVal nb_mul(NbVal a, NbVal b) {
-    nbx_want_num(a, "mul");
-    nbx_want_num(b, "mul");
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT))
         return nb_int((int64_t)((uint64_t)a.u.i * (uint64_t)b.u.i));
+    nbx_want_num(a, "mul");
+    nbx_want_num(b, "mul");
     return nb_float(nbx_as_double(a) * nbx_as_double(b));
 }
 
@@ -938,8 +938,6 @@ NBX_LEAF NbVal nb_len(NbVal v) {
 }
 
 NBX_LEAF NbVal nb_div(NbVal a, NbVal b) {
-    nbx_want_num(a, "div");
-    nbx_want_num(b, "div");
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) {
         int64_t x = a.u.i;
         int64_t y = b.u.i;
@@ -947,15 +945,20 @@ NBX_LEAF NbVal nb_div(NbVal a, NbVal b) {
         if (NBX_UNLIKELY(x == INT64_MIN && y == -1)) return nb_int(INT64_MIN);
         return nb_int(x / y);
     }
+    nbx_want_num(a, "div");
+    nbx_want_num(b, "div");
     return nb_float(nbx_as_double(a) / nbx_as_double(b));
 }
 
 NBX_LEAF NbVal nb_mod(NbVal a, NbVal b) {
+    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) {
+        if (NBX_UNLIKELY(b.u.i == 0)) nb_panic_msg("div by zero");
+        if (NBX_UNLIKELY(a.u.i == INT64_MIN && b.u.i == -1)) return nb_int(0);
+        return nb_int(a.u.i % b.u.i);
+    }
     nbx_want_int(a, "mod");
     nbx_want_int(b, "mod");
-    if (NBX_UNLIKELY(b.u.i == 0)) nb_panic_msg("div by zero");
-    if (NBX_UNLIKELY(a.u.i == INT64_MIN && b.u.i == -1)) return nb_int(0);
-    return nb_int(a.u.i % b.u.i);
+    return nb_null();
 }
 
 #endif

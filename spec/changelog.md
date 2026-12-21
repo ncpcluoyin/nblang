@@ -1,3 +1,11 @@
+## perf: 算术运算 int 快路径前置
+
+- `runtime/nbrt.h`: `nb_add` / `nb_sub` / `nb_mul` / `nb_div` / `nb_mod`
+  将 `int op int` 的 tag 检查快路径移到数值校验之前，避免每次整数算术
+  重复检查两次类型；错误文本保持 `add/sub/mul/div/mod`；
+- 重新封存 seed（SAME:0）并刷新 golden；tests/run 140 + v4 179（两种
+  编译器）通过；bench 对 stage0 guardrail PASS。
+
 ## docs: 更新 stage2 注解覆盖率
 
 - `tools/check_static.py` 最新统计：**535/633 (84.5%)**（lexer 新增
