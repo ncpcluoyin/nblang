@@ -1733,7 +1733,7 @@ let parse = lmb (let tokens, let file) {
 ;; 注意这条**只管调试输出**：C 产物与 string.to_string_float 都是纯 %.17g。
 ;; string.to_string 的 float 分支就是纯 %.17g（02 §3.3），所以借它格式化；
 ;; to_string_float 本身不导出，不在 05 §一 表里，不能直接用。
-let __debug_float = lmb (let value) {
+let __debug_float = lmb (let value<float>)<str> {
   let text = string.to_string(value);
   if string.find(text, ".", 0) < 0 and string.find(text, "e", 0) < 0
      and string.find(text, "E", 0) < 0 {
@@ -1742,7 +1742,7 @@ let __debug_float = lmb (let value) {
   text
 };
 
-let __fmt_type = lmb (let ty) {
+let __fmt_type = lmb (let ty)<str> {
   var text = ty.name;
   if ty.name == "arr" {
     text = string.format("arr<{}>", [__fmt_type(array.at(ty.args, 0))])
@@ -1777,7 +1777,7 @@ let __fmt_type = lmb (let ty) {
   text
 };
 
-let __fmt_types = lmb (let types) {
+let __fmt_types = lmb (let types)<str> {
   if types is null { return "" };
   let parts = array.filled(array.len(types), "");
   var i = 0;
@@ -1789,7 +1789,7 @@ let __fmt_types = lmb (let types) {
 };
 
 ;; 逗号连接的表达式列表（调用实参、数组元素、record 字段值都靠它）。
-let __fmt_list = lmb (let items) {
+let __fmt_list = lmb (let items)<str> {
   let parts = array.filled(array.len(items), "");
   var i = 0;
   while i < array.len(items) {
@@ -1800,7 +1800,7 @@ let __fmt_list = lmb (let items) {
 };
 
 ;; 空格连接的语句列表（块体）。
-let __fmt_stmts = lmb (let stmts) {
+let __fmt_stmts = lmb (let stmts)<str> {
   let parts = array.filled(array.len(stmts), "");
   var i = 0;
   while i < array.len(stmts) {
@@ -1811,7 +1811,7 @@ let __fmt_stmts = lmb (let stmts) {
 };
 
 ;; 一个表达式 -> 文本。按 node.k 分派；k 之外的字段只有对应种类才有。
-let __fmt = lmb (let node) {
+let __fmt = lmb (let node)<str> {
   let k = node.k;
   if k == "Int" { return string.to_string(node.val) };
   if k == "Float" { return __debug_float(node.val) };
@@ -1908,10 +1908,11 @@ let __fmt = lmb (let node) {
   if k == "Import" {
     return string.format("import(\"{}\")", [node.module])
   };
-  diag.panic(string.format("cannot format AST node '{}'", [k]))
+  diag.panic(string.format("cannot format AST node '{}'", [k]));
+  ""
 };
 
-let __fmt_arms = lmb (let arms) {
+let __fmt_arms = lmb (let arms)<str> {
   let parts = array.filled(array.len(arms), "");
   var i = 0;
   while i < array.len(arms) {
@@ -1927,7 +1928,7 @@ let __fmt_arms = lmb (let arms) {
   string.join(parts, ", ")
 };
 
-let __fmt_params = lmb (let params) {
+let __fmt_params = lmb (let params)<str> {
   let parts = array.filled(array.len(params), "");
   var i = 0;
   while i < array.len(params) {
@@ -1939,7 +1940,7 @@ let __fmt_params = lmb (let params) {
   string.join(parts, ", ")
 };
 
-let __fmt_fields = lmb (let fields) {
+let __fmt_fields = lmb (let fields)<str> {
   let parts = array.filled(array.len(fields), "");
   var i = 0;
   while i < array.len(fields) {
@@ -1951,7 +1952,7 @@ let __fmt_fields = lmb (let fields) {
 };
 
 ;; 一条语句 -> 文本（末尾带分号的规则与源码一致）。
-let __fmt_stmt = lmb (let stmt) {
+let __fmt_stmt = lmb (let stmt)<str> {
   let k = stmt.k;
   if k == "Let" {
     return string.format("let {}{} = {};", [stmt.name, __fmt_types(stmt.types),
@@ -1974,12 +1975,13 @@ let __fmt_stmt = lmb (let stmt) {
     if stmt.semi == 1 { return string.format("{};", [__fmt(stmt.expr)]) };
     return __fmt(stmt.expr)
   };
-  diag.panic(string.format("cannot format statement '{}'", [k]))
+  diag.panic(string.format("cannot format statement '{}'", [k]));
+  ""
 };
 
 ;; -ast 的正式输出：每个顶层语句一行，末尾补一个换行；没有语句就不输出
 ;; 任何字节（stage0：`"\n".join(...) + ("\n" if stmts else "")`）。
-let format_ast = lmb (let module_ast) {
+let format_ast = lmb (let module_ast)<str> {
   let stmts = module_ast.statements;
   if array.len(stmts) == 0 { return "" };
   let lines = array.filled(array.len(stmts), "");

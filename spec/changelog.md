@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 parser AST 格式化函数标注
+
+- `stage2/parser.mud` 的 `__debug_float`、`__fmt*`、`format_ast` 增加 `<str>`
+  返回与参数标注；panic 后补不可达 `""` 以满足返回类型；
+- `tests/bootstrap_new.py` 固定点 PASS（2532441 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 parser AST 构造器参数标注
 
 - `stage2/parser.mud` 的表达式/语句/绑定 AST 构造器补充 typed token 与具体
