@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 parser break/directive/整数检查标注
+
+- `stage2/parser.mud` 的 `__parse_break_continue`、`__parse_module_directive`、
+  `__check_assign_target`、`__check_int_literals` 使用 typed parser state 与
+  具体返回/参数类型；
+- `tests/bootstrap_new.py` 固定点 PASS（2530344 bytes）。
+
 ## v4.0 批次：stage2 typecheck __analyze_module 返回标注
 
 - `stage2/typecheck.mud` 的 `__analyze_module` 返回类型补 `<null>`；

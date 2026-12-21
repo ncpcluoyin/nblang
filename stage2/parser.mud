@@ -1624,7 +1624,7 @@ let __parse_return = lmb (let st) {
   __return(tok, value)
 };
 
-let __parse_break_continue = lmb (let st, let is_continue) {
+let __parse_break_continue = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let is_continue<int>)<record[k:str, line:int, col:int]> {
   let tok = __advance(st);
   if st.loop_depth <= 0 {
     __error_at(st, string.format("{} outside loop", [tok.text]), tok)
@@ -1637,7 +1637,7 @@ let __parse_break_continue = lmb (let st, let is_continue) {
 ;; 消费 export / c_header / c_link，但不产生 AST 节点（04 §2.2）。
 ;; 真正的校验在扫描期：export 名必须在顶层绑定过、每模块恰好一条；
 ;; c_header / c_link 收集成集合。这里只保证语法被正确跳过。
-let __parse_module_directive = lmb (let st) {
+let __parse_module_directive = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<null> {
   let tok = __advance(st);
   if tok.text == "export" {
     var looping = 1;
@@ -1666,7 +1666,7 @@ let __parse_module_directive = lmb (let st) {
 
 ;; 赋值目标必须是 `名字 ('.' 名字 | '[' expr ']')*`（00 §3 的 lvalue）。
 ;; 链必须从名字出发，也**不能以调用结尾**：`f().x = 1` 不合法。
-let __check_assign_target = lmb (let st, let target) {
+let __check_assign_target = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let target)<null> {
   let k = target.k;
   if k != "Sym" and k != "Field" and k != "Index" {
     __error(st, "cannot assign to this expression")
@@ -1677,7 +1677,8 @@ let __check_assign_target = lmb (let st, let target) {
   };
   if node.k != "Sym" {
     __error(st, "assignment target must start with a name")
-  }
+  };
+  null
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -1689,7 +1690,7 @@ let __check_assign_target = lmb (let st, let target) {
 ;; 顺序一致：所有节点构造函数的字段顺序 = 源码顺序）；big 的三种状态见
 ;; lexer.mud 文件头：0 正常、1 正好 2^63、2 已越界。折掉的负号字面量在
 ;; __parse_unary 里已把旧节点 big 清 0。
-let __check_int_literals = lmb (let file, let ints) {
+let __check_int_literals = lmb (let file<str>, let ints<arr<record[k:str, line:int, col:int, val:int, big:int]>>)<null> {
   var i = 0;
   while i < array.len(ints) {
     let node = array.at(ints, i);
