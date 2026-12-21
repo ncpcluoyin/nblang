@@ -385,7 +385,7 @@ static inline NBX_UNUSED void nbx_slot_index(NScope *s, int64_t idx) {
         nb_panic_fmt("slot: index out of range: %lld", (long long)idx);
 }
 
-static inline NBX_UNUSED void nbx_panic_slot_name(const char *what, const char *name) {
+static NBX_UNUSED NBX_NORETURN void nbx_panic_slot_name(const char *what, const char *name) {
     if (name != NULL && name[0] != '\0') nb_panic_fmt("%s: %s", what, name);
     nb_panic_fmt("%s: (unnamed)", what);
 }
@@ -701,12 +701,15 @@ static inline NBX_UNUSED int64_t nbx_cmp_ib(int64_t op, int64_t a, NbVal b) {
     return 0;
 }
 
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_len_i_fail(int64_t tag) {
+    nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(tag));
+}
+
 static inline NBX_UNUSED int64_t nbx_len_i(NbVal v) {
     if (NBX_LIKELY(v.tag == NB_TAG_ARR)) return ((NbArr *)v.u.p)->len;
     if (v.tag == NB_TAG_STR) return ((NbStr *)v.u.p)->len;
     if (v.tag == NB_TAG_REC) return ((NbRec *)v.u.p)->shape->n;
-    nb_panic_fmt("len: want str, arr or rec, got %s", nbx_tag_name(v.tag));
-    return 0;
+    nbx_len_i_fail(v.tag);
 }
 
 static inline NBX_UNUSED int64_t nbx_to_int_i(NbVal v) {
@@ -849,16 +852,26 @@ static inline NBX_UNUSED void nb_slot_set(NScope *s, int64_t depth, int64_t idx,
     s->slots[idx] = v;
 }
 
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_lget_fail(const char *name) {
+    nbx_panic_slot_name("uninitialized", name);
+}
+
 NBX_LEAF NbVal nbx_lget(NbVal *p, const char *name) {
-    if (NBX_UNLIKELY(p->tag == NB_TAG_UNINIT))
-        nbx_panic_slot_name("uninitialized", name);
-    return *p;
+    if (NBX_LIKELY(p->tag != NB_TAG_UNINIT)) return *p;
+    nbx_lget_fail(name);
+}
+
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_lset_ro_fail(const char *name) {
+    nbx_panic_slot_name("immutable", name);
 }
 
 NBX_LEAF void nbx_lset_ro(NbVal *p, NbVal v, const char *name) {
-    if (NBX_UNLIKELY(p->tag != NB_TAG_UNINIT))
-        nbx_panic_slot_name("immutable", name);
+    if (NBX_UNLIKELY(p->tag != NB_TAG_UNINIT)) nbx_lset_ro_fail(name);
     *p = v;
+}
+
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_sget_fail(NScope *s, int64_t idx) {
+    nbx_panic_slot_name("uninitialized", nbx_slot_name(s, idx));
 }
 
 NBX_LEAF NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
@@ -866,8 +879,7 @@ NBX_LEAF NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
 
     if (NBX_UNLIKELY(depth != 0)) s = nbx_scope_at(s, depth);
     slot = s->slots[idx];
-    if (NBX_UNLIKELY(slot.tag == NB_TAG_UNINIT))
-        nbx_panic_slot_name("uninitialized", nbx_slot_name(s, idx));
+    if (NBX_UNLIKELY(slot.tag == NB_TAG_UNINIT)) nbx_sget_fail(s, idx);
     return slot;
 }
 

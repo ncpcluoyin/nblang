@@ -1,3 +1,14 @@
+## perf: 局部/作用域读取与 len 冷路径拆分
+
+- `runtime/nbrt.h`:
+  - `nbx_len_i` / `nbx_lget` / `nbx_lset_ro` / `nbx_sget` 的错误分支提取为
+    cold noinline 辅助（`nbx_len_i_fail` / `nbx_lget_fail` /
+    `nbx_lset_ro_fail` / `nbx_sget_fail`）；
+  - `nbx_panic_slot_name` 标记 `NBX_NORETURN`；
+  - 相对前一版 stage2 编译器 median 约 95%；
+- 重新封存 seed（SAME:0）并刷新 golden；tests 140 + 177 通过；
+  bench 对 stage0 min/median 23%/24%，guardrail PASS。
+
 ## stage2 静态化：parser 可选节点 helper
 
 - `stage2/parser.mud`: `__parse_match_guard` 与 `__parse_return_value`
