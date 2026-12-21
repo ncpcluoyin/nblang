@@ -1,3 +1,11 @@
+## perf: vec.push 扩容路径直接重建块数组
+
+- `runtime/nbrt_data.c`: `nbx_vec_push_slow` 跨块扩容不再经 `nb_arr_grow`，
+  直接分配新 blocks 数组并复制块指针、填入新块；保留结构初始化顺序
+  （先置 `items=NULL`）以通过 GC stress；
+- bootstrap_new PASS（2553469 bytes）；tests/run 140 + v4 187（两种编译器）
+  通过；相对前一版 median 约 98%；无 golden/seed 变化。
+
 ## docs: 更新 perf-plan §9 当前热路径状态
 
 - `docs/perf-plan.md`: 记录 runtime `nb_format_values`/`nb_vec_push` 内联、

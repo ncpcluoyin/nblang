@@ -493,11 +493,20 @@ void nbx_vec_push_slow(NbVal v, NbVal x) {
     bi = s >> 5;
     blocks = nbx_arr(blocksv, "vec push");
     if (NBX_UNLIKELY(bi >= blocks->len)) {
-        NbVal bigger = nb_arr_grow(blocksv, nb_int(bi + 1));
-        NbArr *ba = (NbArr *)bigger.u.p;
+        int64_t old_len = blocks->len;
+        int64_t new_len = bi + 1;
+        NbArr *ba = (NbArr *)nbx_arena_alloc_kind(NBX_GC_ARR, sizeof(NbArr));
+        NbVal bigger;
         int64_t k;
-        for (k = blocks->len; k <= bi; k++)
+        ba->len = new_len;
+        ba->items = NULL;
+        ba->items = (NbVal *)nbx_alloc_mul(new_len, sizeof(NbVal));
+        if (old_len > 0)
+            memcpy(ba->items, blocks->items, (size_t)old_len * sizeof(NbVal));
+        for (k = old_len; k <= bi; k++)
             ba->items[k] = nb_filled(nb_int(32), nb_null());
+        bigger.tag = NB_TAG_ARR;
+        bigger.u.p = ba;
         r->vals[nbx_vib] = bigger;
         blocks = ba;
     }
