@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 emit_c typed_assigns 标注
+
+- `stage2/emit_c.mud` 的 `__typed_assigns` 增加 `vec<str> -> str` 标注；
+- 注：emit_c 其他处理动态 lowered/module record 的函数仍需统一记录类型后再标注；
+  `tests/bootstrap_new.py` 固定点 PASS（2532441 bytes）。
+
 ## v4.0 批次：stage2 parser AST 格式化函数标注
 
 - `stage2/parser.mud` 的 `__debug_float`、`__fmt*`、`format_ast` 增加 `<str>`

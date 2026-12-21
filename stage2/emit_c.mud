@@ -334,9 +334,9 @@ let __entry_mangled = lmb (let order, let lowered) {
 ;; 04 §3：emit_c.emit(...) -> C 文本（stage1 多带一个 links 让 nblc 写 .libs）。
 let __typed_handle_helper = "static inline void *nbx_typed_handle(NbVal v) { return nb_arg_handle(v, \"typed handle\")->p; }";
 
-let __typed_assigns = lmb (let call_args) {
-  let out = vec.new();
-  var i = 0;
+let __typed_assigns = lmb (let call_args<vec<str>>)<str> {
+  let out<vec<str>> = vec.new();
+  var i<int> = 0;
   while i < vec.len(call_args) {
     vec.push(out, string.format("av[{}] = {};", [i, vec.get(call_args, i)]));
     i = i + 1
