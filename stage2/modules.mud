@@ -537,7 +537,7 @@ let scan_top_level = lmb (let info) {
             string.format("{} needs a string literal", [tok.text]));
       return null
     };
-    let value = array.at(tokens, cursor).value;
+    let value = array.at(tokens, cursor).sval;
     cursor = cursor + 1;
     if cursor >= total or __is(array.at(tokens, cursor), ";") == 0 {
       __err(tok.line, tok.col, string.format("{} needs ';'", [tok.text]));
@@ -572,7 +572,7 @@ let scan_top_level = lmb (let info) {
        and __at(tokens, cursor + 4, "", "STR")
        and __at(tokens, cursor + 5, ")", "") {
       let module_tok = array.at(tokens, cursor + 4);
-      let module = module_tok.value;
+      let module = module_tok.sval;
       if __invalid_module_name(module) == 1 {
         __err(module_tok.line, module_tok.col,
               string.format("invalid module name: {}", [module]));

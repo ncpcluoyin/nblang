@@ -1,3 +1,11 @@
+## v4.0 批次：stage2 lexer 新语法化
+
+- `stage2/lexer.mud` 全部 lambda/局部变量显式标注，token record 改为具体字段
+  `record[kind,file_id,line,col,text,ival,fval,sval,big]`（移除动态 value）；
+- `stage2/parser.mud`、`stage2/modules.mud` 适配 token 字段（ival/fval/sval）；
+- `tests/bootstrap_new.py` 固定点 PASS（2547461 bytes）；stage2/bin/nblc1 跑
+  tests/run：140 passed。
+
 ## v4.0 批次：修复 bootstrap_new 产物目录
 
 - `tests/bootstrap_new.py` 产物改放 `stage2/bin/`（使 `compiler_root()`

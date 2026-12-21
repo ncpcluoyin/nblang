@@ -929,12 +929,12 @@ let __parse_primary = lmb (let st) {
   let tok = __peek(st, 0);
 
   if tok.kind == lexer.TK_INT {
-    let node = __int(__advance(st), tok.value, tok.big);
+    let node = __int(__advance(st), tok.ival, tok.big);
     vec.push(st.ints, node);
     return node
   };
-  if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.value) };
-  if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.value) };
+  if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.fval) };
+  if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.sval) };
 
   if tok.kind == lexer.TK_IDENT {
     let text = tok.text;
@@ -976,7 +976,7 @@ let __parse_primary = lmb (let st) {
       __expect_text(st, "(");
       let module_tok = __expect_kind(st, lexer.TK_STR, "a module name string");
       __expect_text(st, ")");
-      return __import_node(tok, module_tok.value)
+      return __import_node(tok, module_tok.sval)
     };
 
     ;; 其余保留字不能当表达式。
@@ -1102,12 +1102,12 @@ let __parse_match = lmb (let st) {
 let __parse_pattern = lmb (let st) {
   let tok = __peek(st, 0);
   if tok.kind == lexer.TK_INT {
-    let node = __int(__advance(st), tok.value, tok.big);
+    let node = __int(__advance(st), tok.ival, tok.big);
     vec.push(st.ints, node);
     return node
   };
-  if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.value) };
-  if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.value) };
+  if tok.kind == lexer.TK_FLOAT { return __float(__advance(st), tok.fval) };
+  if tok.kind == lexer.TK_STR { return __str(__advance(st), tok.sval) };
   if tok.text == "-" {
     let nxt = __peek(st, 1);
     if nxt.kind == lexer.TK_INT or nxt.kind == lexer.TK_FLOAT {
@@ -1334,7 +1334,7 @@ let __parse_c_bind_func = lmb (let st) {
   __expect_text(st, ")");
   let param_list = vec.to_array(params);
   __validate_bind_func(st, symbol_tok, param_list, ret);
-  __bind_func(tok, symbol_tok.value, param_list, ret)
+  __bind_func(tok, symbol_tok.sval, param_list, ret)
 };
 
 ;; `c_bind_value("sym", ret)`
@@ -1346,7 +1346,7 @@ let __parse_c_bind_value = lmb (let st) {
   let ret = __parse_return_role(st, 1);
   __expect_text(st, ")");
   __check_c_symbol(st, symbol_tok);
-  __bind_value(tok, symbol_tok.value, ret)
+  __bind_value(tok, symbol_tok.sval, ret)
 };
 
 ;; `c_bind_field(T, f, role)` / `c_bind_field_set(T, f, role)`
@@ -1471,7 +1471,7 @@ let __validate_bind_func = lmb (let st, let symbol_tok, let params, let ret) {
 
 ;; C 符号必须是普通 C 标识符：生成 glue 时直接当函数名用。
 let __check_c_symbol = lmb (let st, let tok) {
-  let text = tok.value;
+  let text = tok.sval;
   if __is_ascii(text) == 0 {
     __error_at(st, "C symbol must be ascii", tok)
   };
@@ -1485,7 +1485,7 @@ let __check_c_symbol = lmb (let st, let tok) {
 ;; 错误消息里的 %r 在 Python 里会加单引号；语料里的类型名都不含引号/反斜杠，
 ;; 所以直接拼一对单引号就逐字一致。
 let __check_c_type = lmb (let st, let tok) {
-  let text = tok.value;
+  let text = tok.sval;
   if __is_ascii(text) == 0 {
     __error_at(st, "C type name must be ascii", tok)
   };
@@ -1498,7 +1498,7 @@ let __check_c_type = lmb (let st, let tok) {
 
 ;; 字段名必须是 C 标识符（07 §8.2 原样拼进去）。
 let __check_c_field = lmb (let st, let tok) {
-  let text = tok.value;
+  let text = tok.sval;
   if __is_ascii(text) == 0 {
     __error_at(st, "C field name must be ascii", tok)
   };

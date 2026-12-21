@@ -61,14 +61,15 @@ let HEX_PIVOT   = 576460752303423488;
 let DEC_PIVOT   = 922337203685477580;
 
 ;; 构造一个 token；字段与上面注释的顺序一致。
-let token = lmb (let kind, let file_id, let line, let col, let text, let value,
-                 let big) {
+let token = lmb (let kind<str>, let file_id<int>, let line<int>, let col<int>,
+                 let text<str>)
+  <record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   record[ kind: kind, file_id: file_id, line: line, col: col,
-          text: text, value: value, big: big ]
+          text: text, ival: 0, fval: 0.0, sval: "", big: 0 ]
 };
 
 ;; 两位小写十六进制（不带 0x 前缀），给 escape_bytes 与错误消息共用。
-let __hex2 = lmb (let value) {
+let __hex2 = lmb (let value<int>)<str> {
   let digits = "0123456789abcdef";
   let hi = (value / 16) % 16;
   let lo = value % 16;
@@ -80,7 +81,7 @@ let __hex2 = lmb (let value) {
 ;;   * STR 打印**解码后**的字节串，按 §5.1 转义（stage0 就是这么做的：
 ;;     它用 parser.escape_bytes(tok.value)，不是原文）；
 ;;   * 其余 kind 原样打印词素。
-let escape_bytes = lmb (let data) {
+let escape_bytes = lmb (let data<str>)<str> {
   let n = array.len(data);
   let parts = array.filled(n + 2, "");
   array.set_at(parts, 0, "\"");
@@ -113,15 +114,16 @@ let escape_bytes = lmb (let data) {
 };
 
 ;; -tokens 的一行（04 §5）：`<kind> <text> @<line>:<col>`。
-let format_token = lmb (let tok) {
-  let text = if tok.kind == TK_STR { escape_bytes(tok.value) } else { tok.text };
+let format_token = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)
+  <str> {
+  let text = if tok.kind == TK_STR { escape_bytes(tok.sval) } else { tok.text };
   string.format("{} {} @{}:{}", [tok.kind, text, tok.line, tok.col])
 };
 
 ;; 把字节值写成 UTF-8 文本：<0x80 一字节，其余按两字节序列。
 ;; 只为对齐 stage0 的错误消息——Python 的 `chr(b)` 会把它当码位再编码成
 ;; UTF-8，所以 `\<0xC8>` 在 stderr 里是 `\` 加两个字节 0xC3 0x88。
-let __utf8_char = lmb (let c) {
+let __utf8_char = lmb (let c<int>)<str> {
   if c < 128 {
     string.character(c)
   } else {
@@ -136,34 +138,35 @@ let __utf8_char = lmb (let c) {
 ;; 实现方式：状态（pos / line / line_start）是 tokenize 的局部 var，各辅助
 ;; 闭包捕获它们（01 §3.3：捕获是引用，赋值可见）。这相当于 stage0 的
 ;; Lexer 对象，只是没有类语法可用。
-let tokenize = lmb (let text, let file, let file_id) {
-  let n = array.len(text);
+let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
+  <arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>> {
+  let n<int> = array.len(text);
 
   ;; ── 扫描状态 ──────────────────────────────────────────────────────────
-  var pos = 0;           ;; 当前字节下标
-  var line = 1;          ;; 当前行号（1 起）
-  var line_start = 0;    ;; 当前行首的字节下标（算列号用）
-  let tokens = vec.new();
+  var pos<int> = 0;           ;; 当前字节下标
+  var line<int> = 1;          ;; 当前行号（1 起）
+  var line_start<int> = 0;    ;; 当前行首的字节下标（算列号用）
+  let tokens<vec<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>> = vec.new();
 
   ;; 某个字节下标对应的列号（1 起，按字节）。
-  let col_of = lmb (let at) {
+  let col_of = lmb (let at<int>)<int> {
     at - line_start + 1
   };
 
   ;; 取字节；越界给 -1。用 -1 而不是 null，是因为调用方全是整数比较
   ;; （`c >= 48 and c <= 57` 这种），null 参与比较会 panic。
-  let byte_at = lmb (let at) {
+  let byte_at = lmb (let at<int>)<int> {
     if at < 0 or at >= n { -1 } else { array.at(text, at) }
   };
 
   ;; 看当前/后面的字节；offset 可正可负，越界给 -1。
-  let peek = lmb (let offset) {
+  let peek = lmb (let offset<int>)<int> {
     byte_at(pos + offset)
   };
 
   ;; 前进 count 个字节，途中维护行号与行首位置（对应 stage0 的 _advance）。
-  let advance = lmb (let count) {
-    var k = 0;
+  let advance = lmb (let count<int>)<null> {
+    var k<int> = 0;
     while k < count and pos < n {
       if array.at(text, pos) == 10 {      ;; '\n'
         line = line + 1;
@@ -177,14 +180,35 @@ let tokenize = lmb (let text, let file, let file_id) {
   ;; 收一个 token：[start, end) 的原文 + 解析后的值。
   ;; 行号取"当前行"（与 stage0 的 _line_at 相同），列号用当前行首换算；
   ;; 所有 token 都不跨行（字符串里不许裸换行），两者等价。
-  let add = lmb (let kind, let start, let end, let value, let big) {
-    vec.push(tokens,
-             token(kind, file_id, line, col_of(start),
-                   string.slice(text, start, end), value, big))
+  let add_plain = lmb (let kind<str>, let start<int>, let end<int>)
+    <record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
+    let t = token(kind, file_id, line, col_of(start),
+                  string.slice(text, start, end));
+    vec.push(tokens, t);
+    t
+  };
+  let add_int = lmb (let kind<str>, let start<int>, let end<int>, let value<int>, let big<int>)<null> {
+    let t = token(kind, file_id, line, col_of(start),
+                  string.slice(text, start, end));
+    t.ival = value;
+    t.big = big;
+    vec.push(tokens, t)
+  };
+  let add_float = lmb (let kind<str>, let start<int>, let end<int>, let value<float>)<null> {
+    let t = token(kind, file_id, line, col_of(start),
+                  string.slice(text, start, end));
+    t.fval = value;
+    vec.push(tokens, t)
+  };
+  let add_str = lmb (let kind<str>, let start<int>, let end<int>, let value<str>)<null> {
+    let t = token(kind, file_id, line, col_of(start),
+                  string.slice(text, start, end));
+    t.sval = value;
+    vec.push(tokens, t)
   };
 
   ;; [at, at+len(lit)) 是否等于 lit（对应 bytes.startswith）。
-  let starts_with = lmb (let at, let lit) {
+  let starts_with = lmb (let at<int>, let lit<str>)<int> {
     let m = array.len(lit);
     if at < 0 or at + m > n {
       0
@@ -195,27 +219,27 @@ let tokenize = lmb (let text, let file, let file_id) {
 
   ;; ── 字节分类 ──────────────────────────────────────────────────────────
   ;; 全部按字节值比较；不依赖 locale，也不受 UTF-8 影响。
-  let is_digit = lmb (let c) { c >= 48 and c <= 57 };
-  let is_hex = lmb (let c) {
+  let is_digit = lmb (let c<int>)<int> { c >= 48 and c <= 57 };
+  let is_hex = lmb (let c<int>)<int> {
     (c >= 48 and c <= 57) or (c >= 97 and c <= 102) or (c >= 65 and c <= 70)
   };
-  let is_ident_start = lmb (let c) {
+  let is_ident_start = lmb (let c<int>)<int> {
     (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95
   };
-  let is_ident_cont = lmb (let c) {
+  let is_ident_cont = lmb (let c<int>)<int> {
     is_ident_start(c) or is_digit(c)
   };
-  let is_space = lmb (let c) {
+  let is_space = lmb (let c<int>)<int> {
     c == 32 or c == 9 or c == 13 or c == 10
   };
-  let hex_value = lmb (let c) {
-    if c >= 48 and c <= 57 { c - 48 }
-    else if c >= 97 and c <= 102 { c - 97 + 10 }
-    else { c - 65 + 10 }
+  let hex_value = lmb (let c<int>)<int> {
+    if c >= 48 and c <= 57 { return c - 48 };
+    if c >= 97 and c <= 102 { return c - 97 + 10 };
+    c - 65 + 10
   };
 
   ;; 单字节符号的 kind："OP" / "PUNCT" / ""（空串 = 不是符号）。
-  let symbol_kind = lmb (let c) {
+  let symbol_kind = lmb (let c<int>)<str> {
     if c == 43 or c == 45 or c == 42 or c == 47 or c == 37
        or c == 38 or c == 124 or c == 94 or c == 126
        or c == 60 or c == 62 or c == 61 {
@@ -231,20 +255,20 @@ let tokenize = lmb (let text, let file, let file_id) {
   ;; 尝试匹配一个运算符/标点，成功返回 1。最长匹配优先：
   ;; 先试两字节（`<<` `>>` `<=` `>=` `==` `!=` `->`），再试单字节。
   ;; 顺序是硬要求：`->` 必须先于 `-`，否则 `0 -> x` 会被切成 `-` 和 `>`。
-  let match_symbol = lmb () {
+  let match_symbol = lmb ()<int> {
     if pos + 1 < n {
       let two = string.slice(text, pos, pos + 2);
       if two == "<<" or two == ">>" or two == "<=" or two == ">="
          or two == "==" or two == "!=" {
         let start = pos;
         advance(2);
-        add(TK_OP, start, pos, null, 0);
+        add_plain(TK_OP, start, pos);
         return 1
       };
       if two == "->" {
         let start = pos;
         advance(2);
-        add(TK_PUNCT, start, pos, null, 0);
+        add_plain(TK_PUNCT, start, pos);
         return 1
       }
     };
@@ -252,18 +276,18 @@ let tokenize = lmb (let text, let file, let file_id) {
     if array.len(kind) == 0 { return 0 };
     let start = pos;
     advance(1);
-    add(kind, start, pos, null, 0);
+    add_plain(kind, start, pos);
     1
   };
 
   ;; ── 标识符 ────────────────────────────────────────────────────────────
   ;; 字母或 `_` 开头，后续字母/数字/`_`。关键字不在这里分流：
   ;; 它同样是 IDENT，是否为关键字由 parser 查表决定（04 §1）。
-  let lex_ident = lmb () {
+  let lex_ident = lmb ()<null> {
     let start = pos;
     advance(1);
     while is_ident_cont(peek(0)) { advance(1) };
-    add(TK_IDENT, start, pos, null, 0)
+    add_plain(TK_IDENT, start, pos); null
   };
 
   ;; ── 数字 ──────────────────────────────────────────────────────────────
@@ -272,17 +296,17 @@ let tokenize = lmb (let text, let file, let file_id) {
   ;; 小数点后至少一位，所以 `1.` 是词法错误；`1e10` 因为缺小数点会被切成
   ;; INT("1") + IDENT("e10")，由 parser 报语法错（stage0 同样处理）。
   ;; 越界不在这里报：big 记状态，parser 统一报（见文件头）。
-  let lex_number = lmb () {
-    let start = pos;
-    let start_line = line;
-    let start_col = col_of(start);
+  let lex_number = lmb ()<int> {
+    let start<int> = pos;
+    let start_line<int> = line;
+    let start_col<int> = col_of(start);
 
     ;; 十六进制整数：0x 后必须至少一个 hex 位。
     if peek(0) == 48 and (peek(1) == 120 or peek(1) == 88) {
       advance(2);
-      let digits_start = pos;
-      var hex_value_so_far = 0;
-      var big = 0;
+      let digits_start<int> = pos;
+      var hex_value_so_far<int> = 0;
+      var big<int> = 0;
       while is_hex(peek(0)) {
         let d = hex_value(peek(0));
         if big != 0 {
@@ -309,13 +333,13 @@ let tokenize = lmb (let text, let file, let file_id) {
         diag.error_at(file, line, col_of(pos),
                       "hex literal needs at least one digit")
       };
-      add(TK_INT, start, pos, hex_value_so_far, big);
+      add_int(TK_INT, start, pos, hex_value_so_far, big);
       return 0
     };
 
     ;; 十进制整数部分。
-    var value = 0;
-    var big = 0;
+    var value<int> = 0;
+    var big<int> = 0;
     while is_digit(peek(0)) {
       let d = peek(0) - 48;
       if big != 0 {
@@ -369,22 +393,22 @@ let tokenize = lmb (let text, let file, let file_id) {
         diag.error_at(file, start_line, start_col,
                       "float literal out of range")
       };
-      add(TK_FLOAT, start, pos, number, 0);
+      add_float(TK_FLOAT, start, pos, number);
       return 0
     };
 
-    add(TK_INT, start, pos, value, big);
+    add_int(TK_INT, start, pos, value, big);
     0
   };
 
   ;; ── 字符串 ────────────────────────────────────────────────────────────
   ;; 转义仅 `\" \\ \n \t \0 \xNN`（00 §1）。value 存**解码后**的字节；
   ;; 未终止、非法转义、坏 `\xNN` 都是词法错误。
-  let lex_string = lmb () {
+  let lex_string = lmb ()<null> {
     let start = pos;
     advance(1);                     ;; 开头的引号
-    let out = vec.new();
-    var done = 0;
+    let out<vec<str>> = vec.new();
+    var done<int> = 0;
     while done == 0 {
       if pos >= n {
         diag.error_at(file, line, col_of(start),
@@ -441,7 +465,7 @@ let tokenize = lmb (let text, let file, let file_id) {
         }
       }
     };
-    add(TK_STR, start, pos, string.join(vec.to_array(out), ""), 0)
+    add_str(TK_STR, start, pos, string.join(vec.to_array(out), ""))
   };
 
   ;; ── 主循环 ────────────────────────────────────────────────────────────
@@ -475,7 +499,7 @@ let tokenize = lmb (let text, let file, let file_id) {
   };
 
   ;; 文件尾固定补一个 EOF，parser 不用反复判越界。
-  vec.push(tokens, token(TK_EOF, file_id, line, col_of(pos), "", null, 0));
+  vec.push(tokens, token(TK_EOF, file_id, line, col_of(pos), ""));
   vec.to_array(tokens)
 };
 
