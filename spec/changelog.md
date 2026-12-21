@@ -1,3 +1,9 @@
+## perf: stage2 string.slice 直绑 runtime
+
+- `stage2/std/core/string.mud`: 删除 `slice` nblang 包装 lambda，改为直接
+  `c_bind_func("nb_slice", ...)`；fixpoint 2548360→2545638 bytes；
+- 覆盖率 534/630（84.8%）；tests/run 140 + v4 183 通过；相对前一版约 99%。
+
 ## perf: stage2 map 哈希与查找循环局部化
 
 - `stage2/std/core/map.mud`: `__hash_str` 预先取 `array.len(s)`，避免每字节

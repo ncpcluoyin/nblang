@@ -52,10 +52,8 @@ let len = lmb (let s<str>)<int> {
   __len(s)
 };
 
-;; 子串：转发 array.slice（半开区间，str 与 arr 都支持）。
-let slice = lmb (let s<str>, let from<int>, let to<int>)<str> {
-  array.slice(s, from, to)
-};
+;; 子串：runtime nb_slice（半开区间，str 与 arr 都支持）。
+let slice = c_bind_func("nb_slice", [value, value, value], value);
 
 ;; 内部用的取字节：02 的 string 分组表没有 at，所以不导出。内部循环直接
 ;; 走 __at（私有原语绑定），这一层只留给"名字"用。
