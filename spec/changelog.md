@@ -1,3 +1,11 @@
+## perf: arena bump 快路径内联到 runtime 内部头
+
+- `runtime/nbrt_internal.h` / `nbrt_core.c`: 将 `nbx_arena_bump` 的对齐与
+  当前块 bump 快路径内联到内部头，仅在新块分配时调用外部
+  `nbx_arena_bump_slow`；`nbx_blocks` 改为 runtime 内部全局；
+- 相对前一版 stage2 编译器 min/median 约 98%；
+- tests 140 + 177 通过，golden 不变；文档同步 perf-plan。
+
 ## tests: io.read_byte 文件读取回归
 
 - `tests/v4/run.py`: 新增 `read_byte_file`，用临时文件验证

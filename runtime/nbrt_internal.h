@@ -26,9 +26,31 @@ int64_t nbx_os_open(const char *path, int64_t flags, int64_t mode);
 int nbx_os_close(int64_t fd);
 
 /* arena（nbrt_core.c）：1MB 块、16 字节对齐、只增不减；OOM 直接 _Exit(2)。 */
+#define NBX_BLOCK_SIZE ((size_t)1048576)
+#define NBX_ALIGN ((size_t)16)
+typedef struct NbxBlock {
+    struct NbxBlock *next;
+    size_t used;
+    size_t cap;
+    unsigned char *mem;
+} NbxBlock;
+extern NbxBlock *nbx_blocks;
+void *nbx_arena_bump_slow(size_t n);
 void *nbx_arena_alloc(size_t n);
-void *nbx_arena_bump(size_t n);
 void nbx_oom(void);
+NBX_LEAF void *nbx_arena_bump(size_t n) {
+    NbxBlock *b;
+    if (NBX_UNLIKELY(n > SIZE_MAX - NBX_ALIGN)) nbx_oom();
+    n = (n + (NBX_ALIGN - 1)) & ~(NBX_ALIGN - 1);
+    if (n == 0) n = NBX_ALIGN;
+    b = nbx_blocks;
+    if (NBX_LIKELY(b != NULL && n <= b->cap - b->used)) {
+        void *p = b->mem + b->used;
+        b->used += n;
+        return p;
+    }
+    return nbx_arena_bump_slow(n);
+}
 
 /* 值与原语辅助（nbrt_value.c）：拷贝、实参角色检查。 */
 NbVal nbx_str_copy(const char *bytes, int64_t len);

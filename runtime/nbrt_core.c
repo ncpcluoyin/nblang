@@ -142,19 +142,7 @@ int nbx_os_close(int64_t fd) {
  * 3. arena
  * -------------------------------------------------------------- */
 
-/* 每块 1MB；超过 1MB 的请求单独给一块刚好够的。 */
-#define NBX_BLOCK_SIZE ((size_t)1048576)
-/* 所有分配按 16 字节对齐。 */
-#define NBX_ALIGN ((size_t)16)
-
-typedef struct NbxBlock {
-    struct NbxBlock *next;  /* 旧块链，永不回退 */
-    size_t used;            /* 已用字节 */
-    size_t cap;             /* 可用字节 */
-    unsigned char *mem;     /* 16 字节对齐的起点 */
-} NbxBlock;
-
-static NbxBlock *nbx_blocks;
+NbxBlock *nbx_blocks;
 
 /* arena 耗尽：静态串直接写 fd 2 后退出，绝不 malloc、绝不 panic。 */
 void nbx_oom(void) {
@@ -163,42 +151,25 @@ void nbx_oom(void) {
     _Exit(2);
 }
 
-/* bump 分配；n 字节，返回 16 字节对齐的地址。 */
-void *nbx_arena_bump(size_t n) {
-    NbxBlock *b;
+/* 新块：块头 + cap + 对齐余量。n 已由内联快路径对齐。 */
+void *nbx_arena_bump_slow(size_t n) {
+    size_t cap = (n > NBX_BLOCK_SIZE) ? n : NBX_BLOCK_SIZE;
+    NbxBlock *nb;
+    unsigned char *raw;
+    uintptr_t aligned;
 
-    if (n > SIZE_MAX - NBX_ALIGN) nbx_oom();
-    /* 请求按 16 对齐；0 字节也给一个对齐单元，保证返回非 NULL。 */
-    n = (n + (NBX_ALIGN - 1)) & ~(NBX_ALIGN - 1);
-    if (n == 0) n = NBX_ALIGN;
-
-    b = nbx_blocks;
-    if (b != NULL && n <= b->cap - b->used) {
-        void *p = b->mem + b->used;
-        b->used += n;
-        return p;
-    }
-
-    /* 新块：块头 + cap + 对齐余量。 */
-    {
-        size_t cap = (n > NBX_BLOCK_SIZE) ? n : NBX_BLOCK_SIZE;
-        NbxBlock *nb;
-        unsigned char *raw;
-        uintptr_t aligned;
-
-        if (cap > SIZE_MAX - sizeof(NbxBlock) - NBX_ALIGN) nbx_oom();
-        nb = (NbxBlock *)malloc(sizeof(NbxBlock) + cap + NBX_ALIGN);
-        if (nb == NULL) nbx_oom();
-        raw = (unsigned char *)(nb + 1);
-        aligned = ((uintptr_t)raw + (uintptr_t)(NBX_ALIGN - 1))
-                  & ~(uintptr_t)(NBX_ALIGN - 1);
-        nb->next = nbx_blocks;
-        nb->used = n;
-        nb->cap = cap;
-        nb->mem = (unsigned char *)aligned;
-        nbx_blocks = nb;
-        return nb->mem;
-    }
+    if (cap > SIZE_MAX - sizeof(NbxBlock) - NBX_ALIGN) nbx_oom();
+    nb = (NbxBlock *)malloc(sizeof(NbxBlock) + cap + NBX_ALIGN);
+    if (nb == NULL) nbx_oom();
+    raw = (unsigned char *)(nb + 1);
+    aligned = ((uintptr_t)raw + (uintptr_t)(NBX_ALIGN - 1))
+              & ~(uintptr_t)(NBX_ALIGN - 1);
+    nb->next = nbx_blocks;
+    nb->used = n;
+    nb->cap = cap;
+    nb->mem = (unsigned char *)aligned;
+    nbx_blocks = nb;
+    return nb->mem;
 }
 
 void *nbx_arena_alloc(size_t n) {
