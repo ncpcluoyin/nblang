@@ -1,3 +1,10 @@
+## stage2 静态化：lower 全量 FnCtx 参数
+
+- stage2/lower: 所有以 `ctx` 为参数的函数统一标注完整 FnCtx record 类型
+  （Entry/Frame/scopes/loops/saves/statics/decls 等全部具体化）；
+- `tests/bootstrap_new.py` fixpoint PASS（2527573 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 全量 Lowerer 参数
 
 - stage2/lower: 所有以 `st` 为参数的函数统一标注完整 Lowerer record 类型；
