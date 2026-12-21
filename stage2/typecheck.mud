@@ -972,6 +972,8 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:str, a:int, b:int, xs:
   if node.ret_types is not null and array.len(node.ret_types) == 1 {
     annotated = 1;
     ret = __ann_type(st, array.at(node.ret_types, 0))
+  } else if node.ret_types is not null and array.len(node.ret_types) > 1 {
+    ret = __poly_var(st)
   } else {
     ret = __var(st)
   };

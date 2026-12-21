@@ -1,3 +1,15 @@
+## v4: 多返回类型集合返回多态类型变量
+
+- `stage1b/typecheck.mud` / `stage2/typecheck.mud`: `__make_sig` 对多返回
+  类型集合（如 `<int,null>`）使用 `__poly_var`，避免严格模块因返回槽
+  未绑定而报未解析类型；
+- `--strict-std` 下 `io` 未解析数 3→2，`string` 保持 1；带 `<int,null>`
+  返回类型的用户函数在 `--strict` 下通过；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）；`strict_ok` 增加 `<int,null>`
+  返回函数用例；
+- bootstrap_new PASS（2535380 bytes）；tests/run 140 + stage0 136+2skip + v4
+  179（两种编译器）通过。
+
 ## v4: 有限类型集合参数标记为多态
 
 - `stage1b/typecheck.mud` / `stage2/typecheck.mud`: lambda 参数的多类型
