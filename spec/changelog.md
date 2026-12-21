@@ -1,3 +1,9 @@
+## v4.0 批次：修复 bootstrap_new 产物目录
+
+- `tests/bootstrap_new.py` 产物改放 `stage2/bin/`（使 `compiler_root()`
+  正确解析 stage2 与仓库根），`.gitignore` 忽略 `stage2/bin/`；
+- 用 `stage2/bin/nblc1` 跑 `tests/run.py`：140 passed。
+
 ## v4.0 批次：stage2 nblc 入口新语法迁移
 
 - `stage2/nblc.mud` 迁移到 v4 标注语法：选项记录改用具体 record 类型、

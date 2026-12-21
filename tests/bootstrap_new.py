@@ -67,10 +67,13 @@ def main(argv=None):
 
     outdir = os.path.join(ROOT, opts.build_dir)
     os.makedirs(outdir, exist_ok=True)
+    # 产物放在 stage2/bin/ 下，保证 compiler_root() 能定位到 stage2 与仓库根。
+    bindir = os.path.join(ROOT, "stage2", "bin")
+    os.makedirs(bindir, exist_ok=True)
     c1 = os.path.join(outdir, "self1.c")
     c2 = os.path.join(outdir, "self2.c")
-    n1 = os.path.join(outdir, exe("nblc1"))
-    n2 = os.path.join(outdir, exe("nblc2"))
+    n1 = os.path.join(bindir, exe("nblc1"))
+    n2 = os.path.join(bindir, exe("nblc2"))
 
     print("bootstrap_new: stage1b -> self1.c")
     rc = compile_source(comp, opts.source, opts.include, c1)
