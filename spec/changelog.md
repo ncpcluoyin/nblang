@@ -1,3 +1,12 @@
+## v4.0 新语法主线 stage2 + 自举回归
+
+- 新建 `stage2/`：复制 `stage1b` 当前编译器源码与自带 `std/`，作为 v4 新语法
+  编译器迁移树（冻结 `stage1b` 只做 bootstrap 锚点）；
+- 新增 `tests/bootstrap_new.py`：用 `stage1b` 编译 `stage2/nblc.mud` 生成
+  self1.c，构建 nblc1 后再编译 stage2 生成 self2.c，校验固定点
+  self1.c == self2.c；
+- 首次运行 PASS fixpoint（2545066 bytes）。
+
 ## v4.0 GC array 回归扩展 2
 
 - `gc_array_ops` 增加 array.unique 校验；v4 176 项通过。
