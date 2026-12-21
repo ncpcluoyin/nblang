@@ -1,3 +1,12 @@
+## v4: io.say/print 参数使用有限类型集合
+
+- `stage2/std/core/io.mud`: `say` / `print` 的参数标注为
+  `<int,float,str,null>`（与 `string.to_string` 的类型集合一致）；
+- `--strict-std` 下 `io` 未解析类型清零（通过），总错误数 9→8；剩余仅
+  `vec` / `option` 泛型与 `string.format` 动态数组参数；
+- bootstrap_new PASS（2535380 bytes）；tests/run 140 + stage0 136+2skip + v4
+  179（两种编译器）通过；文档同步 strict-std 状态。
+
 ## v4: 多返回类型集合返回多态类型变量
 
 - `stage1b/typecheck.mud` / `stage2/typecheck.mud`: `__make_sig` 对多返回

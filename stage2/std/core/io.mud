@@ -108,13 +108,13 @@ let write = lmb (let fd<int>, let s<str>)<null> {
 ;; 先 to_string 再补一个换行。02 §3.1 的语义写作
 ;; `write(stdout, to_string(x)) 再补 "\n"`；这里就是两次 write，避免依赖
 ;; string.format 的变参形态（规范缺口见 string.mud 文件头）。
-let say = lmb (let x)<null> {
+let say = lmb (let x<int,float,str,null>)<null> {
   write(stdout, string.to_string(x));
   write(stdout, "\n")
 };
 
 ;; 同 say，但不补换行。
-let print = lmb (let x)<null> {
+let print = lmb (let x<int,float,str,null>)<null> {
   write(stdout, string.to_string(x))
 };
 
