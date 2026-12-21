@@ -1,3 +1,12 @@
+## perf: 同 tag 相等快路径与 format 单次扫描
+
+- `runtime/nbrt.h`: `nb_eq` 增加同 tag 快速分派（int/str/float/null），
+  避免字符串比较走引用/数值检查；
+- `runtime/nbrt_value.c`: `nb_format_fast` 优先处理 `"{}"`，并将
+  占位符 `{`/`}` 的查找合并为一次，减少重复 memchr；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0），刷新 golden modules/shapes；
+- tests 140 + 177 通过，bench 约 24–25% guardrail PASS。
+
 ## perf: 字符串相等与其他比较热路径
 
 - `runtime/nbrt.h`: `nb_eq` 将引用检查移到字符串/数字快路径之后，

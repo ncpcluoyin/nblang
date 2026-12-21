@@ -502,19 +502,24 @@ NBX_LEAF NbVal nb_ge(NbVal a, NbVal b) {
 }
 
 NBX_LEAF NbVal nb_eq(NbVal a, NbVal b) {
-    if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) return nb_int(a.u.i == b.u.i);
-    if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR) {
-        NbStr *sa = (NbStr *)a.u.p;
-        NbStr *sb = (NbStr *)b.u.p;
-        if (sa->len != sb->len) return nb_int(0);
-        if (sa == sb || sa->bytes == sb->bytes) return nb_int(1);
-        if (sa->len == 0) return nb_int(1);
-        return nb_int(memcmp(sa->bytes, sb->bytes, (size_t)sa->len) == 0);
+    if (NBX_LIKELY(a.tag == b.tag)) {
+        if (a.tag == NB_TAG_INT) return nb_int(a.u.i == b.u.i);
+        if (a.tag == NB_TAG_STR) {
+            NbStr *sa = (NbStr *)a.u.p;
+            NbStr *sb = (NbStr *)b.u.p;
+            if (sa->len != sb->len) return nb_int(0);
+            if (sa == sb || sa->bytes == sb->bytes) return nb_int(1);
+            if (sa->len == 0) return nb_int(1);
+            return nb_int(memcmp(sa->bytes, sb->bytes, (size_t)sa->len) == 0);
+        }
+        if (a.tag == NB_TAG_FLOAT) return nb_int(a.u.f == b.u.f);
+        if (a.tag == NB_TAG_NULL) return nb_int(1);
+        if (NBX_UNLIKELY(nbx_is_ref(a.tag))) nb_panic_msg("use is");
+        return nb_int(0);
     }
     if (NBX_UNLIKELY(nbx_is_ref(a.tag) || nbx_is_ref(b.tag))) nb_panic_msg("use is");
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) == nbx_as_double(b));
-    if (a.tag == NB_TAG_NULL && b.tag == NB_TAG_NULL) return nb_int(1);
     return nb_int(0);
 }
 

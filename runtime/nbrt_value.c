@@ -308,11 +308,6 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
     argc = argc_v.u.i;
     if (argc < 0 || argc > args->len) return nb_null();
     n = tpl->len;
-    if (n == 0 || (memchr(tpl->bytes, '{', (size_t)n) == NULL
-                   && memchr(tpl->bytes, '}', (size_t)n) == NULL)) {
-        if (argc != 0) return nb_null();
-        return tplv;
-    }
     if (n == 2 && tpl->bytes[0] == '{' && tpl->bytes[1] == '}') {
         if (argc != 1 || args->items[0].tag != NB_TAG_STR) return nb_null();
         return args->items[0];
@@ -320,6 +315,10 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
     {
         const char *fb = (const char *)memchr(tpl->bytes, '{', (size_t)n);
         const char *rb = (const char *)memchr(tpl->bytes, '}', (size_t)n);
+        if (n == 0 || (fb == NULL && rb == NULL)) {
+            if (argc != 0) return nb_null();
+            return tplv;
+        }
         if (fb != NULL && rb == fb + 1 && argc == 1
             && args->items[0].tag == NB_TAG_STR
             && memchr(fb + 2, '{', (size_t)(tpl->bytes + n - (fb + 2))) == NULL
@@ -338,10 +337,6 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
             if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
             return nb_str(dst, cap);
         }
-    }
-    {
-        const char *fb = (const char *)memchr(tpl->bytes, '{', (size_t)n);
-        const char *rb = (const char *)memchr(tpl->bytes, '}', (size_t)n);
         if (fb != NULL && rb == fb + 1 && argc == 2
             && args->items[0].tag == NB_TAG_STR
             && args->items[1].tag == NB_TAG_STR) {
