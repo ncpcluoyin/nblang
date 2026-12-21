@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 parser AST 构造器参数标注
+
+- `stage2/parser.mud` 的表达式/语句/绑定 AST 构造器补充 typed token 与具体
+  string/int 参数标注（保留动态子节点参数待 AST 统一）；
+- `tests/bootstrap_new.py` 固定点 PASS（2532247 bytes）。
+
 ## v4.0 批次：stage2 parser 计数/role helper 标注
 
 - `stage2/parser.mud` 的 `__count_in`、`__skip_block_tokens`、

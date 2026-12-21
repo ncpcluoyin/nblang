@@ -152,41 +152,41 @@ let __sym = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:s
 let __wild = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Wild", line: tok.line, col: tok.col ]
 };
-let __call = lmb (let tok, let callee, let args) {
+let __call = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let callee, let args) {
   record[ k: "Call", line: tok.line, col: tok.col,
           callee: callee, args: args ]
 };
-let __index_node = lmb (let tok, let recv, let index) {
+let __index_node = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let recv, let index) {
   record[ k: "Index", line: tok.line, col: tok.col,
           recv: recv, index: index ]
 };
-let __field_node = lmb (let tok, let recv, let name) {
+let __field_node = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let recv, let name<str>) {
   record[ k: "Field", line: tok.line, col: tok.col,
           recv: recv, name: name ]
 };
-let __unary = lmb (let tok, let op, let x) {
+let __unary = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let x) {
   record[ k: "Unary", line: tok.line, col: tok.col, op: op, x: x ]
 };
-let __binary = lmb (let tok, let op, let l, let r) {
+let __binary = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r) {
   record[ k: "Binary", line: tok.line, col: tok.col, op: op, l: l, r: r ]
 };
-let __logical = lmb (let tok, let op, let l, let r) {
+let __logical = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r) {
   record[ k: "Logical", line: tok.line, col: tok.col, op: op, l: l, r: r ]
 };
-let __compare = lmb (let tok, let op, let l, let r) {
+let __compare = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r) {
   record[ k: "Compare", line: tok.line, col: tok.col, op: op, l: l, r: r ]
 };
-let __block = lmb (let tok, let body) {
+let __block = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let body) {
   record[ k: "Block", line: tok.line, col: tok.col, body: body ]
 };
-let __if = lmb (let tok, let cond, let then, let els) {
+let __if = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let cond, let then, let els) {
   record[ k: "If", line: tok.line, col: tok.col,
           cond: cond, then: then, els: els ]
 };
-let __while = lmb (let tok, let cond, let body) {
+let __while = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let cond, let body) {
   record[ k: "While", line: tok.line, col: tok.col, cond: cond, body: body ]
 };
-let __for = lmb (let tok, let mode, let name, let iter, let body, let types) {
+let __for = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let mode<str>, let name<str>, let iter, let body, let types) {
   record[ k: "For", line: tok.line, col: tok.col,
           mode: mode, name: name, iter: iter, body: body, types: types ]
 };
@@ -194,7 +194,7 @@ let __for = lmb (let tok, let mode, let name, let iter, let body, let types) {
 let __arm = lmb (let pattern, let guard, let body) {
   record[ k: "Arm", pattern: pattern, guard: guard, body: body ]
 };
-let __match = lmb (let tok, let subject, let arms) {
+let __match = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let subject, let arms) {
   record[ k: "Match", line: tok.line, col: tok.col,
           subject: subject, arms: arms ]
 };
@@ -210,72 +210,72 @@ let __type_simple = lmb (let name) {
 
 ;; Param / RecField 带位置但不带 k：它们只作为字段元素出现，不是独立语句。
 ;; types 为 null 表示没有标注；否则是类型数组（有限类型集合，单类型长度 1）。
-let __param = lmb (let mode, let name, let line, let col, let types) {
+let __param = lmb (let mode<str>, let name<str>, let line<int>, let col<int>, let types) {
   record[ mode: mode, name: name, line: line, col: col, types: types ]
 };
-let __lambda = lmb (let tok, let params, let body, let has_lmb, let ret_types) {
+let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params, let body, let has_lmb<int>, let ret_types) {
   record[ k: "Lambda", line: tok.line, col: tok.col,
           params: params, body: body, has_lmb: has_lmb,
           ret_types: ret_types ]
 };
 ;; v4 显式类型转换节点：value<Type>。
-let __cast = lmb (let tok, let value, let target) {
+let __cast = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let value, let target) {
   record[ k: "Cast", line: tok.line, col: tok.col,
           value: value, type: target ]
 };
-let __recfield = lmb (let name, let value, let line, let col) {
+let __recfield = lmb (let name<str>, let value, let line<int>, let col<int>) {
   record[ name: name, value: value, line: line, col: col ]
 };
-let __record = lmb (let tok, let fields) {
+let __record = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let fields) {
   record[ k: "Record", line: tok.line, col: tok.col, fields: fields ]
 };
-let __array = lmb (let tok, let elements) {
+let __array = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let elements) {
   record[ k: "Array", line: tok.line, col: tok.col, elements: elements ]
 };
-let __bind_func = lmb (let tok, let symbol, let params, let ret) {
+let __bind_func = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let symbol<str>, let params, let ret<str>) {
   record[ k: "BindFunc", line: tok.line, col: tok.col,
           symbol: symbol, params: params, ret: ret ]
 };
-let __bind_value = lmb (let tok, let symbol, let ret) {
+let __bind_value = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let symbol<str>, let ret<str>) {
   record[ k: "BindValue", line: tok.line, col: tok.col,
           symbol: symbol, ret: ret ]
 };
-let __bind_field = lmb (let tok, let ctype, let field, let role) {
+let __bind_field = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let field<str>, let role<str>) {
   record[ k: "BindField", line: tok.line, col: tok.col,
           ctype: ctype, field: field, role: role ]
 };
-let __bind_field_set = lmb (let tok, let ctype, let field, let role) {
+let __bind_field_set = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let field<str>, let role<str>) {
   record[ k: "BindFieldSet", line: tok.line, col: tok.col,
           ctype: ctype, field: field, role: role ]
 };
-let __bind_deref = lmb (let tok, let ctype, let role) {
+let __bind_deref = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let role<str>) {
   record[ k: "BindDeref", line: tok.line, col: tok.col,
           ctype: ctype, role: role ]
 };
-let __bind_deref_set = lmb (let tok, let ctype, let role) {
+let __bind_deref_set = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let role<str>) {
   record[ k: "BindDerefSet", line: tok.line, col: tok.col,
           ctype: ctype, role: role ]
 };
-let __bind_alloc = lmb (let tok, let ctype) {
+let __bind_alloc = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>) {
   record[ k: "BindAlloc", line: tok.line, col: tok.col, ctype: ctype ]
 };
-let __import_node = lmb (let tok, let module) {
+let __import_node = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let module<str>) {
   record[ k: "Import", line: tok.line, col: tok.col, module: module ]
 };
 ;; ── 语句 ──
-let __let = lmb (let tok, let name, let value, let types) {
+let __let = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let value, let types) {
   record[ k: "Let", line: tok.line, col: tok.col, name: name,
           value: value, types: types ]
 };
-let __var = lmb (let tok, let name, let value, let types) {
+let __var = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let value, let types) {
   record[ k: "Var", line: tok.line, col: tok.col, name: name,
           value: value, types: types ]
 };
-let __assign = lmb (let tok, let target, let value) {
+let __assign = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let target, let value) {
   record[ k: "Assign", line: tok.line, col: tok.col,
           target: target, value: value ]
 };
-let __return = lmb (let tok, let value) {
+let __return = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let value) {
   record[ k: "Return", line: tok.line, col: tok.col, value: value ]
 };
 let __break = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
@@ -284,7 +284,7 @@ let __break = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text
 let __continue = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Continue", line: tok.line, col: tok.col ]
 };
-let __expr_stmt = lmb (let tok, let expr, let semi) {
+let __expr_stmt = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let expr, let semi<int>) {
   record[ k: "ExprStmt", line: tok.line, col: tok.col,
           expr: expr, semi: semi ]
 };
