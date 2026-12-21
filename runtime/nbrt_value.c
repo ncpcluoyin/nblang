@@ -568,6 +568,17 @@ NbVal nb_format_values(NbVal tplv, NbVal argsv) {
     args = (NbArr *)argsv.u.p;
     argc = args->len;
     n = tpl->len;
+    if (n == 0) {
+        if (argc != 0) nb_panic_msg("format: too many arguments");
+        return tplv;
+    }
+    if (n == 2 && tpl->bytes[0] == '{' && tpl->bytes[1] == '}') {
+        if (argc == 0) nb_panic_msg("format: not enough arguments");
+        if (argc > 1) nb_panic_msg("format: too many arguments");
+        return nb_value_to_string(args->items[0]);
+    }
+    if (argc == 0 && memchr(tpl->bytes, '{', (size_t)n) == NULL
+        && memchr(tpl->bytes, '}', (size_t)n) == NULL) return tplv;
     for (i = 0; i < argc; i++) {
         NbVal v = args->items[i];
         if (v.tag == NB_TAG_STR) total += ((NbStr *)v.u.p)->len;

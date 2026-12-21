@@ -1,3 +1,11 @@
+## perf: nb_format_values 零拷贝快路径
+
+- `runtime/nbrt_value.c`: `nb_format_values` 增加空模板/无花括号空参直接返回
+  模板，以及唯一占位符 `"{}"` 返回 `nb_value_to_string(参数)`（str 参数零拷贝）
+  的快路径；错误行为与通用路径一致；
+- tests/run 140 + stage0 136+2skip + v4 182（两种编译器）通过；相对前一版
+  min/median 约 100–101%（Windows 噪声范围内）；无 golden/seed 变化。
+
 ## test: 补 string.format 错误语义回归
 
 - `tests/v4/run.py`: 新增 `format_err_short` / `format_err_extra` /
