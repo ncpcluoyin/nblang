@@ -39,7 +39,7 @@
 - `--strict-std` 已通过 `gc/type/array/record`；`string/vec/map/option/io/fs`
   仍需泛型类型参数才能移除未解析类型变量；
 - tests/run 140 项、tests/v4 177 项（stage2 编译器同样通过全部 177 项）、
-  stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0；
+  stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（本轮已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
     typecheck 所有 `st` 与 `ctx` 参数使用完整 State / Ctx record 类型；
@@ -49,9 +49,9 @@
     `module` 元数据已拆为 module_name/file_id/exports + 单独传 stmts；
   - `modules` 的校验/顶层扫描辅助已标注；`parser` 剩余 68 项与 AST 节点
     异构（表达式/语句构造函数、`generate_c`、`run_frontend`）有关；
-  - `std/core/fs` 已无未标注函数；`string` 仅剩 `to_string` / `format`，
-    `io` 仅剩 `read_byte` / `say` / `print` 等动态签名；`vec` / `map` /
-    `option` 剩余函数依赖泛型类型参数；
+  - `std/core/fs` 已无未标注函数；`string` 仅剩多态 `to_string`，`io`
+    仅剩返回 int/null 的 `read_byte`；`vec` / `map` / `option` 剩余函数依赖
+    泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时与 stage1b 基本持平（min/median
     约 99%/98%）；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，

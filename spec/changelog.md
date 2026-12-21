@@ -1,3 +1,9 @@
+## docs: 复核全量回归并更新进度
+
+- 复核 `tests/v4/run.py stage2/bin/nblc1.exe`：177 项全部通过；
+- 复核 stage1b seed 自编译产物与 `stage1b/seed/nblc.c` 逐字节一致（SAME:0）；
+- 更新计划文档：string 仅剩 `to_string`，io 仅剩 `read_byte`。
+
 ## stage2 静态化：string.format 与 io.say/print
 
 - stage2/std/core/string: `format` 补全 `(str, args) -> str`（args 保持动态
