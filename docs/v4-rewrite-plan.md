@@ -36,9 +36,9 @@
 
 - v4 静态 API 已较完整：`Option`、`vec<T>`、`map<K,V>`、string/array 容器
   与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
-- `--strict-std` 已通过 `gc/type/array/record/fs/io`；`vec/map/option` 仍需泛型
-  类型参数；`string` 严格检查剩余 1 个未解析类型（`format` 的 args 参数是
-  动态数组边界，待泛型/元素类型集合）；
+- `--strict-std` 已通过 `gc/type/array/record/fs/io/string`；`vec/map/option`
+  仍需泛型类型参数（`string.format` 已改为 runtime `nb_format_values` 绑定，
+  消除最后一个动态数组参数未解析）；
 - tests/run 140 项、tests/v4 179 项（stage2 编译器同样通过全部 179 项）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
@@ -65,7 +65,7 @@
     集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **535/633 (84.5%)**，
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **534/632 (84.5%)**，
     对非设计性遗漏返回非零；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
   以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）。

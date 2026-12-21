@@ -33,8 +33,6 @@ let from_bytes = c_bind_func("nb_from_bytes", [value, value, value], value);
 ;; 浮点解析与 %.17g 输出是 runtime 薄壳（05 §四）；parse_int / to_string 的
 ;; 整数分支已经在 nblang 里（02 §3.3）。
 let parse_float      = c_bind_func("nb_parse_float",      [value], value);
-let to_string_float  = c_bind_func("nb_to_string_float",  [value], value);
-let __int_to_string  = c_bind_func("nb_int_to_string",  [value], value);
 
 ;; 私有不导出的 panic：见文件头"私有再绑定"。
 let panic = c_bind_func("nb_panic", [value], none);
@@ -213,98 +211,15 @@ let parse_int = lmb (let s<str>)<int> {
 ;; null，则 join / write_fd 会因元素非 str 而 panic，且 02 的 say(null)
 ;; 无法工作。这里按"直通到文本形式"处理成 "null"（与旧 runtime 行为一致）。
 let to_string = c_bind_func("nb_value_to_string", [value], value);
+let format = c_bind_func("nb_format_values", [value, value], value);
 
 ;; ── format：模板扫描（02 §3.3 / §3.3.1）────────────────────────────────
-;; format(tpl, args)：args 是数组（v3.15 的接口，见文件头）。扫描一遍模板：
-;;   1) 把字面片段收成 slice（视图，不拷字节）、把每个实参 to_string
-;;      成 str，按出现顺序写进**模块级复用的** __fmt_parts，并校验花括号与
-;;      实参个数（所有 panic 都发生在这一步，不会产出半个结果）；
-;;   2) 最后一次 join(parts, "")：一次分配 + 逐段 memcpy（02 §3.3.1 第 2 条）。
-;;
-;; 为什么不是"目标数组 + 逐字节 set_at + from_bytes"（02 §3.3.1 原文给的
-;; 形状）：nblang 里逐字节写是两个函数调用（at + set_at，含 record 字段
-;; 查找与 arity 检查），实测约 170 ns/字节。编译器一次自举要调 18 万次
-;; format，逐字节写因此比"省下的分配"贵得多——同一份 stage1 源码，目标数组
-;; 版 2.59 s、join 版 1.53 s（前者多花 1 s）。所以这里保留 join：分配次数
-;; 仍是 O(1)、与**输出长度**无关（每条字面片段一个 slice、每个非 str 实参
-;; 一次 to_string、最后 1 次 join），join 本身是一次分配 + 逐段 memcpy。
-;; 与 §3.3.1 原文"format 只要 2 次分配"的偏差记在 README 的偏差表里。
-;;
-;; 为什么 parts 是模块级的：容量只增不减地复用，避免每次调用都 filled 一个
-;; 片段数组；__fmt_parts 只被 format 用（to_string 的整数分支已在 runtime
-;; 内完成，不再使用模块级数字缓冲；02 §3.3.1：每个用 scratch 的函数各用一个）。
-;;
-;; 重入：嵌套的 format 调用发生在**实参求值**阶段（内层整个先跑完），而
-;; format 扫描期间只调 to_string（另一个缓冲），不会覆盖自己的 parts。
-var __fmt_parts = array.filled(0, "");
-
-let format = lmb (let tpl<str>, let args)<str> {
-  let n = __len(tpl);
-  let argc = array.len(args);
-  if array.len(__fmt_strs) < argc { __fmt_strs = array.filled(argc, "") };
-  var __ai = 0;
-  while __ai < argc {
-    array.set_at(__fmt_strs, __ai, to_string(array.at(args, __ai)));
-    __ai = __ai + 1
-  };
-  let fast = __fmt_fast(tpl, __fmt_strs, argc);
-  if fast != null { return fast };
-  ;; 快路径失败时走下面的通用路径校验并抛 panic（保持原有错误文本）。
-  ;; 每个字符最多贡献一个片段、每个占位符再一个，再加 1：n + argc + 1 一定够。
-  let cap = n + argc + 1;
-  if array.len(__fmt_parts) < cap { __fmt_parts = array.filled(cap, "") };
-  var i = 0;
-  var count = 0;
-  var argi = 0;
-  while i < n {
-    let c = __at(tpl, i);
-    if c == 123 {                                  ;; '{'
-      if i + 1 < n and __at(tpl, i + 1) == 123 {     ;; "{{" -> 字面 '{'
-        array.set_at(__fmt_parts, count, "{");
-        count = count + 1;
-        i = i + 2
-      } else if i + 1 < n and __at(tpl, i + 1) == 125 {   ;; "{}" -> 实参
-        if argi >= argc { panic("format: not enough arguments") };
-        array.set_at(__fmt_parts, count, to_string(array.at(args, argi)));
-        count = count + 1;
-        argi = argi + 1;
-        i = i + 2
-      } else {
-        panic("format: unbalanced braces")
-      }
-    } else if c == 125 {                           ;; '}'
-      if i + 1 < n and __at(tpl, i + 1) == 125 {     ;; "}}" -> 字面 '}'
-        array.set_at(__fmt_parts, count, "}");
-        count = count + 1;
-        i = i + 2
-      } else {
-        panic("format: unbalanced braces")
-      }
-    } else {
-      ;; 一整段不含花括号的字面片段，一次 array.slice（引用模板字节，不拷贝）。
-      ;; 每次 __at 只取一个字节（v3.50）：原条件对同一位置读两遍。
-      var j = i;
-      var ch = __at(tpl, j);
-      while ch != 123 and ch != 125 {
-        j = j + 1;
-        if j >= n { break };
-        ch = __at(tpl, j)
-      };
-      array.set_at(__fmt_parts, count, array.slice(tpl, i, j));
-      count = count + 1;
-      i = j
-    }
-  };
-  if argi != argc { panic("format: too many arguments") };
-  __join_n(__fmt_parts, count, "")
-};
+;; format(tpl, args) 由 runtime 的 nb_format_values 一次扫描并拼接，逻辑与
+;; 原 nblang 实现一致（to_string 语义、{{ / }} 转义、占位符个数校验）。
 
 export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, trim_chars, trim_start_chars, trim_end_chars, reverse, split_at, is_digit, is_alpha, is_alnum, is_ascii, is_lower, is_upper, is_whitespace, byte_at, char_at, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
        parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
 
-let __fmt_ok = c_bind_func("nb_format_ok", [value, value], value);
-let __fmt_fast = c_bind_func("nb_format_fast", [value, value, value], value);
-var __fmt_strs = array.filled(0, "");
 
 ;; find_opt：同 find，命中给 Option<int>（some 下标 / none）。
 let find_opt = lmb (let s<str>, let sub<str>, let from<int>)<Option<int>> {

@@ -1,3 +1,22 @@
+## v4/perf: runtime 实现 string.format（nb_format_values）
+
+- `runtime/nbrt.h` / `nbrt_value.c`: 新增 `nb_format_values(tpl, args)`，
+  两遍扫描模板：第一遍校验参数标量类型/占位符计数/花括号并计算总长度，
+  第二遍一次分配并写入 str/int/float/null（int 用缓冲内十进制，float 用
+  `%.17g`）；错误文本保持 `format: not enough arguments` /
+  `format: too many arguments` / `format: unbalanced braces` /
+  `to_string: cannot convert value`；
+- `stage2/typecheck.mud`: 特殊签名表登记 `nb_format_values`
+  （`fn(str, unknown) -> str`）；
+- `stage2/std/core/string.mud`: `format` 改为 `c_bind_func` 直绑，删除原
+  nblang format 扫描、`__fmt_parts/__fmt_strs` 缓冲、`__fmt_fast/__fmt_ok`
+  绑定与未用的 `__int_to_string/to_string_float` 绑定；
+- `--strict-std` 下 `string` 未解析类型清零并通过（剩余仅 vec/option 泛型）；
+- 注解统计 534/632（84.5%）；重新封存 `stage1b/seed/nblc.c`（SAME:0）并
+  刷新 golden modules/shapes；bootstrap_new PASS（2548081 bytes）；
+- tests/run 140 + stage0 136+2skip + v4 179（两种编译器）通过；相对前一版
+  min/median 约 96–97%。
+
 ## perf: stage2 string.to_string 直绑 runtime
 
 - `stage2/std/core/string.mud`: 删除 `to_string` nblang 包装 lambda，直接以

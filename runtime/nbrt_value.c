@@ -527,6 +527,129 @@ NbVal nb_value_to_string(NbVal v) {
     return nb_null();
 }
 
+static int64_t nbx_int_dec_len(int64_t x) {
+    uint64_t u = x < 0 ? (uint64_t)0 - (uint64_t)x : (uint64_t)x;
+    int64_t n = 1;
+    while (u >= 10) { u /= 10; n++; }
+    return n + (x < 0 ? 1 : 0);
+}
+
+static char *nbx_int_write(char *p, int64_t x) {
+    uint64_t u = x < 0 ? (uint64_t)0 - (uint64_t)x : (uint64_t)x;
+    char tmp[24];
+    int n = 0;
+    int i;
+    do {
+        tmp[n++] = (char)('0' + (int)(u % 10));
+        u /= 10;
+    } while (u != 0);
+    if (x < 0) *p++ = '-';
+    for (i = n - 1; i >= 0; i--) *p++ = tmp[i];
+    return p;
+}
+
+/* format(tpl, args)：模板扫描、标量参数转字符串与拼接一次完成。 */
+NbVal nb_format_values(NbVal tplv, NbVal argsv) {
+    NbStr *tpl;
+    NbArr *args;
+    int64_t argc;
+    int64_t n;
+    int64_t total = 0;
+    int64_t i;
+    int64_t ai = 0;
+    char *out;
+    char *p;
+
+    if (tplv.tag != NB_TAG_STR)
+        nb_panic_fmt("format: want str template, got %s", nbx_tag_name(tplv.tag));
+    if (argsv.tag != NB_TAG_ARR)
+        nb_panic_fmt("format: want arr args, got %s", nbx_tag_name(argsv.tag));
+    tpl = (NbStr *)tplv.u.p;
+    args = (NbArr *)argsv.u.p;
+    argc = args->len;
+    n = tpl->len;
+    for (i = 0; i < argc; i++) {
+        NbVal v = args->items[i];
+        if (v.tag == NB_TAG_STR) total += ((NbStr *)v.u.p)->len;
+        else if (v.tag == NB_TAG_NULL) total += 4;
+        else if (v.tag == NB_TAG_INT) total += nbx_int_dec_len(v.u.i);
+        else if (v.tag == NB_TAG_FLOAT) {
+            char tmp[64];
+            int k = snprintf(tmp, sizeof tmp, "%.17g", v.u.f);
+            if (k < 0) k = 0;
+            total += k;
+        } else {
+            nb_panic_msg("to_string: cannot convert value");
+        }
+    }
+    for (i = 0; i < n;) {
+        unsigned char c = (unsigned char)tpl->bytes[i];
+        if (c == '{') {
+            if (i + 1 < n && (unsigned char)tpl->bytes[i + 1] == '{') {
+                total++; i += 2;
+            } else if (i + 1 < n && (unsigned char)tpl->bytes[i + 1] == '}') {
+                if (ai >= argc) nb_panic_msg("format: not enough arguments");
+                ai++; i += 2;
+            } else {
+                nb_panic_msg("format: unbalanced braces");
+            }
+        } else if (c == '}') {
+            if (i + 1 < n && (unsigned char)tpl->bytes[i + 1] == '}') {
+                total++; i += 2;
+            } else {
+                nb_panic_msg("format: unbalanced braces");
+            }
+        } else {
+            int64_t j = i + 1;
+            while (j < n && (unsigned char)tpl->bytes[j] != '{'
+                   && (unsigned char)tpl->bytes[j] != '}') j++;
+            total += j - i;
+            i = j;
+        }
+    }
+    if (ai != argc) nb_panic_msg("format: too many arguments");
+    out = (char *)nbx_alloc_mul(total + 1, 1);
+    p = out;
+    ai = 0;
+    for (i = 0; i < n;) {
+        unsigned char c = (unsigned char)tpl->bytes[i];
+        if (c == '{') {
+            if ((unsigned char)tpl->bytes[i + 1] == '{') {
+                *p++ = '{'; i += 2;
+            } else {
+                NbVal v = args->items[ai++];
+                if (v.tag == NB_TAG_STR) {
+                    NbStr *sv = (NbStr *)v.u.p;
+                    if (sv->len > 0) {
+                        memcpy(p, sv->bytes, (size_t)sv->len);
+                        p += sv->len;
+                    }
+                } else if (v.tag == NB_TAG_NULL) {
+                    memcpy(p, "null", 4); p += 4;
+                } else if (v.tag == NB_TAG_INT) {
+                    p = nbx_int_write(p, v.u.i);
+                } else {
+                    int k = snprintf(p, (size_t)(total - (p - out) + 1),
+                                     "%.17g", v.u.f);
+                    if (k > 0) p += k;
+                }
+                i += 2;
+            }
+        } else if (c == '}') {
+            *p++ = '}'; i += 2;
+        } else {
+            int64_t j = i + 1;
+            while (j < n && (unsigned char)tpl->bytes[j] != '{'
+                   && (unsigned char)tpl->bytes[j] != '}') j++;
+            memcpy(p, tpl->bytes + i, (size_t)(j - i));
+            p += j - i;
+            i = j;
+        }
+    }
+    *p = '\0';
+    return nb_str(out, (int64_t)(p - out));
+}
+
 /* to_float：int -> double，float 原样；其它类型 panic。 */
 NbVal nb_to_float(NbVal v) {
     if (v.tag == NB_TAG_FLOAT) return v;

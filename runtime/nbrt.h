@@ -229,6 +229,7 @@ NbVal nb_value_to_string(NbVal v);
 NbVal nb_vec_to_arr(NbVal blocks, NbVal size);
 NbVal nb_format_ok(NbVal tpl, NbVal argc);
 NbVal nb_format_fast(NbVal tpl, NbVal args, NbVal argc);
+NbVal nb_format_values(NbVal tpl, NbVal args);
 NbVal nb_to_float(NbVal v);
 NbVal nb_to_int(NbVal v);
 NbVal nb_file_exists(NbVal p);
