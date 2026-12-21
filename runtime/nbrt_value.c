@@ -496,6 +496,25 @@ NbVal nb_to_string_float(NbVal fv) {
     return nbx_str_copy(buf, (int64_t)n);
 }
 
+/* int -> 十进制 str；按位从尾部构造，避免负号/INT64_MIN 绝对值回绕。 */
+NbVal nb_int_to_string(NbVal xv) {
+    int64_t x = nbx_int_arg(xv, "int_to_string");
+    uint64_t u = x < 0 ? (uint64_t)0 - (uint64_t)x : (uint64_t)x;
+    char buf[32];
+    char out[32];
+    int n = 0;
+    int i;
+    int neg = x < 0;
+
+    do {
+        buf[n++] = (char)('0' + (int)(u % 10));
+        u /= 10;
+    } while (u != 0);
+    if (neg) buf[n++] = '-';
+    for (i = 0; i < n; i++) out[i] = buf[n - 1 - i];
+    return nbx_str_copy(out, n);
+}
+
 /* to_float：int -> double，float 原样；其它类型 panic。 */
 NbVal nb_to_float(NbVal v) {
     if (v.tag == NB_TAG_FLOAT) return v;

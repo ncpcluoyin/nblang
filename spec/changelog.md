@@ -1,3 +1,14 @@
+## perf: runtime int 转十进制
+
+- `runtime/nbrt.h` / `nbrt_value.c`: 新增 `nb_int_to_string`（手工十进制，
+  处理 INT64_MIN）；
+- `stage2/typecheck.mud`: 特殊签名表登记 `nb_int_to_string`；
+- `stage2/std/core/string.mud`: `__int_to_string` 改为 `c_bind_func`
+  绑定，删除 nblang 数字缓冲与转换循环；注解统计 535/633；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）并刷新 golden modules/shapes；
+- fixpoint PASS（2535044 bytes）；tests/run 140 + stage0 136+2skip + v4 179
+  （两种编译器）通过；相对前一版 min/median 约 99–100%。
+
 ## refactor: stage2 string.to_string 使用类型谓词
 
 - `stage2/std/core/string.mud`: `to_string` 不再调用 `type.type_of` 并

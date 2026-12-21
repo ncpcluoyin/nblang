@@ -808,7 +808,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 ### 修订记录
 
 - 2026-12-21 v4.49 stage2 表示静态化与热路径收尾：AST 节点 `k` 改为
-  `stage2/ast.mud` 整数枚举（`-ast` 输出不变），注解覆盖率 536/634（84.5%）；
+  `stage2/ast.mud` 整数枚举（`-ast` 输出不变），注解覆盖率 535/633（84.5%）；
   runtime `nbx_int_arg/nbx_float_arg/nbx_str_arg` 内联、`nb_call` 非函数错误
   冷路径、`nb_field_c/nbx_field_index` 去掉冗余 shape 空检查；stage2 自举加
   `-flto`；tests/run 140、v4 179（两种编译器）、stage0 136+2skip 均通过，

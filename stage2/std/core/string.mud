@@ -35,6 +35,7 @@ let from_bytes = c_bind_func("nb_from_bytes", [value, value, value], value);
 ;; 整数分支已经在 nblang 里（02 §3.3）。
 let parse_float      = c_bind_func("nb_parse_float",      [value], value);
 let to_string_float  = c_bind_func("nb_to_string_float",  [value], value);
+let __int_to_string  = c_bind_func("nb_int_to_string",  [value], value);
 
 ;; 私有不导出的 panic：见文件头"私有再绑定"。
 let panic = c_bind_func("nb_panic", [value], none);
@@ -212,35 +213,6 @@ let parse_int = lmb (let s<str>)<int> {
 ;; 一处小的规范歧义：02 §3.3 只说 "str/null 直通"。null 若真的原样返回
 ;; null，则 join / write_fd 会因元素非 str 而 panic，且 02 的 say(null)
 ;; 无法工作。这里按"直通到文本形式"处理成 "null"（与旧 runtime 行为一致）。
-let __digits = array.filled(24, 0);
-
-let __int_to_string = lmb (let x<int>)<str> {
-  ;; 从缓冲尾部向前写十进制位，最后 from_bytes 一次取 [pos, 24)。
-  ;; 取位统一在负数域：t % 10 的符号随被除数、t / 10 向零截断，所以
-  ;; INT64_MIN 也能逐位取出，不会在"取绝对值"那步回绕（2^63 不可表示）。
-  var pos = 24;
-  var t = x;
-  var negative = 0;
-  if t < 0 { negative = 1 };
-  if t == 0 {
-    pos = pos - 1;
-    array.set_at(__digits, pos, 48);       ;; '0'
-    return from_bytes(__digits, pos, 24)
-  };
-  while t != 0 {
-    var d = t % 10;
-    if d < 0 { d = 0 - d };
-    pos = pos - 1;
-    array.set_at(__digits, pos, 48 + d);
-    t = t / 10
-  };
-  if negative == 1 {
-    pos = pos - 1;
-    array.set_at(__digits, pos, 45)        ;; '-'
-  };
-  from_bytes(__digits, pos, 24)
-};
-
 let to_string = lmb (let x<int,float,str,null>)<str> {
   if type.is_int(x) == 1   { return __int_to_string(x<int>) };
   if type.is_float(x) == 1 { return to_string_float(x<float>) };
@@ -266,8 +238,8 @@ let to_string = lmb (let x<int,float,str,null>)<str> {
 ;; 与 §3.3.1 原文"format 只要 2 次分配"的偏差记在 README 的偏差表里。
 ;;
 ;; 为什么 parts 是模块级的：容量只增不减地复用，避免每次调用都 filled 一个
-;; 片段数组；__fmt_parts 只被 format 用，和 to_string 的 __digits 是两个
-;; 缓冲（02 §3.3.1：每个用 scratch 的函数各用一个，不许共用）。
+;; 片段数组；__fmt_parts 只被 format 用（to_string 的整数分支已在 runtime
+;; 内完成，不再使用模块级数字缓冲；02 §3.3.1：每个用 scratch 的函数各用一个）。
 ;;
 ;; 重入：嵌套的 format 调用发生在**实参求值**阶段（内层整个先跑完），而
 ;; format 扫描期间只调 to_string（另一个缓冲），不会覆盖自己的 parts。
