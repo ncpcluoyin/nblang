@@ -16,9 +16,17 @@ def run(cmd, cwd=ROOT, env=None):
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
 
 
+def stage_root_for(nblc):
+    p = os.path.abspath(nblc).replace("\\", "/")
+    if "/stage2/" in p:
+        return os.path.join(ROOT, "stage2")
+    return os.path.join(ROOT, "stage1b")
+
+
 def main():
     nblc = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         ROOT, "stage1b", "bin", "nblc.exe" if os.name == "nt" else "nblc")
+    stage_root = stage_root_for(nblc)
     os.makedirs(BUILD, exist_ok=True)
     fails = []
 
@@ -31,9 +39,8 @@ def main():
             rc, out, err = run([sys.executable, os.path.join(ROOT, "build.py"),
                                 path, "--nblc", nblc, "-o", exe, "--run"])
         else:
-            root = os.path.join(ROOT, "stage2") if "stage2" in nblc.replace("\\", "/") else os.path.join(ROOT, "stage1b")
             rc, out, err = run([nblc, os.path.basename(path), "-I",
-                                root, "-c"],
+                                stage_root, "-c"],
                                cwd=BUILD)
         if rc != want_rc:
             fails.append("%s: rc=%d want %d\nstdout=%s\nstderr=%s" %
@@ -920,7 +927,7 @@ export main;
                 "  0\n"
                 "};\n"
                 "export main;\n")
-    rc, out, err = run([nblc, "--strict", strict_ok, "-I", os.path.join(ROOT, "stage1b"),
+    rc, out, err = run([nblc, "--strict", strict_ok, "-I", stage_root,
                         "-o", os.path.join(BUILD, "strict_ok.c")])
     if rc != 0:
         fails.append("v4/strict_ok: rc=%d err=%r" % (rc, err))
@@ -931,7 +938,7 @@ export main;
         f.write("let f = lmb (let x) { x + 1 };\n"
                 "let main = lmb () { f(\"s\"); 0 };\n"
                 "export main;\n")
-    rc, out, err = run([nblc, "--strict", strict_bad, "-I", os.path.join(ROOT, "stage1b"),
+    rc, out, err = run([nblc, "--strict", strict_bad, "-I", stage_root,
                         "-o", os.path.join(BUILD, "strict_bad.c")])
     if rc == 0:
         fails.append("v4/strict_bad: expected failure")
@@ -992,7 +999,7 @@ export main;
         f.write("let f = lmb (let x) { x + 1 };\n"
                 "let main = lmb ()<int> { 0 };\n"
                 "export main, f;\n")
-    rc, out, err = run([nblc, "--strict", strict_unres, "-I", os.path.join(ROOT, "stage1b"),
+    rc, out, err = run([nblc, "--strict", strict_unres, "-I", stage_root,
                         "-c"])
     if rc == 0:
         fails.append("v4/strict_unres: expected failure")
@@ -1007,7 +1014,7 @@ export main;
                 "let main = lmb ()<int> { let c<int> = gc.collect(); 0 };\n"
                 "export main;\n")
     rc, out, err = run([nblc, "--strict-std", strict_std, "-I",
-                        os.path.join(ROOT, "stage1b"), "-c"])
+                        stage_root, "-c"])
     if rc != 0:
         fails.append("v4/strict_std_gc: rc=%d err=%r" % (rc, err))
     else:
@@ -1024,7 +1031,7 @@ export main;
                 "};\n"
                 "export main;\n")
     rc, out, err = run([nblc, "--strict-std", strict_std_type, "-I",
-                        os.path.join(ROOT, "stage1b"), "-c"])
+                        stage_root, "-c"])
     if rc != 0:
         fails.append("v4/strict_std_type: rc=%d err=%r" % (rc, err))
     else:
@@ -1036,7 +1043,7 @@ export main;
                 "let main = lmb ()<int> { 0 };\n"
                 "export main;\n")
     rc, out, err = run([nblc, "--strict-std", strict_std_vec, "-I",
-                        os.path.join(ROOT, "stage1b"), "-c"])
+                        stage_root, "-c"])
     if rc != 1 or "std/core/vec" not in err or "unresolved" not in err:
         fails.append("v4/strict_std_vec: rc=%d err=%r" % (rc, err))
     else:
@@ -1189,7 +1196,7 @@ export main;
                 "};\n"
                 "export main;\n")
     rc, out, err = run([nblc, "--strict-std", strict_std_ar, "-I",
-                        os.path.join(ROOT, "stage1b"), "-c"])
+                        stage_root, "-c"])
     if rc != 0:
         fails.append("v4/strict_std_array_record: rc=%d err=%r" % (rc, err))
     else:

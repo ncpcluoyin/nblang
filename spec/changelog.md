@@ -1,3 +1,11 @@
+## tests: v4 strict 用例按编译器选择 std 根
+
+- `tests/v4/run.py`: 提取 `stage_root_for`，编译错误、`--strict`、
+  `--strict-std` 等手工 nblc 调用统一按编译器路径选择 `stage2` / `stage1b`
+  的 std 根；
+- stage1b 与 stage2 两种编译器均通过全部 177 项 v4 回归（stage2 路径下
+  strict-std 用例也检查 stage2 std）。
+
 ## docs: README v4.47 修订记录
 
 - README 增加 v4.47 记录：stage2 注解覆盖率 534/632 (84.5%)、string/io/fs
