@@ -1,3 +1,10 @@
+## stage2 静态化：typecheck 剩余入口返回类型
+
+- stage2/typecheck: `__make_sig`、`__option_call`、`__call`、`__lambda`
+  补全 `int` 返回类型；typecheck 模块所有函数现在都有返回注解；
+- `tests/bootstrap_new.py` fixpoint PASS（2530074 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：typecheck 全量 Ctx 参数
 
 - stage2/typecheck: 所有带 `ctx` 的检查函数统一标注
