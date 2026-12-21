@@ -190,7 +190,10 @@ NBX_LEAF void nb_arity(int64_t got, int64_t want) {
 void nb_panic_status(const char *who, int64_t code);
 
 NbVal nb_filled(NbVal n, NbVal v);
-void nb_vec_push(NbVal v, NbVal x);
+extern const NbShape *nbx_vsh;
+extern int64_t nbx_vib;
+extern int64_t nbx_vis;
+void nbx_vec_push_slow(NbVal v, NbVal x);
 NbVal nb_at_opt(NbVal v, NbVal idx);
 NbVal nb_array_get_or(NbVal av, NbVal iv, NbVal dv);
 NbVal nb_array_first_opt(NbVal av);
@@ -420,6 +423,30 @@ NBX_LEAF NbVal nb_int(int64_t i) {
     v.tag = NB_TAG_INT;
     v.u.i = i;
     return v;
+}
+static inline NBX_UNUSED void nb_vec_push(NbVal v, NbVal x) {
+    if (NBX_LIKELY(v.tag == NB_TAG_REC)) {
+        NbRec *r = (NbRec *)v.u.p;
+        const NbShape *sh = r->shape;
+        if (NBX_LIKELY(sh != NULL && sh == nbx_vsh)) {
+            NbVal blocksv = r->vals[nbx_vib];
+            NbVal sizev = r->vals[nbx_vis];
+            if (NBX_LIKELY(sizev.tag == NB_TAG_INT && blocksv.tag == NB_TAG_ARR)) {
+                int64_t s = sizev.u.i;
+                int64_t bi = s >> 5;
+                NbArr *blocks = (NbArr *)blocksv.u.p;
+                if (NBX_LIKELY((uint64_t)bi < (uint64_t)blocks->len)) {
+                    NbVal blkv = blocks->items[bi];
+                    if (NBX_LIKELY(blkv.tag == NB_TAG_ARR)) {
+                        ((NbArr *)blkv.u.p)->items[s & 31] = x;
+                        r->vals[nbx_vis] = nb_int(s + 1);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    nbx_vec_push_slow(v, x);
 }
 
 NBX_LEAF NbVal nb_has_field(NbVal rec, const char *key, int64_t klen) {

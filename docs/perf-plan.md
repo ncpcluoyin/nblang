@@ -366,3 +366,5 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
 当前自编译基准（`tools/bench.py --reps 3 --release --baseline stage0/nblc.py
 --guardrail 25`）：stage2 编译器约为 stage0 的 min/median **23%**，
 guardrail PASS；生成物体积与 golden 随 runtime 改动同步重新封存。
+- [x] `nb_vec_push` 快路径内联到 `nbrt.h`（共享 `nbx_vsh/vib/vis` 形状缓存），
+  慢路径/首块扩容走 `nbx_vec_push_slow`；`stage2` 编译器 median 约 96%；

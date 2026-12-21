@@ -1,3 +1,13 @@
+## perf: nb_vec_push 快路径内联
+
+- `runtime/nbrt.h` / `nbrt_data.c`: `nb_vec_push` 快路径（tag/shape 缓存命中、
+  块内直接写入并递增 size）内联到公共头；形状缓存改为跨 TU 的
+  `nbx_vsh/nbx_vib/nbx_vis`，慢路径/扩容/错误处理走外部
+  `nbx_vec_push_slow`，错误文本不变；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）并刷新 golden modules/shapes；
+- bootstrap_new PASS（2546701 bytes）；tests/run 140 + stage0 136+2skip + v4
+  185（两种编译器）通过；相对前一版 median 约 96%。
+
 ## test: 补单占位符带字面段 format 回归
 
 - `tests/v4/run.py`: 新增 `format_single_literals`，覆盖 `a{}b` 模板配合

@@ -464,10 +464,11 @@ NbVal nb_iter_at(NbVal v, NbVal idx) {
 
 /* vec.push 快路径：直接读写 record[blocks,size]，避免语言层多次字段查找与
  * 除法取模；行为与 std/core/vec 原实现一致（按 32 元素分块）。 */
-void nb_vec_push(NbVal v, NbVal x) {
-    static const NbShape *last_sh = NULL;
-    static int64_t ib = 0;
-    static int64_t is = 1;
+const NbShape *nbx_vsh = NULL;
+int64_t nbx_vib = 0;
+int64_t nbx_vis = 1;
+
+void nbx_vec_push_slow(NbVal v, NbVal x) {
     NbRec *r = nbx_rec(v, "vec push");
     const NbShape *sh = r->shape;
     NbVal blocksv;
@@ -476,16 +477,16 @@ void nb_vec_push(NbVal v, NbVal x) {
     int64_t bi;
     NbArr *blocks;
 
-    if (NBX_UNLIKELY(sh != last_sh)) {
+    if (NBX_UNLIKELY(sh != nbx_vsh)) {
         if (NBX_UNLIKELY(sh == NULL)) nb_panic_msg("vec push: record has no shape");
-        ib = nbx_field_index(r, "blocks", 6);
-        is = nbx_field_index(r, "size", 4);
-        if (ib < 0) nb_panic_msg("no such field: blocks");
-        if (is < 0) nb_panic_msg("no such field: size");
-        last_sh = sh;
+        nbx_vib = nbx_field_index(r, "blocks", 6);
+        nbx_vis = nbx_field_index(r, "size", 4);
+        if (nbx_vib < 0) nb_panic_msg("no such field: blocks");
+        if (nbx_vis < 0) nb_panic_msg("no such field: size");
+        nbx_vsh = sh;
     }
-    blocksv = r->vals[ib];
-    sizev = r->vals[is];
+    blocksv = r->vals[nbx_vib];
+    sizev = r->vals[nbx_vis];
     if (NBX_UNLIKELY(sizev.tag != NB_TAG_INT))
         nb_panic_fmt("vec push: want int, got %s", nbx_tag_name(sizev.tag));
     s = sizev.u.i;
@@ -497,14 +498,14 @@ void nb_vec_push(NbVal v, NbVal x) {
         int64_t k;
         for (k = blocks->len; k <= bi; k++)
             ba->items[k] = nb_filled(nb_int(32), nb_null());
-        r->vals[ib] = bigger;
+        r->vals[nbx_vib] = bigger;
         blocks = ba;
     }
     {
         NbArr *blk = nbx_arr(blocks->items[bi], "vec push");
         blk->items[s & 31] = x;
     }
-    r->vals[is] = nb_int(s + 1);
+    r->vals[nbx_vis] = nb_int(s + 1);
 }
 
 /* array.get_or：arr/str 越界返回默认值，否则取元素（str 给字节码位）。 */
