@@ -35,7 +35,7 @@
 - 标注/赋值/函数返回递归检查元素类型；
 - 容器/IO Option 接口：`io.read_byte_opt(int) -> Option<int>`、
   `io.read_line_opt(int) -> Option<str>`、`map.get_opt/remove_opt -> Option<V>`、
-  `map.put_if_absent(m,k,v) -> int`、`map.get_or(m,k,default) -> V`、`map.is_empty/clear/values/extend`、
+  `map.put_if_absent(m,k,v) -> int`、`map.get_or(m,k,default) -> V`、`map.is_empty/clear/values/clone/extend`、
   `vec.get_opt/pop_opt -> Option<T>`、
   `vec.get_or(v,i,default) -> T`、`vec.first/last/min/max/sum/slice`、`vec.first_opt/last_opt -> Option<T>`、
   `string.trim_chars/trim_start_chars/trim_end_chars/reverse/split_at/is_digit/is_alpha/is_alnum/is_ascii/is_lower/is_upper/is_whitespace/byte_at/char_at`、`vec.is_empty/clear/fill/resize/extend/reverse/sort/sorted/swap/contains/index_of/last_index_of/count/insert_at/remove_at`、`array.at_opt(v,i) -> Option<T>`、

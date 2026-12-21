@@ -250,7 +250,7 @@ let remove_opt = lmb (let m, let k) {
   }
 };
 
-export new, put, put_if_absent, get, get_opt, get_or, has, remove, remove_opt, keys, values, len, is_empty, clear, extend;
+export new, put, put_if_absent, get, get_opt, get_or, has, remove, remove_opt, keys, values, len, is_empty, clear, clone, extend;
 
 let __is_str = c_bind_func("nb_is_str", [value], value);
 
@@ -292,4 +292,17 @@ let put_if_absent = lmb (let m, let k, let v) {
   } else {
     0
   }
+};
+
+let clone = lmb (let m) {
+  let out = new();
+  let ks = keys(m);
+  var i = 0;
+  while i < array.len(ks) {
+    let k = array.at(ks, i);
+    let pos = __find(m, k);
+    put(out, k, array.at(m.vals, pos));
+    i = i + 1
+  };
+  out
 };

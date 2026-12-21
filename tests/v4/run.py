@@ -2157,6 +2157,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n0\n1\n", run_it=True)
 
+    check("map_clone", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let a<map<str, int>> = map.new();
+  map.put(a, "x", 1);
+  let b<map<str, int>> = map.clone(a);
+  map.put(b, "x", 2);
+  map.put(b, "y", 3);
+  io.say(map.get(a, "x"));
+  io.say(map.len(a));
+  io.say(map.get(b, "y"));
+  0
+};
+export main;
+""", 0, want_out="1\n1\n3\n", run_it=True)
+
     check("map_extend", """
 let io = import("std/core/io");
 let map = import("std/core/map");

@@ -1,3 +1,9 @@
+## v4.0 批次：map.clone
+
+- `std/core/map.mud` 末尾新增 `clone(m)`：复制键值到新 map；typecheck 返回
+  同 map 类型；新增 `map_clone` 用例；
+- 既有 golden/IR 快照无漂移；genesis seed 重建（SAME:0）；v4 167 项通过。
+
 ## v4.0 批次：string.byte_at / char_at
 
 - `std/core/string.mud` 末尾新增 `byte_at(s,i)` 与 `char_at(s,i)`；

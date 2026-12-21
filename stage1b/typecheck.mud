@@ -1331,6 +1331,11 @@ let __map_call = lmb (let st, let ctx, let node) {
     if name == "is_empty" { return T_INT };
     return T_NULL
   };
+  if name == "clone" and argc == 1 {
+    let mt = __expr(st, ctx, array.at(node.args, 0));
+    __expr(st, ctx, array.at(node.args, 0));
+    return mt
+  };
   if name == "extend" and argc == 2 {
     let mt = __expr(st, ctx, array.at(node.args, 0));
     let ot = __expr(st, ctx, array.at(node.args, 1));
