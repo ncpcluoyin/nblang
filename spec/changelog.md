@@ -1,3 +1,10 @@
+## stage2 静态化：lower 逃逸扫描辅助
+
+- stage2/lower: `__scan_escape` 补全 `null` 返回，`__name_escapes` 补全
+  `int` 返回；
+- `tests/bootstrap_new.py` fixpoint PASS（2549833 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 声明/符号/加载/跳转
 
 - stage2/lower: 标注 `__declare`（返回 Entry）、`__resolve_symbol`、

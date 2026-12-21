@@ -2601,7 +2601,7 @@ let __simple_expr_ty = lmb (let st, let ctx, let frame, let node) {
 ;; v3.64：记录字面量栈分配（非逃逸 local let）——
 ;; 通用 AST 遍历检查 name 的 Sym 使用是否只作为 Field 的 receiver。
 ;; 只要有一次非 Field receiver 使用（传参/赋值/返回/容器/调用等）就视为逃逸。
-let __scan_escape = lmb (let node, let name, let state) {
+let __scan_escape = lmb (let node, let name, let state)<null> {
   let t = type.type_of(node);
   if t == "arr" {
     var i = 0;
@@ -2638,7 +2638,7 @@ let __scan_escape = lmb (let node, let name, let state) {
   null
 };
 
-let __name_escapes = lmb (let body, let name) {
+let __name_escapes = lmb (let body, let name)<int> {
   let state = record[ escapes: 0 ];
   __scan_escape(body, name, state);
   state.escapes
