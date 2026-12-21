@@ -51,6 +51,9 @@
     扫描闭包）所有实际函数已完成注解；`tc` 驱动入口也已静态化；
   - 剩余未注解仅剩 `parser`（68 项 AST 构造函数/表达式解析）与
     `emit_c.generate_c`（1 项），均受 AST 节点异构/递归字段阻塞；
+    `generate_c` 的 `lowered` 参数类型标注会触发一条未定位的严格 mismatch，
+    且通过运行时 tag-cast helper 访问 AST 会把自编译 C 产物增大 ~6.5 KB，
+    因此暂缓该函数的注解；
   - `std/core/fs` 已无未标注函数；`string` 仅剩多态 `to_string`，`io`
     仅剩返回 int/null 的 `read_byte`；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；

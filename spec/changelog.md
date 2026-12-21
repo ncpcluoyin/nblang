@@ -1,3 +1,9 @@
+## docs: 记录 emit_c 注解调查结论
+
+- 记录 `emit_c.generate_c` 注解阻塞点：`lowered` 参数类型标注触发未定位严格
+  mismatch；运行时 tag-cast 访问 AST 会令自编译 C 增大 ~6.5 KB，暂不采用；
+  stage2 剩余未注解仅 parser（68）与 generate_c（1）。
+
 ## docs: 更新阶段状态（modules/nblc 全量完成）
 
 - 记录 `nblc`、`modules`、`tc` 全部函数已完成注解；
