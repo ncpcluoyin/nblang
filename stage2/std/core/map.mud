@@ -188,17 +188,25 @@ let put = lmb (let m, let k, let v) {
   if pos >= 0 {
     return array.set_at(m.vals, pos, v)
   };
-  if m.size == array.len(m.keys) { __grow_keys(m) };
-  array.set_at(m.keys, m.size, k);
-  array.set_at(m.vals, m.size, v);
-  m.size = m.size + 1;
-  if m.size > __small {
+  var size = m.size;
+  var karr = m.keys;
+  var varr = m.vals;
+  if size == array.len(karr) {
+    __grow_keys(m);
+    karr = m.keys;
+    varr = m.vals
+  };
+  array.set_at(karr, size, k);
+  array.set_at(varr, size, v);
+  size = size + 1;
+  m.size = size;
+  if size > __small {
     ;; 进入/维持哈希表。第 9 个键（或 remove 后又涨回来）必须整表重建，
     ;; 因为小表阶段 slots 是空的/过期的。
-    if m.size == __small + 1 or m.size * 2 > array.len(m.slots) {
+    if size == __small + 1 or size * 2 > array.len(m.slots) {
       __grow_slots(m)
     } else {
-      __insert_pos(m, m.size - 1)
+      __insert_pos(m, size - 1)
     }
   }
 };

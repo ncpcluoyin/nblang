@@ -1,3 +1,11 @@
+## perf: map.put 局部化 keys/vals/size
+
+- `stage2/std/core/map.mud`: `put` 在未命中插入路径将 `size/keys/vals`
+  提到局部变量，仅在扩容时重读 keys/vals，减少热路径字段访问；
+  fixpoint 2546091→2546361 bytes；
+- bootstrap_new PASS；tests/run 140 + v4 186（两种编译器）通过；相对前一版
+  median 约 98%。
+
 ## docs: README 增补 v4.51 修订记录
 
 - 汇总 runtime format/vec_push/map 热路径、strict-std 通过模块、注解覆盖率
