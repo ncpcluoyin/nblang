@@ -242,11 +242,10 @@ let __int_to_string = lmb (let x<int>)<str> {
 };
 
 let to_string = lmb (let x<int,float,str,null>)<str> {
-  let t = type.type_of(x);
-  if t == "int"   { return __int_to_string(x<int>) };
-  if t == "float" { return to_string_float(x<float>) };
-  if t == "str"   { return x<str> };
-  if t == "null"  { return "null" };
+  if type.is_int(x) == 1   { return __int_to_string(x<int>) };
+  if type.is_float(x) == 1 { return to_string_float(x<float>) };
+  if type.is_str(x) == 1   { return x<str> };
+  if type.is_null(x) == 1  { return "null" };
   panic("to_string: cannot convert value"); "null"
 };
 

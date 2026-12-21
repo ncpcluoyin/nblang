@@ -1,3 +1,10 @@
+## refactor: stage2 string.to_string 使用类型谓词
+
+- `stage2/std/core/string.mud`: `to_string` 不再调用 `type.type_of` 并
+  比较字符串，改用 `type.is_int/is_float/is_str/is_null` 谓词分派；
+- fixpoint PASS（2537015 bytes）；tests/run 140 + v4 179（两种编译器）
+  通过；bench 相对前一版 min/median 约 100%。
+
 ## perf: field_c 去掉冗余 shape 空检查
 
 - `runtime/nbrt.h`: `nb_field_c` 与 `nbx_field_index` 去掉 `shape == NULL`
