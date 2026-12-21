@@ -1,3 +1,10 @@
+## stage2 静态化：typecheck 节点访问
+
+- stage2/typecheck: `__kind` 补全 `str` 返回；`__node` 补全具体类型节点
+  record 返回与局部类型（含 `allowed: arr<int>?`）；
+- `tests/bootstrap_new.py` fixpoint PASS（2555239 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower FFI glue 辅助
 
 - stage2/lower: 给 `__glue_c_args`（返回含 `lines`/`args`/`handles` 与可空

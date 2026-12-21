@@ -92,12 +92,14 @@ let __resolve = lmb (let st, let id<int>)<int> {
   cur
 };
 
-let __kind = lmb (let st, let id<int>) {
-  vec.get(st.nodes, __resolve(st, id)).kind
+let __kind = lmb (let st, let id<int>)<str> {
+  let nd<record[kind:str, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<int>?, poly:int]> = vec.get(st.nodes, __resolve(st, id));
+  nd.kind
 };
 
-let __node = lmb (let st, let id<int>) {
-  vec.get(st.nodes, __resolve(st, id))
+let __node = lmb (let st, let id<int>)<record[kind:str, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<int>?, poly:int]> {
+  let nd<record[kind:str, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<int>?, poly:int]> = vec.get(st.nodes, __resolve(st, id));
+  nd
 };
 
 let __var = lmb (let st)<int> {
