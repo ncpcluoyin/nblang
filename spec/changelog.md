@@ -1,3 +1,12 @@
+## perf: 字段指针命中提前与 arg_str NUL 扫描
+
+- `runtime/nbrt.h`: `nb_field_c` 缓存命中时先比较 shape 字段名指针，
+  命中直接返回，未命中再比较长度与内容的冷分支；
+- `runtime/nbrt_ffi.c`: `nbx_arg_str_slow` 用 `memchr` 做嵌入 NUL 检查，
+  去掉逐字节循环与未使用变量；
+- 重新封存 seed（SAME:0）并刷新 golden；tests/run 140 + v4 179 通过；
+  bench 对 stage0 min/median 22%，guardrail PASS。
+
 ## perf: nb_vec_push 内联 size 类型检查
 
 - `runtime/nbrt_data.c`: `nb_vec_push` 快路径直接检查 size 字段 tag 并读

@@ -25,14 +25,12 @@
 char *nbx_arg_str_slow(NbVal v, const char *who, size_t *len) {
     NbStr *s;
     char *buf;
-    int64_t i;
 
     if (v.tag != NB_TAG_STR) nbx_want_tag(v, "str", who);
     if (len == NULL) nb_panic_msg("arg_str: null length pointer");
     s = (NbStr *)v.u.p;
-    for (i = 0; i < s->len; i++) {
-        if (s->bytes[i] == '\0') nb_panic_msg("embedded nul");
-    }
+    if (s->len > 0 && memchr(s->bytes, '\0', (size_t)s->len) != NULL)
+        nb_panic_msg("embedded nul");
     buf = nbx_cstr_copy(s->bytes, s->len, "arg_str");
     *len = (size_t)s->len;
     return buf;

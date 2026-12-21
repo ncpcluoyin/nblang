@@ -647,13 +647,15 @@ NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
         const NbShape *sh = r->shape;
         if (NBX_LIKELY(sh != NULL)) {
             int64_t i = *cache;
-            if (NBX_LIKELY((uint64_t)i < (uint64_t)sh->n && sh->klens[i] == klen)) {
+            if (NBX_LIKELY((uint64_t)i < (uint64_t)sh->n)) {
                 const char *nm = sh->names[i];
                 if (NBX_LIKELY(nm == key && key != NULL)) return r->vals[i];
-                if (klen == 0) return r->vals[i];
-                if (nm != NULL && key != NULL
-                    && memcmp(nm, key, (size_t)klen) == 0)
-                    return r->vals[i];
+                if (NBX_LIKELY(sh->klens[i] == klen)) {
+                    if (klen == 0) return r->vals[i];
+                    if (nm != NULL && key != NULL
+                        && memcmp(nm, key, (size_t)klen) == 0)
+                        return r->vals[i];
+                }
             }
             return nbx_field_c_lookup(rec, key, klen, cache);
         }
