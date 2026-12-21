@@ -1,3 +1,9 @@
+## stage2 静态化：lower 特化目标
+
+- stage2/lower: `__spec_target` 补全可空 `str?` 返回类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2528212 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 模块降级与 imp 非空
 
 - stage2/lower: `Entry.imp` 从 `str?` 改为非空 `str`（空串表示无 import），

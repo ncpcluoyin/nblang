@@ -1940,7 +1940,7 @@ let __spec_pick = lmb (let st, let ctx, let specs<map<str,str>>, let args)<str?>
   map.get(specs, key)
 };
 
-let __spec_target = lmb (let st, let ctx, let callee, let args) {
+let __spec_target = lmb (let st, let ctx, let callee, let args)<str?> {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
