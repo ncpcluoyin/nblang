@@ -3186,11 +3186,11 @@ let __is_close_like = lmb (let symbol<str>)<int> {
 ;;   * handle 角色传 `(h ? h->p : NULL)`，语言 null 就是 C 的 NULL；
 ;;   * out_bytes 的长度是 C 通过 size_t* 写回的；out_buf 的长度取 C 返回值；
 ;;   * rest 展开成 (av + n, n - n)，且**不消耗** lang（语言侧实参下标）。
-let __glue_c_args = lmb (let node) {
-  let lines = vec.new();
-  let args = vec.new();
-  let handles = vec.new();
-  var buffer = null;
+let __glue_c_args = lmb (let node)<record[lines:vec<str>, args:vec<str>, handles:vec<str>, buffer:record[kind:str, buf:str, extra:str]?]> {
+  let lines<vec<str>> = vec.new();
+  let args<vec<str>> = vec.new();
+  let handles<vec<str>> = vec.new();
+  var buffer<record[kind:str, buf:str, extra:str]?> = null;
   var lang = 0;
   var position = 0;
   while position < array.len(node.params) {
@@ -3377,8 +3377,8 @@ let __return_conversion = lmb (let indent, let call, let ret, let symbol,
 
 ;; c_bind_field / c_bind_deref 的读角色 → return 行（stage0 _value_conversion，
 ;; 07 §8.2）。
-let __value_conversion = lmb (let indent, let expr, let role) {
-  let lines = vec.new();
+let __value_conversion = lmb (let indent<str>, let expr<str>, let role<str>)<vec<str>> {
+  let lines<vec<str>> = vec.new();
   if role == "int" {
     vec.push(lines,
              string.format("{}return nb_scalar_int((int64_t)({}));",
@@ -3405,9 +3405,9 @@ let __value_conversion = lmb (let indent, let expr, let role) {
 ;; （stage0 _bind_func_glue）。
 ;; 关闭类的置空行插在 return 行**之前**（conversion.insert(len-1, …)）：
 ;; 顺序是"先取返回值/判断，再把 handle 置空"，多个 handle 依次插在同一位置。
-let __bind_func_glue = lmb (let glue_name, let node) {
+let __bind_func_glue = lmb (let glue_name<str>, let node)<vec<str>> {
   let info = __glue_c_args(node);
-  let fixed = __glue_arity(node);
+  let fixed<int> = __glue_arity(node);
   var check = "";
   if fixed < 0 {
     ;; 含 rest：下限是"非 rest 参数"个数，n 可以更大（07 §8）。
@@ -3476,10 +3476,10 @@ let __bind_func_glue = lmb (let glue_name, let node) {
 };
 
 ;; 字段 / 解引用 / 分配 的固定 glue 形状（stage0 _bind_op_glue，07 §8.2）。
-let __bind_op_glue = lmb (let glue_name, let node) {
-  let arity = __bind_arity(node);
-  let who = __bind_who(node);
-  let lines = vec.new();
+let __bind_op_glue = lmb (let glue_name<str>, let node)<vec<str>> {
+  let arity<int> = __bind_arity(node);
+  let who<str> = __bind_who(node);
+  let lines<vec<str>> = vec.new();
   vec.push(lines,
            string.format("static NbVal {}(NScope *env, NbVal *av, int64_t n) {{",
                          [glue_name]));
@@ -3536,8 +3536,8 @@ let __bind_op_glue = lmb (let glue_name, let node) {
 
 ;; 生成 glue 并追加到本模块的 glue 行（v3.39：wrap 层已删除，glue 自己就是
 ;; 闭包 ABI，建闭包的地方直接拿 glue 的名字）。
-let __emit_glue = lmb (let out, let glue_name, let node) {
-  var lines = null;
+let __emit_glue = lmb (let out<vec<str>>, let glue_name<str>, let node)<vec<str>> {
+  var lines<vec<str>> = vec.new();
   if node.k == "BindFunc" {
     lines = __bind_func_glue(glue_name, node)
   } else {

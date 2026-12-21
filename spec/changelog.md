@@ -1,3 +1,13 @@
+## stage2 静态化：lower FFI glue 辅助
+
+- stage2/lower: 给 `__glue_c_args`（返回含 `lines`/`args`/`handles` 与可空
+  `buffer` record 的具体形状）、`__value_conversion`、`__bind_func_glue`、
+  `__bind_op_glue`、`__emit_glue` 补全参数与返回类型；
+- `__return_conversion` 仍保持未标注：可空 record 字段在 `is null` 早退后
+  的收窄尚未实现；
+- `tests/bootstrap_new.py` fixpoint PASS（2555293 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：string 内部 len/at
 
 - stage2/std/core/string: 内部 `len(str) -> int` 与 `at(str, int) -> int`
