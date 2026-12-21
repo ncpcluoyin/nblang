@@ -1,3 +1,12 @@
+## stage2 静态化：lower lookup 非空 Entry
+
+- stage2/lower: `__lookup` 返回记录改为 `record[found:int, entry:Entry, depth:int]`，
+  未命中时返回 `found=0` 和全默认空 Entry，不再把 `entry` 标成可空；
+  所有调用点从 `entry is null` 改为 `found == 0/1`；`__resolve_symbol`
+  同步更新返回类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2525596 bytes，明显下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：typecheck 剩余入口返回类型
 
 - stage2/typecheck: `__make_sig`、`__option_call`、`__call`、`__lambda`

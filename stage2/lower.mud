@@ -664,7 +664,7 @@ let __module_of = lmb (let st, let ctx, let recv) {
   if recv.k == "Import" { return record[ found: 1, module: recv.module ] };
   if recv.k == "Sym" {
     let found = __lookup(ctx, recv.name);
-    if found.entry is null { return record[ found: 0, module: "" ] };
+    if found.found == 0 { return record[ found: 0, module: "" ] };
     let entry = found.entry;
     if entry.imp == null { return record[ found: 0, module: "" ] };
     if entry.frozen != 1 { return record[ found: 0, module: "" ] };
@@ -768,19 +768,21 @@ let __scope_enter = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 ;; （09 §2：取槽位只需要一条规则）。
 ;; stage0 的 lookup(start_frame, name) 其实不用第一个参数（它从
 ;; self.ctx.scopes 找），这里省掉，只留 ctx。
-let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let name<str>)<record[entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]?, depth:int]> {
+let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let name<str>)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
   let scopes = vec.to_array(ctx.scopes);
   var depth = 0;
   var i = array.len(scopes) - 1;
   while i >= 0 {
     let frame = array.at(scopes, i);
     if map.has(frame.table, name) == 1 {
-      return record[ entry: map.get(frame.table, name), depth: depth ]
+      return record[ found: 1, entry: map.get(frame.table, name), depth: depth ]
     };
     i = i - 1;
     depth = depth + 1
   };
-  record[ entry: null, depth: 0 ]
+  record[ found: 0,
+          entry: __entry("", 0, -1, null, null, null, null, null, 0),
+          depth: 0 ]
 };
 
 ;; Sym → (entry, depth)；找不到就是编译错误 `unbound: x`（01 §3.4/09 §2.1）。
@@ -788,9 +790,9 @@ let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:
 ;; stage1 的 diag.error_at 一步到位（打印 + 汇总 + 退 1），stderr 文本相同。
 ;; 文件名是**模块名**（04 §1），stage1 的 AST 节点不带 file，所以取
 ;; st.module.name（stage0 的 node.file 也就是 info.display = 模块名）。
-let __resolve_symbol = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let node)<record[entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]?, depth:int]> {
+let __resolve_symbol = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let node)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
   let found = __lookup(ctx, node.name);
-  if found.entry is null {
+  if found.found == 0 {
     diag.error_at(st.module.name, node.line, node.col,
                   string.format("unbound: {}", [node.name]))
   };
@@ -1022,7 +1024,7 @@ let __lower_module = lmb (let st) {
   while i < array.len(exports) {
     let name = array.at(exports, i);
     let found = __lookup(ctx, name);
-    if found.entry is null {
+    if found.found == 0 {
       diag.panic(string.format("export '{}' missing from frame", [name]))
     };
     if found.entry.direct != null {
@@ -1160,7 +1162,7 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
       if stmt.k == "Let" and entry.fn_id < 0 and entry.fn_ref == null {
         if stmt.value.k == "Sym" {
           let vf = __lookup(ctx, stmt.value.name);
-          if vf.entry is not null {
+          if vf.found == 1 {
             if vf.entry.fn_id >= 0 {
               entry.fn_id = vf.entry.fn_id
             } else if vf.entry.fn_ref != null {
@@ -1194,7 +1196,7 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
           shape_names = vec.to_array(names)
         } else if stmt.value.k == "Sym" {
           let vfound = __lookup(ctx, stmt.value.name);
-          if vfound.entry is not null {
+          if vfound.found == 1 {
             shape_names = vfound.entry.shape
           }
         };
@@ -1480,7 +1482,7 @@ let __lower_expr_box = lmb (let st, let ctx, let node) {
     ;; v3.49：已知形状的 record（let r = record[...]）字段下标编译期确定。
     if node.recv.k == "Sym" {
       let rfound = __lookup(ctx, node.recv.name);
-      if rfound.entry is not null {
+      if rfound.found == 1 {
         let shp = rfound.entry.shape;
         if shp is not null {
           var at2 = -1;
@@ -1827,7 +1829,7 @@ let __lower_logical = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir
 let __direct_glue = lmb (let st, let ctx, let callee) {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
-    if found.entry is null { return null };
+    if found.found == 0 { return null };
     return found.entry.direct
   };
   if callee.k == "Field" {
@@ -1850,7 +1852,7 @@ let __direct_glue = lmb (let st, let ctx, let callee) {
 let __direct_sym = lmb (let st, let ctx, let callee) {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
-    if found.entry is null { return null };
+    if found.found == 0 { return null };
     return found.entry.cb_sym
   };
   if callee.k == "Field" {
@@ -1868,7 +1870,7 @@ let __direct_sym = lmb (let st, let ctx, let callee) {
 let __direct_fn = lmb (let st, let ctx, let callee) {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
-    if found.entry is null { return null };
+    if found.found == 0 { return null };
     if found.entry.fn_id >= 0 {
       return string.format("fn_{}", [found.entry.fn_id])
     };
@@ -1896,7 +1898,7 @@ let __static_type_name = lmb (let st, let ctx, let node) {
   if k == "Cast" { return __type_name_of(node.type) };
   if k == "Sym" {
     let found = __lookup(ctx, node.name);
-    if found.entry is null { return "" };
+    if found.found == 0 { return "" };
     if found.entry.unbox == 1 { return "int" };
     if found.entry.unbox == 2 { return "float" };
     return ""
@@ -1932,7 +1934,7 @@ let __spec_pick = lmb (let st, let ctx, let specs<map<str,str>>, let args)<str?>
 let __spec_target = lmb (let st, let ctx, let callee, let args) {
   if callee.k == "Sym" {
     let found = __lookup(ctx, callee.name);
-    if found.entry is null { return null };
+    if found.found == 0 { return null };
     let specs = found.entry.fn_specs;
     if specs is null { return null };
     return __spec_pick(st, ctx, specs, args)
