@@ -799,7 +799,7 @@ let __bind_type = lmb (let st, let node) {
 
 ;; ── v4 类型标注解析 ───────────────────────────────────────────────────
 
-let __ann_type_base = lmb (let st, let ty) {
+let __ann_type_base = lmb (let st, let ty)<int> {
   if ty.name == "int" { return T_INT };
   if ty.name == "float" { return T_FLOAT };
   if ty.name == "str" { return T_STR };
@@ -849,13 +849,13 @@ let __ann_type_base = lmb (let st, let ty) {
   T_UNKNOWN
 };
 
-let __ann_type = lmb (let st, let ty) {
+let __ann_type = lmb (let st, let ty)<int> {
   let base = __ann_type_base(st, ty);
   if ty.nullable == 1 { return __nullable(st, base) };
   base
 };
 
-let __compat = lmb (let st, let a, let b, let depth) {
+let __compat = lmb (let st, let a<int>, let b<int>, let depth<int>)<int> {
   if depth > 30 { return 1 };
   let ra = __resolve(st, a);
   let rb = __resolve(st, b);
@@ -913,7 +913,7 @@ let __compat = lmb (let st, let a, let b, let depth) {
   1
 };
 
-let __unify_hard = lmb (let st, let node, let a, let b, let what) {
+let __unify_hard = lmb (let st, let node, let a<int>, let b<int>, let what<str>)<int> {
   let ka = __kind(st, a);
   let kb = __kind(st, b);
   if __compat(st, a, b, 0) == 0 {

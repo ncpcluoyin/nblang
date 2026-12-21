@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 typecheck 兼容/注解解析 helper 标注
+
+- `stage2/typecheck.mud` 的 `__compat`、`__unify_hard`、
+  `__ann_type_base`、`__ann_type` 增加 `<int>/<str>` 标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2532179 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 typecheck 类型节点构造/查找 helper 标注
 
 - `stage2/typecheck.mud` 的 `__new_node/__resolve/__kind/__node/__var/
