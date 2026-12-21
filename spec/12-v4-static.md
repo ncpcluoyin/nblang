@@ -40,7 +40,7 @@
   `vec.get_or(v,i,default) -> T`、`vec.first/last/min/max/sum/find_opt/find_last_opt/slice/clone/concat`、`vec.first_opt/last_opt -> Option<T>`、
   `string.trim_chars/trim_start_chars/trim_end_chars/reverse/split_at/is_digit/is_alpha/is_alnum/is_ascii/is_lower/is_upper/is_whitespace/byte_at/char_at`、`vec.is_empty/clear/fill/resize/extend/reverse/sort/sorted/swap/contains/index_of/last_index_of/count/insert_at/remove_at`、`array.at_opt(v,i) -> Option<T>`、
   `array.get_or(a,i,default) -> T`、`array.first_opt/last_opt -> Option<T>`、
-  `type.is_int/is_float/is_num/is_str/is_arr/is_rec/is_null/is_function/is_handle -> int`、`array.is_empty -> int`、`array.reverse`、`array.swap/fill/sort/sorted/reversed/first/last/min/max/sum/find_opt/find_last_opt/index_of/last_index_of/contains/count/copy/concat`、`fs.read_file_opt(str) -> Option<str>`、`fs.read_lines(str) -> arr<str>`、`fs.write_lines(str,arr<str>)`、`fs.append_file/copy_file(str,str)`、`fs.remove_file(str) -> int`、`fs.file_size(str) -> int`、
+  `type.is_int/is_float/is_num/is_str/is_arr/is_rec/is_null/is_function/is_handle -> int`、`array.is_empty -> int`、`array.reverse`、`array.swap/fill/sort/sorted/reversed/first/last/min/max/sum/find_opt/find_last_opt/index_of/last_index_of/contains/count/copy/concat`、`fs.read_file_opt(str) -> Option<str>`、`fs.read_lines(str) -> arr<str>`、`fs.write_lines(str,arr<str>)`、`fs.append_file/copy_file(str,str)`、`fs.remove_file(str) -> int`、`fs.rename_file(str,str) -> int`、`fs.file_size(str) -> int`、
   `string.find_opt/rfind_opt -> Option<int>`、
   `string.parse_int_opt -> Option<int>`、`string.parse_float_opt -> Option<float>`。
 

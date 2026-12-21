@@ -46,6 +46,14 @@ NbVal nb_file_size(NbVal p) {
     return nb_int(n < 0 ? -1 : (int64_t)n);
 }
 
+/* 重命名路径：成功 1，失败 0。 */
+NbVal nb_file_rename(NbVal srcv, NbVal dstv) {
+    char *src = nbx_cstr_arg(srcv, "rename_file");
+    char *dst = nbx_cstr_arg(dstv, "rename_file");
+
+    return nb_int(rename(src, dst) == 0 ? 1 : 0);
+}
+
 /* 一次 read，最多 max 字节；max < 0 panic；返回实际读到的 str，
  * "" 表示 EOF，读失败 panic。缓冲从 arena 拿。 */
 NbVal nb_read_fd(NbVal fdv, NbVal maxv) {

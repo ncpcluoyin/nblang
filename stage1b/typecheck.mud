@@ -744,6 +744,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_file_size" {
     return __fn(st, [T_STR], T_INT, 0)
   };
+  if sym == "nb_file_rename" {
+    return __fn(st, [T_STR, T_STR], T_INT, 0)
+  };
   if sym == "nb_is_int" or sym == "nb_is_float" or sym == "nb_is_str" or sym == "nb_is_arr" or sym == "nb_is_rec" or sym == "nb_is_null" or sym == "nb_is_function" or sym == "nb_is_num" or sym == "nb_is_handle" {
     return __fn(st, [T_UNKNOWN], T_INT, 0)
   };
@@ -2842,6 +2845,11 @@ let __fs_call = lmb (let st, let ctx, let node) {
   };
   if name == "file_size" and argc == 1 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "file_size path");
+    return T_INT
+  };
+  if name == "rename_file" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "rename_file src");
+    __need_mask(st, node, vec.get(av, 1), B_STR, "rename_file dst");
     return T_INT
   };
   -1

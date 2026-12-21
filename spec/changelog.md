@@ -1,3 +1,10 @@
+## v4.0 批次：fs.rename_file
+
+- `runtime/nbrt.h` / `nbrt_io.c` 新增 `nb_file_rename`；`std/core/fs.mud`
+  暴露 `rename_file(src,dst)`；typechecker 增加静态签名；
+- `fs_append_file` 用例扩展覆盖；golden modules/shapes 快照更新；genesis
+  seed 重建（SAME:0）；v4 174 项通过。
+
 ## v4.0 GC 容器回归扩展
 
 - `gc_new_apis` 增加 vec.clone / vec.concat / map.clone 校验；v4 174 项通过。

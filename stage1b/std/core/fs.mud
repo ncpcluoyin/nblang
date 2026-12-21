@@ -42,7 +42,7 @@ let write_file = lmb (let path, let s) {
   io.close(fd)
 };
 
-export file_exists, read_file, read_file_opt, read_lines, write_file, write_lines, append_file, copy_file, remove_file, file_size;
+export file_exists, read_file, read_file_opt, read_lines, write_file, write_lines, append_file, copy_file, remove_file, file_size, rename_file;
 
 let read_file_opt = lmb (let path) {
   if file_exists(path) == 0 { record[has: 0] } else {
@@ -75,3 +75,5 @@ let write_lines = lmb (let path, let lines) {
   write_file(path, string.join(lines, "\n"));
   null
 };
+
+let rename_file = c_bind_func("nb_file_rename", [value, value], value);
