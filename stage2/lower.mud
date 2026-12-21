@@ -91,9 +91,9 @@ let __is_bind_kind = lmb (let k<str>)<int> {
 ;; 三位八进制转义（0..255）。cstr 用 \%03o 而不是 \xNN：\x 会贪婪吞掉后面
 ;; 的十六进制字符（"\x41" "B" 拼起来歧义），三位定长八进制不会（09 §5.1）。
 let __oct3 = lmb (let b<int>)<str> {
-  let hi<int> = b / 64;
-  let mid<int> = (b / 8) % 8;
-  let lo<int> = b % 8;
+  let hi<int> = b >> 6;
+  let mid<int> = (b >> 3) & 7;
+  let lo<int> = b & 7;
   string.format("\\{}{}{}",
                 [string.character(48 + hi), string.character(48 + mid),
                  string.character(48 + lo)])

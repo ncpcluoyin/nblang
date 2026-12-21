@@ -71,8 +71,8 @@ let token = lmb (let kind<str>, let file_id<int>, let line<int>, let col<int>,
 ;; 两位小写十六进制（不带 0x 前缀），给 escape_bytes 与错误消息共用。
 let __hex2 = lmb (let value<int>)<str> {
   let digits = "0123456789abcdef";
-  let hi = (value / 16) % 16;
-  let lo = value % 16;
+  let hi = (value >> 4) & 15;
+  let lo = value & 15;
   string.format("{}{}", [string.slice(digits, hi, hi + 1),
                          string.slice(digits, lo, lo + 1)])
 };
@@ -127,8 +127,8 @@ let __utf8_char = lmb (let c<int>)<str> {
   if c < 128 {
     string.character(c)
   } else {
-    string.format("{}{}", [string.character(192 + (c / 64)),
-                           string.character(128 + (c % 64))])
+    string.format("{}{}", [string.character(192 + (c >> 6)),
+                           string.character(128 + (c & 63))])
   }
 };
 

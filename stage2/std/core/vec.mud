@@ -54,19 +54,19 @@ let push = lmb (let v, let x) {
 let pop = lmb (let v) {
   if v.size == 0 { panic("vec: pop from empty") };
   v.size = v.size - 1;
-  __at(__at(v.blocks, v.size / __block), v.size % __block)
+  __at(__at(v.blocks, v.size >> 5), v.size & 31)
 };
 
 ;; 读：自己查 [0, size)。不能指望 array.at：块内越界处是 null，会静默返回。
 let get = lmb (let v, let i) {
   if i < 0 or i >= v.size { panic("vec: index out of range") };
-  __at(__at(v.blocks, i / __block), i % __block)
+  __at(__at(v.blocks, i >> 5), i & 31)
 };
 
 ;; 写：同样只允许 [0, size)。
 let set = lmb (let v, let i, let x) {
   if i < 0 or i >= v.size { panic("vec: index out of range") };
-  __set_at(__at(v.blocks, i / __block), i % __block, x)
+  __set_at(__at(v.blocks, i >> 5), i & 31, x)
 };
 
 let len = lmb (let v) {
@@ -75,7 +75,7 @@ let len = lmb (let v) {
 
 ;; 保证后续 n 次 push 不分配；容量已经够时什么都不做（02 §3.2.1）。
 let reserve = lmb (let v, let n) {
-  let need = (v.size + n + (__block - 1)) / __block;
+  let need = (v.size + n + (__block - 1)) >> 5;
   var have = __len(v.blocks);
   if have < need {
     let blocks = __grow(v.blocks, need);
@@ -96,7 +96,7 @@ let to_array = lmb (let v) {
 ;; 读但不 panic：越界返回 none()，否则 some(元素)。
 let get_opt = lmb (let v, let i) {
   if i < 0 or i >= v.size { record[has: 0] } else {
-    record[has: 1, value: __at(__at(v.blocks, i / __block), i % __block)]
+    record[has: 1, value: __at(__at(v.blocks, i >> 5), i & 31)]
   }
 };
 
@@ -104,7 +104,7 @@ let get_opt = lmb (let v, let i) {
 let pop_opt = lmb (let v) {
   if v.size == 0 { record[has: 0] } else {
     v.size = v.size - 1;
-    record[has: 1, value: __at(__at(v.blocks, v.size / __block), v.size % __block)]
+    record[has: 1, value: __at(__at(v.blocks, v.size >> 5), v.size & 31)]
   }
 };
 
@@ -116,7 +116,7 @@ let __push = c_bind_func("nb_vec_push", [value, value], none);
 
 let get_or = lmb (let v, let i, let d) {
   if i < 0 or i >= v.size { d } else {
-    __at(__at(v.blocks, i / __block), i % __block)
+    __at(__at(v.blocks, i >> 5), i & 31)
   }
 };
 
@@ -129,7 +129,7 @@ let first_opt = lmb (let v) {
 let last_opt = lmb (let v) {
   if v.size == 0 { record[has: 0] } else {
     let s = v.size - 1;
-    record[has: 1, value: __at(__at(v.blocks, s / __block), s % __block)]
+    record[has: 1, value: __at(__at(v.blocks, s >> 5), s & 31)]
   }
 };
 
@@ -157,10 +157,10 @@ let reverse = lmb (let v) {
   var i = 0;
   var j = n - 1;
   while i < j {
-    let bi = __at(v.blocks, i / __block);
-    let bj = __at(v.blocks, j / __block);
-    let ii = i % __block;
-    let jj = j % __block;
+    let bi = __at(v.blocks, i >> 5);
+    let bj = __at(v.blocks, j >> 5);
+    let ii = i & 31;
+    let jj = j & 31;
     let a = __at(bi, ii);
     let b = __at(bj, jj);
     __set_at(bi, ii, b);
@@ -175,8 +175,8 @@ let contains = lmb (let v, let x) {
   let n = v.size;
   var i = 0;
   while i < n {
-    let bi = __at(v.blocks, i / __block);
-    if __at(bi, i % __block) == x { return 1 };
+    let bi = __at(v.blocks, i >> 5);
+    if __at(bi, i & 31) == x { return 1 };
     i = i + 1
   };
   0
@@ -186,8 +186,8 @@ let index_of = lmb (let v, let x) {
   let n = v.size;
   var i = 0;
   while i < n {
-    let bi = __at(v.blocks, i / __block);
-    if __at(bi, i % __block) == x { return i };
+    let bi = __at(v.blocks, i >> 5);
+    if __at(bi, i & 31) == x { return i };
     i = i + 1
   };
   -1
@@ -198,8 +198,8 @@ let count = lmb (let v, let x) {
   var i = 0;
   var c = 0;
   while i < n {
-    let bi = __at(v.blocks, i / __block);
-    if __at(bi, i % __block) == x { c = c + 1 };
+    let bi = __at(v.blocks, i >> 5);
+    if __at(bi, i & 31) == x { c = c + 1 };
     i = i + 1
   };
   c
@@ -230,8 +230,8 @@ let swap = lmb (let v, let i, let j) {
 let last_index_of = lmb (let v, let x) {
   var i = v.size - 1;
   while i >= 0 {
-    let bi = __at(v.blocks, i / __block);
-    if __at(bi, i % __block) == x { return i };
+    let bi = __at(v.blocks, i >> 5);
+    if __at(bi, i & 31) == x { return i };
     i = i - 1
   };
   -1

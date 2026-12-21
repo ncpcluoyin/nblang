@@ -1,3 +1,13 @@
+## perf: stage2 std/lexer/lower 常数除法改为移位与掩码
+
+- `stage2/std/core/vec.mud`: 分块下标 `i / 32`、`i % 32` 分别改为
+  `i >> 5`、`i & 31`（所有调用点已保证非负），`reserve` 上取整同步用移位；
+- `stage2/lexer.mud`: 十六进制/UTF-8 字节拆分用 `>> 4` / `>> 6` 与掩码；
+- `stage2/lower.mud` / `stage2/emit_c.mud`: 八进制转义三位拆分改为移位与
+  掩码；
+- fixpoint PASS（2529688 bytes）；tests/run 140 + v4 179（两种编译器）通过；
+  bench 对 stage0 guardrail PASS。
+
 ## docs: 校正 strict-std 当前状态
 
 - `docs/v4-rewrite-plan.md`: 说明 `string/io/fs` 已全量注解，但

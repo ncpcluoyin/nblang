@@ -87,9 +87,9 @@ let __c_string = lmb (let data<str>)<str> {
 
 ;; 三位八进制（补零），Python `"\\%03o" % b` 的等价物。
 let __octal3 = lmb (let value<int>)<str> {
-  let d2<int> = value / 64;
-  let d1<int> = (value / 8) % 8;
-  let d0<int> = value % 8;
+  let d2<int> = value >> 6;
+  let d1<int> = (value >> 3) & 7;
+  let d0<int> = value & 7;
   string.format("{}{}{}", [d2, d1, d0])
 };
 
