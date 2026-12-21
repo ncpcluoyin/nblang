@@ -326,7 +326,7 @@ let __advance = lmb (let st) {
 
 ;; tok 的文本是否等于 text。写成"不是符号就一律不等"，避免把 STR/INT 的
 ;; 内容当符号比较（stage0 的 _at_text 还要求 kind 在 IDENT/OP/PUNCT 里）。
-let __text_is = lmb (let tok, let text) {
+let __text_is = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let text<str>)<int> {
   let kind = tok.kind;
   if kind == lexer.TK_IDENT or kind == lexer.TK_OP or kind == lexer.TK_PUNCT {
     if tok.text == text { 1 } else { 0 }
@@ -356,7 +356,7 @@ let __eat_text = lmb (let st, let text) {
 };
 
 ;; 错误消息里怎么称呼一个 token（stage0 的 _describe）。
-let __describe = lmb (let tok) {
+let __describe = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<str> {
   if tok.kind == lexer.TK_EOF { return "end of file" };
   if tok.kind == lexer.TK_STR { return "string literal" };
   string.format("'{}'", [tok.text])
@@ -476,33 +476,33 @@ let __declare = lmb (let st, let name, let line, let col) {
 ;; v4 类型语法（后缀 <...> / 类型集合）
 ;; ═══════════════════════════════════════════════════════════════════════
 
-let __is_type_builtin = lmb (let name) {
+let __is_type_builtin = lmb (let name<str>)<int> {
   if name == "int" or name == "float" or name == "str"
      or name == "null" or name == "handle" { return 1 };
   0
 };
 
-let __scan_cursor = lmb (let tokens, let pos) {
+let __scan_cursor = lmb (let tokens<arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>, let pos<int>)<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]> {
   record[ tokens: tokens, pos: pos, half: 0 ]
 };
 
-let __cur_tok = lmb (let c) {
+let __cur_tok = lmb (let c<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]>)<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   array.at(c.tokens, c.pos)
 };
 
-let __cur_text = lmb (let c) {
+let __cur_text = lmb (let c<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]>)<str> {
   if c.half == 1 { ">" } else {
     let t = array.at(c.tokens, c.pos).text;
     if t == ">>" { ">" } else { t }
   }
 };
 
-let __cur_kind = lmb (let c) {
+let __cur_kind = lmb (let c<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]>)<str> {
   if c.half == 1 { return lexer.TK_OP };
   array.at(c.tokens, c.pos).kind
 };
 
-let __cur_advance = lmb (let c) {
+let __cur_advance = lmb (let c<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]>)<null> {
   let tok = array.at(c.tokens, c.pos);
   if c.half == 1 {
     c.half = 0;
@@ -514,14 +514,14 @@ let __cur_advance = lmb (let c) {
   }
 };
 
-let __scan_expect = lmb (let c, let text) {
+let __scan_expect = lmb (let c<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]>, let text<str>)<int> {
   if __cur_text(c) != text { return 0 };
   __cur_advance(c);
   1
 };
 
 ;; 返回 1 成功，0 失败；c 停在类型之后。支持嵌套 >> 拆分。
-let __scan_type = lmb (let c) {
+let __scan_type = lmb (let c<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]>)<int> {
   if __cur_kind(c) != lexer.TK_IDENT { return 0 };
   let name = __cur_text(c);
   __cur_advance(c);
@@ -573,7 +573,7 @@ let __scan_type = lmb (let c) {
   1
 };
 
-let __scan_type_list = lmb (let c) {
+let __scan_type_list = lmb (let c<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, pos:int, half:int]>)<int> {
   if __scan_expect(c, "<") == 0 { return 0 };
   if __scan_type(c) == 0 { return 0 };
   while __cur_text(c) == "," {

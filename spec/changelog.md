@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 parser token/类型扫描 helper 新语法化
+
+- `stage2/parser.mud` 的 token 文本/描述、类型语法 cursor/扫描函数迁移到
+  v4 lambda 标注（typed token / cursor record）；
+- `tests/bootstrap_new.py` 固定点 PASS（2530256 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 modules 首批新语法迁移
 
 - `stage2/modules.mud` 的入口名/路径/字符串/token 扫描等 helper 迁移到
