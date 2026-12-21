@@ -1,3 +1,13 @@
+## stage2 静态化：lower lambda 降级统一返回
+
+- stage2/lower: `__lower_lambda_one` 改为统一返回
+  `record[id:int, value:Atom]`（`make_closure=0` 时 `value` 用 `__zero_atom`），
+  `forced` 参数改为非空 `arr<str>`（空数组表示无强制类型），
+  `make_closure` 参数标注 `int`；`__lower_lambda` 补全 Atom 返回类型并读取
+  `base.id` / `base.value`；`__spec_make` / `__lower_lambda` 调用点同步；
+- `tests/bootstrap_new.py` fixpoint PASS（2528972 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：modules 校验与顶层扫描
 
 - stage2/modules: `scan_top_level`（返回 int）、其内部 `__err` / `__scan_export`

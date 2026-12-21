@@ -2659,8 +2659,8 @@ let __name_escapes = lmb (let body, let name)<int> {
   state.escapes
 };
 
-let __lower_lambda_one = lmb (let st, let ctx, let node, let forced,
-                              let make_closure) {
+let __lower_lambda_one = lmb (let st, let ctx, let node, let forced<arr<str>>,
+                              let make_closure<int>)<record[id:int, value:record[kind:str, c:str, ir:str, ty:int]]> {
   let fn_id = st.next_fn;
   st.next_fn = st.next_fn + 1;
   let fn_ctx = __ctx_new(string.format("fn_{}", [fn_id]));
@@ -2686,7 +2686,7 @@ let __lower_lambda_one = lmb (let st, let ctx, let node, let forced,
     pe.col = param.col;
     if localized == 1 {
       var pt = __ann_scalar_ty(param.types);
-      if forced is not null {
+      if array.len(forced) > 0 {
         let ft = array.at(forced, i);
         if ft == "int" { pt = 1 }
         else if ft == "float" { pt = 2 }
@@ -2859,7 +2859,7 @@ let __lower_lambda_one = lmb (let st, let ctx, let node, let forced,
   vec.push(st.fns, __fn_record(base, fn_id, st.module.file_id, node.line,
                                node.col, array.len(node.params)));
 
-  if make_closure == 0 { return fn_id };
+  if make_closure == 0 { return record[ id: fn_id, value: __zero_atom ] };
   ;; 闭包值本身算在外层函数里（stage0: outer.temp / outer.emit）。
   let closure = __new_temp(ctx);
   __emit(ctx,
@@ -2868,7 +2868,7 @@ let __lower_lambda_one = lmb (let st, let ctx, let node, let forced,
          string.format("{} = closure fn_{} {}",
                        [closure, fn_id, array.len(node.params)]));
   st.last_lambda = fn_id;
-  __temp_value(closure)
+  record[ id: fn_id, value: __temp_value(closure) ]
 };
 
 let __type_name_of = lmb (let ty)<str> {
@@ -2883,8 +2883,8 @@ let __spec_make = lmb (let st, let ctx, let node, let domains, let idx,
                        let forced, let specs)<int> {
   if idx == array.len(domains) {
     let key = string.join(vec.to_array(forced), ",");
-    let fid = __lower_lambda_one(st, ctx, node, vec.to_array(forced), 0);
-    map.put(specs, key, string.format("fn_{}", [fid]));
+    let made = __lower_lambda_one(st, ctx, node, vec.to_array(forced), 0);
+    map.put(specs, key, string.format("fn_{}", [made.id]));
     return 0
   };
   let dom = array.at(domains, idx);
@@ -2898,7 +2898,7 @@ let __spec_make = lmb (let st, let ctx, let node, let domains, let idx,
   0
 };
 
-let __lower_lambda = lmb (let st, let ctx, let node) {
+let __lower_lambda = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let domains = vec.new();
   var can_spec = 1;
   var multi = 0;
@@ -2941,11 +2941,12 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
     let specs = map.new();
     let forced = vec.new();
     __spec_make(st, ctx, node, vec.to_array(domains), 0, forced, specs);
-    let base_val = __lower_lambda_one(st, ctx, node, null, 1);
+    let base_val = __lower_lambda_one(st, ctx, node, [], 1);
     st.last_specs = specs;
-    return base_val
+    return base_val.value
   };
-  __lower_lambda_one(st, ctx, node, null, 1)
+  let base = __lower_lambda_one(st, ctx, node, [], 1);
+  base.value
 };
 
 ;; record 字面量（stage0 lower_record / 09 §5.12）：先降级所有字段值，再
