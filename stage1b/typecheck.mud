@@ -735,7 +735,7 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_find_opt" or sym == "nb_array_find_last_opt" or sym == "nb_array_concat" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_UNKNOWN, 0)
   };
-  if sym == "nb_array_sorted" {
+  if sym == "nb_array_sorted" or sym == "nb_array_reversed" {
     return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
   };
   if sym == "nb_file_remove" {
@@ -1655,7 +1655,7 @@ let __array_call = lmb (let st, let ctx, let node) {
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return __var(st)
   };
-  if name == "sorted" and argc == 1 {
+  if (name == "sorted" or name == "reversed") and argc == 1 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));
     let k = __kind(st, rt2);
     if k == "arr" { return rt2 };

@@ -852,13 +852,16 @@ let array = import("std/core/array");
 let main = lmb ()<int> {
   let a<arr<int>> = [3, 1, 2];
   let b<arr<int>> = array.sorted(a);
+  let c<arr<int>> = array.reversed(a);
   io.say(a[0]);
   io.say(b[0]);
   io.say(b[2]);
+  io.say(c[0]);
+  io.say(c[2]);
   0
 };
 export main;
-""", 0, want_out="3\n1\n3\n", run_it=True)
+""", 0, want_out="3\n1\n3\n2\n3\n", run_it=True)
 
     check("array_at_opt", """
 let io = import("std/core/io");

@@ -859,3 +859,17 @@ NbVal nb_array_sorted(NbVal av) {
     }
     return out;
 }
+
+NbVal nb_array_reversed(NbVal av) {
+    NbArr *a;
+    NbVal out;
+    NbArr *d;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("reversed: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    out = nb_arr_new(a->len);
+    d = (NbArr *)out.u.p;
+    for (i = 0; i < a->len; i++) d->items[i] = a->items[a->len - 1 - i];
+    return out;
+}
