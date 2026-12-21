@@ -503,6 +503,19 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("to_string_scalars", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.to_string(42));
+  io.say(string.to_string(2.5));
+  io.say(string.to_string("hi"));
+  io.say(string.to_string(null));
+  0
+};
+export main;
+""", 0, want_out="42\n2.5\nhi\nnull\n", run_it=True)
+
     check("format_edges", """
 let io = import("std/core/io");
 let string = import("std/core/string");

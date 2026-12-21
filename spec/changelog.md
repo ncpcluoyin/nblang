@@ -1,3 +1,10 @@
+## tests: to_string 标量四种类型回归
+
+- `tests/v4/run.py`: 新增 `to_string_scalars`，覆盖 int/float/str/null
+  四种标量的 string.to_string 输出；v4 回归增至 178 项；
+- stage1b 与 stage2 两种编译器（各自 std）均通过全部 178 项；
+- 文档同步当前 v4 回归计数。
+
 ## tests: v4 strict 用例按编译器选择 std 根
 
 - `tests/v4/run.py`: 提取 `stage_root_for`，编译错误、`--strict`、
