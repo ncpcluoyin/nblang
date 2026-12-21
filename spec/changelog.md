@@ -1,3 +1,14 @@
+## stage2 静态化：parser 表达式/类型/语句构造器
+
+- stage2/parser: 标注可通过严格检查的 15 个 AST 构造器：
+  `__index_node`、`__field_node`、`__binary`、`__block`、`__arm`、`__match`、
+  `__type_node`、`__type_simple`、`__lambda`、`__recfield`、`__record`、
+  `__array`、`__return`（以及已标注的绑定/导入构造器）；
+- 其余构造器（unary/logical/compare/if/while/for/param/cast/let/var/assign/
+  expr_stmt）因调用方精确 record 形状/可空参数检查暂未标注；
+- `tests/bootstrap_new.py` fixpoint PASS（2525438 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parser FFI 绑定节点构造器
 
 - stage2/parser: 标注 `__bind_value`、`__bind_field`、`__bind_field_set`、
