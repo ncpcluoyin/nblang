@@ -1,3 +1,11 @@
+## stage2 静态化：parser AST 列表格式器与 lower 标注辅助
+
+- stage2/parser: `__fmt_list`、`__fmt_stmts`、`__fmt_arms`、`__fmt_params`、
+  `__fmt_fields` 补全 `str` 返回与 `arr<str>` 局部缓冲类型；
+- stage2/lower: `__ann_scalar_ty` 补全 `int` 返回；
+- `tests/bootstrap_new.py` fixpoint PASS（2555239 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：typecheck 节点访问
 
 - stage2/typecheck: `__kind` 补全 `str` 返回；`__node` 补全具体类型节点

@@ -1793,7 +1793,7 @@ let __fmt_types = lmb (let types)<str> {
 
 ;; 逗号连接的表达式列表（调用实参、数组元素、record 字段值都靠它）。
 let __fmt_list = lmb (let items)<str> {
-  let parts = array.filled(array.len(items), "");
+  let parts<arr<str>> = array.filled(array.len(items), "");
   var i = 0;
   while i < array.len(items) {
     array.set_at(parts, i, __fmt(array.at(items, i)));
@@ -1804,7 +1804,7 @@ let __fmt_list = lmb (let items)<str> {
 
 ;; 空格连接的语句列表（块体）。
 let __fmt_stmts = lmb (let stmts)<str> {
-  let parts = array.filled(array.len(stmts), "");
+  let parts<arr<str>> = array.filled(array.len(stmts), "");
   var i = 0;
   while i < array.len(stmts) {
     array.set_at(parts, i, __fmt_stmt(array.at(stmts, i)));
@@ -1916,11 +1916,11 @@ let __fmt = lmb (let node)<str> {
 };
 
 let __fmt_arms = lmb (let arms)<str> {
-  let parts = array.filled(array.len(arms), "");
+  let parts<arr<str>> = array.filled(array.len(arms), "");
   var i = 0;
   while i < array.len(arms) {
     let arm = array.at(arms, i);
-    var text = __fmt(arm.pattern);
+    var text<str> = __fmt(arm.pattern);
     if arm.guard is not null {
       text = string.format("{} if {}", [text, __fmt(arm.guard)])
     };
@@ -1932,7 +1932,7 @@ let __fmt_arms = lmb (let arms)<str> {
 };
 
 let __fmt_params = lmb (let params)<str> {
-  let parts = array.filled(array.len(params), "");
+  let parts<arr<str>> = array.filled(array.len(params), "");
   var i = 0;
   while i < array.len(params) {
     let p = array.at(params, i);
@@ -1944,7 +1944,7 @@ let __fmt_params = lmb (let params)<str> {
 };
 
 let __fmt_fields = lmb (let fields)<str> {
-  let parts = array.filled(array.len(fields), "");
+  let parts<arr<str>> = array.filled(array.len(fields), "");
   var i = 0;
   while i < array.len(fields) {
     let f = array.at(fields, i);

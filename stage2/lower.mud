@@ -2543,7 +2543,7 @@ let __builtin_ret_ty = lmb (let sym<str?>)<int> {
 
 ;; 安全简单类型：只接受字面量 / 已去装箱局部 Sym / 纯算术 / 比较 / 逻辑 /
 ;; 已知返回 int/float 的原语直调。用于解决局部量初始化式类型（v3.61）。
-let __ann_scalar_ty = lmb (let types) {
+let __ann_scalar_ty = lmb (let types)<int> {
   if types is null { return 0 };
   if array.len(types) != 1 { return 0 };
   let t = array.at(types, 0);
