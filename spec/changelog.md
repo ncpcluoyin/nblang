@@ -1,3 +1,8 @@
+## docs: 更新 parser 剩余注解计数
+
+- 记录 parser 剩余未注解 36 项（异构 AST 构造器与表达式/语句解析链）；
+- 记录严格 record 形状检查阻止 `record[k:str]` 近似注解的验证结论。
+
 ## stage2 静态化：parser match/return 解析入口
 
 - stage2/parser: `__parse_match` 返回 Match 节点 record，`__parse_return`
