@@ -1,3 +1,10 @@
+## test: 补 vec 跨多块扩容回归
+
+- `tests/v4/run.py`: 新增 `vec_grow_many`，push 1000 个 int 后验证
+  len/首尾 get/pop（覆盖 `nb_vec_push` 内联 fast path、跨块扩容 slow path
+  与 vec.get）；两种编译器均通过；v4 回归总数 185→186；
+- 文档同步 v4 回归数。
+
 ## perf: nb_vec_push 快路径内联
 
 - `runtime/nbrt.h` / `nbrt_data.c`: `nb_vec_push` 快路径（tag/shape 缓存命中、

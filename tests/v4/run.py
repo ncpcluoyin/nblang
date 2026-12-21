@@ -542,6 +542,26 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="-9223372036854775808\n9223372036854775807\n", run_it=True)
 
+    check("vec_grow_many", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  var i = 0;
+  while i < 1000 {
+    vec.push(v, i);
+    i = i + 1
+  };
+  io.say(vec.len(v));
+  io.say(vec.get(v, 0));
+  io.say(vec.get(v, 999));
+  io.say(vec.pop(v));
+  io.say(vec.len(v));
+  0
+};
+export main;
+""", 0, want_out="1000\n0\n999\n999\n999\n", run_it=True)
+
     check("map_hash_large", """
 let io = import("std/core/io");
 let string = import("std/core/string");
