@@ -1,9 +1,9 @@
 ;; std/core/string.mud — 字符串：少量薄绑定 + 大量 nblang（spec/02-builtins.md §3.3）
 ;;
 ;; 职责：字符串的查找 / 切分 / 整数解析 / 十进制输出 / 模板格式化。
-;; 依赖：std/core/array（len/at/slice）、std/core/type（type_of）、
-;;       runtime(nbrt) 的 nb_join / nb_character / nb_parse_float /
-;;       nb_to_string_float（std/core 模块不写 c_link，02 §2）。
+;; 依赖：std/core/array（len/at/slice）、runtime(nbrt) 的 nb_join /
+;;       nb_character / nb_parse_float / nb_to_string_float /
+;;       nb_int_to_string / nb_value_to_string（std/core 模块不写 c_link，02 §2）。
 ;; 对应规范：02 §3.3 那张表逐行对应；边界行为按 01/02 写死，不自行发明。
 ;;
 ;; ── 私有再绑定（02 §3.0）────────────────────────────────────────────────
@@ -20,7 +20,6 @@
 ;; args 的长度，每个实参先用 to_string 变成 str 再 join。
 
 let array = import("std/core/array");
-let type  = import("std/core/type");
 let option = import("std/core/option");
 
 ;; ── 薄绑定（runtime 原语，02 §3 字符串表）────────────────────────────────
@@ -36,7 +35,6 @@ let from_bytes = c_bind_func("nb_from_bytes", [value, value, value], value);
 let parse_float      = c_bind_func("nb_parse_float",      [value], value);
 let to_string_float  = c_bind_func("nb_to_string_float",  [value], value);
 let __int_to_string  = c_bind_func("nb_int_to_string",  [value], value);
-let __value_to_string = c_bind_func("nb_value_to_string", [value], value);
 
 ;; 私有不导出的 panic：见文件头"私有再绑定"。
 let panic = c_bind_func("nb_panic", [value], none);
@@ -214,9 +212,7 @@ let parse_int = lmb (let s<str>)<int> {
 ;; 一处小的规范歧义：02 §3.3 只说 "str/null 直通"。null 若真的原样返回
 ;; null，则 join / write_fd 会因元素非 str 而 panic，且 02 的 say(null)
 ;; 无法工作。这里按"直通到文本形式"处理成 "null"（与旧 runtime 行为一致）。
-let to_string = lmb (let x<int,float,str,null>)<str> {
-  __value_to_string(x)
-};
+let to_string = c_bind_func("nb_value_to_string", [value], value);
 
 ;; ── format：模板扫描（02 §3.3 / §3.3.1）────────────────────────────────
 ;; format(tpl, args)：args 是数组（v3.15 的接口，见文件头）。扫描一遍模板：

@@ -1,3 +1,11 @@
+## perf: stage2 string.to_string 直绑 runtime
+
+- `stage2/std/core/string.mud`: 删除 `to_string` nblang 包装 lambda，直接以
+  `c_bind_func("nb_value_to_string", ...)` 导出；删除不再使用的
+  `std/core/type` import；
+- 注解统计 535/633（84.5%）；fixpoint 2542027→2541319 bytes；
+- tests/run 140 + v4 179（两种编译器）通过；相对前一版 min/median 约 98%。
+
 ## perf: runtime 标量统一 to_string
 
 - `runtime/nbrt.h` / `nbrt_value.c`: 新增 `nb_value_to_string`，按标签直接
