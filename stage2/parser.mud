@@ -164,16 +164,16 @@ let __field_node = lmb (let tok<record[kind:str, file_id:int, line:int, col:int,
   record[ k: "Field", line: tok.line, col: tok.col,
           recv: recv, name: name ]
 };
-let __unary = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let x) {
+let __unary = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let x)<record[k:str, line:int, col:int, op:str, x:record[k:str]]> {
   record[ k: "Unary", line: tok.line, col: tok.col, op: op, x: x ]
 };
 let __binary = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r)<record[k:str, line:int, col:int, op:str, l:record[k:str], r:record[k:str]]> {
   record[ k: "Binary", line: tok.line, col: tok.col, op: op, l: l, r: r ]
 };
-let __logical = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r) {
+let __logical = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r)<record[k:str, line:int, col:int, op:str, l:record[k:str], r:record[k:str]]> {
   record[ k: "Logical", line: tok.line, col: tok.col, op: op, l: l, r: r ]
 };
-let __compare = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r) {
+let __compare = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let op<str>, let l, let r)<record[k:str, line:int, col:int, op:str, l:record[k:str], r:record[k:str]]> {
   record[ k: "Compare", line: tok.line, col: tok.col, op: op, l: l, r: r ]
 };
 let __block = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let body)<record[k:str, line:int, col:int, body:arr<record[k:str]>]> {
@@ -271,7 +271,7 @@ let __var = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:s
   record[ k: "Var", line: tok.line, col: tok.col, name: name,
           value: value, types: types ]
 };
-let __assign = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let target, let value) {
+let __assign = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let target, let value)<record[k:str, line:int, col:int, target:record[k:str], value:record[k:str]]> {
   record[ k: "Assign", line: tok.line, col: tok.col,
           target: target, value: value ]
 };
@@ -284,7 +284,7 @@ let __break = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text
 let __continue = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Continue", line: tok.line, col: tok.col ]
 };
-let __expr_stmt = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let expr, let semi<int>) {
+let __expr_stmt = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let expr, let semi<int>)<record[k:str, line:int, col:int, expr:record[k:str], semi:int]> {
   record[ k: "ExprStmt", line: tok.line, col: tok.col,
           expr: expr, semi: semi ]
 };
@@ -827,31 +827,31 @@ let __parse_comparison = lmb (let st) {
   node
 };
 
-let __parse_bitor = lmb (let st) {
+let __parse_bitor = lmb (let st)<record[k:str]> {
   __parse_binary_level(st, __parse_bitxor, ["|"])
 };
 
-let __parse_bitxor = lmb (let st) {
+let __parse_bitxor = lmb (let st)<record[k:str]> {
   __parse_binary_level(st, __parse_bitand, ["^"])
 };
 
-let __parse_bitand = lmb (let st) {
+let __parse_bitand = lmb (let st)<record[k:str]> {
   __parse_binary_level(st, __parse_shift, ["&"])
 };
 
-let __parse_shift = lmb (let st) {
+let __parse_shift = lmb (let st)<record[k:str]> {
   __parse_binary_level(st, __parse_add, ["<<", ">>"])
 };
 
-let __parse_add = lmb (let st) {
+let __parse_add = lmb (let st)<record[k:str]> {
   __parse_binary_level(st, __parse_mul, ["+", "-"])
 };
 
-let __parse_mul = lmb (let st) {
+let __parse_mul = lmb (let st)<record[k:str]> {
   __parse_binary_level(st, __parse_unary, ["*", "/", "%"])
 };
 
-let __parse_expr = lmb (let st) {
+let __parse_expr = lmb (let st)<record[k:str]> {
   __enter_nesting(st);
   let node = __parse_or(st);
   __leave_nesting(st);
@@ -1081,11 +1081,10 @@ let __parse_match = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, 
                       "unreachable match arm after '_'");
       unreachable_after_wild = 0
     };
-    var guard = null;
-    if __at_keyword(st, "if") == 1 {
-      __advance(st);
-      guard = __parse_expr(st)
-    };
+    let guard = __parse_match_guard(st);
+    ;;
+    ;;
+    ;;
     __expect_text_as(st, "->", "'->' after match pattern");
     let body = __parse_expr(st);
     vec.push(arms, __arm(pattern, guard, body));
@@ -1614,13 +1613,14 @@ let __parse_return = lmb (let st<record[tokens:arr<record[kind:str, file_id:int,
     __error_at(st, "return outside function", tok)
   };
   ;; 没有返回值的写法：return; / return 后面直接 } 或文件尾。
-  let nxt = __peek(st, 0);
-  var value = null;
-  if nxt.text == ";" or nxt.text == "}" or nxt.kind == lexer.TK_EOF {
-    null
-  } else {
-    value = __parse_expr(st)
-  };
+  let value = __parse_return_value(st);
+  ;;
+  ;;
+  ;;
+  ;;
+  ;;
+  ;;
+  ;;
   __eat_text(st, ";");
   __return(tok, value)
 };
@@ -1674,7 +1674,7 @@ let __check_assign_target = lmb (let st<record[tokens:arr<record[kind:str, file_
   };
   var node = target;
   while node.k == "Field" or node.k == "Index" {
-    node = node.recv
+    node = __assign_target_recv(node)
   };
   if node.k != "Sym" {
     __error(st, "assignment target must start with a name")
@@ -2002,4 +2002,22 @@ let __parse_if_els = lmb (let st) {
   __advance(st);
   if __at_text(st, "{") == 1 { return __parse_block(st) };
   __parse_expr(st)
+};
+
+let __parse_match_guard = lmb (let st) {
+  if __at_keyword(st, "if") == 0 { return null };
+  __advance(st);
+  __parse_expr(st)
+};
+
+let __parse_return_value = lmb (let st) {
+  let nxt = __peek(st, 0);
+  if nxt.text == ";" or nxt.text == "}" or nxt.kind == lexer.TK_EOF {
+    return null
+  };
+  __parse_expr(st)
+};
+
+let __assign_target_recv = lmb (let node) {
+  node.recv
 };

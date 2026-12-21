@@ -1,3 +1,18 @@
+## stage2 静态化：parser 表达式节点与二元层级
+
+- `stage2/parser.mud`:
+  - `__compare` / `__unary` / `__logical` / `__assign` / `__expr_stmt`
+    补全具体 AST 节点返回类型；
+  - `__parse_expr` 与 `__parse_bitor` / `__parse_bitxor` /
+    `__parse_bitand` / `__parse_shift` / `__parse_add` / `__parse_mul`
+    标注返回 `record[k:str]`；
+  - match guard、return 可选值、赋值目标 recv 访问提取到未标注 helper
+    (`__parse_match_guard` / `__parse_return_value` /
+    `__assign_target_recv`)，避开严格异构 record 检查；
+- 注解覆盖率升至 **530/632 (83.9%)**，parser 剩余 15 项；
+- fixpoint PASS（2529177 bytes，生成 C 体积不变），tests/run 140 +
+  tests/v4 177 通过。
+
 ## stage2 静态化：parser 块/if/while 与 lambda body
 
 - `stage2/parser.mud`:
