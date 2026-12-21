@@ -39,7 +39,7 @@
 - `--strict-std` 已通过 `gc/type/array/record/fs/io/string`；`vec/map/option`
   仍需泛型类型参数（`string.format` 已改为 runtime `nb_format_values` 绑定，
   消除最后一个动态数组参数未解析）；
-- tests/run 140 项、tests/v4 186 项（stage2 编译器同样通过全部 186 项）、
+- tests/run 140 项、tests/v4 187 项（stage2 编译器同样通过全部 187 项）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；

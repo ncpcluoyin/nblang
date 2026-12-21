@@ -598,6 +598,26 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="a1b\na2.5b\nasb\nanullb\n", run_it=True)
 
+    check("map_remove_opt_order", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let m = map.new();
+  map.put(m, "a", 1);
+  map.put(m, "b", 2);
+  map.put(m, "c", 3);
+  let x = map.remove_opt(m, "b");
+  io.say(option.unwrap(x));
+  io.say(option.is_none(map.remove_opt(m, "z")));
+  io.say(map.get(m, "a"));
+  io.say(map.has(m, "b"));
+  io.say(map.get(m, "c"));
+  0
+};
+export main;
+""", 0, want_out="2\n1\n1\n0\n3\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {

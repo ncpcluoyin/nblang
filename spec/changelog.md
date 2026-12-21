@@ -1,3 +1,9 @@
+## test: 补 map.remove_opt 插入序回归
+
+- `tests/v4/run.py`: 新增 `map_remove_opt_order`，覆盖 remove_opt 命中/未命中
+  及删除中间键后其余键顺序/查找保持；两种编译器均通过；v4 回归总数
+  186→187；
+
 ## refactor: map.remove/remove_opt 局部化字段
 
 - `stage2/std/core/map.mud`: `remove` / `remove_opt` 左移循环将
