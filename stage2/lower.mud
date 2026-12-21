@@ -352,9 +352,9 @@ let __emit_here = lmb (let st, let ctx)<null> {
   if st.release == 1 { return null };
   __emit(ctx,
          string.format("nb_set_here({}, {}, {});",
-                       [st.module.file_id, st.here_line, st.here_col]),
+                       [st.module_file_id, st.here_line, st.here_col]),
          string.format("here {} {} {}",
-                       [st.module.file_id, st.here_line, st.here_col]))
+                       [st.module_file_id, st.here_line, st.here_col]))
 };
 
 ;; ── 计数器（09 §4：函数内全局递增、不回收）────────────────────────────
@@ -560,10 +560,19 @@ let __fn_record = lmb (let base<record[name:str, lines:arr<str>, ir:arr<str>, te
 ;; value_symbols —— getter 名 → record[symbol, ret]，同名不同符号要加后缀；
 ;; here_line/col —— 当前语句位置，供 __emit_here（stage0 self.here）；
 ;; release      —— 09 §6.1 的构建模式：1 = 不生成 nb_set_here 插桩。
-let __lowerer = lmb (let module, let fn_start, let release, let exports,
-                     let exports_direct, let field_types, let export_fn,
-                     let export_sym, let export_specs, let auto_types) {
-  record[ module: module, glue: vec.new(), fns: vec.new(),
+let __lowerer = lmb (let module_name<str>, let module_file_id<int>,
+                     let module_exports<arr<str>>, let fn_start<int>,
+                     let release<int>, let exports<map<str,arr<str>>>,
+                     let exports_direct<map<str,map<str,str>>>,
+                     let field_types<map<str,int>>,
+                     let export_fn<map<str,map<str,str>>>,
+                     let export_sym<map<str,map<str,str>>>,
+                     let export_specs<map<str,map<str,str>>>,
+                     let auto_types<map<str,arr<arr<str>>>>)
+  <record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>?, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,str>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]> {
+  record[ module_name: module_name, module_file_id: module_file_id,
+          module_exports: module_exports,
+          glue: vec.new(), fns: vec.new(),
           next_fn: fn_start, next_value: 0,
           last_specs: null,
           globals: vec.new(), global_names: vec.new(),
@@ -600,7 +609,7 @@ let __declare = lmb (let st, let frame<record[entries:vec<record[name:str, froze
   var imp<str> = "";
   if value_node.k == "Import" { imp = value_node.module };
   if value_node.k == "BindValue" {
-    let key = string.format("{}_{}", [mangle(st.module.name), name]);
+    let key = string.format("{}_{}", [mangle(st.module_name), name]);
     let getter = __value_getter(st, key, value_node.symbol, value_node.ret);
     return __frame_declare(frame, name, 1, getter, imp, null)
   };
@@ -795,11 +804,11 @@ let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:
 ;; 注意 stage0 的 messages.error(msg, loc) 带位置打印后由 nblc 汇总退 1；
 ;; stage1 的 diag.error_at 一步到位（打印 + 汇总 + 退 1），stderr 文本相同。
 ;; 文件名是**模块名**（04 §1），stage1 的 AST 节点不带 file，所以取
-;; st.module.name（stage0 的 node.file 也就是 info.display = 模块名）。
+;; st.module_name（stage0 的 node.file 也就是 info.display = 模块名）。
 let __resolve_symbol = lmb (let st, let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let node)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
   let found = __lookup(ctx, node.name);
   if found.found == 0 {
-    diag.error_at(st.module.name, node.line, node.col,
+    diag.error_at(st.module_name, node.line, node.col,
                   string.format("unbound: {}", [node.name]))
   };
   found
@@ -966,15 +975,14 @@ let __index_bindings = lmb (let stmts)<map<str,int>> {
 ;;   3. init 函数：scope_new → (void)cur → 全部 slot_def → 逐条语句；
 ;;   4. 模块记录：exports 逐个 nb_rec_key/nb_rec_put，再赋给 nb_mod_*；
 ;;   5. finish() 删未使用标签，拼出 module record。
-let __lower_module = lmb (let st)<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]> {
-  let stmts = st.module.ast.statements;
+let __lower_module = lmb (let st, let stmts)<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]> {
   st.glue_indices = __index_bindings(stmts);
 
   let frame = __frame_new();
   ;; v3.52：模块顶层绑定（含 var）放文件级 C 全局变量，函数里读模块绑定
   ;; 不再走 env 槽位（nbx_sget depth>0），模块 init 也直接写全局。
   frame.local_prefix = string.format("nbx_g_{}",
-                                     [mangle(st.module.name)]);
+                                     [mangle(st.module_name)]);
   var i = 0;
   while i < array.len(stmts) {
     let stmt = array.at(stmts, i);
@@ -997,7 +1005,7 @@ let __lower_module = lmb (let st)<record[name:str, mangled:str, file_id:int, ini
     mi = mi + 1
   };
 
-  let ctx = __ctx_new(string.format("init_{}", [mangle(st.module.name)]));
+  let ctx = __ctx_new(string.format("init_{}", [mangle(st.module_name)]));
   vec.push(ctx.scopes, frame);
   ;; 模块作用域一定可能被闭包捕获（顶层 lmb 的 env 就是它）→ 走 arena。
   let enter = __scope_enter(ctx, frame, "NULL", 1);
@@ -1014,7 +1022,7 @@ let __lower_module = lmb (let st)<record[name:str, mangled:str, file_id:int, ini
   ;; 模块记录 = export 列出的名字 → 值（09 §7：import 降级成对 nb_mod_* 的
   ;; 引用，模块记录本身是个静态值）。
   let record_name = __new_temp(ctx);
-  let exports = st.module.exports;
+  let exports = st.module_exports;
   let mod_direct = map.new();
   let mod_fn = map.new();
   let mod_sym = map.new();
@@ -1056,19 +1064,19 @@ let __lower_module = lmb (let st)<record[name:str, mangled:str, file_id:int, ini
     i = i + 1
   };
   ;; 后面的模块要靠这张表把 `m.f` 定址成 nb_rec_at(rec, k)。
-  map.put(st.export_index, st.module.name, exports);
-  map.put(st.export_direct, st.module.name, mod_direct);
-  map.put(st.export_fn, st.module.name, mod_fn);
-  map.put(st.export_sym, st.module.name, mod_sym);
-  map.put(st.export_specs, st.module.name, mod_specs);
-  let global_name = string.format("nb_mod_{}", [mangle(st.module.name)]);
+  map.put(st.export_index, st.module_name, exports);
+  map.put(st.export_direct, st.module_name, mod_direct);
+  map.put(st.export_fn, st.module_name, mod_fn);
+  map.put(st.export_sym, st.module_name, mod_sym);
+  map.put(st.export_specs, st.module_name, mod_specs);
+  let global_name = string.format("nb_mod_{}", [mangle(st.module_name)]);
   __emit(ctx, string.format("{} = {};", [global_name, record_name]),
          string.format("{} = {}", [global_name, record_name]));
   __emit(ctx, string.format("return {};", [record_name]),
          string.format("ret {}", [record_name]));
 
-  record[ name: st.module.name, mangled: mangle(st.module.name),
-          file_id: st.module.file_id, init: __finish(ctx),
+  record[ name: st.module_name, mangled: mangle(st.module_name),
+          file_id: st.module_file_id, init: __finish(ctx),
           fns: vec.to_array(st.fns), glue: vec.to_array(st.glue),
           globals: vec.to_array(st.globals),
           global_names: vec.to_array(st.global_names) ]
@@ -1279,7 +1287,7 @@ let __lower_assign = lmb (let st, let ctx, let stmt)<null> {
   if target.k == "Sym" {
     let found = __resolve_symbol(st, ctx, target);
     if found.entry.idx < 0 {
-      diag.error_at(st.module.name, target.line, target.col,
+      diag.error_at(st.module_name, target.line, target.col,
                     string.format("cannot assign to c_bind_value binding: {}",
                                   [target.name]))
     };
@@ -1346,7 +1354,7 @@ let __lower_assign = lmb (let st, let ctx, let stmt)<null> {
     let value = __lower_expr(st, ctx, stmt.value);
     if st.field_types is not null {
       let fkey = string.format("{}:{}:{}",
-                               [st.module.name, target.line, target.col]);
+                               [st.module_name, target.line, target.col]);
       let fi = map.get(st.field_types, fkey);
       if fi != null {
         __emit(ctx,
@@ -1479,7 +1487,7 @@ let __lower_expr_box = lmb (let st, let ctx, let node)<record[kind:str, c:str, i
     ;; v3.53（T3）：类型推断给出接收者是具体 rec shape 时，字段下标编译期确定。
     if st.field_types is not null {
       let fkey = string.format("{}:{}:{}",
-                               [st.module.name, node.line, node.col]);
+                               [st.module_name, node.line, node.col]);
       let fi = map.get(st.field_types, fkey);
       if fi != null {
         return __atom(string.format("nbx_rec_at({}, {})",
@@ -1547,7 +1555,7 @@ let __lower_expr_box = lmb (let st, let ctx, let node)<record[kind:str, c:str, i
   if k == "BindValue" {
     ;; 匿名 c_bind_value：getter 名带 _tmpN 后缀，N 是本模块内的出现序。
     let key = string.format("{}_tmp{}",
-                            [mangle(st.module.name), st.next_value]);
+                            [mangle(st.module_name), st.next_value]);
     st.next_value = st.next_value + 1;
     let getter = __value_getter(st, key, node.symbol, node.ret);
     let temp = __new_temp(ctx);
@@ -2856,7 +2864,7 @@ let __lower_lambda_one = lmb (let st, let ctx, let node, let forced<arr<str>>,
   __replay(fn_ctx, body_cap);
 
   let base = __finish(fn_ctx);
-  vec.push(st.fns, __fn_record(base, fn_id, st.module.file_id, node.line,
+  vec.push(st.fns, __fn_record(base, fn_id, st.module_file_id, node.line,
                                node.col, array.len(node.params)));
 
   if make_closure == 0 { return record[ id: fn_id, value: __zero_atom ] };
@@ -2902,7 +2910,7 @@ let __lower_lambda = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:
   let domains = vec.new();
   var can_spec = 1;
   var multi = 0;
-  let akey = string.format("{}:{}:{}", [st.module.name, node.line, node.col]);
+  let akey = string.format("{}:{}:{}", [st.module_name, node.line, node.col]);
   let auto = map.get(st.auto_types, akey);
   var i = 0;
   while i < array.len(node.params) {
@@ -3095,7 +3103,7 @@ let __make_glue = lmb (let st, let node)<record[glue:str, wrap:str, arity:int]> 
   if marker == null {
     diag.panic("binding node missing from <idx> table")
   };
-  let mangled = mangle(st.module.name);
+  let mangled = mangle(st.module_name);
   let glue_name = string.format("nb_c_{}_g{}", [mangled, marker]);
   let wrap_name = glue_name;
   __emit_glue(st.glue, glue_name, node);
@@ -3660,19 +3668,19 @@ let __compare_ir = lmb (let op<str>)<str> {
 let lower = lmb (let order, let release, let field_types, let auto_types)<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>> {
   let result<vec<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>> = vec.new();
   ;; 模块名 → 该模块 export 顺序（= 模块记录里的字段下标）。
-  let export_index = map.new();
-  let export_direct = map.new();
-  let export_fn = map.new();
-  let export_sym = map.new();
-  let export_specs = map.new();
+  let export_index<map<str,arr<str>>> = map.new();
+  let export_direct<map<str,map<str,str>>> = map.new();
+  let export_fn<map<str,map<str,str>>> = map.new();
+  let export_sym<map<str,map<str,str>>> = map.new();
+  let export_specs<map<str,map<str,str>>> = map.new();
   var next_fn = 0;
   var i = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
-    let st = __lowerer(info, next_fn, release, export_index, export_direct,
-                       field_types, export_fn, export_sym, export_specs,
-                       auto_types);
-    let module = __lower_module(st);
+    let st = __lowerer(info.name, info.file_id, info.exports, next_fn,
+                       release, export_index, export_direct, field_types,
+                       export_fn, export_sym, export_specs, auto_types);
+    let module = __lower_module(st, info.ast.statements);
     next_fn = st.next_fn;
     vec.push(result, module);
     i = i + 1

@@ -1,3 +1,14 @@
+## stage2 静态化：lower Lowerer 记录与模块元数据拆分
+
+- stage2/lower: `__lowerer` 的行内 `module` 字段拆成
+  `module_name` / `module_file_id` / `module_exports`，异构 AST 语句数组改由
+  `__lower_module(st, stmts)` 单独传入，避开无法静态表达的参数类型；
+  `__lowerer` 补全完整 Lowerer record 返回类型与全部共享 map 参数类型；
+  `lower()` 的 export map 局部变量补全具体类型；
+- 至此 stage2 `lower` 模块所有函数均有返回/参数注解；
+- `tests/bootstrap_new.py` fixpoint PASS（2527484 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## docs: 更新 v4 重写计划当前状态
 
 - 记录 stage2 静态化进展（diag/lexer/typecheck 全量、lower 仅剩 `__lowerer`、
