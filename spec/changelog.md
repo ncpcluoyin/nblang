@@ -1,3 +1,10 @@
+## stage2 静态化：parser let/var/for 构造器
+
+- stage2/parser: `__let`、`__var`、`__for` 返回类型补全，`types` 字段使用
+  完整 `arr<Type>?` 类型以匹配 `__parse_optional_typeset` / `__parse_typeset`；
+- `tests/bootstrap_new.py` fixpoint PASS（2525255 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parser lambda 解析入口
 
 - stage2/parser: `__parse_lambda` 补全 Lambda 节点返回类型；局部 `params`

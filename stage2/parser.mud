@@ -186,7 +186,7 @@ let __if = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:st
 let __while = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let cond, let body) {
   record[ k: "While", line: tok.line, col: tok.col, cond: cond, body: body ]
 };
-let __for = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let mode<str>, let name<str>, let iter, let body, let types) {
+let __for = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let mode<str>, let name<str>, let iter, let body, let types)<record[k:str, line:int, col:int, mode:str, name:str, iter:record[k:str], body:record[k:str], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ k: "For", line: tok.line, col: tok.col,
           mode: mode, name: name, iter: iter, body: body, types: types ]
 };
@@ -263,11 +263,11 @@ let __import_node = lmb (let tok<record[kind:str, file_id:int, line:int, col:int
   record[ k: "Import", line: tok.line, col: tok.col, module: module ]
 };
 ;; ── 语句 ──
-let __let = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let value, let types) {
+let __let = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let value, let types)<record[k:str, line:int, col:int, name:str, value:record[k:str], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ k: "Let", line: tok.line, col: tok.col, name: name,
           value: value, types: types ]
 };
-let __var = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let value, let types) {
+let __var = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let value, let types)<record[k:str, line:int, col:int, name:str, value:record[k:str], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ k: "Var", line: tok.line, col: tok.col, name: name,
           value: value, types: types ]
 };
