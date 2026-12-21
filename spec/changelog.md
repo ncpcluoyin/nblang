@@ -1,3 +1,12 @@
+## perf: nb_call 错误冷路径与 bootstrap_new LTO
+
+- `runtime/nbrt.h`: `nb_call` 的非函数错误分支提取到 cold noinline
+  `nbx_call_bad`（保持 `not a function` 文本），缩小动态调用热路径；
+- `tests/bootstrap_new.py`: stage2 构建默认加 `-flto`，跨编译单元内联
+  runtime 调用，目标二进制约快 4%；
+- 重新封存 seed（SAME:0）并刷新 golden；tests/run 140 + v4 179（两种
+  编译器）通过；bench 对 stage0 guardrail PASS。
+
 ## perf: 简化 nbx_fill_vals 标量填充循环
 
 - `runtime/nbrt_data.c`: `nbx_fill_vals` 简化为单层循环，由 C 编译器

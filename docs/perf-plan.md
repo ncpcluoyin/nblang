@@ -349,7 +349,9 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
 - [x] `nbx_arena_bump` 快路径内联进 `nbrt_internal.h`（慢路径建新块），
   消除 runtime 各编译单元分配时的跨 TU 调用；
 - [x] `stage2/std/core/string.mud`：`format` 先走 `__fmt_fast`，失败再回退
-  到通用校验路径（错误文本与行号保持）。
+  到通用校验路径（错误文本与行号保持）；
+- [x] `tests/bootstrap_new.py` 的 stage2 可执行文件构建默认启用 `-flto`
+  （链接期内联 runtime 跨编译单元调用，实测约 4%）。
 
 当前自编译基准（`tools/bench.py --reps 3 --release --baseline stage0/nblc.py
 --guardrail 25`）：stage2 编译器约为 stage0 的 min/median **23%**，

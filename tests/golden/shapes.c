@@ -397,12 +397,17 @@ static inline NBX_UNUSED NbVal nb_str_ref(NbStr *s) {
 
 typedef NbVal (*NbxCode)(NScope *env, NbVal *argv, int64_t argc);
 
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_call_bad(int64_t why) {
+    if (why == 0) nb_panic_msg("not a function");
+    nb_panic_msg("not a function");
+}
+
 static inline NBX_UNUSED NbVal nb_call(NbVal f, NbVal *argv, int64_t argc) {
     NbClosure *c;
 
-    if (NBX_UNLIKELY(f.tag != NB_TAG_FUNCTION)) nb_panic_msg("not a function");
+    if (NBX_UNLIKELY(f.tag != NB_TAG_FUNCTION)) nbx_call_bad(0);
     c = (NbClosure *)f.u.p;
-    if (NBX_UNLIKELY(c == NULL || c->code == NULL)) nb_panic_msg("not a function");
+    if (NBX_UNLIKELY(c == NULL || c->code == NULL)) nbx_call_bad(1);
     if (NBX_UNLIKELY(c->arity >= 0 && argc != c->arity))
         nb_panic_arity(c->arity, argc);
     return ((NbxCode)c->code)(c->env, argv, argc);
