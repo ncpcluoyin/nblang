@@ -1,3 +1,12 @@
+## perf: field_c 去掉冗余 shape 空检查
+
+- `runtime/nbrt.h`: `nb_field_c` 与 `nbx_field_index` 去掉 `shape == NULL`
+  冗余检查（记录构造器始终设置 shape 的不变量，与 `nbx_rec_at` 一致）；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0），刷新 `tests/golden/modules.c` /
+  `tests/golden/shapes.c`；
+- stage2 编译器相对前一版 median 约 99%；tests/run 140 + stage0 136+2skip +
+  v4 179（两种编译器）通过；bench 对 stage0 min/median 24%，guardrail PASS。
+
 ## perf: runtime 实参检查内联
 
 - `runtime/nbrt_internal.h` / `nbrt_value.c`: `nbx_int_arg` /

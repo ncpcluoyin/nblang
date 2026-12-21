@@ -321,7 +321,6 @@ static inline NBX_UNUSED int64_t nbx_field_index(NbRec *r, const char *key, int6
     const NbShape *sh = r->shape;
     int64_t i;
 
-    if (sh == NULL) return -1;
     for (i = 0; i < sh->n; i++) {
         if (sh->klens[i] == klen
             && (klen == 0
@@ -695,20 +694,18 @@ NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
     if (NBX_LIKELY(rec.tag == NB_TAG_REC)) {
         NbRec *r = (NbRec *)rec.u.p;
         const NbShape *sh = r->shape;
-        if (NBX_LIKELY(sh != NULL)) {
-            int64_t i = *cache;
-            if (NBX_LIKELY((uint64_t)i < (uint64_t)sh->n)) {
-                const char *nm = sh->names[i];
-                if (NBX_LIKELY(nm == key && key != NULL)) return r->vals[i];
-                if (NBX_LIKELY(sh->klens[i] == klen)) {
-                    if (klen == 0) return r->vals[i];
-                    if (nm != NULL && key != NULL
-                        && memcmp(nm, key, (size_t)klen) == 0)
-                        return r->vals[i];
-                }
+        int64_t i = *cache;
+        if (NBX_LIKELY((uint64_t)i < (uint64_t)sh->n)) {
+            const char *nm = sh->names[i];
+            if (NBX_LIKELY(nm == key && key != NULL)) return r->vals[i];
+            if (NBX_LIKELY(sh->klens[i] == klen)) {
+                if (klen == 0) return r->vals[i];
+                if (nm != NULL && key != NULL
+                    && memcmp(nm, key, (size_t)klen) == 0)
+                    return r->vals[i];
             }
-            return nbx_field_c_lookup(rec, key, klen, cache);
         }
+        return nbx_field_c_lookup(rec, key, klen, cache);
     }
     nbx_field_c_fail(rec, key, klen);
 }
