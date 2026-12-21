@@ -503,8 +503,11 @@ void nbx_vec_push_slow(NbVal v, NbVal x) {
         ba->items = (NbVal *)nbx_alloc_mul(new_len, sizeof(NbVal));
         if (old_len > 0)
             memcpy(ba->items, blocks->items, (size_t)old_len * sizeof(NbVal));
-        for (k = old_len; k <= bi; k++)
-            ba->items[k] = nb_filled(nb_int(32), nb_null());
+        for (k = old_len; k <= bi; k++) {
+            NbArr *nb = nbx_arr_alloc(32);
+            nbx_fill_vals(nb->items, 32, nb_null());
+            ba->items[k] = nbx_arr_wrap(nb);
+        }
         bigger.tag = NB_TAG_ARR;
         bigger.u.p = ba;
         r->vals[nbx_vib] = bigger;

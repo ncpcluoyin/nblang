@@ -1,3 +1,10 @@
+## perf: vec.push 新块直接分配填充
+
+- `runtime/nbrt_data.c`: `nbx_vec_push_slow` 新建块改为直接
+  `nbx_arr_alloc(32)` + `nbx_fill_vals(..., nb_null())`，避免 `nb_filled`
+  的参数检查/包装；bootstrap_new PASS（2553469 bytes）；tests/run 140 +
+  v4 187（两种编译器）通过；相对前一版约 100–101%。
+
 ## perf: vec.push 扩容路径直接重建块数组
 
 - `runtime/nbrt_data.c`: `nbx_vec_push_slow` 跨块扩容不再经 `nb_arr_grow`，
