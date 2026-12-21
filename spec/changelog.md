@@ -1,3 +1,7 @@
+## v4.0 GC array 回归扩展
+
+- `gc_array_ops` 增加 array.concat/sorted/reversed 校验；v4 173 项通过。
+
 ## v4.0 批次：array.reversed
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_reversed`（复制后反转）；
