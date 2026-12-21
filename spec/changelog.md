@@ -1,3 +1,8 @@
+## v4.0 批次：stage2 typecheck __analyze_module 返回标注
+
+- `stage2/typecheck.mud` 的 `__analyze_module` 返回类型补 `<null>`；
+- `tests/bootstrap_new.py` 固定点 PASS（2530505 bytes）。
+
 ## v4.0 批次：stage2 typecheck 调用/容器/流程分析入口标注
 
 - `stage2/typecheck.mud` 的 `__solve_rules/__pos_key/__rec_field_type/

@@ -3343,7 +3343,7 @@ let __stmt = lmb (let st, let ctx, let s)<int> {
 
 ;; ── 模块与入口 ────────────────────────────────────────────────────────
 
-let __analyze_module = lmb (let st, let info) {
+let __analyze_module = lmb (let st, let info)<null> {
   st.mod_name = info.name;
   var is_std = 0;
   if array.len(info.name) >= 4 and string.slice(info.name, 0, 4) == "std/" {
