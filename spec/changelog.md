@@ -1,3 +1,12 @@
+## stage2 静态化：string.format 与 io.say/print
+
+- stage2/std/core/string: `format` 补全 `(str, args) -> str`（args 保持动态
+  数组，接受任意值数组）；
+- stage2/std/core/io: `say` / `print` 补全 `null` 返回（参数 x 保持动态，
+  接受任意值）；
+- `tests/bootstrap_new.py` fixpoint PASS（2527573 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## docs: 更新 stage2 静态化进度
 
 - 记录 lower 全量函数及 st/ctx 参数类型化完成、fs 全部标注、string/io

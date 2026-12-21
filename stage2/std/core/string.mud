@@ -274,7 +274,7 @@ let to_string = lmb (let x) {
 ;; format 扫描期间只调 to_string（另一个缓冲），不会覆盖自己的 parts。
 var __fmt_parts = array.filled(0, "");
 
-let format = lmb (let tpl, let args) {
+let format = lmb (let tpl<str>, let args)<str> {
   let n = __len(tpl);
   let argc = array.len(args);
   if __fmt_ok(tpl, argc) == 1 {
