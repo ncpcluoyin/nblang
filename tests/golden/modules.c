@@ -130,7 +130,6 @@ NbVal nb_is_num(NbVal v);
 NbVal nb_is_handle(NbVal v);
 void nb_arr_put(NbVal arr, int64_t idx, NbVal v);
 NbVal nb_arr_grow(NbVal arr, NbVal n);
-NbVal nb_has_field(NbVal rec, const char *key, int64_t klen);
 NbVal nb_keys(NbVal rec);
 
 NbVal nb_iter_len(NbVal v);
@@ -326,7 +325,8 @@ static inline NBX_UNUSED int64_t nbx_field_index(NbRec *r, const char *key, int6
         if (sh->klens[i] == klen
             && (klen == 0
                 || (sh->names[i] != NULL
-                    && memcmp(sh->names[i], key, (size_t)klen) == 0))) {
+                    && (sh->names[i] == key
+                        || memcmp(sh->names[i], key, (size_t)klen) == 0)))) {
             return i;
         }
     }
@@ -412,6 +412,15 @@ NBX_LEAF NbVal nb_int(int64_t i) {
     v.tag = NB_TAG_INT;
     v.u.i = i;
     return v;
+}
+
+NBX_LEAF NbVal nb_has_field(NbVal rec, const char *key, int64_t klen) {
+    if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
+        nb_panic_fmt("has_field: want rec, got %s", nbx_tag_name(rec.tag));
+    if (NBX_UNLIKELY(klen < 0))
+        nb_panic_fmt("has_field: negative key length: %lld", (long long)klen);
+    if (NBX_UNLIKELY(klen > 0 && key == NULL)) nb_panic_msg("has_field: null key");
+    return nb_int(nbx_field_index((NbRec *)rec.u.p, key, klen) >= 0 ? 1 : 0);
 }
 
 NBX_LEAF NbVal nb_and(NbVal a, NbVal b) {

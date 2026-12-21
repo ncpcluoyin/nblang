@@ -367,14 +367,6 @@ NbVal nb_at_opt(NbVal av, NbVal iv) {
 }
 
 /* has_field：0/1。 */
-NbVal nb_has_field(NbVal rec, const char *key, int64_t klen) {
-    NbRec *r = nbx_rec(rec, "has_field");
-
-    if (klen < 0) nb_panic_fmt("has_field: negative key length: %lld", (long long)klen);
-    if (klen > 0 && key == NULL) nb_panic_msg("has_field: null key");
-    return nb_int(nbx_field_index(r, key, klen) >= 0 ? 1 : 0);
-}
-
 /* keys：字段名数组，保持插入序（名字来自 shape 静态表）。 */
 /* keys 缓存（v3.49）：同一 shape 的字段名 NbStr 只建一次（str 不可变），
  * 每次返回新数组但只拷贝指针。若以后实现 GC，这里需要登记为根。 */

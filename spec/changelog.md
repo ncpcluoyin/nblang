@@ -1,3 +1,12 @@
+## perf: nb_has_field 内联与字段名指针快路径
+
+- `runtime/nbrt.h` / `nbrt_data.c`: `nb_has_field` 改为头文件内联，删除
+  `nbrt_data.c` 外部定义；错误文本保持 `has_field: ...`；
+- `nbx_field_index` 在比较字段名时先检查静态名字指针是否相同，命中免
+  `memcmp`；
+- 相对前一版 stage2 编译器 median 约 99%；重新封存 seed（SAME:0）并刷新
+  golden；tests/run 140 + v4 179 通过；bench 对 stage0 guardrail PASS。
+
 ## perf: 算术运算 int 快路径前置
 
 - `runtime/nbrt.h`: `nb_add` / `nb_sub` / `nb_mul` / `nb_div` / `nb_mod`
