@@ -1,3 +1,15 @@
+## stage2 静态化：lower 模块降级与 imp 非空
+
+- stage2/lower: `Entry.imp` 从 `str?` 改为非空 `str`（空串表示无 import），
+  `__declare` / `__frame_declare` / 调用点同步调整；`__module_of` 补全
+  `record[found:int, module:str]` 返回；
+- 标注 `__simple_expr_ty`（int）、`__spec_make`（int）、`__emit_here` /
+  `__walk_node` / `__walk_list`（null）、`__make_glue`（glue/wrap/arity
+  record）、`__value_getter`（str）、`__index_bindings`（map<str,int>）、
+  `__lower_module`（完整 lowered module record）、`lower`（arr<module record>）；
+- `tests/bootstrap_new.py` fixpoint PASS（2528212 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 直调目标与静态类型名
 
 - stage2/lower: `__direct_glue` / `__direct_sym` / `__direct_fn` 补全
