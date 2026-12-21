@@ -2796,6 +2796,11 @@ let __fs_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 1), B_STR, "write_file content");
     return T_NULL
   };
+  if name == "write_lines" and argc == 2 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "write_lines path");
+    __need_mask(st, node, vec.get(av, 1), B_ARR, "write_lines lines");
+    return T_NULL
+  };
   if name == "append_file" and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "append_file path");
     __need_mask(st, node, vec.get(av, 1), B_STR, "append_file content");

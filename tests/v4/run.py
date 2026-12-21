@@ -145,10 +145,12 @@ let main = lmb ()<int> {
   let ls<arr<str>> = fs.read_lines("build/tmp_append.txt");
   io.say(array.len(ls));
   io.say(ls[0]);
+  fs.write_lines("build/tmp_lines.txt", ["x", "y"]);
+  io.say(fs.read_file("build/tmp_lines.txt"));
   0
 };
 export main;
-""", 0, want_out="ab\nab\n2\n1\n0\n1\n-1\n0\n1\nab\n", run_it=True)
+""", 0, want_out="ab\nab\n2\n1\n0\n1\n-1\n0\n1\nab\nx\ny\n", run_it=True)
 
     check("io_ops", """
 let io = import("std/core/io");
