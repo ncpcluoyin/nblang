@@ -39,7 +39,7 @@ let stderr = 2;
 ;; ── 便利层：读（02 §3.1）───────────────────────────────────────────────
 
 ;; 一个字节的码位；EOF 给 null。
-let read_byte = lmb (let fd) {
+let read_byte = lmb (let fd<int>)<int,null> {
   let chunk = read_fd(fd, 1);
   if array.len(chunk) == 0 { null } else { string.character_code(chunk) }
 };

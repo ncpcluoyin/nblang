@@ -1,3 +1,12 @@
+## stage2 静态化：io.read_byte 有限返回类型
+
+- `stage2/std/core/io.mud`: `read_byte` 标注 `(fd<int>)<int,null>`，
+  保持 EOF 返回 null / 否则字节码位的语义；
+- `std/core/io.mud` 8/8 全部注解；总覆盖率 **534/632 (84.5%)**；
+- fixpoint PASS（2529925 bytes），tests/run 140 + tests/v4 177 通过
+  （stage1b/stage2 两种编译器）；bench 对 stage0 min/median 22–23%，
+  guardrail PASS。
+
 ## stage2 静态化：string.to_string 有限类型集合
 
 - `stage2/std/core/string.mud`: `to_string` 参数标注有限类型集合

@@ -57,11 +57,11 @@
     `record[k:str]` 近似，会与异构子节点精确 record 形状冲突（严格调用检查），
     表达式解析链返回 `record[k:str]` 也会与具体节点形状冲突，需统一节点
     表示或显式动态边界后才能继续；
-  - `std/core/fs` 与 `string` 已无未标注函数（`to_string` 使用有限类型集合
-    `<int,float,str,null>` 参数）；`io` 仅剩返回 int/null 的 `read_byte`；`vec` / `map` / `option` 剩余函数依赖
+  - `std/core/fs`、`string`、`io` 已无未标注函数（`to_string` 使用有限类型
+    集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **533/632 (84.3%)**，
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **534/632 (84.5%)**，
     对非设计性遗漏返回非零；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
   以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）。
