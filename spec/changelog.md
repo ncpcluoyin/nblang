@@ -1,3 +1,12 @@
+## tools: stage2 注解覆盖率检查
+
+- 新增 `tools/check_static.py`：跳过注释/字符串扫描 `stage2` 与
+  `stage2/std/core` 的 `lmb` 函数，统计返回/参数注解覆盖率并列出未注解
+  函数；对设计性异构/泛型区域（parser、emit_c 动态边界、vec/map/option、
+  string.to_string、io.read_byte）做 allowlist，其余文件出现漏标会失败；
+- 当前覆盖率：**505/628 (80.4%)**；diag/lexer/typecheck/lower/modules/nblc/
+  tc/fs 全部完成，parser 113/149，emit_c 16/17。
+
 ## docs: 更新 parser 剩余注解计数
 
 - 记录 parser 剩余未注解 36 项（异构 AST 构造器与表达式/语句解析链）；
