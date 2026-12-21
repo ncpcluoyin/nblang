@@ -277,7 +277,9 @@ def win_profile(binary, input_path, runs, top):
     total = 0
     for addr in raw:
         name = names.get(addr)
-        if name is None:
+        if name is None or name.startswith("."):
+            # addr2line 对落在数据/资源节里的采样点会给出节名（如 .rsrc），
+            # 那些不是函数样本，不应计入分母。
             continue
         counter[name] += 1
         total += 1

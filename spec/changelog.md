@@ -1,3 +1,9 @@
+## tools: profiler 过滤非函数节采样
+
+- `tools/prof.py` winsample 聚合时跳过 addr2line 解析为节名（如 `.rsrc`）
+  的采样点，避免数据/资源节样本污染函数占比分母；
+- stage2 剖析可正常输出纯函数占比；无编译器产物改动。
+
 ## perf: arena bump 快路径内联到 runtime 内部头
 
 - `runtime/nbrt_internal.h` / `nbrt_core.c`: 将 `nbx_arena_bump` 的对齐与
