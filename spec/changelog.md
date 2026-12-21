@@ -1,3 +1,9 @@
+## docs: README v4.48 修订记录
+
+- README 增加 v4.48：记录 runtime 热路径二轮优化、Token.kind 整数化、
+  stage2 std/lexer 移位化，以及 v4 179 / tests/run 140 / seed SAME:0
+  与自编译 24–25% 状态。
+
 ## perf: nb_has_field 内联与字段名指针快路径
 
 - `runtime/nbrt.h` / `nbrt_data.c`: `nb_has_field` 改为头文件内联，删除

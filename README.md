@@ -807,6 +807,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-21 v4.48 runtime 热路径二轮：字段/下标读取、`nb_eq`、位运算
+  与算术 int 快路径、`nb_has_field`/`nb_arity`/arena bump 内联；stage2
+  Token.kind 内部整数化（`-tokens` 输出不变）、stage2 std/lexer 常数除法
+  移位化；v4 回归 179 项（stage1b/stage2 各自 std）、tests/run 140 项、
+  seed SAME:0，自编译约 stage0 的 24–25%。
 - 2026-12-21 v4.47 stage2 静态化与性能推进：stage2 编译器全模块注解覆盖
   534/632（84.5%），`string`/`io`/`fs` 已全量注解；`tests/v4` 在 stage2
   编译器下链接 `stage2/std`；runtime 热路径优化（字段/下标读取、`nb_eq`、
