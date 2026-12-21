@@ -1,3 +1,9 @@
+## docs: emit_c 完成后复核全量验证
+
+- `tests/bootstrap_new.py` fixpoint PASS（2525508 bytes）；
+- `tests/v4/run.py stage2/bin/nblc1.exe` 177 项全部通过；
+- stage1b seed 自编译产物与 `stage1b/seed/nblc.c` 一致（SAME:0）。
+
 ## stage2 静态化：emit_c.generate_c 完成
 
 - stage2/lower: `__finish` 的 init 记录字段形状统一为完整 Fn 记录

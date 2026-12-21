@@ -39,7 +39,7 @@
 - `--strict-std` 已通过 `gc/type/array/record`；`string/vec/map/option/io/fs`
   仍需泛型类型参数才能移除未解析类型变量；
 - tests/run 140 项、tests/v4 177 项（stage2 编译器同样通过全部 177 项）、
-  stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（本轮已复核）；
+  stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
     typecheck 所有 `st` 与 `ctx` 参数使用完整 State / Ctx record 类型；
