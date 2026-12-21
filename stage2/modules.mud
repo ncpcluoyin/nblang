@@ -688,8 +688,8 @@ let scan = lmb (let entry_path<str>, let include_dirs<arr<str>>)<record[modules:
   ;; 深度访问一个模块（对应 stage0 的内嵌 visit）。
   ;; loc_file/line/col 是**引入这个模块的那条 import 的位置**；入口没有，
   ;; 传空串 + 0 —— stage0 对入口传 import_loc=None（无位置消息）。
-  let visit = lmb (let key, let module_name, let loc_file, let loc_line,
-                   let loc_col) {
+  let visit = lmb (let key<str>, let module_name<str>, let loc_file<str>, let loc_line<int>,
+                   let loc_col<int>)<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:str]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]> {
     ;; 1) 同一键已扫完：直接复用。
     let existing = map.get(by_key, key);
     if existing is not null { return existing };
@@ -760,7 +760,9 @@ let scan = lmb (let entry_path<str>, let include_dirs<arr<str>>)<record[modules:
     var d = 0;
     while d < array.len(info.deps) {
       let dep_name = array.at(info.deps, d);
-      let dep_loc = map.get(info.dep_locs, dep_name);
+      let dep_loc_raw = map.get(info.dep_locs, dep_name);
+      var dep_loc<record[line:int, col:int]> = record[ line: 0, col: 0 ];
+      if dep_loc_raw is not null { dep_loc = dep_loc_raw };
       let dep_path = resolve_module(dep_name, search_path);
       if dep_path == "" {
         diag.error_at(info.display, dep_loc.line, dep_loc.col,
@@ -819,7 +821,7 @@ let resolve = lmb (let graph<record[modules:arr<record[name:str, display:str, pa
   let visited = map.new();
   let out<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:str]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
 
-  let dfs = lmb (let m) {
+  let dfs = lmb (let m<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:str]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<null> {
     if map.has(visited, m.path) == 1 { return null };
     map.put(visited, m.path, 1);
     var i = 0;
@@ -828,10 +830,11 @@ let resolve = lmb (let graph<record[modules:arr<record[name:str, display:str, pa
       let dep_path = map.get(m.dep_infos, dep_name);
       let dep = map.get(graph.by_key, dep_path);
       ;; 扫描期已保证依赖可达；取不到说明图有 bug（stage0 在这里 KeyError）。
-      if dep is null {
+      if dep is not null {
+        dfs(dep)
+      } else {
         diag.panic(string.format("module {} missing from graph", [dep_name]))
       };
-      dfs(dep);
       i = i + 1
     };
     vec.push(out, m);

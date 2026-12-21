@@ -1,3 +1,12 @@
+## stage2 静态化：modules 扫描闭包
+
+- stage2/modules: `visit` 补全参数与返回 Module 类型（existing 通过局部
+  非空判断收窄），`dfs` 补全 Module 参数与 null 返回；模块依赖定位改用
+  局部非空收窄后的 record，避免可空字段访问；
+- modules 模块所有实际函数均已完成注解；
+- `tests/bootstrap_new.py` fixpoint PASS（2525901 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：nblc 前端入口
 
 - stage2/nblc.mud: `run_frontend` 补全 `(str, arr<str>, int, int)` 参数与
