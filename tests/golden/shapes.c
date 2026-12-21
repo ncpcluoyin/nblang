@@ -227,6 +227,7 @@ NbVal nb_from_bytes(NbVal arr, NbVal from, NbVal to);
 NbVal nb_parse_float(NbVal s);
 NbVal nb_to_string_float(NbVal f);
 NbVal nb_int_to_string(NbVal x);
+NbVal nb_value_to_string(NbVal v);
 NbVal nb_vec_to_arr(NbVal blocks, NbVal size);
 NbVal nb_format_ok(NbVal tpl, NbVal argc);
 NbVal nb_format_fast(NbVal tpl, NbVal args, NbVal argc);

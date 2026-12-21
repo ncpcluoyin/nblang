@@ -1,3 +1,15 @@
+## perf: runtime 标量统一 to_string
+
+- `runtime/nbrt.h` / `nbrt_value.c`: 新增 `nb_value_to_string`，按标签直接
+  分派 int（`nb_int_to_string`）/float（`nb_to_string_float`）/str/null；
+- `stage2/typecheck.mud`: 特殊签名表登记 `nb_value_to_string`
+  （`fn(unknown) -> str`）；
+- `stage2/std/core/string.mud`: `to_string` 直接调用绑定，删除 4 次类型谓词
+  调用；fixpoint 2535380→2542027 bytes 中净减约 0.4 KB；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）并刷新 golden modules/shapes；
+- tests/run 140 + stage0 136+2skip + v4 179（两种编译器）通过；相对前一版
+  min/median 约 99%。
+
 ## v4: parser 关键字首字节分派
 
 - `stage2/parser.mud`: 新增 `__kw_id`（按首字节分组比较）统一识别关键字；

@@ -36,6 +36,7 @@ let from_bytes = c_bind_func("nb_from_bytes", [value, value, value], value);
 let parse_float      = c_bind_func("nb_parse_float",      [value], value);
 let to_string_float  = c_bind_func("nb_to_string_float",  [value], value);
 let __int_to_string  = c_bind_func("nb_int_to_string",  [value], value);
+let __value_to_string = c_bind_func("nb_value_to_string", [value], value);
 
 ;; 私有不导出的 panic：见文件头"私有再绑定"。
 let panic = c_bind_func("nb_panic", [value], none);
@@ -214,11 +215,7 @@ let parse_int = lmb (let s<str>)<int> {
 ;; null，则 join / write_fd 会因元素非 str 而 panic，且 02 的 say(null)
 ;; 无法工作。这里按"直通到文本形式"处理成 "null"（与旧 runtime 行为一致）。
 let to_string = lmb (let x<int,float,str,null>)<str> {
-  if type.is_int(x) == 1   { return __int_to_string(x<int>) };
-  if type.is_float(x) == 1 { return to_string_float(x<float>) };
-  if type.is_str(x) == 1   { return x<str> };
-  if type.is_null(x) == 1  { return "null" };
-  panic("to_string: cannot convert value"); "null"
+  __value_to_string(x)
 };
 
 ;; ── format：模板扫描（02 §3.3 / §3.3.1）────────────────────────────────

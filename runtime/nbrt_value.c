@@ -515,6 +515,18 @@ NbVal nb_int_to_string(NbVal xv) {
     return nbx_str_copy(out, n);
 }
 
+static NbStr nbx_null_str = {(char *)"null", 4};
+
+/* 标量值转 str：int 用十进制，float 用 %.17g，str 原样，null 给 "null"。 */
+NbVal nb_value_to_string(NbVal v) {
+    if (v.tag == NB_TAG_STR) return v;
+    if (v.tag == NB_TAG_INT) return nb_int_to_string(v);
+    if (v.tag == NB_TAG_FLOAT) return nb_to_string_float(v);
+    if (v.tag == NB_TAG_NULL) return nb_str_ref(&nbx_null_str);
+    nb_panic_msg("to_string: cannot convert value");
+    return nb_null();
+}
+
 /* to_float：int -> double，float 原样；其它类型 panic。 */
 NbVal nb_to_float(NbVal v) {
     if (v.tag == NB_TAG_FLOAT) return v;

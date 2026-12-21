@@ -637,6 +637,9 @@ let __bind_func_type = lmb (let st<record[nodes:vec<record[kind:str, a:int, b:in
   if sym == "nb_int_to_string" {
     return __fn(st, [T_INT], T_STR, 0)
   };
+  if sym == "nb_value_to_string" {
+    return __fn(st, [T_UNKNOWN], T_STR, 0)
+  };
   if sym == "nb_parse_float" {
     return __fn(st, [T_STR], T_FLOAT, 0)
   };
