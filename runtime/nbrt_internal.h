@@ -55,9 +55,21 @@ NBX_LEAF void *nbx_arena_bump(size_t n) {
 /* 值与原语辅助（nbrt_value.c）：拷贝、实参角色检查。 */
 NbVal nbx_str_copy(const char *bytes, int64_t len);
 char *nbx_cstr_copy(const char *p, int64_t len, const char *who);
-int64_t nbx_int_arg(NbVal v, const char *who);
-double nbx_float_arg(NbVal v, const char *who);
-NbStr *nbx_str_arg(NbVal v, const char *who);
+NBX_LEAF int64_t nbx_int_arg(NbVal v, const char *who) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_INT))
+        nb_panic_fmt("%s: want int, got %s", who, nbx_tag_name(v.tag));
+    return v.u.i;
+}
+NBX_LEAF double nbx_float_arg(NbVal v, const char *who) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_FLOAT))
+        nb_panic_fmt("%s: want float, got %s", who, nbx_tag_name(v.tag));
+    return v.u.f;
+}
+NBX_LEAF NbStr *nbx_str_arg(NbVal v, const char *who) {
+    if (NBX_UNLIKELY(v.tag != NB_TAG_STR))
+        nb_panic_fmt("%s: want str, got %s", who, nbx_tag_name(v.tag));
+    return (NbStr *)v.u.p;
+}
 char *nbx_cstr_arg(NbVal v, const char *who);
 void nbx_want_tag(NbVal v, const char *want, const char *who);
 

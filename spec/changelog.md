@@ -1,3 +1,12 @@
+## perf: runtime 实参检查内联
+
+- `runtime/nbrt_internal.h` / `nbrt_value.c`: `nbx_int_arg` /
+  `nbx_float_arg` / `nbx_str_arg` 改为内部头内联，删除外部定义；
+  错误消息保持 `<who>: want int/float/str, got ...`；
+- 相对前一版 stage2 编译器 median 约 99%；
+- tests/run 140 + v4 179 通过；bench 对 stage0 min/median 23%，
+  guardrail PASS；文档同步 perf-plan。
+
 ## v4: stage2 AST 节点 kind 改为整数枚举
 
 - 新增 `stage2/ast.mud`: 39 个 AST 节点 kind 整数常量与 `kind_name` 映射；

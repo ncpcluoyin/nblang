@@ -69,25 +69,6 @@ char *nbx_cstr_copy(const char *p, int64_t len, const char *who) {
 
 /* 原语绑定用 value 角色（02 §3）：类型检查在这里做，消息用语言层名字
  * （01 §9.5：不出现 nb_ 前缀）。 */
-int64_t nbx_int_arg(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_INT)
-        nb_panic_fmt("%s: want int, got %s", who, nbx_tag_name(v.tag));
-    return v.u.i;
-}
-
-double nbx_float_arg(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_FLOAT)
-        nb_panic_fmt("%s: want float, got %s", who, nbx_tag_name(v.tag));
-    return v.u.f;
-}
-
-/* str 实参：返回 NbStr*。原语不经过 C 边界，允许含 NUL。 */
-NbStr *nbx_str_arg(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_STR)
-        nb_panic_fmt("%s: want str, got %s", who, nbx_tag_name(v.tag));
-    return (NbStr *)v.u.p;
-}
-
 /* 需要 C 字符串（路径/环境变量）的 str 实参：含 NUL 会截断，panic
  * "embedded nul"（07 §4 的规则对 syscall 路径同样适用）。 */
 char *nbx_cstr_arg(NbVal v, const char *who) {
