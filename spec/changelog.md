@@ -1,3 +1,9 @@
+## docs: 校正 strict-std 当前状态
+
+- `docs/v4-rewrite-plan.md`: 说明 `string/io/fs` 已全量注解，但
+  `--strict-std` 仍会因 c_bind value 角色及对 `vec/option` 泛型函数的调用
+  报少量未解析类型；泛型容器仍需类型参数支持。
+
 ## perf: 字段指针命中提前与 arg_str NUL 扫描
 
 - `runtime/nbrt.h`: `nb_field_c` 缓存命中时先比较 shape 字段名指针，
