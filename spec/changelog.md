@@ -1,3 +1,10 @@
+## stage2 静态化：string find/rfind/lines/split
+
+- stage2/std/core/string: 给 `find`、`rfind`、`lines`、`split_whitespace`、
+  `splitn`、`replace_first` 补全具体参数/返回类型与内部容器类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2530639 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：string 查找/大小写/字节
 
 - stage2/std/core/string: 给 `starts_with`、`ends_with`、`trim`、`contains`、

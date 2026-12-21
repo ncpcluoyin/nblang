@@ -72,9 +72,9 @@ let character_code = lmb (let s<str>)<int> {
 ;; ── find：逐字节比较（02 §3.3）───────────────────────────────────────────
 ;; 从 from 起找 sub 首次出现的字节下标；找不到给 -1。
 ;; from 的合法范围是 [0, __len(s)]，越界 panic。空 sub 直接命中 from。
-let find = lmb (let s, let sub, let from) {
-  let n = __len(s);
-  let m = __len(sub);
+let find = lmb (let s<str>, let sub<str>, let from<int>)<int> {
+  let n<int> = __len(s);
+  let m<int> = __len(sub);
   if from < 0 or from > n { panic("find: from out of range") };
   if m == 0 { return from };
   if m > n - from { return -1 };
@@ -402,9 +402,9 @@ let contains = lmb (let s<str>, let sub<str>)<int> {
   if find(s, sub, 0) >= 0 { 1 } else { 0 }
 };
 
-let rfind = lmb (let s, let sub, let from) {
-  let n = __len(s);
-  let m = __len(sub);
+let rfind = lmb (let s<str>, let sub<str>, let from<int>)<int> {
+  let n<int> = __len(s);
+  let m<int> = __len(sub);
   if from < 0 or from > n { panic("rfind: from out of range") };
   if m == 0 { return from };
   var i = from;
@@ -463,16 +463,16 @@ let pad_right = lmb (let s, let width, let fill) {
   __join_n(parts, need + 1, "")
 };
 
-let lines = lmb (let s) {
+let lines = lmb (let s<str>)<arr<str>> {
   if __len(s) == 0 { return array.filled(0, "") };
-  let parts = split(s, "\n");
+  let parts<arr<str>> = split(s, "\n");
   var n = array.len(parts);
   if n > 0 and __len(array.at(parts, n - 1)) == 0 { n = n - 1 };
-  let out = array.filled(n, "");
+  let out<arr<str>> = array.filled(n, "");
   var i = 0;
   while i < n {
-    var p = array.at(parts, i);
-    let m = __len(p);
+    var p<str> = array.at(parts, i);
+    let m<int> = __len(p);
     if m > 0 and __at(p, m - 1) == 13 { p = slice(p, 0, m - 1) };
     array.set_at(out, i, p);
     i = i + 1
@@ -553,9 +553,9 @@ let remove_suffix = lmb (let s<str>, let suf<str>)<str> {
   slice(s, 0, __len(s) - __len(suf))
 };
 
-let split_whitespace = lmb (let s) {
-  let n = __len(s);
-  let parts = array.filled(n + 1, "");
+let split_whitespace = lmb (let s<str>)<arr<str>> {
+  let n<int> = __len(s);
+  let parts<arr<str>> = array.filled(n + 1, "");
   var count = 0;
   var i = 0;
   while i < n {
@@ -569,12 +569,12 @@ let split_whitespace = lmb (let s) {
   array.slice(parts, 0, count)
 };
 
-let splitn = lmb (let s, let sep, let max) {
+let splitn = lmb (let s<str>, let sep<str>, let max<int>)<arr<str>> {
   if max <= 0 { panic("splitn: max must be positive") };
-  let m = __len(sep);
+  let m<int> = __len(sep);
   if m == 0 { panic("splitn: empty separator") };
-  let n = __len(s);
-  let parts = array.filled(max, "");
+  let n<int> = __len(s);
+  let parts<arr<str>> = array.filled(max, "");
   var count = 0;
   var start = 0;
   while count < max - 1 {
@@ -589,12 +589,12 @@ let splitn = lmb (let s, let sep, let max) {
   array.slice(parts, 0, count)
 };
 
-let replace_first = lmb (let s, let old, let neu) {
+let replace_first = lmb (let s<str>, let old<str>, let neu<str>)<str> {
   if __len(old) == 0 { return s };
-  let idx = find(s, old, 0);
+  let idx<int> = find(s, old, 0);
   if idx < 0 { return s };
-  let m = __len(old);
-  let parts = array.filled(3, "");
+  let m<int> = __len(old);
+  let parts<arr<str>> = array.filled(3, "");
   array.set_at(parts, 0, slice(s, 0, idx));
   array.set_at(parts, 1, neu);
   array.set_at(parts, 2, slice(s, idx + m, __len(s)));
