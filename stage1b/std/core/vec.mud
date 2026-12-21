@@ -108,7 +108,7 @@ let pop_opt = lmb (let v) {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, slice, clone, concat, swap, contains, index_of, last_index_of, count;
+export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, find_opt, find_last_opt, slice, clone, concat, swap, contains, index_of, last_index_of, count;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
@@ -373,4 +373,25 @@ let concat = lmb (let v, let other) {
     i = i + 1
   };
   out
+};
+
+let find_opt = lmb (let v, let x) {
+  let n = v.size;
+  var i = 0;
+  while i < n {
+    let cur = get(v, i);
+    if cur == x { return record[has: 1, value: cur] };
+    i = i + 1
+  };
+  record[has: 0]
+};
+
+let find_last_opt = lmb (let v, let x) {
+  var i = v.size - 1;
+  while i >= 0 {
+    let cur = get(v, i);
+    if cur == x { return record[has: 1, value: cur] };
+    i = i - 1
+  };
+  record[has: 0]
 };

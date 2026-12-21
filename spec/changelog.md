@@ -1,3 +1,9 @@
+## v4.0 批次：vec.find_opt / find_last_opt
+
+- `std/core/vec.mud` 末尾新增 `find_opt(v,x)` / `find_last_opt(v,x)`；
+  typecheck 检查元素并返回 Option<T>；新增 `vec_find_opt` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 174 项通过。
+
 ## v4.0 GC array 回归扩展
 
 - `gc_array_ops` 增加 array.concat/sorted/reversed 校验；v4 173 项通过。

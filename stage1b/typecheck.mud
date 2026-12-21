@@ -2169,6 +2169,20 @@ let __vec_call = lmb (let st, let ctx, let node) {
     __vec_check(st, node, vt);
     return __vec_elem(st, vt)
   };
+  if (name == "find_opt" or name == "find_last_opt") and argc == 2 {
+    let vt = __expr(st, ctx, array.at(node.args, 0));
+    let xt = __expr(st, ctx, array.at(node.args, 1));
+    if __vec_check(st, node, vt) == 1 {
+      let et = __vec_elem(st, vt);
+      let ek = __kind(st, et);
+      if st.strict > 0 and ek != "var" and ek != "unknown" {
+        __unify_hard(st, node, et, xt, "vec find element")
+      } else {
+        __unify(st, node, et, xt, "vec find element")
+      }
+    };
+    return __option(st, __vec_elem(st, vt))
+  };
   if (name == "min" or name == "max") and argc == 1 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     __vec_check(st, node, vt);

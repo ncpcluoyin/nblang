@@ -2022,6 +2022,26 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="6\n4\n", run_it=True)
 
+    check("vec_find_opt", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 4);
+  vec.push(v, 7);
+  vec.push(v, 4);
+  let a<Option<int>> = vec.find_opt(v, 4);
+  let b<Option<int>> = vec.find_last_opt(v, 4);
+  let c<Option<int>> = vec.find_opt(v, 9);
+  io.say(option.unwrap(a));
+  io.say(option.unwrap(b));
+  io.say(option.is_none(c));
+  0
+};
+export main;
+""", 0, want_out="4\n4\n1\n", run_it=True)
+
     check("vec_slice", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
