@@ -1,3 +1,11 @@
+## v4.0 批次：type 标签谓词
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 is_int/is_float/is_str/is_arr/is_rec/
+  is_null/is_function；`std/core/type.mud` 暴露 c_bind；typechecker 增加静态
+  签名；
+- 新增 `type_predicates` 用例；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 165 项通过。
+
 ## v4.0 批次：string.is_lower / is_upper
 
 - `std/core/string.mud` 末尾新增 `is_lower(s)` / `is_upper(s)`；typecheck

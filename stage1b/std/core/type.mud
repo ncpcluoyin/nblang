@@ -10,5 +10,12 @@
 let type_of  = c_bind_func("nb_type_of",  [value], value);
 let to_float = c_bind_func("nb_to_float", [value], value);
 let to_int   = c_bind_func("nb_to_int",   [value], value);
+let is_int = c_bind_func("nb_is_int", [value], value);
+let is_float = c_bind_func("nb_is_float", [value], value);
+let is_str = c_bind_func("nb_is_str", [value], value);
+let is_arr = c_bind_func("nb_is_arr", [value], value);
+let is_rec = c_bind_func("nb_is_rec", [value], value);
+let is_null = c_bind_func("nb_is_null", [value], value);
+let is_function = c_bind_func("nb_is_function", [value], value);
 
-export type_of, to_float, to_int;
+export type_of, to_float, to_int, is_int, is_float, is_str, is_arr, is_rec, is_null, is_function;

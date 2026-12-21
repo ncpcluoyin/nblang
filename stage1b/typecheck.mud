@@ -741,6 +741,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_file_size" {
     return __fn(st, [T_STR], T_INT, 0)
   };
+  if sym == "nb_is_int" or sym == "nb_is_float" or sym == "nb_is_str" or sym == "nb_is_arr" or sym == "nb_is_rec" or sym == "nb_is_null" or sym == "nb_is_function" {
+    return __fn(st, [T_UNKNOWN], T_INT, 0)
+  };
   if sym == "nb_parse_int_opt" {
     return __fn(st, [T_STR], __option(st, T_INT), 0)
   };
@@ -1755,6 +1758,10 @@ let __type_call = lmb (let st, let ctx, let node) {
     let t = __expr(st, ctx, array.at(node.args, 0));
     __need_mask(st, node, t, B_NUM, name);
     if name == "to_float" { return T_FLOAT };
+    return T_INT
+  };
+  if (name == "is_int" or name == "is_float" or name == "is_str" or name == "is_arr" or name == "is_rec" or name == "is_null" or name == "is_function") and argc == 1 {
+    __expr(st, ctx, array.at(node.args, 0));
     return T_INT
   };
   -1

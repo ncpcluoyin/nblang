@@ -114,7 +114,7 @@ init_std_S_core_S_array @std/core/array:1
   ret t27
 
 init_std_S_core_S_type @std/core/type:1
-  scope_new NULL 3
+  scope_new NULL 10
   (void)cur
   here 4 10 1
   t0 = closure nb_c_std_S_core_S_type_g0 1
@@ -125,12 +125,40 @@ init_std_S_core_S_type @std/core/type:1
   here 4 12 1
   t2 = closure nb_c_std_S_core_S_type_g2 1
   slot_set 0 2 t2
-  t3 = rec_new 3
-  t3 rec_put 0 slot_get 0 0
-  t3 rec_put 1 slot_get 0 1
-  t3 rec_put 2 slot_get 0 2
-  nb_mod_std_S_core_S_type = t3
-  ret t3
+  here 4 13 1
+  t3 = closure nb_c_std_S_core_S_type_g3 1
+  slot_set 0 3 t3
+  here 4 14 1
+  t4 = closure nb_c_std_S_core_S_type_g4 1
+  slot_set 0 4 t4
+  here 4 15 1
+  t5 = closure nb_c_std_S_core_S_type_g5 1
+  slot_set 0 5 t5
+  here 4 16 1
+  t6 = closure nb_c_std_S_core_S_type_g6 1
+  slot_set 0 6 t6
+  here 4 17 1
+  t7 = closure nb_c_std_S_core_S_type_g7 1
+  slot_set 0 7 t7
+  here 4 18 1
+  t8 = closure nb_c_std_S_core_S_type_g8 1
+  slot_set 0 8 t8
+  here 4 19 1
+  t9 = closure nb_c_std_S_core_S_type_g9 1
+  slot_set 0 9 t9
+  t10 = rec_new 10
+  t10 rec_put 0 slot_get 0 0
+  t10 rec_put 1 slot_get 0 1
+  t10 rec_put 2 slot_get 0 2
+  t10 rec_put 3 slot_get 0 3
+  t10 rec_put 4 slot_get 0 4
+  t10 rec_put 5 slot_get 0 5
+  t10 rec_put 6 slot_get 0 6
+  t10 rec_put 7 slot_get 0 7
+  t10 rec_put 8 slot_get 0 8
+  t10 rec_put 9 slot_get 0 9
+  nb_mod_std_S_core_S_type = t10
+  ret t10
 
 fn_0 @std/core/string:52
   scope_stack env 0

@@ -513,6 +513,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="he\nllo\n", run_it=True)
 
+    check("type_predicates", """
+let io = import("std/core/io");
+let typ = import("std/core/type");
+let main = lmb ()<int> {
+  io.say(typ.is_int(1));
+  io.say(typ.is_int(1.0));
+  io.say(typ.is_float(1.0));
+  io.say(typ.is_str("x"));
+  io.say(typ.is_arr([1]));
+  io.say(typ.is_rec(record[a: 1]));
+  io.say(typ.is_null(null));
+  io.say(typ.is_function(lmb ()<int> { 1 }));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n1\n1\n1\n1\n1\n1\n", run_it=True)
+
     check("string_char_classes", """
 let io = import("std/core/io");
 let string = import("std/core/string");

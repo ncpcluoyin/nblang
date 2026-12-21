@@ -230,6 +230,30 @@ NbVal nb_is_str(NbVal v) {
     return nb_int(v.tag == NB_TAG_STR ? 1 : 0);
 }
 
+NbVal nb_is_int(NbVal v) {
+    return nb_int(v.tag == NB_TAG_INT ? 1 : 0);
+}
+
+NbVal nb_is_float(NbVal v) {
+    return nb_int(v.tag == NB_TAG_FLOAT ? 1 : 0);
+}
+
+NbVal nb_is_arr(NbVal v) {
+    return nb_int(v.tag == NB_TAG_ARR ? 1 : 0);
+}
+
+NbVal nb_is_rec(NbVal v) {
+    return nb_int(v.tag == NB_TAG_REC ? 1 : 0);
+}
+
+NbVal nb_is_null(NbVal v) {
+    return nb_int(v.tag == NB_TAG_NULL ? 1 : 0);
+}
+
+NbVal nb_is_function(NbVal v) {
+    return nb_int(v.tag == NB_TAG_FUNCTION ? 1 : 0);
+}
+
 /* 写数组元素；idx 由 codegen 保证在范围内。 */
 void nb_arr_put(NbVal arr, int64_t idx, NbVal v) {
     NbArr *a = nbx_arr(arr, "arr_put");
