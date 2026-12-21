@@ -1,3 +1,9 @@
+## docs: 更新 perf-plan §9 当前热路径状态
+
+- `docs/perf-plan.md`: 记录 runtime `nb_format_values`/`nb_vec_push` 内联、
+  stage2 string/vec/map/io 直绑与局部化、strict-std 通过模块与当前
+  guardrail 约 22% 状态。
+
 ## test: 补 map.remove_opt 插入序回归
 
 - `tests/v4/run.py`: 新增 `map_remove_opt_order`，覆盖 remove_opt 命中/未命中

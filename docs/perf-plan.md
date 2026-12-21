@@ -358,13 +358,19 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
   `nbx_to_float_d` / `nbx_rec_val` 改为 `NBX_LEAF` 强制内联；
 - [x] `nbx_arena_bump` 快路径内联进 `nbrt_internal.h`（慢路径建新块），
   消除 runtime 各编译单元分配时的跨 TU 调用；
-- [x] `stage2/std/core/string.mud`：`format` 先走 `__fmt_fast`，失败再回退
-  到通用校验路径（错误文本与行号保持）；
+- [x] `stage2/std/core/string.mud`：`format` 改为直绑 runtime
+  `nb_format_values`；runtime 内两遍扫描校验并拼接，提供空模板/无花括号零拷贝、
+   `"{}"` 零分配和单占位符带字面段快路径；错误文本保持；
+- [x] `stage2/std/core/string.mud`：`to_string` / `slice` / format 直绑 runtime，
+  删除 nblang 包装与未用 type import；`string` 通过 `--strict-std`；
+- [x] `nb_vec_push` 快路径内联到 `nbrt.h`（共享 `nbx_vsh/vib/vis` 形状缓存），
+  慢路径/首块扩容走 `nbx_vec_push_slow`；`stage2` 的 `vec.push` 直绑 runtime；
+- [x] `stage2/std/core/map.mud`：`__hash_str` 本地长度、查找/插入/删除循环
+  局部化字段、移除 `__hashed` 包装；`io.say/print` 有限类型集合参数使 `io`
+  通过 `--strict-std`；
 - [x] `tests/bootstrap_new.py` 的 stage2 可执行文件构建默认启用 `-flto`
   （链接期内联 runtime 跨编译单元调用，实测约 4%）。
 
-当前自编译基准（`tools/bench.py --reps 3 --release --baseline stage0/nblc.py
---guardrail 25`）：stage2 编译器约为 stage0 的 min/median **23%**，
+当前自编译基准（`tools/bench.py --reps 5 --release --baseline stage0/nblc.py
+--guardrail 25`）：stage2 编译器约为 stage0 的 min/median **22%**，
 guardrail PASS；生成物体积与 golden 随 runtime 改动同步重新封存。
-- [x] `nb_vec_push` 快路径内联到 `nbrt.h`（共享 `nbx_vsh/vib/vis` 形状缓存），
-  慢路径/首块扩容走 `nbx_vec_push_slow`；`stage2` 编译器 median 约 96%；
