@@ -183,18 +183,21 @@ def check_samples():
                 proc.stderr.decode("utf-8", "replace").strip()))
 
 
-def compile_rule(rule, repository):
+def compile_rule(rule, repository, depth=0):
     """把一条 TextMate 规则展开成扁平列表，供下面的小扫描器使用。
 
     TextMate 的匹配顺序是"按书写顺序试，第一个在当前位置命中的算数"。
-    这里把 include 就地展开，得到同一顺序的列表。
+    这里把 include 就地展开，得到同一顺序的列表；递归 include（嵌套泛型类型）
+    用最大展开深度截断，避免静态展开无限递归。
     """
+    if depth > 20:
+        return []
     include = rule.get("include")
     if isinstance(include, str):
         if include in ("$self", "$base"):
             return []
         if include.startswith("#") and include[1:] in repository:
-            return compile_rule(repository[include[1:]], repository)
+            return compile_rule(repository[include[1:]], repository, depth + 1)
         return []
     if "match" in rule:
         return [{"kind": "match",
@@ -203,7 +206,7 @@ def compile_rule(rule, repository):
     if "begin" in rule:
         children = []
         for child in rule.get("patterns") or []:
-            children.extend(compile_rule(child, repository))
+            children.extend(compile_rule(child, repository, depth + 1))
         return [{"kind": "begin",
                  "regex": re.compile(rule["begin"], re.MULTILINE),
                  "end": re.compile(rule["end"], re.MULTILINE),
@@ -212,7 +215,7 @@ def compile_rule(rule, repository):
     if "patterns" in rule:
         result = []
         for child in rule["patterns"]:
-            result.extend(compile_rule(child, repository))
+            result.extend(compile_rule(child, repository, depth + 1))
         return result
     return []
 
@@ -335,6 +338,14 @@ def check_tokenization(grammar):
             ("fn(int)", 0, "support.type.nblang"),
             ("3.5<int>", 0, "constant.numeric.float.nblang"),
             ("<int>", 1, "support.type.nblang"),
+            ("x<int>", 1, "punctuation.definition.type.begin.nblang"),
+            ("x<int>", 5, "punctuation.definition.type.end.nblang"),
+            ("v<vec<int>>", 1, "punctuation.definition.type.begin.nblang"),
+            ("v<vec<int>>", 5, "punctuation.definition.type.begin.nblang"),
+            ("v<vec<int>>", 9, "punctuation.definition.type.end.nblang"),
+            ("v<vec<int>>", 10, "punctuation.definition.type.end.nblang"),
+            ("3.5<int>", 3, "punctuation.definition.type.begin.nblang"),
+            ("3.5<int>", 7, "punctuation.definition.type.end.nblang"),
         ],
     }
 

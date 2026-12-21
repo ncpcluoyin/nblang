@@ -1,3 +1,11 @@
+## v4 编辑器扩展 0.2.1
+
+- 类型标注尖括号 `<` `>` 现在有独立 scope
+  `punctuation.definition.type.begin/end.nblang`，并支持嵌套泛型
+  （`vec<int>` / `Option<vec<int>>` / `record[...]` / `fn(...) -> ...`）与
+  类型转换 `expr<T>`；
+- 重新打包 `editors/nblang-0.2.1.vsix`，移除 0.2.0。
+
 ## v4 编辑器扩展 0.2.0
 
 - VS Code 扩展升级到 v4 语法高亮：新增类型名 `support.type.nblang`、

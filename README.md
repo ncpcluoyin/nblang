@@ -743,7 +743,7 @@ printf 'ok\n' > tests/cases/foo.out
 扩展：`.mud` 自动识别为 nblang，覆盖关键字、v4 类型标注（`Option<T>`、
 `vec<T>`、`map<K,V>`、`record[...]`、`fn(...)->...`、`str?`）、运算符、字符串、
 数字、记录字段、函数调用、FFI 角色与注释。已打包为
-`editors/nblang-0.2.0.vsix`。不含 LSP。
+`editors/nblang-0.2.1.vsix`。不含 LSP。
 
 ```sh
 python editors/vscode/tests/check.py     # 静态自检（JSON、include、正则、示例）

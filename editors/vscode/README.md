@@ -17,12 +17,12 @@ nblang（`.mud`，v4 静态新语法）的**语法高亮**扩展：关键字、�
 
 | 平台 | 目录 |
 |---|---|
-| Windows | `%USERPROFILE%\.vscode\extensions\nblang.nblang-0.2.0` |
-| macOS / Linux | `~/.vscode/extensions/nblang.nblang-0.2.0` |
+| Windows | `%USERPROFILE%\.vscode\extensions\nblang.nblang-0.2.1` |
+| macOS / Linux | `~/.vscode/extensions/nblang.nblang-0.2.1` |
 
 ```powershell
 # Windows PowerShell，在仓库根目录执行
-Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nblang-0.2.0"
+Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nblang-0.2.1"
 ```
 
 打开任意 `.mud` 文件，右下角语言模式应显示 **nblang**。若没有自动识别，
@@ -34,7 +34,7 @@ Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nb
 ```sh
 cd editors/vscode
 npx @vscode/vsce package        # 需要 Node.js
-code --install-extension nblang-0.2.0.vsix
+code --install-extension nblang-0.2.1.vsix
 ```
 
 ### 方式三：用 VS Code 直接调试扩展
@@ -66,7 +66,8 @@ tests/check.py                  静态自检（JSON、include、正则、示例�
 | `let` / `var`（及被绑定的名字） | `storage.type.nblang`、`variable.other.*` |
 | `lmb` / `record` / `import` / `export` | `keyword.declaration*.nblang` |
 | 类型标注里的 `int` `float` `str` `handle` `arr` `vec` `Option` `map` `fn` | `support.type.nblang` |
-| 类型标注里的 `<` `>` `?` `,` | `keyword.operator.nblang` / `punctuation.nblang` |
+| 类型标注的尖括号 `<` `>` | `punctuation.definition.type.begin/end.nblang` |
+| 类型标注里的 `?` `,` `(` `)` 等 | `punctuation.nblang` |
 | `if` `else` `while` `for` `in` `match` `break` `continue` `return` | `keyword.control.nblang` |
 | `and` `or` `not` `is` `not in` `is not` | `keyword.operator.word.nblang` |
 | `null` / `_` | `constant.language.null.nblang`、`constant.other.wildcard.nblang` |
