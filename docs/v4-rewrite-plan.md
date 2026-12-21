@@ -38,7 +38,7 @@
   与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
 - `--strict-std` 已通过 `gc/type/array/record`；`string/vec/map/option/io/fs`
   仍需泛型类型参数才能移除未解析类型变量；
-- tests/run 140 项、tests/v4 175 项、stage0 基线 136 passed + 2 skipped；
+- tests/run 140 项、tests/v4 176 项、stage0 基线 136 passed + 2 skipped；
   genesis seed 自编译 SAME:0；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict。
 
