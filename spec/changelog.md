@@ -1,3 +1,8 @@
+## docs: README 增补 v4.51 修订记录
+
+- 汇总 runtime format/vec_push/map 热路径、strict-std 通过模块、注解覆盖率
+  与 v4 回归 186 项状态。
+
 ## refactor: map.__insert_pos 局部化字段
 
 - `stage2/std/core/map.mud`: `__insert_pos` 将 `keys/slots` 提到局部变量，
