@@ -233,7 +233,7 @@ let __has_in = lmb (let items<arr<str>>, let s<str>)<int> {
 ;; 每个函数一段：首行 `fn_<k> @<模块名>:<行>`，然后每条语句缩进 2 空格；
 ;; 函数段之间空一行；每个模块最后是 init_<mangled>（行号固定 1）。
 ;; 模块之间再空一行（generate_ir 负责最后的拼接与结尾换行）。
-let __emit_ir = lmb (let module<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>, let file_name<str>)<str> {
+let __emit_ir = lmb (let module<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>, let file_name<str>)<str> {
   let out<vec<str>> = vec.new();
   let fns<arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>> = __sorted_fns(module.fns);
   var i<int> = 0;
@@ -248,7 +248,7 @@ let __emit_ir = lmb (let module<record[name:str, mangled:str, file_id:int, init:
     vec.push(out, "");           ;; 函数段之间的空行
     i = i + 1
   };
-  let init<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>]> = module.init;
+  let init<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]> = module.init;
   vec.push(out, string.format("{} @{}:1", [init.name, file_name]));
   var k = 0;
   while k < array.len(init.ir) {
@@ -259,7 +259,7 @@ let __emit_ir = lmb (let module<record[name:str, mangled:str, file_id:int, init:
 };
 
 ;; -ir 的完整文本：模块之间空一行，末尾一个换行（09 §9）。
-let generate_ir = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
+let generate_ir = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
   let parts<vec<str>> = vec.new();
   var i<int> = 0;
   while i < array.len(lowered) {
@@ -307,7 +307,7 @@ let __links = lmb (let order)<arr<str>> {
 
 ;; 入口模块的 mangled 名（09 §7 的启动序列要用它取 main）。
 ;; mangled 由 lower 按单射规则算好；这里不重新实现一遍替换规则。
-let __entry_mangled = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
+let __entry_mangled = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
   let by_name = map.new();
   var i = 0;
   while i < array.len(lowered) {
@@ -339,7 +339,95 @@ let __typed_assigns = lmb (let call_args<vec<str>>)<str> {
   string.join(vec.to_array(out), " ")
 };
 
-let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
+let __emit_typed_export = lmb (let entry_info, let entry_mod, let lp, let init_fn,
+                             let inited_var, let name, let clen,
+                             let init_lines, let header_lines) {
+  ;; 单类型 int/float 标注的导出 lambda：生成裸 C 标量 ABI 包装。
+  var lam = null;
+  var si = 0;
+  let stmts = entry_info.ast.statements;
+  while si < array.len(stmts) {
+    let st = array.at(stmts, si);
+    if (st.k == "Let" or st.k == "Var") {
+      if st.name == name and st.value.k == "Lambda" {
+        lam = st.value
+      }
+    };
+    si = si + 1
+  };
+  if lam is not null and lam.ret_types is not null
+     and array.len(lam.ret_types) == 1 {
+    let rty = array.at(lam.ret_types, 0);
+    var ok_typed = 0;
+    if rty.nullable == 0 and (rty.name == "int" or rty.name == "float"
+                              or rty.name == "str" or rty.name == "handle") {
+      ok_typed = 1
+    };
+    let ptypes = vec.new();
+    var pi = 0;
+    while pi < array.len(lam.params) {
+      let p = array.at(lam.params, pi);
+      if p.types is null or array.len(p.types) != 1 {
+        ok_typed = 0
+      } else {
+        let pt = array.at(p.types, 0);
+        if pt.nullable != 0 or (pt.name != "int" and pt.name != "float"
+                                and pt.name != "str" and pt.name != "handle") {
+          ok_typed = 0
+        } else {
+          vec.push(ptypes, pt.name)
+        }
+      };
+      pi = pi + 1
+    };
+    if ok_typed == 1 {
+      var c_ret = "int64_t";
+      if rty.name == "float" { c_ret = "double" }
+      else if rty.name == "str" { c_ret = "char *" }
+      else if rty.name == "handle" { c_ret = "void *" };
+      let decl_args = vec.new();
+      let call_args = vec.new();
+      pi = 0;
+      while pi < vec.len(ptypes) {
+        let pn = vec.get(ptypes, pi);
+        if pn == "int" {
+          vec.push(decl_args, string.format("int64_t a{}", [pi]));
+          vec.push(call_args, string.format("nb_int(a{})", [pi]))
+        } else if pn == "float" {
+          vec.push(decl_args, string.format("double a{}", [pi]));
+          vec.push(call_args, string.format("nb_float(a{})", [pi]))
+        } else if pn == "str" {
+          vec.push(decl_args, string.format("const char *a{}", [pi]));
+          vec.push(call_args, string.format("nb_scalar_str(a{})", [pi]))
+        } else {
+          vec.push(decl_args, string.format("void *a{}", [pi]));
+          vec.push(call_args, string.format("nb_handle_or_null(a{})", [pi]))
+        };
+        pi = pi + 1
+      };
+      let decl_s = string.join(vec.to_array(decl_args), ", ");
+      var unbox_s = "nbx_unbox_i";
+      if rty.name == "float" { unbox_s = "nbx_unbox_f" }
+      else if rty.name == "str" { unbox_s = "nb_str_to_cstr" }
+      else if rty.name == "handle" { unbox_s = "nbx_typed_handle" };
+      vec.push(init_lines, string.format(
+        "{} {}_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!{}) {}(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
+        [c_ret, lp, name, decl_s,
+         string.format("{}", [vec.len(ptypes)]),
+         inited_var, init_fn,
+         __typed_assigns(call_args),
+         entry_mod.mangled, __c_string(name), clen,
+         string.format("{}", [vec.len(ptypes)]), unbox_s]));
+      if rty.name == "str" {
+        vec.push(header_lines, "/* the returned string must be freed by the caller */")
+      };
+      vec.push(header_lines,
+               string.format("{} {}_typed_{}({});", [c_ret, lp, name, decl_s]))
+    }
+  };
+};
+
+let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:str]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>, let search_paths<arr<str>>, let lib_mode<int>)<record[text:str, links:arr<str>, header:str]> {
   let runtime = __runtime_sections(search_paths);
   let parts = vec.new();
 
@@ -547,89 +635,8 @@ let generate_c = lmb (let order, let lowered, let search_paths, let lib_mode) {
       vec.push(header_lines,
                string.format("NbVal {}_call_{}(NbVal *argv, int64_t argc);", [lp, name]));
 
-      ;; 单类型 int/float 标注的导出 lambda：生成裸 C 标量 ABI 包装。
-      var lam = null;
-      var si = 0;
-      let stmts = entry_info.ast.statements;
-      while si < array.len(stmts) {
-        let st = array.at(stmts, si);
-        if (st.k == "Let" or st.k == "Var") {
-          if st.name == name and st.value.k == "Lambda" {
-            lam = st.value
-          }
-        };
-        si = si + 1
-      };
-      if lam is not null and lam.ret_types is not null
-         and array.len(lam.ret_types) == 1 {
-        let rty = array.at(lam.ret_types, 0);
-        var ok_typed = 0;
-        if rty.nullable == 0 and (rty.name == "int" or rty.name == "float"
-                                  or rty.name == "str" or rty.name == "handle") {
-          ok_typed = 1
-        };
-        let ptypes = vec.new();
-        var pi = 0;
-        while pi < array.len(lam.params) {
-          let p = array.at(lam.params, pi);
-          if p.types is null or array.len(p.types) != 1 {
-            ok_typed = 0
-          } else {
-            let pt = array.at(p.types, 0);
-            if pt.nullable != 0 or (pt.name != "int" and pt.name != "float"
-                                    and pt.name != "str" and pt.name != "handle") {
-              ok_typed = 0
-            } else {
-              vec.push(ptypes, pt.name)
-            }
-          };
-          pi = pi + 1
-        };
-        if ok_typed == 1 {
-          var c_ret = "int64_t";
-          if rty.name == "float" { c_ret = "double" }
-          else if rty.name == "str" { c_ret = "char *" }
-          else if rty.name == "handle" { c_ret = "void *" };
-          let decl_args = vec.new();
-          let call_args = vec.new();
-          pi = 0;
-          while pi < vec.len(ptypes) {
-            let pn = vec.get(ptypes, pi);
-            if pn == "int" {
-              vec.push(decl_args, string.format("int64_t a{}", [pi]));
-              vec.push(call_args, string.format("nb_int(a{})", [pi]))
-            } else if pn == "float" {
-              vec.push(decl_args, string.format("double a{}", [pi]));
-              vec.push(call_args, string.format("nb_float(a{})", [pi]))
-            } else if pn == "str" {
-              vec.push(decl_args, string.format("const char *a{}", [pi]));
-              vec.push(call_args, string.format("nb_scalar_str(a{})", [pi]))
-            } else {
-              vec.push(decl_args, string.format("void *a{}", [pi]));
-              vec.push(call_args, string.format("nb_handle_or_null(a{})", [pi]))
-            };
-            pi = pi + 1
-          };
-          let decl_s = string.join(vec.to_array(decl_args), ", ");
-          var unbox_s = "nbx_unbox_i";
-          if rty.name == "float" { unbox_s = "nbx_unbox_f" }
-          else if rty.name == "str" { unbox_s = "nb_str_to_cstr" }
-          else if rty.name == "handle" { unbox_s = "nbx_typed_handle" };
-          vec.push(init_lines, string.format(
-            "{} {}_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!{}) {}(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
-            [c_ret, lp, name, decl_s,
-             string.format("{}", [vec.len(ptypes)]),
-             inited_var, init_fn,
-             __typed_assigns(call_args),
-             entry_mod.mangled, __c_string(name), clen,
-             string.format("{}", [vec.len(ptypes)]), unbox_s]));
-          if rty.name == "str" {
-            vec.push(header_lines, "/* the returned string must be freed by the caller */")
-          };
-          vec.push(header_lines,
-                   string.format("{} {}_typed_{}({});", [c_ret, lp, name, decl_s]))
-        }
-      };
+      __emit_typed_export(entry_info, entry_mod, lp, init_fn, inited_var,
+                          name, clen, init_lines, header_lines);
       ei = ei + 1
     };
     vec.push(header_lines, "#endif");

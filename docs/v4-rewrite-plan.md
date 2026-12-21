@@ -49,11 +49,11 @@
     `module` 元数据已拆为 module_name/file_id/exports + 单独传 stmts；
   - `nblc` 与 `modules`（含 Module/Graph 记录、resolve_module 哨兵、visit/dfs
     扫描闭包）所有实际函数已完成注解；`tc` 驱动入口也已静态化；
-  - 剩余未注解仅剩 `parser`（68 项 AST 构造函数/表达式解析）与
-    `emit_c.generate_c`（1 项），均受 AST 节点异构/递归字段阻塞；
-    `generate_c` 的 `lowered` 参数类型标注会触发一条未定位的严格 mismatch，
-    且通过运行时 tag-cast helper 访问 AST 会把自编译 C 产物增大 ~6.5 KB，
-    因此暂缓该函数的注解；parser AST 构造函数的子节点若用 `record[k:str]`
+  - `emit_c` 模块所有函数已完成注解：导出 lambda 的 AST 访问集中到未标注
+    helper `__emit_typed_export`，`generate_c` 的 Module/Mod/返回 record 类型
+    完整标注；lower 的 init 记录与 Fn 记录字段形状统一，去掉 wrapper；
+  - 剩余未注解仅剩 `parser`（68 项 AST 构造函数/表达式解析），受异构 AST
+    节点/递归字段阻塞；parser AST 构造函数的子节点若用 `record[k:str]`
     近似，会与异构子节点精确 record 形状冲突（严格调用检查），需统一节点
     表示或显式动态边界后才能继续；
   - `std/core/fs` 已无未标注函数；`string` 仅剩多态 `to_string`，`io`

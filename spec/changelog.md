@@ -1,3 +1,16 @@
+## stage2 静态化：emit_c.generate_c 完成
+
+- stage2/lower: `__finish` 的 init 记录字段形状统一为完整 Fn 记录
+  （补 `id/file_id/line/col/params` 默认值），使 `__emit_function` 可直接
+  接收 `module.init`，不再需要动态 wrapper；
+- stage2/emit_c: 将导出 lambda 的标量 ABI 包装生成块抽到未标注 helper
+  `__emit_typed_export`（异构 AST 访问集中在此），`generate_c` 补全
+  order<arr<Module>>、lowered<arr<Module>>、search_paths/lib_mode 与返回
+  record[text, links, header] 类型；`__emit_ir` 等 Init 类型同步；
+- 至此 stage2 `emit_c` 模块所有函数已完成注解；全编译器仅剩 parser 的 68 项；
+- `tests/bootstrap_new.py` fixpoint PASS（2525508 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## docs: 复核 v4 全集与 seed，记录 parser 注解阻塞
 
 - 复核 `tests/v4/run.py stage2/bin/nblc1.exe`：177 项全部通过；
