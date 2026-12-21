@@ -32,18 +32,28 @@
    - 通过 tests/run、tests/v4 与性能护栏（min/median ≤ 25% stage0）
    - 切换默认 bootstrap，冻结旧 `stage1b` 动态路径，逐步删除 Any/动态降级代码
 
-## 当前状态（2026-12-20）
+## 当前状态（2026-12-21）
 
 - v4 静态 API 已较完整：`Option`、`vec<T>`、`map<K,V>`、string/array 容器
   与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
 - `--strict-std` 已通过 `gc/type/array/record`；`string/vec/map/option/io/fs`
   仍需泛型类型参数才能移除未解析类型变量；
-- tests/run 140 项、tests/v4 176 项、stage0 基线 136 passed + 2 skipped；
-  genesis seed 自编译 SAME:0；
-- 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict；
-- stage2 已开始逐块补全具体类型注解：lower/typecheck 辅助函数、std/core/io
-  与 fs 的读取/写入/行处理函数已静态化，`bootstrap_new.py` fixpoint 保持通过；
-  `Option<T>` 构造分支与异构 AST 仍需 sum type/统一节点后才能标注。
+- tests/run 140 项、tests/v4 177 项（stage2 编译器同样通过全部 177 项）、
+  stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0；
+- stage2 静态化进展：
+  - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
+    typecheck 所有 `st` 与 `ctx` 参数使用完整 State / Ctx record 类型；
+  - `lower` 仅剩 `__lowerer` 未标注（其返回 record 的 `module` 字段含异构
+    AST，需统一节点后才能表达）；Entry / Frame / FnCtx、lookup 非空 Entry、
+    shape / imp 非空化、FFI glue、lambda 统一返回等均已完成；
+  - `modules` 的校验/顶层扫描辅助已标注；`parser` 剩余 68 项与 AST 节点
+    异构（表达式/语句构造函数、`generate_c`、`run_frontend`）有关；
+  - `std/core/io`、`fs`、`string` 的多数非泛型函数已标注，Option 返回包装
+    改用 `option.none()/some()`；
+  - stage2 编译器编译 stage1b 源码耗时与 stage1b 基本持平（min/median
+    约 99%/98%）；
+- 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
+  以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）。
 
 ## 不做的事
 

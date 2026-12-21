@@ -1,3 +1,9 @@
+## docs: 更新 v4 重写计划当前状态
+
+- 记录 stage2 静态化进展（diag/lexer/typecheck 全量、lower 仅剩 `__lowerer`、
+  modules/string/io/fs 进展）、177 项 v4 回归通过、stage2 编译耗时与 stage1b
+  基本持平，以及剩余阻塞（泛型、sum type/enum、AST 统一节点）。
+
 ## stage2 静态化：lower lambda 降级统一返回
 
 - stage2/lower: `__lower_lambda_one` 改为统一返回
