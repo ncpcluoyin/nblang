@@ -131,13 +131,13 @@ let __nullable = lmb (let st, let inner) {
   __new_node(st, "nullable", inner, 0, [], [])
 };
 
-let __is_ref_kind = lmb (let kind) {
+let __is_ref_kind = lmb (let kind<str>)<int> {
   if kind == "str" or kind == "arr" or kind == "rec"
      or kind == "fn" or kind == "handle" { return 1 };
   0
 };
 
-let __kbit = lmb (let kind) {
+let __kbit = lmb (let kind<str>)<int> {
   if kind == "nullable" { return B_NULL };
   if kind == "int" { return B_INT };
   if kind == "float" { return B_FLOAT };
@@ -151,7 +151,7 @@ let __kbit = lmb (let kind) {
   B_FN
 };
 
-let __mask_ok = lmb (let mask, let kind) {
+let __mask_ok = lmb (let mask<int>, let kind<str>)<int> {
   if mask == 0 { return 1 };
   if kind == "unknown" or kind == "var" { return 1 };
   if mask & __kbit(kind) != 0 { 1 } else { 0 }
@@ -234,7 +234,7 @@ let __need_mask = lmb (let st, let node, let tid, let mask, let what) {
   __constrain(st, tid, mask, node, what)
 };
 
-let __mask_name = lmb (let mask) {
+let __mask_name = lmb (let mask<int>)<str> {
   if mask == B_NUM { return "int or float" };
   if mask == B_STR { return "str" };
   if mask == B_INT { return "int" };
@@ -547,7 +547,7 @@ let __lookup = lmb (let ctx, let name) {
 
 ;; ── 角色与 c_bind ─────────────────────────────────────────────────────
 
-let __role_type = lmb (let role) {
+let __role_type = lmb (let role<str>)<int> {
   if role == "int" { return T_INT };
   if role == "float" { return T_FLOAT };
   if role == "str" or role == "cstr" { return T_STR };

@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 typecheck 基础谓词标注
+
+- `stage2/typecheck.mud` 的 `__is_ref_kind`、`__kbit`、`__mask_ok`、
+  `__mask_name`、`__role_type` 改为 v4 显式 `<T>` 标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530588 bytes）。
+
 ## v4.0 批次：stage2 lower 基础 helper 新语法化
 
 - `stage2/lower.mud` 的 C/IR 文本工具、mangle/sanitize、Atom/Temp helper
