@@ -108,7 +108,7 @@ let pop_opt = lmb (let v) {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, slice, swap, contains, index_of, last_index_of, count;
+export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, slice, clone, swap, contains, index_of, last_index_of, count;
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
@@ -351,4 +351,15 @@ let sum = lmb (let v) {
     i = i + 1
   };
   total
+};
+
+let clone = lmb (let v) {
+  let out = new();
+  let n = v.size;
+  var i = 0;
+  while i < n {
+    push(out, get(v, i));
+    i = i + 1
+  };
+  out
 };

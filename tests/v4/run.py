@@ -1911,6 +1911,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_clone", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  let c<vec<int>> = vec.clone(v);
+  vec.push(c, 2);
+  io.say(vec.len(v));
+  io.say(vec.len(c));
+  0
+};
+export main;
+""", 0, want_out="1\n2\n", run_it=True)
+
     check("vec_sum", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");

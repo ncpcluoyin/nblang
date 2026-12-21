@@ -1,3 +1,9 @@
+## v4.0 批次：vec.clone
+
+- `std/core/vec.mud` 末尾新增 `clone(v)`：复制元素到新向量；typecheck 返回
+  同 vec 类型；新增 `vec_clone` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 168 项通过。
+
 ## v4.0 批次：map.clone
 
 - `std/core/map.mud` 末尾新增 `clone(m)`：复制键值到新 map；typecheck 返回
