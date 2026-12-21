@@ -804,6 +804,8 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.23 增量：type 增补标签谓词
+  `is_int/is_float/is_str/is_arr/is_rec/is_null/is_function`；v4 回归 165 项。
 - 2026-12-20 v4.22 增量：string 增补 `is_lower/is_upper`；v4 回归 164 项。
 - 2026-12-20 v4.21 增量：string 增补 `is_ascii`；v4 回归 164 项。
 - 2026-12-20 v4.20 增量：array 增补 `find_last_opt`；v4 回归 164 项。
