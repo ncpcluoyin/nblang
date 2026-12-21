@@ -1,3 +1,12 @@
+## perf: 内联 nb_arity 参数个数检查
+
+- `runtime/nbrt.h` / `nbrt_data.c`: 将 `nb_arity` 改为头文件内联函数，
+  消除每个函数入口的跨编译单元调用；错误路径仍走外部
+  `nb_panic_arity`；
+- 相对前一版 stage2 编译器 min/median 约 97%/98%；
+- 重新封存 seed（SAME:0）并刷新 golden；tests 140 + 177 通过；
+  bench 对 stage0 min/median 22%，guardrail PASS。
+
 ## perf: 字段缓存快路径校验后移与 v4 性能记录
 
 - `runtime/nbrt.h`: `nb_field_c` 热路径仅保留 shape 非空与缓存命中校验，

@@ -117,7 +117,6 @@ NScope *nb_scope_new(NScope *parent, int64_t n, const char *const *names,
                      const uint8_t *frozen);
 
 NbVal nb_closure_new(void *code, NScope *env, int64_t arity);
-void nb_arity(int64_t got, int64_t want);
 
 NbVal nb_rec_new(int64_t n);
 NbVal nb_rec_new_shape(const NbShape *shape);
@@ -190,6 +189,10 @@ char *nb_str_to_cstr(NbVal v);
 char *nb_bytes_alloc(int64_t cap);
 NbVal nb_str_take(char *bytes, int64_t len);
 void nb_panic_arity(int64_t want, int64_t got);
+
+NBX_LEAF void nb_arity(int64_t got, int64_t want) {
+    if (NBX_UNLIKELY(got != want)) nb_panic_arity(want, got);
+}
 void nb_panic_status(const char *who, int64_t code);
 
 NbVal nb_filled(NbVal n, NbVal v);

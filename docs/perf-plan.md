@@ -343,6 +343,7 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
   直接读 `vals[k]`（动态字段访问仍走 `nb_field_c`）；
 - [x] `nbx_len_i` / `nbx_lget` / `nbx_sget` / `nbx_lset_ro`：冷错误路径
   noinline；
+- [x] `nb_arity` 内联进 `nbrt.h`，消除每次函数入口的跨编译单元调用；
 - [x] `stage2/std/core/string.mud`：`format` 先走 `__fmt_fast`，失败再回退
   到通用校验路径（错误文本与行号保持）。
 

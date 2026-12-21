@@ -63,11 +63,6 @@ NbVal nb_closure_new(void *code, NScope *env, int64_t arity) {
 /* nb_call 已内联到 nbrt.h（v3.36）：它是每条动态调用必经之路，跨编译单元
  * 的普通函数调用让 C 编译器永远没法把它摊平进调用点。 */
 
-/* 实参个数检查：不符 panic "arity: want want, got got"。 */
-void nb_arity(int64_t got, int64_t want) {
-    if (got != want) nb_panic_arity(want, got);
-}
-
 
 /* -------------------------------------------------------------- *
  * 9. 数据
