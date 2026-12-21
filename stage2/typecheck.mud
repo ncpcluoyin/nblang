@@ -3463,7 +3463,7 @@ let __fully_d = lmb (let st, let id<int>, let depth<int>)<int> {
   1
 };
 
-let __summary = lmb (let st) {
+let __summary = lmb (let st)<record[node_count:int, concrete_nodes:int, full_nodes:int, fn_all:int, fn_full:int, errors:int, exprs:int, binds:int, calls:int, fields:int, lams:int, mismatches:int, hard_errors:int, hard_lines:arr<str>, auto_types:map<str,arr<arr<str>>>, error_lines:arr<str>, field_types:map<str,int>]> {
   var concrete = 0;
   var full = 0;
   var fn_full = 0;
@@ -3495,7 +3495,7 @@ let __summary = lmb (let st) {
 };
 
 ;; 对外入口：order 是 modules.resolve 的模块数组（依赖在前）。
-let analyze = lmb (let order, let strict_all) {
+let analyze = lmb (let order, let strict_all)<record[node_count:int, concrete_nodes:int, full_nodes:int, fn_all:int, fn_full:int, errors:int, exprs:int, binds:int, calls:int, fields:int, lams:int, mismatches:int, hard_errors:int, hard_lines:arr<str>, auto_types:map<str,arr<arr<str>>>, error_lines:arr<str>, field_types:map<str,int>]> {
   let st = __state();
   st.strict_all = strict_all;
   var i = 0;

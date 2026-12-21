@@ -671,8 +671,8 @@ let __module_of = lmb (let st, let ctx, let recv) {
 };
 
 ;; exports 数组里 name 的下标（= 模块记录里的字段下标）；没有则 -1。
-let __export_at = lmb (let exports, let name) {
-  var i = 0;
+let __export_at = lmb (let exports<arr<str>>, let name<str>)<int> {
+  var i<int> = 0;
   while i < array.len(exports) {
     if array.at(exports, i) == name { return i };
     i = i + 1

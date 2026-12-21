@@ -1,3 +1,11 @@
+## stage2 静态化：typecheck 摘要与 lower 导出查找
+
+- stage2/typecheck: 给 `__summary` 与对外 `analyze` 补全返回 record 的具体
+  字段类型（计数、`hard_lines` / `error_lines`、`auto_types`、`field_types`）；
+- stage2/lower: 给 `__export_at` 补全 `(arr<str>, str) -> int`；
+- `tests/bootstrap_new.py` fixpoint PASS（2555031 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：Option 返回值
 
 - stage2/std/core/string: 引入 `std/core/option`，`find_opt` / `rfind_opt` /
