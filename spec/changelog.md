@@ -1,3 +1,11 @@
+## stage2 静态化：typecheck 全量 Ctx 参数
+
+- stage2/typecheck: 所有带 `ctx` 的检查函数统一标注
+  `record[scopes:vec<map<str,int>>, ret:int]`；`__err` 实际不使用 ctx，
+  保留动态参数以继续接受 `null`；
+- `tests/bootstrap_new.py` fixpoint PASS（2530074 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：typecheck 全量 State 参数
 
 - stage2/typecheck: 所有以 `st` 为参数的函数统一标注完整 State record；
