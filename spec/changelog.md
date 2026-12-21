@@ -1,3 +1,12 @@
+## stage2 静态化：lower Entry/Frame/Ctx 基础
+
+- stage2/lower: 定义并应用完整的 Entry / Frame / FnCtx record 类型，
+  标注 `__entry`、`__frame_new`、`__frame_declare`、`__ctx_new`、`__emit`、
+  `__new_temp`、`__new_argv_slot`、`__new_save`、`__new_label`、`__top_frame`；
+  `__frame_declare` 的 `local` 明确为 `str?`；
+- `tests/bootstrap_new.py` fixpoint PASS（2551316 bytes，较上批下降约 4.5 KB），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 特化选择
 
 - stage2/lower: `__spec_pick` 补全 `specs: map<str,str>` 与可空 `str?`

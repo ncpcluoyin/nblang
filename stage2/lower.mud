@@ -262,8 +262,8 @@ let __is_temp = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<int> { 
 ;; checked = 1 时读局部变量不需要 uninit 检查（参数固定已初始化）。
 ;; fn_id = 该绑定是模块顶层 `let f = lmb ...` 时的函数编号（否则 -1）；
 ;; 调用点可直调 fn_<id>(NULL, argv, argc)（v3.55）。
-let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
-                   let direct, let shape, let local, let checked) {
+let __entry = lmb (let name<str>, let frozen<int>, let idx<int>, let getter<str?>, let imp<str?>,
+                   let direct<str?>, let shape<arr<str>?>, let local<str?>, let checked<int>)<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
   record[ name: name, frozen: frozen, idx: idx, getter: getter, imp: imp,
           direct: direct, shape: shape, local: local, checked: checked,
           fn_id: -1, fn_ref: null, fn_specs: null, line: 0, col: 0, unbox: 0,
@@ -274,15 +274,15 @@ let __entry = lmb (let name, let frozen, let idx, let getter, let imp,
 ;; Frame.table 是 map（名字 → Entry），entries 是插入序（emit_defs 按它建槽），
 ;; count 是本块已分配的槽位数。注意 table 里同名覆盖与 stage0 的 dict 一致：
 ;; parser 已经在同一作用域拒绝重复绑定，正常语料走不到覆盖分支。
-let __frame_new = lmb () {
+let __frame_new = lmb ()<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]> {
   record[ entries: vec.new(), table: map.new(), count: 0,
           local_prefix: null ]
 };
 
 ;; 登记一个绑定并返回 Entry（stage0 Frame.declare）。
 ;; getter 非 null 时：c_bind_value 的动态读取项，frozen 恒 1、不占槽。
-let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp,
-                            let direct) {
+let __frame_declare = lmb (let frame<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, let name<str>, let frozen<int>, let getter<str?>, let imp<str?>,
+                            let direct<str?>)<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]> {
   ;; getter 是 str 或 null（不是引用值），所以用 == / != 判空；用 is 会 panic
   ;; `is needs reference values`。
   if getter != null {
@@ -291,7 +291,7 @@ let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp,
     vec.push(frame.entries, entry);
     entry
   } else {
-    var local = null;
+    var local<str?> = null;
     if frame.local_prefix != null {
       local = string.format("{}_{}", [frame.local_prefix, frame.count])
     };
@@ -316,7 +316,7 @@ let __frame_declare = lmb (let frame, let name, let frozen, let getter, let imp,
 ;;   scopes    —— 词法块栈（vec of Frame），末尾是当前块
 ;;   loops     —— 循环栈：record[ brk, cont, save_depth ]（stage0 的三元组）
 ;;   saves_active —— 当前词法块对应的 save 变量，由内到外
-let __ctx_new = lmb (let name<str>) {
+let __ctx_new = lmb (let name<str>)<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]> {
   record[ name: name, lines: vec.new(), ir: vec.new(), temps: 0,
           argv: vec.new(), labels: 0, saves: 0,
           scopes: vec.new(), loops: vec.new(), saves_active: vec.new(),
@@ -328,9 +328,10 @@ let __ctx_new = lmb (let name<str>) {
 ;; 一条 C 语句配一条 IR 行（stage0 FnCtx.emit）。stage0 允许 ir=None 只写 C，
 ;; 但 lower.py 里所有调用点都成对给，这里保持"必须成对"，少一个参数就编译不过，
 ;; 反而能挡住漏写 IR 行的移植错误。
-let __emit = lmb (let ctx, let c_line, let ir_line) {
+let __emit = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let c_line<str>, let ir_line<str>)<null> {
   vec.push(ctx.lines, c_line);
-  vec.push(ctx.ir, ir_line)
+  vec.push(ctx.ir, ir_line);
+  null
 };
 
 ;; 09 §6：每条语句前一行 nb_set_here(file_id, line, col)（stage0 emit_here）。
@@ -351,7 +352,7 @@ let __emit_here = lmb (let st, let ctx) {
 };
 
 ;; ── 计数器（09 §4：函数内全局递增、不回收）────────────────────────────
-let __new_temp = lmb (let ctx) {
+let __new_temp = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let name = string.format("t{}", [ctx.temps]);
   ctx.temps = ctx.temps + 1;
   name
@@ -359,19 +360,19 @@ let __new_temp = lmb (let ctx) {
 
 ;; 实参数组：a<下一个数>[size]。stage0 用的是 len(self.argv)，与计数器等价
 ;; （argv 只增不减）。
-let __new_argv_slot = lmb (let ctx, let size) {
+let __new_argv_slot = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let size<int>)<str> {
   let name = string.format("a{}", [vec.len(ctx.argv)]);
   vec.push(ctx.argv, record[ name: name, size: size ]);
   name
 };
 
-let __new_save = lmb (let ctx) {
+let __new_save = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let name = string.format("save{}", [ctx.saves]);
   ctx.saves = ctx.saves + 1;
   name
 };
 
-let __new_label = lmb (let ctx) {
+let __new_label = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<str> {
   let name = string.format("L{}", [ctx.labels]);
   ctx.labels = ctx.labels + 1;
   name
@@ -578,7 +579,7 @@ let __lowerer = lmb (let module, let fn_start, let release, let exports,
 ;; ═══════════════════════════════════════════════════════════════════════
 
 ;; 当前词法块（scopes 栈顶）。
-let __top_frame = lmb (let ctx) {
+let __top_frame = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>)<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str?, direct:str?, shape:arr<str>?, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>?, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]> {
   vec.get(ctx.scopes, vec.len(ctx.scopes) - 1)
 };
 
