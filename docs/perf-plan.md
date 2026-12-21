@@ -350,6 +350,8 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
   `nbrt_internal.h`，runtime 各原语实参检查免跨 TU 调用；
 - [x] `nb_field_c` / `nbx_field_index` 去掉冗余 `shape == NULL` 检查
   （记录构造器始终设置 shape 的不变量）；
+- [x] `nbx_rec_at` / `nb_at` / `nbx_at_i` / `nbx_rec_put_u` /
+  `nbx_arr_put_u` / `nbx_set_at_i` / `nb_set_at` 改为 `NBX_LEAF` 强制内联；
 - [x] `nbx_arena_bump` 快路径内联进 `nbrt_internal.h`（慢路径建新块），
   消除 runtime 各编译单元分配时的跨 TU 调用；
 - [x] `stage2/std/core/string.mud`：`format` 先走 `__fmt_fast`，失败再回退

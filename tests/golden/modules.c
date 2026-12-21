@@ -601,7 +601,7 @@ static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_at_fail(NbVal v, N
     nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
 }
 
-static inline NBX_UNUSED NbVal nb_at(NbVal v, NbVal idx) {
+NBX_LEAF NbVal nb_at(NbVal v, NbVal idx) {
     if (NBX_LIKELY(idx.tag == NB_TAG_INT)) {
         int64_t i = idx.u.i;
         if (NBX_LIKELY(v.tag == NB_TAG_ARR)) {
@@ -622,7 +622,7 @@ static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_at_i_fail(NbVal v)
     nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
 }
 
-static inline NBX_UNUSED NbVal nbx_at_i(NbVal v, int64_t i) {
+NBX_LEAF NbVal nbx_at_i(NbVal v, int64_t i) {
     if (NBX_LIKELY(v.tag == NB_TAG_ARR)) {
         NbArr *a = (NbArr *)v.u.p;
         if (NBX_LIKELY((uint64_t)i < (uint64_t)a->len)) return a->items[i];
@@ -634,7 +634,7 @@ static inline NBX_UNUSED NbVal nbx_at_i(NbVal v, int64_t i) {
     nbx_at_i_fail(v);
 }
 
-static inline NBX_UNUSED NbVal nbx_set_at_i(NbVal v, int64_t i, NbVal x) {
+NBX_LEAF NbVal nbx_set_at_i(NbVal v, int64_t i, NbVal x) {
     NbArr *a;
 
     if (v.tag != NB_TAG_ARR)
@@ -645,7 +645,7 @@ static inline NBX_UNUSED NbVal nbx_set_at_i(NbVal v, int64_t i, NbVal x) {
     return nb_null();
 }
 
-static inline NBX_UNUSED void nb_set_at(NbVal v, NbVal idx, NbVal x) {
+NBX_LEAF void nb_set_at(NbVal v, NbVal idx, NbVal x) {
     NbArr *a;
     int64_t i;
 
@@ -833,11 +833,11 @@ static inline NBX_UNUSED NbVal nbx_rec_val(NbRec *r) {
     return v;
 }
 
-static inline NBX_UNUSED void nbx_rec_put_u(NbVal rec, int64_t k, NbVal v) {
+NBX_LEAF void nbx_rec_put_u(NbVal rec, int64_t k, NbVal v) {
     ((NbRec *)rec.u.p)->vals[k] = v;
 }
 
-static inline NBX_UNUSED void nbx_arr_put_u(NbVal arr, int64_t k, NbVal v) {
+NBX_LEAF void nbx_arr_put_u(NbVal arr, int64_t k, NbVal v) {
     ((NbArr *)arr.u.p)->items[k] = v;
 }
 
@@ -859,7 +859,7 @@ static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_rec_at_fail(NbVal 
     nb_panic_msg("no such field:");
 }
 
-static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
+NBX_LEAF NbVal nbx_rec_at(NbVal rec, int64_t k) {
     if (NBX_LIKELY(rec.tag == NB_TAG_REC))
         return ((NbRec *)rec.u.p)->vals[k];
     nbx_rec_at_fail(rec);

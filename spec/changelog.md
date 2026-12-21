@@ -1,3 +1,12 @@
+## perf: 字段/下标读写原语强制内联
+
+- `runtime/nbrt.h`: `nbx_rec_at` / `nb_at` / `nbx_at_i` /
+  `nbx_rec_put_u` / `nbx_arr_put_u` / `nbx_set_at_i` / `nb_set_at`
+  由普通 `static inline` 改为 `NBX_LEAF` 强制内联；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）并刷新 golden modules/shapes；
+- fixpoint PASS（2534932 bytes）；tests/run 140 + stage0 136+2skip + v4 179
+  （两种编译器）通过；相对前一版 min/median 约 99%，对 stage0 约 23–24%。
+
 ## perf: vec_push 与 nbx_arr 分支预测标注
 
 - `runtime/nbrt_data.c`: `nbx_arr` 标签检查与 `nb_vec_push` 形状缓存/
