@@ -299,7 +299,7 @@ let __expr_stmt = lmb (let tok, let expr, let semi) {
 ;;   loop_depth   >0 才允许 break/continue
 ;;   lambda_depth >0 才允许 return
 ;;   import_ok    当前表达式是否在"顶层 let 的整个右侧"位置
-let __state = lmb (let tokens, let file) {
+let __state = lmb (let tokens<arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>, let file<str>)<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]> {
   record[ tokens: tokens, file: file, pos: 0,
           scopes: vec.new(), loop_depth: 0, lambda_depth: 0,
           import_ok: 0, depth: 0, ints: vec.new(), lmb_seen: 0 ]
@@ -307,7 +307,7 @@ let __state = lmb (let tokens, let file) {
 
 ;; 看第 offset 个 token。越界返回最后一个（永远是 EOF）——stage0 的 _peek
 ;; 同样这么兜底，这样调用方不用到处判越界。
-let __peek = lmb (let st, let offset) {
+let __peek = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let offset<int>)<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   let n = array.len(st.tokens);
   let i = st.pos + offset;
   if i >= n {
@@ -318,7 +318,7 @@ let __peek = lmb (let st, let offset) {
 };
 
 ;; 前进一个 token；EOF 不再前进（否则会越界）。
-let __advance = lmb (let st) {
+let __advance = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   let tok = __peek(st, 0);
   if tok.kind != lexer.TK_EOF { st.pos = st.pos + 1 };
   tok
@@ -335,22 +335,22 @@ let __text_is = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, te
   }
 };
 
-let __at_text = lmb (let st, let text) {
+let __at_text = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let text<str>)<int> {
   __text_is(__peek(st, 0), text)
 };
 
-let __at_text_at = lmb (let st, let offset, let text) {
+let __at_text_at = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let offset<int>, let text<str>)<int> {
   __text_is(__peek(st, offset), text)
 };
 
 ;; 当前 token 是不是关键字 text（只认 IDENT，`"if"` 这种字符串字面量不算）。
-let __at_keyword = lmb (let st, let text) {
+let __at_keyword = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let text<str>)<int> {
   let tok = __peek(st, 0);
   if tok.kind == lexer.TK_IDENT and tok.text == text { 1 } else { 0 }
 };
 
 ;; 吃一个符号；不是就给 null（不是报错）。
-let __eat_text = lmb (let st, let text) {
+let __eat_text = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let text<str>) {
   if __at_text(st, text) == 1 { return __advance(st) };
   null
 };
@@ -369,30 +369,30 @@ let __describe = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, t
 ;; 所以两边的**诊断文本与位置一致**（含退 1，不是崩溃）。
 let __nesting_limit = 200;
 
-let __enter_nesting = lmb (let st) {
+let __enter_nesting = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<null> {
   st.depth = st.depth + 1;
   if st.depth > __nesting_limit {
     __error(st, "nesting too deep")
   }
 };
 
-let __leave_nesting = lmb (let st) {
+let __leave_nesting = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<null> {
   st.depth = st.depth - 1
 };
 
 ;; 报错即中止（01 §9 失败即中止）：diag.error_at 打印后退出 1，
 ;; 所以调用点后面不用再写"返回/中止"的控制流。
-let __error = lmb (let st, let msg) {
+let __error = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let msg<str>)<null> {
   let tok = __peek(st, 0);
   diag.error_at(st.file, tok.line, tok.col, msg)
 };
 
-let __error_at = lmb (let st, let msg, let tok) {
+let __error_at = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let msg<str>, let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<null> {
   diag.error_at(st.file, tok.line, tok.col, msg)
 };
 
 ;; 必须是 text（默认消息 `expected '<text>'`）。
-let __expect_text = lmb (let st, let text) {
+let __expect_text = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let text<str>)<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   let tok = __peek(st, 0);
   if tok.kind == lexer.TK_EOF or tok.text != text {
     __error(st, string.format("expected '{}', got {}",
@@ -403,7 +403,7 @@ let __expect_text = lmb (let st, let text) {
 
 ;; 与上一个相同，但错误消息里的"期望"用调用方给的整句（含引号）。
 ;; 例如 `expected ';' after binding, got 'y'`。
-let __expect_text_as = lmb (let st, let text, let what) {
+let __expect_text_as = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let text<str>, let what<str>)<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   let tok = __peek(st, 0);
   if tok.kind == lexer.TK_EOF or tok.text != text {
     __error(st, string.format("expected {}, got {}",
@@ -412,7 +412,7 @@ let __expect_text_as = lmb (let st, let text, let what) {
   __advance(st)
 };
 
-let __expect_kind = lmb (let st, let kind, let what) {
+let __expect_kind = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let kind<str>, let what<str>)<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   let tok = __peek(st, 0);
   if tok.kind != kind {
     __error(st, string.format("expected {}, got {}",
@@ -423,7 +423,7 @@ let __expect_kind = lmb (let st, let kind, let what) {
 
 ;; 吃一个合法名字，返回它的 token（名字就是 tok.text）。
 ;; 拒绝：非 IDENT、保留字、`_`、非 ASCII（stage0 的 _expect_name）。
-let __expect_name = lmb (let st, let what) {
+let __expect_name = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let what<str>)<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   let tok = __peek(st, 0);
   if tok.kind != lexer.TK_IDENT {
     __error(st, string.format("expected {}, got {}",
@@ -447,23 +447,24 @@ let __expect_name = lmb (let st, let what) {
 ;; 作用域（只管重复绑定，不管 unbound）
 ;; ═══════════════════════════════════════════════════════════════════════
 
-let __push_scope = lmb (let st) {
+let __push_scope = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<null> {
   vec.push(st.scopes, map.new())
 };
 
-let __pop_scope = lmb (let st) {
-  vec.pop(st.scopes)
+let __pop_scope = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<null> {
+  vec.pop(st.scopes);
+  null
 };
 
 ;; 当前（最内层）作用域。
-let __current_scope = lmb (let st) {
+let __current_scope = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<map<str,int>> {
   vec.get(st.scopes, vec.len(st.scopes) - 1)
 };
 
 ;; 在当前作用域声明 name；同层重复是编译错误（00 §5）。
 ;; 位置用调用方给的 line/col —— 参数与 record 字段没有"名字 token"可传
 ;; （stage0 为此专门造了 _FakeTok）。
-let __declare = lmb (let st, let name, let line, let col) {
+let __declare = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let name<str>, let line<int>, let col<int>)<null> {
   let scope = __current_scope(st);
   if map.has(scope, name) == 1 {
     diag.error_at(st.file, line, col,
@@ -584,12 +585,12 @@ let __scan_type_list = lmb (let c<record[tokens:arr<record[kind:str, file_id:int
   1
 };
 
-let __looks_like_typeset = lmb (let st) {
+let __looks_like_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
   let c = __scan_cursor(st.tokens, st.pos);
   __scan_type_list(c)
 };
 
-let __looks_like_cast = lmb (let st) {
+let __looks_like_cast = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
   if __looks_like_typeset(st) == 0 { return 0 };
   let c = __scan_cursor(st.tokens, st.pos);
   if __scan_expect(c, "<") == 0 { return 0 };
@@ -597,7 +598,7 @@ let __looks_like_cast = lmb (let st) {
   __scan_expect(c, ">")
 };
 
-let __eat_gt = lmb (let st) {
+let __eat_gt = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
   let tok = __peek(st, 0);
   if tok.text == ">" {
     __advance(st);
@@ -611,7 +612,7 @@ let __eat_gt = lmb (let st) {
   0
 };
 
-let __expect_gt = lmb (let st) {
+let __expect_gt = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<null> {
   if __eat_gt(st) == 0 {
     __expect_text(st, ">")
   };

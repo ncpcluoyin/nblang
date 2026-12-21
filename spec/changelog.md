@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 parser 核心状态/作用域 helper 新语法化
+
+- `stage2/parser.mud` 的 parser state record、token peek/advance、错误/期望、
+  scope、类型扫描入口等 helper 迁移到 v4 显式标注（typed token/state）；
+- `tests/bootstrap_new.py` 固定点 PASS（2530385 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 parser token/类型扫描 helper 新语法化
 
 - `stage2/parser.mud` 的 token 文本/描述、类型语法 cursor/扫描函数迁移到
