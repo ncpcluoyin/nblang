@@ -1,3 +1,9 @@
+## test: 补 map clone/extend/values 回归
+
+- `tests/v4/run.py`: 新增 `map_clone_extend_values`，覆盖 clone 独立性、
+  extend 合入、values 插入序及与 array.len/at 配合；两种编译器均通过；
+  v4 回归总数 187→188；文档同步。
+
 ## perf: vec.push 新块直接分配填充
 
 - `runtime/nbrt_data.c`: `nbx_vec_push_slow` 新建块改为直接

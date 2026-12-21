@@ -618,6 +618,34 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="2\n1\n1\n0\n3\n", run_it=True)
 
+    check("map_clone_extend_values", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let a = map.new();
+  map.put(a, "x", 1);
+  map.put(a, "y", 2);
+  let b = map.clone(a);
+  map.put(b, "z", 3);
+  io.say(map.len(a));
+  io.say(map.len(b));
+  io.say(map.get(b, "x"));
+  let c = map.new();
+  map.put(c, "w", 9);
+  map.extend(c, a);
+  io.say(map.get(c, "x"));
+  io.say(map.get(c, "w"));
+  let vs = map.values(c);
+  io.say(array.len(vs));
+  io.say(array.at(vs, 0));
+  io.say(array.at(vs, 1));
+  io.say(array.at(vs, 2));
+  0
+};
+export main;
+""", 0, want_out="2\n3\n1\n1\n9\n3\n9\n1\n2\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
