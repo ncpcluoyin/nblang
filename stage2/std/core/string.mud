@@ -277,15 +277,15 @@ var __fmt_parts = array.filled(0, "");
 let format = lmb (let tpl<str>, let args)<str> {
   let n = __len(tpl);
   let argc = array.len(args);
-  if __fmt_ok(tpl, argc) == 1 {
-    if array.len(__fmt_strs) < argc { __fmt_strs = array.filled(argc, "") };
-    var __ai = 0;
-    while __ai < argc {
-      array.set_at(__fmt_strs, __ai, to_string(array.at(args, __ai)));
-      __ai = __ai + 1
-    };
-    return __fmt_fast(tpl, __fmt_strs, argc)
+  if array.len(__fmt_strs) < argc { __fmt_strs = array.filled(argc, "") };
+  var __ai = 0;
+  while __ai < argc {
+    array.set_at(__fmt_strs, __ai, to_string(array.at(args, __ai)));
+    __ai = __ai + 1
   };
+  let fast = __fmt_fast(tpl, __fmt_strs, argc);
+  if fast != null { return fast };
+  ;; 快路径失败时走下面的通用路径校验并抛 panic（保持原有错误文本）。
   ;; 每个字符最多贡献一个片段、每个占位符再一个，再加 1：n + argc + 1 一定够。
   let cap = n + argc + 1;
   if array.len(__fmt_parts) < cap { __fmt_parts = array.filled(cap, "") };

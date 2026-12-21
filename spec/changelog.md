@@ -1,3 +1,13 @@
+## perf: stage2 string.format 跳过重复模板校验
+
+- `stage2/std/core/string.mud`: format 先转换实参并调用 `__fmt_fast`，
+  成功直接返回；失败再走原通用路径做校验与 panic（错误文本与行号保持
+  不变，源码行数对齐）；
+- 相对前一版 stage2 编译器 min/median 90%/94%，生成 C 体积略降
+  （2527053 → 2526826）；
+- 重新封存 seed（SAME:0）并刷新 golden；tests 140 + 177 通过；
+  bench 对 stage0 min/median 24%，guardrail PASS。
+
 ## perf: 字段查找快路径与冷路径拆分
 
 - `runtime/nbrt.h`:
