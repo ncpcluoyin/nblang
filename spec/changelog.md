@@ -1,3 +1,10 @@
+## stage2 静态化：string Option 解析入口
+
+- stage2/std/core/string: `parse_int_opt` / `parse_float_opt` 补全
+  `(str) -> Option<int>` / `Option<float>` 返回类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2555031 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：typecheck 摘要与 lower 导出查找
 
 - stage2/typecheck: 给 `__summary` 与对外 `analyze` 补全返回 record 的具体

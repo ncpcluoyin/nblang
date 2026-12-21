@@ -436,11 +436,11 @@ let repeat = lmb (let s<str>, let count<int>)<str> {
 let __parse_int_opt = c_bind_func("nb_parse_int_opt", [value], value);
 let __parse_float_opt = c_bind_func("nb_parse_float_opt", [value], value);
 
-let parse_int_opt = lmb (let s) {
+let parse_int_opt = lmb (let s<str>)<Option<int>> {
   __parse_int_opt(s)
 };
 
-let parse_float_opt = lmb (let s) {
+let parse_float_opt = lmb (let s<str>)<Option<float>> {
   __parse_float_opt(s)
 };
 
