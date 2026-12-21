@@ -75,8 +75,9 @@ let __make_slots = lmb (let cap<int>)<arr<int>> {
 ;; str 的哈希值。遍历字节（array.at 对 str 给 0..255），int64 回绕。
 let __hash_str = lmb (let s<str>)<int> {
   var h = __fnv_offset;
+  let n = array.len(s);
   var i = 0;
-  while i < array.len(s) {
+  while i < n {
     h = h ^ array.at(s, i);
     h = h * __fnv_prime;
     i = i + 1
@@ -144,9 +145,11 @@ let __rebuild = lmb (let m) {
 ;;   * 其它：线性扫（规范不检查键类型，语义交给 ==）。
 ;; 线性比较（小表快路径 / 非 str 键的慢路径）。
 let __find_linear = lmb (let m, let k) {
+  let keys = m.keys;
+  let n = m.size;
   var pos = 0;
-  while pos < m.size {
-    if array.at(m.keys, pos) == k { return pos };
+  while pos < n {
+    if array.at(keys, pos) == k { return pos };
     pos = pos + 1
   };
   -1
@@ -155,14 +158,16 @@ let __find_linear = lmb (let m, let k) {
 let __find = lmb (let m, let k) {
   if m.size <= __small { return __find_linear(m, k) };
   if __hashed(k) == 0 { return __find_linear(m, k) };
-  let cap = array.len(m.slots);
+  let slots = m.slots;
+  let keys = m.keys;
+  let cap = array.len(slots);
   let mask = cap - 1;
   var i = __hash_str(k) & mask;
   var steps = 0;
   while steps < cap {
-    let pos = array.at(m.slots, i);
+    let pos = array.at(slots, i);
     if pos < 0 { return -1 };
-    if array.at(m.keys, pos) == k { return pos };
+    if array.at(keys, pos) == k { return pos };
     i = (i + 1) & mask;
     steps = steps + 1
   };

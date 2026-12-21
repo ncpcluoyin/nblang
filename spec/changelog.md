@@ -1,3 +1,11 @@
+## perf: stage2 map 哈希与查找循环局部化
+
+- `stage2/std/core/map.mud`: `__hash_str` 预先取 `array.len(s)`，避免每字节
+  重算长度；`__find_linear` / `__find` 将 `keys/slots/size` 提到局部变量，
+  减少循环内字段读取；
+- bootstrap_new PASS（2548360 bytes）；tests/run 140 + v4 183（两种编译器）
+  通过；相对前一版约 100–101%（噪声范围内）；无 golden/seed 变化。
+
 ## v4: 内联 parser 赋值目标 recv 访问
 
 - `stage2/parser.mud`: 删除未标注 helper `__assign_target_recv`，在
