@@ -1,3 +1,9 @@
+## refactor: map.__insert_pos 局部化字段
+
+- `stage2/std/core/map.mud`: `__insert_pos` 将 `keys/slots` 提到局部变量，
+  减少循环内字段访问；fixpoint 2545961→2546091 bytes；
+- bootstrap_new PASS；tests/run 140 + v4 186 通过；相对前一版约 100%。
+
 ## perf: map 移除 __hashed 包装
 
 - `stage2/std/core/map.mud`: 删除 `__hashed` 包装 lambda，`__insert_pos` /

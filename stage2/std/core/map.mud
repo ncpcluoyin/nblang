@@ -94,15 +94,17 @@ let new = lmb () {
 ;; 非 str 键不进哈希表（慢路径按线性扫，见 __find）；这只会让表"装得比
 ;; size 松"，不影响 str 键的探测终止条件。
 let __insert_pos = lmb (let m, let pos) {
-  let key = array.at(m.keys, pos);
+  let keys = m.keys;
+  let slots = m.slots;
+  let key = array.at(keys, pos);
   if __is_str(key) == 0 { return null };
-  let cap = array.len(m.slots);
+  let cap = array.len(slots);
   let mask = cap - 1;
   var i = __hash_str(key) & mask;
-  while array.at(m.slots, i) >= 0 {
+  while array.at(slots, i) >= 0 {
     i = (i + 1) & mask
   };
-  array.set_at(m.slots, i, pos)
+  array.set_at(slots, i, pos)
 };
 
 ;; 槽扩容：容量翻倍、重建（只重排哈希，不动 keys 顺序）。
