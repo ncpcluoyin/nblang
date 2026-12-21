@@ -1,3 +1,10 @@
+## perf: 字段读取错误路径冷处理
+
+- `runtime/nbrt.h`: 新增 `NBX_NOINLINE`，`nbx_rec_at` 的错误分支提取到
+  cold noinline 辅助 `nbx_rec_at_fail`，缩小热路径内联代码；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0），刷新 golden modules/shapes；
+- tests 140 + 177 通过，bench 约 23–24% guardrail PASS。
+
 ## perf: 同 tag 相等快路径与 format 单次扫描
 
 - `runtime/nbrt.h`: `nb_eq` 增加同 tag 快速分派（int/str/float/null），

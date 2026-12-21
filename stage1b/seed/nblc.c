@@ -83,6 +83,7 @@ struct NScope {
 #define NBX_NORETURN __attribute__((noreturn))
 #define NBX_COLD __attribute__((cold))
 #define NBX_ALWAYS_INLINE inline __attribute__((always_inline))
+#define NBX_NOINLINE __attribute__((noinline))
 #define NBX_LIKELY(x) __builtin_expect(!!(x), 1)
 #define NBX_UNLIKELY(x) __builtin_expect(!!(x), 0)
 #else
@@ -90,6 +91,7 @@ struct NScope {
 #define NBX_NORETURN
 #define NBX_COLD
 #define NBX_ALWAYS_INLINE inline
+#define NBX_NOINLINE
 #define NBX_LIKELY(x) (x)
 #define NBX_UNLIKELY(x) (x)
 #endif
@@ -760,14 +762,19 @@ static inline NBX_UNUSED void nbx_rec_set_at(NbVal rec, int64_t k, NbVal v) {
     r->vals[k] = v;
 }
 
+static NBX_COLD NBX_UNUSED NBX_NOINLINE void nbx_rec_at_fail(NbVal rec) {
+    if (rec.tag != NB_TAG_REC)
+        nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
+    nb_panic_msg("no such field:");
+}
+
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
     NbRec *r;
 
-    if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
-        nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
+    if (NBX_UNLIKELY(rec.tag != NB_TAG_REC)) nbx_rec_at_fail(rec);
     r = (NbRec *)rec.u.p;
     if (NBX_UNLIKELY(r->shape == NULL || (uint64_t)k >= (uint64_t)r->shape->n))
-        nb_panic_msg("no such field:");
+        nbx_rec_at_fail(rec);
     return r->vals[k];
 }
 
