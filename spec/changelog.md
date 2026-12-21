@@ -1,3 +1,12 @@
+## v4: option.none 返回多态类型变量
+
+- `stage2/typecheck.mud`: `__option_call` 的 `none()` 分支用 `__poly_var`
+  代替普通 `__var`，使 `Option<T>` 空值不再在严格模块检查中留下未解析类型；
+- `--strict-std` 下 `fs` 已无不解析类型（通过），`string` 未解析数 4→2，
+  `io` 5→3（剩余来自 vec 泛型调用 / c_bind value 角色）；
+- fixpoint PASS（2534667 bytes）；tests/run 140 + stage0 136+2skip + v4 179
+  （两种编译器）通过；文档同步 fs strict-std 状态。
+
 ## perf: nb_eq 字符串同标签快路径前置
 
 - `runtime/nbrt.h`: `nb_eq` 先判断 `str && str` 并直接走字符串比较，
