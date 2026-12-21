@@ -43,12 +43,8 @@ let __grow_blocks = lmb (let v) {
   v.blocks = bigger
 };
 
-;; 追加：只在跨块时追加一块，然后写 size 位置并递增。
-let push = lmb (let v, let x) {
-  ;; v4: runtime 快路径（保持行号不变）
-  __push(v, x);
-  null
-};
+;; 追加：runtime 快路径直接绑定（跨块时追加一块，并递增 size）。
+let push = c_bind_func("nb_vec_push", [value, value], none);
 
 ;; 弹出最后一个元素；空向量 panic `vec: pop from empty`（02 §3.2.1）。
 let pop = lmb (let v) {
@@ -112,7 +108,6 @@ export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, s
 
 let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
-let __push = c_bind_func("nb_vec_push", [value, value], none);
 
 let get_or = lmb (let v, let i, let d) {
   if i < 0 or i >= v.size { d } else {

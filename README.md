@@ -810,13 +810,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 - 2026-12-21 v4.51 runtime 热路径与回归：`nb_format_values` 单占位符/零拷贝
   快路径、`nb_vec_push` 快路径内联到 `nbrt.h`、map 哈希/查找循环局部化与
   `__hashed` 内联；`string`/`io`/`fs` 通过 `--strict-std`（剩余 vec/option
-  泛型）；注解覆盖率 534/629（84.9%）；v4 回归增至 186 项（新增 format
+  泛型）；注解覆盖率 534/628（85.0%）；v4 回归增至 186 项（新增 format
   单占位符/错误语义、int 转换边界、大表 map、跨多块 vec 扩容），
   tests/run 140、stage0 136+2skip、bootstrap_new PASS，seed SAME:0。
 - 2026-12-21 v4.50 严格 std 与 format 运行时化：`io.say/print` 有限类型
   集合参数、`string.format` 改 runtime `nb_format_values`（string/io 通过
   `--strict-std`）、有限类型集合参数/多返回类型变量多态化；parser 关键字
-  首字节整数分派；注解覆盖率 534/629（84.9%）；v4 回归 183 项（新增
+  首字节整数分派；注解覆盖率 534/628（85.0%）；v4 回归 183 项（新增
   format 错误语义回归），tests/run 140、stage0 136+2skip、bootstrap_new
   PASS，seed SAME:0，自编译约 stage0 的 22%。
 - 2026-12-21 v4.49 stage2 表示静态化与热路径收尾：AST 节点 `k` 改为

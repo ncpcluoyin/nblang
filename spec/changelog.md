@@ -1,3 +1,13 @@
+## perf: stage2 vec.push 直绑 runtime
+
+- `stage2/std/core/vec.mud`: 删除 `push` 包装 lambda，直接导出
+  `c_bind_func("nb_vec_push", ...)`；配合 header 内联快路径，相对前一版
+  min/median 约 96–99%；
+- fixpoint 2546361→2552982 bytes（内联快路径在调用点展开）；覆盖率
+  534/628（85.0%）；
+- bootstrap_new PASS；tests/run 140 + v4 186（两种编译器）通过；无
+  golden/seed 变化。
+
 ## perf: map.put 局部化 keys/vals/size
 
 - `stage2/std/core/map.mud`: `put` 在未命中插入路径将 `size/keys/vals`
