@@ -344,6 +344,8 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
 - [x] `nbx_len_i` / `nbx_lget` / `nbx_sget` / `nbx_lset_ro`：冷错误路径
   noinline；
 - [x] `nb_arity` 内联进 `nbrt.h`，消除每次函数入口的跨编译单元调用；
+- [x] 按位/移位/逻辑非原语（`nb_and/or/xor/not_bits/shl/shr/not`）内联进
+  `nbrt.h`，消除 runtime 跨编译单元调用；
 - [x] `nbx_arena_bump` 快路径内联进 `nbrt_internal.h`（慢路径建新块），
   消除 runtime 各编译单元分配时的跨 TU 调用；
 - [x] `stage2/std/core/string.mud`：`format` 先走 `__fmt_fast`，失败再回退

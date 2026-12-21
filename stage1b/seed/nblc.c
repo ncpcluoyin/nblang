@@ -104,13 +104,6 @@ extern const int64_t nb_file_count;
 
 NbVal nb_str(const char *bytes, int64_t len);
 
-NbVal nb_and(NbVal a, NbVal b);
-NbVal nb_or(NbVal a, NbVal b);
-NbVal nb_xor(NbVal a, NbVal b);
-NbVal nb_not_bits(NbVal a);
-NbVal nb_shl(NbVal a, NbVal b);
-NbVal nb_shr(NbVal a, NbVal b);
-NbVal nb_not(NbVal a);
 NbVal nb_is(NbVal a, NbVal b);
 NbVal nb_in(NbVal a, NbVal b);
 
@@ -300,6 +293,7 @@ NBX_LEAF void nbx_want_int(NbVal v, const char *op) {
         nb_panic_fmt("%s: want int, got %s", op, nbx_tag_name(v.tag));
 }
 
+
 static inline NBX_UNUSED int nbx_str_cmp(NbStr *a, NbStr *b) {
     int64_t n = a->len < b->len ? a->len : b->len;
     int c = 0;
@@ -418,6 +412,46 @@ NBX_LEAF NbVal nb_int(int64_t i) {
     v.tag = NB_TAG_INT;
     v.u.i = i;
     return v;
+}
+
+NBX_LEAF NbVal nb_and(NbVal a, NbVal b) {
+    nbx_want_int(a, "and");
+    nbx_want_int(b, "and");
+    return nb_int(a.u.i & b.u.i);
+}
+
+NBX_LEAF NbVal nb_or(NbVal a, NbVal b) {
+    nbx_want_int(a, "or");
+    nbx_want_int(b, "or");
+    return nb_int(a.u.i | b.u.i);
+}
+
+NBX_LEAF NbVal nb_xor(NbVal a, NbVal b) {
+    nbx_want_int(a, "xor");
+    nbx_want_int(b, "xor");
+    return nb_int(a.u.i ^ b.u.i);
+}
+
+NBX_LEAF NbVal nb_not_bits(NbVal a) {
+    nbx_want_int(a, "not_bits");
+    return nb_int(~a.u.i);
+}
+
+NBX_LEAF NbVal nb_shl(NbVal a, NbVal b) {
+    nbx_want_int(a, "shl");
+    nbx_want_int(b, "shl");
+    return nb_int((int64_t)((uint64_t)a.u.i << (unsigned)(b.u.i & 63)));
+}
+
+NBX_LEAF NbVal nb_shr(NbVal a, NbVal b) {
+    nbx_want_int(a, "shr");
+    nbx_want_int(b, "shr");
+    return nb_int(a.u.i >> (int)(b.u.i & 63));
+}
+
+NBX_LEAF NbVal nb_not(NbVal a) {
+    nbx_want_int(a, "not");
+    return nb_int(a.u.i == 0 ? 1 : 0);
 }
 
 static inline NBX_UNUSED NbVal nb_float(double f) {

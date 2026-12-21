@@ -1,3 +1,12 @@
+## perf: 按位与移位原语内联进 runtime 头
+
+- `runtime/nbrt.h` / `nbrt_value.c`: 将 `nb_and` / `nb_or` / `nb_xor` /
+  `nb_not_bits` / `nb_shl` / `nb_shr` / `nb_not` 内联到头文件，删除
+  `nbrt_value.c` 中的外部定义；错误诊断文本保持不变；
+- 相对前一版 stage2 编译器 min/median 约 95%/98%；
+- 重新封存 seed（SAME:0）并刷新 golden；tests/run 140 + v4 179（两种
+  编译器）通过；bench 对 stage0 min/median 24%，guardrail PASS。
+
 ## perf: stage2 Token.kind 改为整数枚举
 
 - `stage2/lexer.mud`: `TK_INT/TK_FLOAT/TK_STR/TK_IDENT/TK_OP/TK_PUNCT/TK_EOF`

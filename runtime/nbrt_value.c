@@ -108,53 +108,6 @@ static int nbx_is_space(char c) {
  * 6. 运算符
  * -------------------------------------------------------------- */
 
-/* 按位与：仅 int。 */
-NbVal nb_and(NbVal a, NbVal b) {
-    nbx_want_int(a, "and");
-    nbx_want_int(b, "and");
-    return nb_int(a.u.i & b.u.i);
-}
-
-/* 按位或：仅 int。 */
-NbVal nb_or(NbVal a, NbVal b) {
-    nbx_want_int(a, "or");
-    nbx_want_int(b, "or");
-    return nb_int(a.u.i | b.u.i);
-}
-
-/* 按位异或：仅 int。 */
-NbVal nb_xor(NbVal a, NbVal b) {
-    nbx_want_int(a, "xor");
-    nbx_want_int(b, "xor");
-    return nb_int(a.u.i ^ b.u.i);
-}
-
-/* 按位取反：仅 int。 */
-NbVal nb_not_bits(NbVal a) {
-    nbx_want_int(a, "not_bits");
-    return nb_int(~a.u.i);
-}
-
-/* 左移：仅 int，移位量取 & 63，结果按无符号算再回绕。 */
-NbVal nb_shl(NbVal a, NbVal b) {
-    nbx_want_int(a, "shl");
-    nbx_want_int(b, "shl");
-    return nb_int((int64_t)((uint64_t)a.u.i << (unsigned)(b.u.i & 63)));
-}
-
-/* 右移：仅 int，移位量取 & 63，算术右移（负数补 1）。 */
-NbVal nb_shr(NbVal a, NbVal b) {
-    nbx_want_int(a, "shr");
-    nbx_want_int(b, "shr");
-    return nb_int(a.u.i >> (int)(b.u.i & 63));
-}
-
-/* 逻辑非：仅 int；0 -> 1，非 0 -> 0。 */
-NbVal nb_not(NbVal a) {
-    nbx_want_int(a, "not");
-    return nb_int(a.u.i == 0 ? 1 : 0);
-}
-
 /* is：只接受 arr/rec/function/handle/null；值类型出现即 panic
  * "is needs reference values"。null 只与 null 同一。 */
 NbVal nb_is(NbVal a, NbVal b) {
