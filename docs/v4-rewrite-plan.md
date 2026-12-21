@@ -37,7 +37,7 @@
 - v4 静态 API 已较完整：`Option`、`vec<T>`、`map<K,V>`、string/array 容器
   与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
 - `--strict-std` 已通过 `gc/type/array/record/fs`；`vec/map/option` 仍需泛型
-  类型参数；`string/io` 源码已全量注解，严格检查剩余未解析类型分别降至 2 / 3
+  类型参数；`string/io` 源码已全量注解，严格检查剩余未解析类型分别降至 1 / 3
   （主要来自 `vec` 泛型调用与 c_bind value 角色）；
 - tests/run 140 项、tests/v4 179 项（stage2 编译器同样通过全部 179 项）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；

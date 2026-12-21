@@ -58356,7 +58356,7 @@ static NbVal fn_541(NScope *env, NbVal *argv, int64_t argc) {
     nbx_lb_4_1.tag = NB_TAG_UNINIT;
     nbx_lv_541_3 = 1LL;
     a3[0] = nbx_lv_541_0;
-    t34 = fn_499(NULL, a3, 1);
+    t34 = fn_500(NULL, a3, 1);
     a4[0] = nbx_lv_541_2;
     a4[1] = t34;
     t35 = fn_57(NULL, a4, 2);

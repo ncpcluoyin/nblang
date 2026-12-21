@@ -946,7 +946,7 @@ let __make_sig = lmb (let st, let node) {
       vec.push(allowed_list, null)
     } else if p.types is not null and array.len(p.types) > 1 {
       annotated = 1;
-      vec.push(params, __var(st));
+      vec.push(params, __poly_var(st));
       var al = vec.new();
       var aj = 0;
       while aj < array.len(p.types) {
