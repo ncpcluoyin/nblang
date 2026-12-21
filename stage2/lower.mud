@@ -1913,7 +1913,7 @@ let __static_type_name = lmb (let st, let ctx, let node) {
   ""
 };
 
-let __spec_pick = lmb (let st, let ctx, let specs, let args) {
+let __spec_pick = lmb (let st, let ctx, let specs<map<str,str>>, let args)<str?> {
   let parts<vec<str>> = vec.new();
   var i<int> = 0;
   while i < array.len(args) {

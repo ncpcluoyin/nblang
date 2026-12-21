@@ -1,3 +1,11 @@
+## stage2 静态化：lower 特化选择
+
+- stage2/lower: `__spec_pick` 补全 `specs: map<str,str>` 与可空 `str?`
+  返回类型；
+- 验证 `tests/v4/run.py stage2/bin/nblc1.exe`：177 项全部通过；
+- `tests/bootstrap_new.py` fixpoint PASS（2555898 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower buffer record 与返回转换
 
 - stage2/lower: FFI 参数收集的 `buffer` 从可空 record 改为始终非空的
