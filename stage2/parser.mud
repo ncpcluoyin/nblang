@@ -1037,7 +1037,7 @@ let __parse_while = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, 
 ;; 循环变量只在循环体里可见、每轮新建（01 §4.2）；它与循环体局部名共用
 ;; 一个块（09 §5.8），所以：先 push 作用域 → 声明循环变量 → 解析块时
 ;; 不再 push。
-let __parse_for = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_for = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, mode:str, name:str, iter:record[k:str], body:record[k:str], types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   let tok = __advance(st);
   let mode_tok = __peek(st, 0);
   var mode = "";

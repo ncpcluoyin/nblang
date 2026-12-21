@@ -1,3 +1,11 @@
+## stage2 静态化：parser for 解析入口
+
+- `stage2/parser.mud`: `__parse_for` 补全 For 节点返回类型（含完整
+  `arr<Type>?` 字段与具体子节点类型）；
+- 注解覆盖率升至 **512/628 (81.5%)**，parser 剩余 29 项；
+- `tests/bootstrap_new.py` fixpoint PASS（2527052 bytes），
+  tests/run 140 passed，tests/v4 177 passed。
+
 ## perf: 短字符串相等内联比较与文档校正
 
 - `runtime/nbrt.h`: `nb_eq` 对长度 ≤16 的字符串使用内联字节循环，
