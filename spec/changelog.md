@@ -1,3 +1,12 @@
+## perf: 字段缓存快路径校验后移与 v4 性能记录
+
+- `runtime/nbrt.h`: `nb_field_c` 热路径仅保留 shape 非空与缓存命中校验，
+  键长/空键校验移入 cold `nbx_field_c_lookup`；缓存命中补 `key != NULL`
+  保护；
+- `docs/perf-plan.md` 新增第 9 节记录 v4 stage2 运行期热路径与优化项；
+- 相对前一版 stage2 编译器 median 约 98%；bench 对 stage0 min/median
+  23%，guardrail PASS；重新封存 seed（SAME:0）并刷新 golden。
+
 ## perf: 静态字段下标快路径去掉 shape 越界检查
 
 - `runtime/nbrt.h`: `nbx_rec_at` 仅保留记录 tag 检查，字段下标由编译器

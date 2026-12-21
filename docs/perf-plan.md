@@ -326,3 +326,26 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
 `memset` 减半，`nb_int` 从两次 store 变一次。按当前 profile（槽位访问 165 M
 次 / 约 25%）估，收益在 8~12%。代价是全 runtime + 产物 ABI 都要改，
 重新封存种子；不属于"微调"。
+
+## 9. v4 stage2 编译器运行期热路径（2026-12）
+
+`tools/prof.py --source stage2/nblc.mud`（Windows winsample）显示 stage2
+编译器的主要热点集中在通用值操作：`nbx_rec_at`、`nb_eq`、`nb_at`、
+`nb_field_c`、字符串 `format` 与 arena/数组分配。已落地的低风险 runtime
+优化（不改变 ABI/字节码，不引入写屏障）：
+
+- [x] `nb_eq`：同 tag 分派（int/str/float/null），字符串先判长度与
+  对象/字节指针，<=16 字节用定长整数比较，引用检查后置；
+- [x] `nb_at` / `nbx_at_i`：数组分支优先、无符号越界检查；错误路径
+  提取为 cold noinline helper；
+- [x] `nb_field_c`：缓存命中快路径合并校验，冷查找/错误分支 noinline；
+- [x] `nbx_rec_at`：字段下标由编译器静态确定时只保留 rec tag 检查，
+  直接读 `vals[k]`（动态字段访问仍走 `nb_field_c`）；
+- [x] `nbx_len_i` / `nbx_lget` / `nbx_sget` / `nbx_lset_ro`：冷错误路径
+  noinline；
+- [x] `stage2/std/core/string.mud`：`format` 先走 `__fmt_fast`，失败再回退
+  到通用校验路径（错误文本与行号保持）。
+
+当前自编译基准（`tools/bench.py --reps 3 --release --baseline stage0/nblc.py
+--guardrail 25`）：stage2 编译器约为 stage0 的 min/median **23%**，
+guardrail PASS；生成物体积与 golden 随 runtime 改动同步重新封存。

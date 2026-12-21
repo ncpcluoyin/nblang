@@ -625,7 +625,11 @@ static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_field_c_fail(NbVal
 
 static NBX_COLD NBX_UNUSED NBX_NOINLINE NbVal nbx_field_c_lookup(NbVal rec, const char *key, int64_t klen, int64_t *cache) {
     NbRec *r = (NbRec *)rec.u.p;
-    int64_t i = nbx_field_index(r, key, klen);
+    int64_t i;
+    if (klen < 0)
+        nb_panic_fmt("field: negative key length: %lld", (long long)klen);
+    if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
+    i = nbx_field_index(r, key, klen);
     if (i < 0) nbx_panic_no_field(key, klen);
     *cache = i;
     return r->vals[i];
@@ -636,13 +640,14 @@ NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
     if (NBX_LIKELY(rec.tag == NB_TAG_REC)) {
         NbRec *r = (NbRec *)rec.u.p;
         const NbShape *sh = r->shape;
-        if (NBX_LIKELY(sh != NULL && klen >= 0 && (klen == 0 || key != NULL))) {
+        if (NBX_LIKELY(sh != NULL)) {
             int64_t i = *cache;
             if (NBX_LIKELY((uint64_t)i < (uint64_t)sh->n && sh->klens[i] == klen)) {
                 const char *nm = sh->names[i];
-                if (NBX_LIKELY(nm == key)) return r->vals[i];
+                if (NBX_LIKELY(nm == key && key != NULL)) return r->vals[i];
                 if (klen == 0) return r->vals[i];
-                if (nm != NULL && memcmp(nm, key, (size_t)klen) == 0)
+                if (nm != NULL && key != NULL
+                    && memcmp(nm, key, (size_t)klen) == 0)
                     return r->vals[i];
             }
             return nbx_field_c_lookup(rec, key, klen, cache);
