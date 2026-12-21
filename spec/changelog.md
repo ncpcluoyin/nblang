@@ -1,3 +1,11 @@
+## stage2 静态化：nblc 前端入口
+
+- stage2/nblc.mud: `run_frontend` 补全 `(str, arr<str>, int, int)` 参数与
+  `record[order:arr<Module>, entry:Module, types:Summary]` 返回类型；入口改为
+  `let entry = if ...` 直接取非空 Module，`nblc` 模块全部函数均已完成注解；
+- `tests/bootstrap_new.py` fixpoint PASS（2525136 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：modules Module/Graph 记录
 
 - stage2/modules: `dep_infos` 从“依赖名 → module 记录（递归类型）”改为
