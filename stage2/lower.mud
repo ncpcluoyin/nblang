@@ -1716,12 +1716,12 @@ let __lower_typed = lmb (let st, let ctx, let node) {
   __lower_expr_box(st, ctx, node)
 };
 
-let __lower_expr = lmb (let st, let ctx, let node) {
+let __lower_expr = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   __box_value(__lower_typed(st, ctx, node))
 };
 
 ;; 分配一个临时变量并写 `t = <expr>;`（stage0 emit_temp）。
-let __emit_temp = lmb (let ctx, let c_expr, let ir_expr) {
+let __emit_temp = lmb (let ctx, let c_expr<str>, let ir_expr<str>)<record[kind:str, c:str, ir:str, ty:int]> {
   let temp = __new_temp(ctx);
   __emit(ctx, string.format("{} = {};", [temp, c_expr]),
          string.format("{} = {}", [temp, ir_expr]));
@@ -1730,8 +1730,8 @@ let __emit_temp = lmb (let ctx, let c_expr, let ir_expr) {
 
 ;; 比较（stage0 lower_compare）。`not in` / `is not` 是两个节点：先算内层
 ;; 谓词到临时变量，再套 nb_not——临时变量编号因此比"直接取反"多一个。
-let __lower_compare_vals = lmb (let st, let ctx, let node, let left,
-                                 let right) {
+let __lower_compare_vals = lmb (let st, let ctx, let node, let left<record[kind:str, c:str, ir:str, ty:int]>,
+                                 let right<record[kind:str, c:str, ir:str, ty:int]>)<record[kind:str, c:str, ir:str, ty:int]> {
   if node.op == "not in" {
     let inner = __emit_temp(ctx,
                             string.format("nb_in({}, {})",
@@ -1759,7 +1759,7 @@ let __lower_compare_vals = lmb (let st, let ctx, let node, let left,
                              __ir_of(right)]))
 };
 
-let __lower_compare = lmb (let st, let ctx, let node) {
+let __lower_compare = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let left = __lower_expr(st, ctx, node.l);
   let right = __lower_expr(st, ctx, node.r);
   __lower_compare_vals(st, ctx, node, left, right)
@@ -1772,7 +1772,7 @@ let __lower_compare = lmb (let st, let ctx, let node) {
 ;;        goto end; false_label:; <right>; result = right; result = norm; end:;
 ;; 右侧必须 capture：它的语句不能出现在"跳转之后才该执行"的位置之前。
 ;; 注意 result/end 的取号在右侧降级**之后**（stage0 就是这样，别提前）。
-let __lower_logical = lmb (let st, let ctx, let node) {
+let __lower_logical = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let left = __lower_expr(st, ctx, node.l);
   let right_cap = __capture(ctx);
   let right = __lower_expr(st, ctx, node.r);
@@ -2116,7 +2116,7 @@ let __prefix_len = lmb (let block)<int> {
 ;; 块尾表达式的降级（stage0 block_tail）。没有尾表达式时给原子 null。
 ;; 注意：有尾表达式时**先写这里的位置**再降级表达式——stage0 在 block_tail
 ;; 里重设 self.here 并 emit_here，这是快照里尾表达式那行 here 的来源。
-let __block_tail = lmb (let st, let ctx, let block) {
+let __block_tail = lmb (let st, let ctx, let block)<record[kind:str, c:str, ir:str, ty:int]> {
   if __is_block_tail(block) == 0 {
     return __atom("nb_null()", "null")
   };

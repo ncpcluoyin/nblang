@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 lower 表达式/临时变量 helper 标注
+
+- `stage2/lower.mud` 的 `__lower_expr`、`__emit_temp`、
+  `__lower_compare_vals`、`__lower_compare`、`__lower_logical`、
+  `__block_tail` 标注 Atom record 返回类型；
+- `tests/bootstrap_new.py` 固定点 PASS（2530097 bytes）。
+
 ## v4.0 批次：修复 stage2 负数模式 token 字段
 
 - `stage2/parser.mud` 的模式解析中 `num.value` 改为 typed token 字段
