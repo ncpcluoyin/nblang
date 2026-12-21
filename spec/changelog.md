@@ -1,3 +1,10 @@
+## stage2 静态化：tc 驱动入口
+
+- stage2/tc.mud: `main` 补全 `null` 返回；`source` 改用空串哨兵替代 null，
+  `includes` 使用 `vec<str>`；stage1b 与 stage2 编译器生成的 C 一致；
+- `tests/bootstrap_new.py` fixpoint PASS（2527573 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## docs: 复核全量回归并更新进度
 
 - 复核 `tests/v4/run.py stage2/bin/nblc1.exe`：177 项全部通过；

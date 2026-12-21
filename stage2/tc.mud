@@ -18,10 +18,10 @@ let modules = import("modules");
 let parser  = import("parser");
 let typecheck = import("typecheck");
 
-let main = lmb () {
+let main = lmb ()<null> {
   let args = io.arguments();
-  var source = null;
-  let includes = vec.new();
+  var source<str> = "";
+  let includes<vec<str>> = vec.new();
   var i = 0;
   while i < array.len(args) {
     let a = array.at(args, i);
@@ -30,14 +30,14 @@ let main = lmb () {
       i = i + 2
     } else if a == "-I" {
       i = i + 1
-    } else if source == null {
+    } else if source == "" {
       source = a;
       i = i + 1
     } else {
       i = i + 1
     }
   };
-  if source == null {
+  if source == "" {
     io.write(io.stderr, "usage: tc [-I DIR]... file.mud\n");
     io.exit(2)
   };
