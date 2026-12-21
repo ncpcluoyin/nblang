@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 emit_c 基础 helper 新语法化
+
+- `stage2/emit_c.mud` 的字符串/前缀/去换行/C 字面量/八进制/成员查找 helper
+  迁移到 v4 参数返回标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530581 bytes）。
+
 ## v4.0 批次：stage2 parser 类型解析入口标注
 
 - `stage2/parser.mud` 的 `__parse_type` / `__parse_typeset` /

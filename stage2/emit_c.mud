@@ -45,14 +45,14 @@ let map    = import("std/core/map");
 ;; ═══════════════════════════════════════════════════════════════════════
 
 ;; s 是否以 prefix 开头（nblang 没有 startswith 原语）。
-let __has_prefix = lmb (let s, let prefix) {
+let __has_prefix = lmb (let s<str>, let prefix<str>)<int> {
   let m = array.len(prefix);
   if array.len(s) < m { return 0 };
   if string.slice(s, 0, m) == prefix { 1 } else { 0 }
 };
 
 ;; s 去掉所有行尾换行（模拟 Python 的 rstrip("\n")：只去 "\n"，不是其余空白）。
-let __rstrip_newlines = lmb (let s) {
+let __rstrip_newlines = lmb (let s<str>)<str> {
   var end = array.len(s);
   while end > 0 {
     if array.at(s, end - 1) != 10 { break };
@@ -64,10 +64,10 @@ let __rstrip_newlines = lmb (let s) {
 ;; C 字符串字面量：emit_c 专用，与 lower 的 cstr 规则不同！
 ;; 这里**不**特判 \n / \t，其余非可打印字节一律三位八进制（09 §8：
 ;; 文件名表只用它；写成 \xNN 会让后面的十六进制字符被吞进来）。
-let __c_string = lmb (let data) {
+let __c_string = lmb (let data<str>)<str> {
   let parts = vec.new();
   vec.push(parts, "\"");
-  var i = 0;
+  var i<int> = 0;
   while i < array.len(data) {
     let b = array.at(data, i);
     if b == 34 {
@@ -86,10 +86,10 @@ let __c_string = lmb (let data) {
 };
 
 ;; 三位八进制（补零），Python `"\\%03o" % b` 的等价物。
-let __octal3 = lmb (let value) {
-  let d2 = value / 64;
-  let d1 = (value / 8) % 8;
-  let d0 = value % 8;
+let __octal3 = lmb (let value<int>)<str> {
+  let d2<int> = value / 64;
+  let d1<int> = (value / 8) % 8;
+  let d0<int> = value % 8;
   string.format("{}{}{}", [d2, d1, d0])
 };
 
@@ -224,8 +224,8 @@ let __sorted_fns = lmb (let fns) {
 };
 
 ;; 数组中是否有字符串 s（c_link / export 检查的小工具）。
-let __has_in = lmb (let items, let s) {
-  var i = 0;
+let __has_in = lmb (let items<arr<str>>, let s<str>)<int> {
+  var i<int> = 0;
   while i < array.len(items) {
     if array.at(items, i) == s { return 1 };
     i = i + 1
