@@ -221,14 +221,18 @@ let has = lmb (let m, let k) {
 let remove = lmb (let m, let k) {
   let pos = __find(m, k);
   if pos < 0 { return null };
+  let keys = m.keys;
+  let vals = m.vals;
+  var size = m.size;
   var i = pos;
-  while i < m.size - 1 {
-    array.set_at(m.keys, i, array.at(m.keys, i + 1));
-    array.set_at(m.vals, i, array.at(m.vals, i + 1));
+  while i < size - 1 {
+    array.set_at(keys, i, array.at(keys, i + 1));
+    array.set_at(vals, i, array.at(vals, i + 1));
     i = i + 1
   };
-  m.size = m.size - 1;
-  if m.size > __small { __rebuild(m) };
+  size = size - 1;
+  m.size = size;
+  if size > __small { __rebuild(m) };
   null
 };
 
@@ -246,15 +250,19 @@ let len = lmb (let m) {
 let remove_opt = lmb (let m, let k) {
   let pos = __find(m, k);
   if pos < 0 { record[has: 0] } else {
-    let old = array.at(m.vals, pos);
+    let keys = m.keys;
+    let vals = m.vals;
+    let old = array.at(vals, pos);
+    var size = m.size;
     var i = pos;
-    while i < m.size - 1 {
-      array.set_at(m.keys, i, array.at(m.keys, i + 1));
-      array.set_at(m.vals, i, array.at(m.vals, i + 1));
+    while i < size - 1 {
+      array.set_at(keys, i, array.at(keys, i + 1));
+      array.set_at(vals, i, array.at(vals, i + 1));
       i = i + 1
     };
-    m.size = m.size - 1;
-    if m.size > __small { __rebuild(m) };
+    size = size - 1;
+    m.size = size;
+    if size > __small { __rebuild(m) };
     record[has: 1, value: old]
   }
 };

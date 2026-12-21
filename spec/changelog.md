@@ -1,3 +1,10 @@
+## refactor: map.remove/remove_opt 局部化字段
+
+- `stage2/std/core/map.mud`: `remove` / `remove_opt` 左移循环将
+  `keys/vals/size` 提到局部变量，减少循环内字段访问；
+- bootstrap_new PASS（2553469 bytes）；tests/run 140 + v4 186 通过；相对
+  前一版约 101–102%（Windows 噪声范围内）；无 golden/seed 变化。
+
 ## perf: stage2 vec.push 直绑 runtime
 
 - `stage2/std/core/vec.mud`: 删除 `push` 包装 lambda，直接导出
