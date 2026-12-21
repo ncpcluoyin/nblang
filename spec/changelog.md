@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 lower 基础 helper 新语法化
+
+- `stage2/lower.mud` 的 C/IR 文本工具、mangle/sanitize、Atom/Temp helper
+  迁移到 v4 显式标注（Atom 具体 record 类型）；
+- `tests/bootstrap_new.py` 固定点 PASS（2530736 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 emit_c 基础 helper 新语法化
 
 - `stage2/emit_c.mud` 的字符串/前缀/去换行/C 字面量/八进制/成员查找 helper

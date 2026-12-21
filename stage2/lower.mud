@@ -73,7 +73,7 @@ let INT_MIN = -9223372036854775807 - 1;
 
 ;; 四种绑定形式以外还有两种"读写操作"，07 §8 的 _BIND_TYPES 一共六种；
 ;; c_bind_value 不占 <idx>（单独用 nb_v_* 命名），所以不在这张表里。
-let __is_bind_kind = lmb (let k) {
+let __is_bind_kind = lmb (let k<str>)<int> {
   if k == "BindFunc" { return 1 };
   if k == "BindField" { return 1 };
   if k == "BindFieldSet" { return 1 };
@@ -90,10 +90,10 @@ let __is_bind_kind = lmb (let k) {
 
 ;; 三位八进制转义（0..255）。cstr 用 \%03o 而不是 \xNN：\x 会贪婪吞掉后面
 ;; 的十六进制字符（"\x41" "B" 拼起来歧义），三位定长八进制不会（09 §5.1）。
-let __oct3 = lmb (let b) {
-  let hi = b / 64;
-  let mid = (b / 8) % 8;
-  let lo = b % 8;
+let __oct3 = lmb (let b<int>)<str> {
+  let hi<int> = b / 64;
+  let mid<int> = (b / 8) % 8;
+  let lo<int> = b % 8;
   string.format("\\{}{}{}",
                 [string.character(48 + hi), string.character(48 + mid),
                  string.character(48 + lo)])
@@ -103,8 +103,8 @@ let __oct3 = lmb (let b) {
 ;; `"` `\` `\n` `\t` 之外，可打印 ASCII 原样，其余三位八进制。
 ;; 注意：这是**C 侧**的写法；-ir 里的 str 立即数用 lexer.escape_bytes（\xNN），
 ;; 两者不同（04 §5.1 明文规定），别顺手合并。
-let __cstr = lmb (let data) {
-  let parts = vec.new();
+let __cstr = lmb (let data<str>)<str> {
+  let parts<vec<str>> = vec.new();
   vec.push(parts, "\"");
   var i = 0;
   while i < array.len(data) {
@@ -131,7 +131,7 @@ let __cstr = lmb (let data) {
 ;; 整数 → C 的 int64 字面量（stage0 lower.c_int）。INT64_MIN 不能写成负字面量
 ;; （C 里 -9223372036854775808 是"一元减 2^63"，2^63 已经越界），只能用
 ;; `(-9223372036854775807LL - 1LL)` 这个惯用写法。
-let __c_int = lmb (let value) {
+let __c_int = lmb (let value<int>)<str> {
   if value == INT_MIN {
     return "(-9223372036854775807LL - 1LL)"
   };
@@ -141,13 +141,13 @@ let __c_int = lmb (let value) {
 ;; float → C 字面量：**纯 %.17g**，不补 ".0"（09 §10 第 7 条；C 的 `1.` 与
 ;; `1.0` 都是 double，补 .0 只会让文本与 stage0 不同）。
 ;; runtime 的 nb_to_string_float 就是 snprintf("%.17g")，直接复用。
-let __c_float = lmb (let value) {
+let __c_float = lmb (let value<float>)<str> {
   to_string_float(value)
 };
 
 ;; -ir 的浮点立即数：%.17g 后**补 ".0"**（04 §5.1）。stage0 是 util.debug_float，
 ;; 这里照抄它的判据：没有 '.' / 'e' / 'E' 才补。
-let __ir_float = lmb (let value) {
+let __ir_float = lmb (let value<float>)<str> {
   let text = to_string_float(value);
   if string.find(text, ".", 0) < 0
      and string.find(text, "e", 0) < 0
@@ -163,9 +163,9 @@ let __ir_float = lmb (let value) {
 ;; 第一步再编码一遍。单射是必须的：`a/b` 与 `a__b` 不能撞成同一个全局。
 ;; nblang 没有 str.replace，这里逐字节重写一遍（模块名按 08 §1 是 ASCII，
 ;; 用 string.character 逐字节还原不会破坏 UTF-8 之外的东西）。
-let mangle = lmb (let module_name) {
-  let parts = vec.new();
-  var i = 0;
+let mangle = lmb (let module_name<str>)<str> {
+  let parts<vec<str>> = vec.new();
+  var i<int> = 0;
   while i < array.len(module_name) {
     let c = array.at(module_name, i);
     if c == 95 {
@@ -184,9 +184,9 @@ let mangle = lmb (let module_name) {
 ;; getter 名 nb_v_<sanitized> 用它；模块名与绑定名都是 ASCII 标识符，所以
 ;; 这里只做 ASCII 判定（stage0 的 str.isalnum 是 Unicode 的，但输入里不会
 ;; 出现非 ASCII）。
-let __sanitize = lmb (let name) {
-  let parts = vec.new();
-  var i = 0;
+let __sanitize = lmb (let name<str>)<str> {
+  let parts<vec<str>> = vec.new();
+  var i<int> = 0;
   while i < array.len(name) {
     let c = array.at(name, i);
     let keep = (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
@@ -208,43 +208,43 @@ let __sanitize = lmb (let name) {
 ;; 所以多带一个 kind 字段。Temp 的 c 与 ir 都是变量名，Atom 的 c 是 C 表达式、
 ;; ir 是 IR 表达式（例如 c = "nb_slot_get(cur, 0, 1)"，ir = "slot_get 0 1"）。
 
-let __atom = lmb (let c, let ir) {
+let __atom = lmb (let c<str>, let ir<str>)<record[kind:str, c:str, ir:str, ty:int]> {
   record[ kind: "atom", c: c, ir: ir, ty: 0 ]
 };
 
-let __atom_t = lmb (let c, let ir, let ty) {
+let __atom_t = lmb (let c<str>, let ir<str>, let ty<int>)<record[kind:str, c:str, ir:str, ty:int]> {
   record[ kind: "atom", c: c, ir: ir, ty: ty ]
 };
 
-let __temp_value = lmb (let name) {
+let __temp_value = lmb (let name<str>)<record[kind:str, c:str, ir:str, ty:int]> {
   record[ kind: "temp", c: name, ir: name, ty: 0 ]
 };
 
 ;; 去装箱（v3.59）：ty=0 是 NbVal（boxed），1 是 C int64_t，2 是 C double。
-let __box_c = lmb (let value) {
+let __box_c = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> {
   if value.ty == 1 { return string.format("nb_int({})", [value.c]) };
   if value.ty == 2 { return string.format("nb_float({})", [value.c]) };
   value.c
 };
 
-let __box_value = lmb (let value) {
+let __box_value = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<record[kind:str, c:str, ir:str, ty:int]> {
   if value.ty == 0 { return value };
   __atom(__box_c(value), value.ir)
 };
 
-let __coerce_i = lmb (let value) {
+let __coerce_i = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> {
   if value.ty == 1 { return value.c };
   string.format("nbx_unbox_i({})", [value.c])
 };
 
-let __coerce_f = lmb (let value) {
+let __coerce_f = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> {
   if value.ty == 2 { return value.c };
   string.format("nbx_unbox_f({})", [value.c])
 };
 
 let __c_of  = lmb (let value) { value.c };
 let __ir_of = lmb (let value) { value.ir };
-let __is_temp = lmb (let value) { value.kind == "temp" };
+let __is_temp = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<int> { value.kind == "temp" };
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 名字表：Entry（槽位登记项）与 Frame（一个词法块）
@@ -1914,8 +1914,8 @@ let __static_type_name = lmb (let st, let ctx, let node) {
 };
 
 let __spec_pick = lmb (let st, let ctx, let specs, let args) {
-  let parts = vec.new();
-  var i = 0;
+  let parts<vec<str>> = vec.new();
+  var i<int> = 0;
   while i < array.len(args) {
     let t = __static_type_name(st, ctx, array.at(args, i));
     if t == "" { return null };
