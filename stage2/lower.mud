@@ -242,8 +242,8 @@ let __coerce_f = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> {
   string.format("nbx_unbox_f({})", [value.c])
 };
 
-let __c_of  = lmb (let value) { value.c };
-let __ir_of = lmb (let value) { value.ir };
+let __c_of  = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> { value.c };
+let __ir_of = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> { value.ir };
 let __is_temp = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<int> { value.kind == "temp" };
 
 ;; ═══════════════════════════════════════════════════════════════════════

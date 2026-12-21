@@ -1,3 +1,17 @@
+## stage2 静态化：lower/typecheck/io/fs
+
+- stage2/lower: 给 `__c_of` / `__ir_of` 补全 Atom 记录参数与 str 返回注解；
+- stage2/typecheck: 作用域子系统 `__ctx` / `__push_scope` / `__pop_scope` /
+  `__scope_top` / `__declare` / `__lookup` 补全具体 record、`map<str,int>`
+  与 `str` 返回类型；
+- stage2/std/core/io: `read_line`（`str?`，显式 return）、`read_all`、`write`
+  补全参数/返回注解与局部容器类型；`read_byte`/`read_byte_opt` 等动态
+  签名保持不变；
+- stage2/std/core/fs: `read_file` / `write_file` / `append_file` / `copy_file` /
+  `read_lines` / `write_lines` 补全具体类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2530350 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## v4 编辑器扩展 0.2.1
 
 - 类型标注尖括号 `<` `>` 现在有独立 scope

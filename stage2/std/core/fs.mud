@@ -28,18 +28,19 @@ let string = import("std/core/string");
 let file_exists = c_bind_func("nb_file_exists", [value], value);
 
 ;; 整个文件：open + read_all + close。打不开由 nb_open panic。
-let read_file = lmb (let path) {
-  let fd = io.open(path, 0, 0);        ;; O_RDONLY, mode 无意义
-  let text = io.read_all(fd);
+let read_file = lmb (let path<str>)<str> {
+  let fd<int> = io.open(path, 0, 0);        ;; O_RDONLY, mode 无意义
+  let text<str> = io.read_all(fd);
   io.close(fd);
   text
 };
 
 ;; 覆盖写整个文件：O_WRONLY|O_CREAT|O_TRUNC, mode 0666。
-let write_file = lmb (let path, let s) {
-  let fd = io.open(path, 577, 438);
+let write_file = lmb (let path<str>, let s<str>)<null> {
+  let fd<int> = io.open(path, 577, 438);
   io.write_fd(fd, s);
-  io.close(fd)
+  io.close(fd);
+  null
 };
 
 export file_exists, read_file, read_file_opt, read_lines, write_file, write_lines, append_file, copy_file, remove_file, file_size, rename_file;
@@ -51,14 +52,15 @@ let read_file_opt = lmb (let path) {
   }
 };
 
-let append_file = lmb (let path, let s) {
-  let fd = io.open(path, 1089, 438);
+let append_file = lmb (let path<str>, let s<str>)<null> {
+  let fd<int> = io.open(path, 1089, 438);
   io.write_fd(fd, s);
-  io.close(fd)
+  io.close(fd);
+  null
 };
 
-let copy_file = lmb (let src, let dst) {
-  let text = read_file(src);
+let copy_file = lmb (let src<str>, let dst<str>)<null> {
+  let text<str> = read_file(src);
   write_file(dst, text);
   null
 };
@@ -67,11 +69,11 @@ let remove_file = c_bind_func("nb_file_remove", [value], value);
 
 let file_size = c_bind_func("nb_file_size", [value], value);
 
-let read_lines = lmb (let path) {
+let read_lines = lmb (let path<str>)<arr<str>> {
   string.lines(read_file(path))
 };
 
-let write_lines = lmb (let path, let lines) {
+let write_lines = lmb (let path<str>, let lines<arr<str>>)<null> {
   write_file(path, string.join(lines, "\n"));
   null
 };

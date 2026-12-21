@@ -40,7 +40,10 @@
   仍需泛型类型参数才能移除未解析类型变量；
 - tests/run 140 项、tests/v4 176 项、stage0 基线 136 passed + 2 skipped；
   genesis seed 自编译 SAME:0；
-- 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict。
+- 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict；
+- stage2 已开始逐块补全具体类型注解：lower/typecheck 辅助函数、std/core/io
+  与 fs 的读取/写入/行处理函数已静态化，`bootstrap_new.py` fixpoint 保持通过；
+  `Option<T>` 构造分支与异构 AST 仍需 sum type/统一节点后才能标注。
 
 ## 不做的事
 

@@ -57,13 +57,13 @@ let read_byte_opt = lmb (let fd) {
 ;;
 ;; seen 记录"读到了非换行字节"：空行（首字节就是 \n）应给 ""，而一来就
 ;; EOF 才给 null，两者靠 seen 与 eof 区分。行尾 \r 去掉。
-let read_line = lmb (let fd) {
-  let buf = vec.new();
+let read_line = lmb (let fd<int>)<str?> {
+  let buf<vec<str>> = vec.new();
   var ended = 0;
   var eof = 0;
   var seen = 0;
   while ended == 0 and eof == 0 {
-    let chunk = read_fd(fd, 1);
+    let chunk<str> = read_fd(fd, 1);
     if array.len(chunk) == 0 {
       eof = 1
     } else {
@@ -83,13 +83,13 @@ let read_line = lmb (let fd) {
       vec.pop(buf);
     }
   };
-  if seen == 0 and eof == 1 { null } else { string.join(vec.to_array(buf), "") }
+  if seen == 0 and eof == 1 { return null } else { return string.join(vec.to_array(buf), "") }
 };
 
 ;; 读到 EOF 的全部字节：按块攒，最后一次 join（O(n) 而非 O(n^2)）。
-let read_all = lmb (let fd) {
-  let buf = vec.new();
-  var chunk = read_fd(fd, 4096);
+let read_all = lmb (let fd<int>)<str> {
+  let buf<vec<str>> = vec.new();
+  var chunk<str> = read_fd(fd, 4096);
   while array.len(chunk) > 0 {
     vec.push(buf, chunk);
     chunk = read_fd(fd, 4096)
@@ -100,7 +100,7 @@ let read_all = lmb (let fd) {
 ;; ── 便利层：写（02 §3.1）───────────────────────────────────────────────
 
 ;; 写字符串，不追加换行。
-let write = lmb (let fd, let s) {
+let write = lmb (let fd<int>, let s<str>)<null> {
   write_fd(fd, s)
 };
 

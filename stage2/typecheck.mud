@@ -513,27 +513,29 @@ let __solve_rules = lmb (let st)<null> {
 
 ;; ── 作用域 ────────────────────────────────────────────────────────────
 
-let __ctx = lmb (let mod_name<str>, let ret<int>) {
+let __ctx = lmb (let mod_name<str>, let ret<int>)<record[scopes:vec<map<str,int>>, ret:int]> {
   record[ scopes: vec.new(), ret: ret ]
 };
 
-let __push_scope = lmb (let ctx)<null> {
+let __push_scope = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>)<null> {
   vec.push(ctx.scopes, map.new())
 };
 
-let __pop_scope = lmb (let ctx)<null> {
-  vec.pop(ctx.scopes)
+let __pop_scope = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>)<null> {
+  vec.pop(ctx.scopes);
+  null
 };
 
-let __scope_top = lmb (let ctx) {
+let __scope_top = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>)<map<str,int>> {
   vec.get(ctx.scopes, vec.len(ctx.scopes) - 1)
 };
 
-let __declare = lmb (let ctx, let name<str>, let tid<int>)<null> {
-  map.put(__scope_top(ctx), name, tid)
+let __declare = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let name<str>, let tid<int>)<null> {
+  map.put(__scope_top(ctx), name, tid);
+  null
 };
 
-let __lookup = lmb (let ctx, let name<str>)<int> {
+let __lookup = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let name<str>)<int> {
   var i = vec.len(ctx.scopes) - 1;
   while i >= 0 {
     let frame = vec.get(ctx.scopes, i);
