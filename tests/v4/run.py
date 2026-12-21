@@ -1874,7 +1874,8 @@ let main = lmb ()<int> {
     let j<arr<int>> = array.concat(a, c);
     let srt2<arr<int>> = array.sorted(j);
     let rev2<arr<int>> = array.reversed(j);
-    if array.min(a) == 1 and array.max(a) == 5 and array.sum(a) == 15 and array.len(j) == 10 and srt2[0] == 1 and rev2[0] == 7 { n = n + 1 } else { n = n + 100 }
+    let uq2<arr<int>> = array.unique(j);
+    if array.min(a) == 1 and array.max(a) == 5 and array.sum(a) == 15 and array.len(j) == 10 and srt2[0] == 1 and rev2[0] == 7 and array.len(uq2) == 6 { n = n + 1 } else { n = n + 100 }
   };
   io.say(n);
   0
