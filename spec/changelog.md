@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 parser 语句/复合表达式解析入口标注
+
+- `stage2/parser.mud` 的 `__parse_block/__parse_block_no_scope/__parse_if/
+  __parse_while/__parse_for/__parse_match/__parse_return/__parse_array_literal/
+  __parse_record_literal` 参数改为 typed parser state；
+- `tests/bootstrap_new.py` 固定点 PASS（2530386 bytes）。
+
 ## v4.0 批次：stage2 parser c_bind 解析全量标注
 
 - `stage2/parser.mud` 的 `__bind_func`、`__parse_c_bind_func/value/field/

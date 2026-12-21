@@ -1007,7 +1007,7 @@ let __parse_primary = lmb (let st) {
 
 ;; ── if / while / for / match ──────────────────────────────────────────
 
-let __parse_if = lmb (let st) {
+let __parse_if = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __advance(st);
   let cond = __parse_expr(st);
   let then = __parse_block(st);
@@ -1024,7 +1024,7 @@ let __parse_if = lmb (let st) {
   __if(tok, cond, then, els)
 };
 
-let __parse_while = lmb (let st) {
+let __parse_while = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __advance(st);
   let cond = __parse_expr(st);
   st.loop_depth = st.loop_depth + 1;
@@ -1037,7 +1037,7 @@ let __parse_while = lmb (let st) {
 ;; 循环变量只在循环体里可见、每轮新建（01 §4.2）；它与循环体局部名共用
 ;; 一个块（09 §5.8），所以：先 push 作用域 → 声明循环变量 → 解析块时
 ;; 不再 push。
-let __parse_for = lmb (let st) {
+let __parse_for = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __advance(st);
   let mode_tok = __peek(st, 0);
   var mode = "";
@@ -1064,7 +1064,7 @@ let __parse_for = lmb (let st) {
 };
 
 ;; `match subject { pattern (if guard)? -> expr, … }`
-let __parse_match = lmb (let st) {
+let __parse_match = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __advance(st);
   let subject = __parse_expr(st);
   __expect_text_as(st, "{", "'{' after match subject");
@@ -1141,7 +1141,7 @@ let __parse_pattern = lmb (let st) {
 };
 
 ;; `record[ name: expr, … ]`
-let __parse_record_literal = lmb (let st) {
+let __parse_record_literal = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __advance(st);
   __expect_text_as(st, "[", "'[' after record");
   let fields = vec.new();
@@ -1167,7 +1167,7 @@ let __parse_record_literal = lmb (let st) {
 };
 
 ;; `[ elem, … ]`
-let __parse_array_literal = lmb (let st) {
+let __parse_array_literal = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __advance(st);
   let elements = vec.new();
   while __at_text(st, "]") == 0 {
@@ -1517,7 +1517,7 @@ let __check_c_field = lmb (let st<record[tokens:arr<record[kind:str, file_id:int
 ;; ═══════════════════════════════════════════════════════════════════════
 
 ;; `{ statement* }`，自己开一层作用域。
-let __parse_block = lmb (let st) {
+let __parse_block = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __expect_text(st, "{");
   __enter_nesting(st);
   __push_scope(st);
@@ -1530,7 +1530,7 @@ let __parse_block = lmb (let st) {
 
 ;; 同上，但**不**开作用域：给 for 循环体与 lmb 函数体用——它们的局部名
 ;; 与循环变量/形参共用一个块（09 §5.8、§2）。
-let __parse_block_no_scope = lmb (let st) {
+let __parse_block_no_scope = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __expect_text(st, "{");
   __enter_nesting(st);
   let body = __parse_statements(st, tok);
@@ -1609,7 +1609,7 @@ let __parse_binding = lmb (let st, let mode, let top_level) {
   __var(tok, name_tok.text, value, types)
 };
 
-let __parse_return = lmb (let st) {
+let __parse_return = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
   let tok = __advance(st);
   if st.lambda_depth <= 0 {
     __error_at(st, "return outside function", tok)
