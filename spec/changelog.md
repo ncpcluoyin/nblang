@@ -1,3 +1,11 @@
+## perf: nb_eq 字符串同标签快路径前置
+
+- `runtime/nbrt.h`: `nb_eq` 先判断 `str && str` 并直接走字符串比较，
+  减少字符串相等比较时的标签分支层数；整数快路径仍保留在其后；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0）并刷新 golden modules/shapes；
+- fixpoint PASS（2534667 bytes）；tests/run 140 + stage0 136+2skip + v4 179
+  （两种编译器）通过；相对前一版 min/median 约 99–100%。
+
 ## perf: 标量运算/转换辅助强制内联
 
 - `runtime/nbrt.h`: `nb_float` / `nb_null` / `nb_add` / `nb_sub` /
