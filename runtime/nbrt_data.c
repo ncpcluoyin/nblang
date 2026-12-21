@@ -70,7 +70,7 @@ NbVal nb_closure_new(void *code, NScope *env, int64_t arity) {
 
 /* 取 arr 负载；tag 错 panic "<who>: want arr, got X"。 */
 static NbArr *nbx_arr(NbVal v, const char *who) {
-    if (v.tag != NB_TAG_ARR)
+    if (NBX_UNLIKELY(v.tag != NB_TAG_ARR))
         nb_panic_fmt("%s: want arr, got %s", who, nbx_tag_name(v.tag));
     return (NbArr *)v.u.p;
 }
@@ -476,8 +476,8 @@ void nb_vec_push(NbVal v, NbVal x) {
     int64_t bi;
     NbArr *blocks;
 
-    if (sh != last_sh) {
-        if (sh == NULL) nb_panic_msg("vec push: record has no shape");
+    if (NBX_UNLIKELY(sh != last_sh)) {
+        if (NBX_UNLIKELY(sh == NULL)) nb_panic_msg("vec push: record has no shape");
         ib = nbx_field_index(r, "blocks", 6);
         is = nbx_field_index(r, "size", 4);
         if (ib < 0) nb_panic_msg("no such field: blocks");
@@ -491,7 +491,7 @@ void nb_vec_push(NbVal v, NbVal x) {
     s = sizev.u.i;
     bi = s >> 5;
     blocks = nbx_arr(blocksv, "vec push");
-    if (bi >= blocks->len) {
+    if (NBX_UNLIKELY(bi >= blocks->len)) {
         NbVal bigger = nb_arr_grow(blocksv, nb_int(bi + 1));
         NbArr *ba = (NbArr *)bigger.u.p;
         int64_t k;

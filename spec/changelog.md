@@ -1,3 +1,10 @@
+## perf: vec_push 与 nbx_arr 分支预测标注
+
+- `runtime/nbrt_data.c`: `nbx_arr` 标签检查与 `nb_vec_push` 形状缓存/
+  扩容分支标注 `NBX_UNLIKELY`，把冷路径移出主执行流；
+- tests/run 140 + v4 179（两种编译器）通过；相对前一版 median 约 100%
+  （Windows 噪声范围内）；无 golden/seed 变化。
+
 ## perf: runtime int 转十进制
 
 - `runtime/nbrt.h` / `nbrt_value.c`: 新增 `nb_int_to_string`（手工十进制，
