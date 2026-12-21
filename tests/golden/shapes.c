@@ -337,7 +337,7 @@ static inline NBX_UNUSED int64_t nbx_field_index(NbRec *r, const char *key, int6
     return -1;
 }
 
-static inline NBX_UNUSED void nbx_panic_no_field(const char *key, int64_t klen) {
+static NBX_UNUSED NBX_NORETURN void nbx_panic_no_field(const char *key, int64_t klen) {
     int64_t n = klen < 200 ? klen : 200;
 
     if (key != NULL && n > 0) nb_panic_fmt("no such field: %.*s", (int)n, key);
@@ -610,23 +610,41 @@ NBX_LEAF int nbx_key_eq(const NbShape *sh, int64_t i,
     return memcmp(sh->names[i], key, (size_t)klen) == 0;
 }
 
-NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
-                                          int64_t klen, int64_t *cache) {
-    NbRec *r = nbx_rec(rec, "field");
-    const NbShape *sh = r->shape;
-    int64_t i;
-
+static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_field_c_fail(NbVal rec, const char *key, int64_t klen) {
+    if (rec.tag != NB_TAG_REC)
+        nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
     if (klen < 0)
         nb_panic_fmt("field: negative key length: %lld", (long long)klen);
     if (klen > 0 && key == NULL) nb_panic_msg("field: null key");
-    if (NBX_UNLIKELY(sh == NULL)) nbx_panic_no_field(key, klen);
-    i = *cache;
-    if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen))
-        return r->vals[i];
-    i = nbx_field_index(r, key, klen);
+    nbx_panic_no_field(key, klen);
+}
+
+static NBX_COLD NBX_UNUSED NBX_NOINLINE NbVal nbx_field_c_lookup(NbVal rec, const char *key, int64_t klen, int64_t *cache) {
+    NbRec *r = (NbRec *)rec.u.p;
+    int64_t i = nbx_field_index(r, key, klen);
     if (i < 0) nbx_panic_no_field(key, klen);
     *cache = i;
     return r->vals[i];
+}
+
+NBX_LEAF NbVal nb_field_c(NbVal rec, const char *key,
+                                          int64_t klen, int64_t *cache) {
+    if (NBX_LIKELY(rec.tag == NB_TAG_REC)) {
+        NbRec *r = (NbRec *)rec.u.p;
+        const NbShape *sh = r->shape;
+        if (NBX_LIKELY(sh != NULL && klen >= 0 && (klen == 0 || key != NULL))) {
+            int64_t i = *cache;
+            if (NBX_LIKELY((uint64_t)i < (uint64_t)sh->n && sh->klens[i] == klen)) {
+                const char *nm = sh->names[i];
+                if (NBX_LIKELY(nm == key)) return r->vals[i];
+                if (klen == 0) return r->vals[i];
+                if (nm != NULL && memcmp(nm, key, (size_t)klen) == 0)
+                    return r->vals[i];
+            }
+            return nbx_field_c_lookup(rec, key, klen, cache);
+        }
+    }
+    nbx_field_c_fail(rec, key, klen);
 }
 
 NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,

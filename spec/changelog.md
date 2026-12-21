@@ -1,3 +1,13 @@
+## perf: 字段查找快路径与冷路径拆分
+
+- `runtime/nbrt.h`:
+  - `nb_field_c` 将类型/键长/空键校验合并进单一快路径，缓存命中直接按
+    长度与名称指针/字节比较返回；
+  - 缓存未命中与错误分支提取为 cold noinline 的 `nbx_field_c_lookup` /
+    `nbx_field_c_fail`；`nbx_panic_no_field` 标记 `NBX_NORETURN`；
+- 相对前一版 stage2 编译器 median 约 97%；bench 对 stage0 min/median
+  25%/23%，guardrail PASS；重新封存 seed（SAME:0）并刷新 golden。
+
 ## perf: 字段读取/下标访问合并快路径
 
 - `runtime/nbrt.h`:
