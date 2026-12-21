@@ -992,7 +992,7 @@ let __make_sig = lmb (let st, let node) {
 ;; 块/模块入口的预声明：Let/Var 先建类型变量（递归/相互递归可见）；
 ;; `let x = lmb...` 预先造出箭头类型（参数/返回是变量，体内使用再约束）；
 ;; `let m = import(...)` 直接用已知模块记录类型。
-let __predeclare = lmb (let st, let ctx, let body) {
+let __predeclare = lmb (let st, let ctx, let body)<null> {
   var i = 0;
   while i < array.len(body) {
     let s = array.at(body, i);
@@ -1018,7 +1018,7 @@ let __predeclare = lmb (let st, let ctx, let body) {
 
 ;; ── 表达式分析 ────────────────────────────────────────────────────────
 
-let __expr = lmb (let st, let ctx, let node) {
+let __expr = lmb (let st, let ctx, let node)<int> {
   st.stats.exprs = st.stats.exprs + 1;
   let k = node.k;
   if k == "Int" { return T_INT };
@@ -1109,7 +1109,7 @@ let __expr = lmb (let st, let ctx, let node) {
   T_UNKNOWN
 };
 
-let __binary = lmb (let st, let ctx, let node) {
+let __binary = lmb (let st, let ctx, let node)<int> {
   let lt = __expr(st, ctx, node.l);
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
@@ -1125,7 +1125,7 @@ let __binary = lmb (let st, let ctx, let node) {
   T_INT
 };
 
-let __unary = lmb (let st, let ctx, let node) {
+let __unary = lmb (let st, let ctx, let node)<int> {
   let xt = __expr(st, ctx, node.x);
   let op = node.op;
   if op == "-" {
@@ -1136,7 +1136,7 @@ let __unary = lmb (let st, let ctx, let node) {
   T_INT
 };
 
-let __compare = lmb (let st, let ctx, let node) {
+let __compare = lmb (let st, let ctx, let node)<int> {
   let lt = __expr(st, ctx, node.l);
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
@@ -1192,7 +1192,7 @@ let __compare = lmb (let st, let ctx, let node) {
   T_INT
 };
 
-let __index = lmb (let st, let ctx, let node) {
+let __index = lmb (let st, let ctx, let node)<int> {
   let recv = __expr(st, ctx, node.recv);
   let idx = __expr(st, ctx, node.index);
   __need_mask(st, node, idx, B_INT, "index");
@@ -1205,7 +1205,7 @@ let __index = lmb (let st, let ctx, let node) {
   out
 };
 
-let __field = lmb (let st, let ctx, let node) {
+let __field = lmb (let st, let ctx, let node)<int> {
   st.stats.fields = st.stats.fields + 1;
   if st.io_mod_tid >= 0 and node.recv.k == "Sym" {
     let mrt = __lookup(ctx, node.recv.name);
@@ -1250,7 +1250,7 @@ let __field = lmb (let st, let ctx, let node) {
   T_UNKNOWN
 };
 
-let __record = lmb (let st, let ctx, let node) {
+let __record = lmb (let st, let ctx, let node)<int> {
   let names = vec.new();
   let types = vec.new();
   var i = 0;
@@ -1263,7 +1263,7 @@ let __record = lmb (let st, let ctx, let node) {
   __rec(st, vec.to_array(names), vec.to_array(types))
 };
 
-let __array = lmb (let st, let ctx, let node) {
+let __array = lmb (let st, let ctx, let node)<int> {
   let elems = node.elements;
   if array.len(elems) == 0 {
     return __arr(st, T_UNKNOWN)
@@ -3205,7 +3205,7 @@ let __block_inner = lmb (let st, let ctx, let node) {
   result
 };
 
-let __stmt = lmb (let st, let ctx, let s) {
+let __stmt = lmb (let st, let ctx, let s)<int> {
   let k = s.k;
   if k == "ExprStmt" {
     __expr(st, ctx, s.expr);

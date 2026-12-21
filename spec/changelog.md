@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 typecheck 表达式/语句分析入口标注
+
+- `stage2/typecheck.mud` 的 `__predeclare`、`__expr`、`__binary`、`__unary`、
+  `__compare`、`__index`、`__field`、`__record`、`__array`、`__stmt` 增加
+  `<int>/<null>` 返回标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530241 bytes）。
+
 ## v4.0 批次：stage2 lower 绑定元数/符号 helper 标注
 
 - `stage2/lower.mud` 的 `__bind_arity`、`__bind_who`、`__glue_arity`、
