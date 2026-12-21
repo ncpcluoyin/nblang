@@ -464,6 +464,7 @@ docs/                bootstrap.md：自举链、stage0 冻结策略、两步走�
                      memory-plan.md：内存回收方案（保守标记-清除 GC，默认关闭）
                      types-plan.md：类型推断与 record 静态形状的落地计划
 tools/               prof.py + prof_shim.c / prof_trace.c：编译器自身的剖析器
+                     check_static.py：stage2 注解覆盖率检查
 spec/                规范 00–11（活文档）+ changelog + guide
 build.py             nblc + runtime + cc 的一站式脚本
 bootstrap.py         stage0 → stage1 → stage1 的自举链（--from 支持 N-1 自举）

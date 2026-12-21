@@ -1,3 +1,8 @@
+## docs: 记录静态化覆盖率检查工具
+
+- README 工具列表与 v4 重写计划补充 `tools/check_static.py`；
+- 记录当前 stage2 注解覆盖率 505/628 (80.4%)。
+
 ## tools: stage2 注解覆盖率检查
 
 - 新增 `tools/check_static.py`：跳过注释/字符串扫描 `stage2` 与
