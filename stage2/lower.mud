@@ -3115,7 +3115,7 @@ let __value_getter = lmb (let st, let binding_key, let symbol, let ret) {
 
 ;; 语言侧元数（stage0 _bind_arity）：只有 BindField/Deref 是 1，写形式是 2，
 ;; c_bind_func 固定元数或 -1（含 rest），c_bind_alloc 是 0。
-let __bind_arity = lmb (let node) {
+let __bind_arity = lmb (let node)<int> {
   let k = node.k;
   if k == "BindFunc" { return __glue_arity(node) };
   if k == "BindField" or k == "BindDeref" { return 1 };
@@ -3125,7 +3125,7 @@ let __bind_arity = lmb (let node) {
 
 ;; glue 里角色错误消息的 <who>（stage0 _bind_who）：有 C 符号用符号，字段类
 ;; 用 "Type.field"，其余用 C 类型名。都转成 C 字符串字面量。
-let __bind_who = lmb (let node) {
+let __bind_who = lmb (let node)<str> {
   let k = node.k;
   if k == "BindFunc" { return __cstr(node.symbol) };
   if k == "BindField" or k == "BindFieldSet" {
@@ -3136,7 +3136,7 @@ let __bind_who = lmb (let node) {
 
 ;; c_bind_func 的语言侧固定元数（stage0 _glue_arity）：有 rest 返回 -1，
 ;; 否则是"非 rest 参数"的个数（rest 本身不占语言侧形参）。
-let __glue_arity = lmb (let node) {
+let __glue_arity = lmb (let node)<int> {
   var fixed = 0;
   var has_rest = 0;
   var i = 0;
@@ -3154,15 +3154,15 @@ let __glue_arity = lmb (let node) {
 ;; 关闭类 C 函数（stage0 _CLOSE_LIKE）：调用成功后把实参 handle 的内部指针
 ;; 置 NULL，避免语言侧拿着悬垂指针二次 close（07 §6）。
 ;; 判定是"符号最后一个 '_' 之后的部分"是否命中名单。
-let __is_close_like = lmb (let symbol) {
-  let n = array.len(symbol);
-  var tail_start = 0;
-  var i = 0;
+let __is_close_like = lmb (let symbol<str>)<int> {
+  let n<int> = array.len(symbol);
+  var tail_start<int> = 0;
+  var i<int> = 0;
   while i < n {
     if array.at(symbol, i) == 95 { tail_start = i + 1 };   ;; '_'
     i = i + 1
   };
-  let tail = string.slice(symbol, tail_start, n);
+  let tail<str> = string.slice(symbol, tail_start, n);
   if tail == "close" { return 1 };
   if tail == "fclose" { return 1 };
   if tail == "pclose" { return 1 };

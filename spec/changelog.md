@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 lower 绑定元数/符号 helper 标注
+
+- `stage2/lower.mud` 的 `__bind_arity`、`__bind_who`、`__glue_arity`、
+  `__is_close_like` 改为 v4 显式返回/参数标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530241 bytes）。
+
 ## v4.0 批次：stage2 lower 块/match/类型 helper 标注
 
 - `stage2/lower.mud` 的 `__is_block_tail`、`__prefix_len`、
