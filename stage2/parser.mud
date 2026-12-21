@@ -38,6 +38,7 @@ let array       = import("std/core/array");
 let string      = import("std/core/string");
 let vec         = import("std/core/vec");
 let map         = import("std/core/map");
+let __field_dyn = c_bind_func("nb_field", [value, str], value);
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 保留字与角色表
@@ -1724,7 +1725,7 @@ let __check_assign_target = lmb (let st<record[tokens:arr<record[kind:int, file_
   };
   var node = target;
   while node.k == ast.K_FIELD or node.k == ast.K_INDEX {
-    node = __assign_target_recv(node)
+    node = __field_dyn(node, "recv")
   };
   if node.k != ast.K_SYM {
     __error(st, "assignment target must start with a name")
@@ -2066,8 +2067,4 @@ let __parse_return_value = lmb (let st)<record[k:int]?> {
     return null
   };
   __parse_expr(st)
-};
-
-let __assign_target_recv = lmb (let node) {
-  node.recv
 };

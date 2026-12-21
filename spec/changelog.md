@@ -1,3 +1,11 @@
+## v4: 内联 parser 赋值目标 recv 访问
+
+- `stage2/parser.mud`: 删除未标注 helper `__assign_target_recv`，在
+  `__check_assign_target` 中改用私有 `nb_field` 动态绑定读取 `recv`，避免
+  严格 record 形状阻塞；parser 未注解 12→11 项；
+- 覆盖率 535/631（84.8%）；fixpoint 2548107→2547992 bytes；
+- bootstrap_new PASS；tests/run 140 + v4 183（两种编译器）通过；文档同步。
+
 ## v4: 注解 parser.__parse_binding
 
 - `stage2/parser.mud`: `__parse_binding` 参数（完整 Parser state / mode /
