@@ -513,8 +513,9 @@ NBX_LEAF NbVal nb_eq(NbVal a, NbVal b) {
         if (a.tag == NB_TAG_STR) {
             NbStr *sa = (NbStr *)a.u.p;
             NbStr *sb = (NbStr *)b.u.p;
+            if (sa == sb) return nb_int(1);
             if (sa->len != sb->len) return nb_int(0);
-            if (sa == sb || sa->bytes == sb->bytes) return nb_int(1);
+            if (sa->bytes == sb->bytes) return nb_int(1);
             if (sa->len == 0) return nb_int(1);
             if (sa->len <= 16) {
                 int64_t k;

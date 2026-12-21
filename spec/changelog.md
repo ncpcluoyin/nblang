@@ -1,3 +1,14 @@
+## perf: stage2 Token.kind 改为整数枚举
+
+- `stage2/lexer.mud`: `TK_INT/TK_FLOAT/TK_STR/TK_IDENT/TK_OP/TK_PUNCT/TK_EOF`
+  改为整数常量（0..6），`token.kind` 字段与相关函数签名改为 int；
+  `format_token` 通过 `__kind_name` 映射保持 `-tokens` 输出的名字不变；
+- `stage2/parser.mud` / `stage2/modules.mud` / `stage2/nblc.mud` /
+  `stage2/emit_c.mud`: Token 记录类型与 kind 比较同步改为整数；
+- `runtime/nbrt.h`: `nb_eq` 字符串先比较对象指针，再比较长度/字节指针；
+- 重新封存 seed（SAME:0）并刷新 golden；tests/run 140 + v4 179（两种
+  编译器）通过；bench 对 stage0 guardrail PASS。
+
 ## perf: stage2 std/lexer/lower 常数除法改为移位与掩码
 
 - `stage2/std/core/vec.mud`: 分块下标 `i / 32`、`i % 32` 分别改为

@@ -43,6 +43,7 @@
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
+    stage2 Token 的 `kind` 字段已内部整数化（`-tokens` 输出名字保持不变）；
     typecheck 所有 `st` 与 `ctx` 参数使用完整 State / Ctx record 类型；
   - `lower` 全部函数已完成参数/返回注解，所有 `st` 参数使用完整 Lowerer
     record、所有 `ctx` 参数使用完整 FnCtx record；Entry / Frame、lookup 非空

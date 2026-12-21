@@ -39,13 +39,13 @@ let vec    = import("std/core/vec");
 
 ;; 04 §1 的 TokenKind。存名字而不是整数：-tokens 快照直接打印 kind，
 ;; 名字与 stage0 一致最省事（stage0 的 Token.kind 就是 "INT" 这类字符串）。
-let TK_INT   = "INT";
-let TK_FLOAT = "FLOAT";
-let TK_STR   = "STR";
-let TK_IDENT = "IDENT";
-let TK_OP    = "OP";
-let TK_PUNCT = "PUNCT";
-let TK_EOF   = "EOF";
+let TK_INT   = 0;
+let TK_FLOAT = 1;
+let TK_STR   = 2;
+let TK_IDENT = 3;
+let TK_OP    = 4;
+let TK_PUNCT = 5;
+let TK_EOF   = 6;
 
 ;; 64 位整数边界（01 §7.1）。INT_MIN 写成 `-最大值 - 1`：字面量
 ;; `-9223372036854775808` 走的是"一元减号折 2^63"，在 stage1 自己的词法里
@@ -61,9 +61,9 @@ let HEX_PIVOT   = 576460752303423488;
 let DEC_PIVOT   = 922337203685477580;
 
 ;; 构造一个 token；字段与上面注释的顺序一致。
-let token = lmb (let kind<str>, let file_id<int>, let line<int>, let col<int>,
+let token = lmb (let kind<int>, let file_id<int>, let line<int>, let col<int>,
                  let text<str>)
-  <record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
+  <record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
   record[ kind: kind, file_id: file_id, line: line, col: col,
           text: text, ival: 0, fval: 0.0, sval: "", big: 0 ]
 };
@@ -114,10 +114,10 @@ let escape_bytes = lmb (let data<str>)<str> {
 };
 
 ;; -tokens 的一行（04 §5）：`<kind> <text> @<line>:<col>`。
-let format_token = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)
+let format_token = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)
   <str> {
   let text = if tok.kind == TK_STR { escape_bytes(tok.sval) } else { tok.text };
-  string.format("{} {} @{}:{}", [tok.kind, text, tok.line, tok.col])
+  string.format("{} {} @{}:{}", [__kind_name(tok.kind), text, tok.line, tok.col])
 };
 
 ;; 把字节值写成 UTF-8 文本：<0x80 一字节，其余按两字节序列。
@@ -139,14 +139,14 @@ let __utf8_char = lmb (let c<int>)<str> {
 ;; 闭包捕获它们（01 §3.3：捕获是引用，赋值可见）。这相当于 stage0 的
 ;; Lexer 对象，只是没有类语法可用。
 let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
-  <arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>> {
+  <arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>> {
   let n<int> = array.len(text);
 
   ;; ── 扫描状态 ──────────────────────────────────────────────────────────
   var pos<int> = 0;           ;; 当前字节下标
   var line<int> = 1;          ;; 当前行号（1 起）
   var line_start<int> = 0;    ;; 当前行首的字节下标（算列号用）
-  let tokens<vec<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>> = vec.new();
+  let tokens<vec<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>> = vec.new();
 
   ;; 某个字节下标对应的列号（1 起，按字节）。
   let col_of = lmb (let at<int>)<int> {
@@ -180,27 +180,27 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
   ;; 收一个 token：[start, end) 的原文 + 解析后的值。
   ;; 行号取"当前行"（与 stage0 的 _line_at 相同），列号用当前行首换算；
   ;; 所有 token 都不跨行（字符串里不许裸换行），两者等价。
-  let add_plain = lmb (let kind<str>, let start<int>, let end<int>)
-    <record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
+  let add_plain = lmb (let kind<int>, let start<int>, let end<int>)
+    <record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
     let t = token(kind, file_id, line, col_of(start),
                   string.slice(text, start, end));
     vec.push(tokens, t);
     t
   };
-  let add_int = lmb (let kind<str>, let start<int>, let end<int>, let value<int>, let big<int>)<null> {
+  let add_int = lmb (let kind<int>, let start<int>, let end<int>, let value<int>, let big<int>)<null> {
     let t = token(kind, file_id, line, col_of(start),
                   string.slice(text, start, end));
     t.ival = value;
     t.big = big;
     vec.push(tokens, t)
   };
-  let add_float = lmb (let kind<str>, let start<int>, let end<int>, let value<float>)<null> {
+  let add_float = lmb (let kind<int>, let start<int>, let end<int>, let value<float>)<null> {
     let t = token(kind, file_id, line, col_of(start),
                   string.slice(text, start, end));
     t.fval = value;
     vec.push(tokens, t)
   };
-  let add_str = lmb (let kind<str>, let start<int>, let end<int>, let value<str>)<null> {
+  let add_str = lmb (let kind<int>, let start<int>, let end<int>, let value<str>)<null> {
     let t = token(kind, file_id, line, col_of(start),
                   string.slice(text, start, end));
     t.sval = value;
@@ -239,7 +239,7 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
   };
 
   ;; 单字节符号的 kind："OP" / "PUNCT" / ""（空串 = 不是符号）。
-  let symbol_kind = lmb (let c<int>)<str> {
+  let symbol_kind = lmb (let c<int>)<int> {
     if c == 43 or c == 45 or c == 42 or c == 47 or c == 37
        or c == 38 or c == 124 or c == 94 or c == 126
        or c == 60 or c == 62 or c == 61 {
@@ -249,7 +249,7 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
        or c == 44 or c == 59 or c == 46 or c == 58 or c == 33 or c == 63 {
       return TK_PUNCT
     };
-    ""
+    -1
   };
 
   ;; 尝试匹配一个运算符/标点，成功返回 1。最长匹配优先：
@@ -273,7 +273,7 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
       }
     };
     let kind = symbol_kind(peek(0));
-    if array.len(kind) == 0 { return 0 };
+    if kind < 0 { return 0 };
     let start = pos;
     advance(1);
     add_plain(kind, start, pos);
@@ -506,3 +506,14 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
 export TK_INT, TK_FLOAT, TK_STR, TK_IDENT, TK_OP, TK_PUNCT, TK_EOF,
        INT_MAX, INT_MIN, FLOAT_MAX,
        token, escape_bytes, format_token, tokenize;
+
+let __kind_name = lmb (let k<int>)<str> {
+  if k == TK_INT { return "INT" };
+  if k == TK_FLOAT { return "FLOAT" };
+  if k == TK_STR { return "STR" };
+  if k == TK_IDENT { return "IDENT" };
+  if k == TK_OP { return "OP" };
+  if k == TK_PUNCT { return "PUNCT" };
+  if k == TK_EOF { return "EOF" };
+  "?"
+};
