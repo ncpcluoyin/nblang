@@ -565,6 +565,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="100\n42\n1\n0\n0\n99\n", run_it=True)
 
+    check("format_single_literals", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.format("a{}b", [1]));
+  io.say(string.format("a{}b", [2.5]));
+  io.say(string.format("a{}b", ["s"]));
+  io.say(string.format("a{}b", [null]));
+  0
+};
+export main;
+""", 0, want_out="a1b\na2.5b\nasb\nanullb\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {

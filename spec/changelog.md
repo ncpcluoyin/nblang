@@ -1,3 +1,10 @@
+## test: 补单占位符带字面段 format 回归
+
+- `tests/v4/run.py`: 新增 `format_single_literals`，覆盖 `a{}b` 模板配合
+  int/float/str/null 的格式化（stage1b nblang 路径与 stage2 runtime 快路径
+  均通过）；v4 回归总数 184→185；
+- 文档同步 v4 回归数。
+
 ## perf: nb_format_values 单占位符快路径
 
 - `runtime/nbrt_value.c`: 参数数=1 且模板仅含一个 `{}`（前后可带字面段）时
