@@ -1,3 +1,11 @@
+## stage2 静态化：parser lambda 解析入口
+
+- stage2/parser: `__parse_lambda` 补全 Lambda 节点返回类型；局部 `params`
+  使用 `vec<Param>`、`ret_types` 使用 `arr<Type>?`，`__lambda` 构造器的
+  `ret_types` 字段同步完整 Type 类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2525438 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parser 参数与 lambda 参数列表
 
 - stage2/parser: `__param` 的 `types` 字段使用完整 Type 记录类型，

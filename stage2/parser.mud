@@ -213,7 +213,7 @@ let __type_simple = lmb (let name)<record[k:str, name:str, args:arr<record[k:str
 let __param = lmb (let mode<str>, let name<str>, let line<int>, let col<int>, let types)<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ mode: mode, name: name, line: line, col: col, types: types ]
 };
-let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params, let body, let has_lmb<int>, let ret_types)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str], has_lmb:int, ret_types:arr<record[k:str]>?]> {
+let __lambda = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let params, let body, let has_lmb<int>, let ret_types)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str], has_lmb:int, ret_types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   record[ k: "Lambda", line: tok.line, col: tok.col,
           params: params, body: body, has_lmb: has_lmb,
           ret_types: ret_types ]
@@ -1240,10 +1240,10 @@ let __parse_lambda_params = lmb (let st)<vec<record[mode:str, name:str, line:int
 
 ;; `lmb (let p, var q) { ... }<T>`：()、{}、<> 三段允许任意顺序，
 ;; 每段最多一次；<> 是返回类型集合（可省略）。
-let __parse_lambda = lmb (let st) {
+let __parse_lambda = lmb (let st)<record[k:str, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>, body:record[k:str], has_lmb:int, ret_types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]> {
   let tok = __advance(st);
-  var params = null;
-  var ret_types = null;
+  var params<vec<record[mode:str, name:str, line:int, col:int, types:arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?]>> = vec.new();
+  var ret_types<arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?> = null;
   var saw_p = 0;
   var saw_b = 0;
   var saw_t = 0;
