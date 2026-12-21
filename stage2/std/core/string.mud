@@ -345,9 +345,9 @@ let find_opt = lmb (let s, let sub, let from) {
   if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
 };
 
-let starts_with = lmb (let s, let pre) {
-  let n = __len(s);
-  let m = __len(pre);
+let starts_with = lmb (let s<str>, let pre<str>)<int> {
+  let n<int> = __len(s);
+  let m<int> = __len(pre);
   if m > n { return 0 };
   var i = 0;
   while i < m {
@@ -357,9 +357,9 @@ let starts_with = lmb (let s, let pre) {
   1
 };
 
-let ends_with = lmb (let s, let suf) {
-  let n = __len(s);
-  let m = __len(suf);
+let ends_with = lmb (let s<str>, let suf<str>)<int> {
+  let n<int> = __len(s);
+  let m<int> = __len(suf);
   if m > n { return 0 };
   var i = 0;
   while i < m {
@@ -369,8 +369,8 @@ let ends_with = lmb (let s, let suf) {
   1
 };
 
-let trim = lmb (let s) {
-  let n = __len(s);
+let trim = lmb (let s<str>)<str> {
+  let n<int> = __len(s);
   var a = 0;
   while a < n and __is_space(__at(s, a)) != 0 { a = a + 1 };
   var b = n;
@@ -398,7 +398,7 @@ let replace = lmb (let s, let old, let neu) {
   __join_n(parts, count, "")
 };
 
-let contains = lmb (let s, let sub) {
+let contains = lmb (let s<str>, let sub<str>)<int> {
   if find(s, sub, 0) >= 0 { 1 } else { 0 }
 };
 
@@ -480,12 +480,12 @@ let lines = lmb (let s) {
   out
 };
 
-let to_upper = lmb (let s) {
-  let n = __len(s);
-  let out = array.filled(n, 0);
+let to_upper = lmb (let s<str>)<str> {
+  let n<int> = __len(s);
+  let out<arr<int>> = array.filled(n, 0);
   var i = 0;
   while i < n {
-    var c = __at(s, i);
+    var c<int> = __at(s, i);
     if c >= 97 and c <= 122 { c = c - 32 };
     array.set_at(out, i, c);
     i = i + 1
@@ -493,12 +493,12 @@ let to_upper = lmb (let s) {
   from_bytes(out, 0, n)
 };
 
-let to_lower = lmb (let s) {
-  let n = __len(s);
-  let out = array.filled(n, 0);
+let to_lower = lmb (let s<str>)<str> {
+  let n<int> = __len(s);
+  let out<arr<int>> = array.filled(n, 0);
   var i = 0;
   while i < n {
-    var c = __at(s, i);
+    var c<int> = __at(s, i);
     if c >= 65 and c <= 90 { c = c + 32 };
     array.set_at(out, i, c);
     i = i + 1
@@ -506,13 +506,13 @@ let to_lower = lmb (let s) {
   from_bytes(out, 0, n)
 };
 
-let count = lmb (let s, let sub) {
-  let m = __len(sub);
+let count = lmb (let s<str>, let sub<str>)<int> {
+  let m<int> = __len(sub);
   if m == 0 { return __len(s) + 1 };
   var pos = 0;
   var c = 0;
   while pos < __len(s) {
-    let idx = find(s, sub, pos);
+    let idx<int> = find(s, sub, pos);
     if idx < 0 { break };
     c = c + 1;
     pos = idx + m
@@ -520,15 +520,15 @@ let count = lmb (let s, let sub) {
   c
 };
 
-let trim_start = lmb (let s) {
-  let n = __len(s);
+let trim_start = lmb (let s<str>)<str> {
+  let n<int> = __len(s);
   var a = 0;
   while a < n and __is_space(__at(s, a)) != 0 { a = a + 1 };
   slice(s, a, n)
 };
 
-let trim_end = lmb (let s) {
-  let n = __len(s);
+let trim_end = lmb (let s<str>)<str> {
+  let n<int> = __len(s);
   var b = n;
   while b > 0 and __is_space(__at(s, b - 1)) != 0 { b = b - 1 };
   slice(s, 0, b)
@@ -543,12 +543,12 @@ let split_once = lmb (let s, let sep) {
   record[has: 1, value: [slice(s, 0, idx), slice(s, idx + m, n)]]
 };
 
-let remove_prefix = lmb (let s, let pre) {
+let remove_prefix = lmb (let s<str>, let pre<str>)<str> {
   if starts_with(s, pre) == 0 { return s };
   slice(s, __len(pre), __len(s))
 };
 
-let remove_suffix = lmb (let s, let suf) {
+let remove_suffix = lmb (let s<str>, let suf<str>)<str> {
   if ends_with(s, suf) == 0 { return s };
   slice(s, 0, __len(s) - __len(suf))
 };
@@ -601,9 +601,9 @@ let replace_first = lmb (let s, let old, let neu) {
   __join_n(parts, 3, "")
 };
 
-let chars = lmb (let s) {
-  let n = __len(s);
-  let out = array.filled(n, "");
+let chars = lmb (let s<str>)<arr<str>> {
+  let n<int> = __len(s);
+  let out<arr<str>> = array.filled(n, "");
   var i = 0;
   while i < n {
     array.set_at(out, i, character(__at(s, i)));
@@ -612,9 +612,9 @@ let chars = lmb (let s) {
   out
 };
 
-let bytes = lmb (let s) {
-  let n = __len(s);
-  let out = array.filled(n, 0);
+let bytes = lmb (let s<str>)<arr<int>> {
+  let n<int> = __len(s);
+  let out<arr<int>> = array.filled(n, 0);
   var i = 0;
   while i < n {
     array.set_at(out, i, __at(s, i));

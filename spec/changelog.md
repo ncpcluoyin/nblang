@@ -1,3 +1,12 @@
+## stage2 静态化：string 查找/大小写/字节
+
+- stage2/std/core/string: 给 `starts_with`、`ends_with`、`trim`、`contains`、
+  `trim_start`、`trim_end`、`remove_prefix`、`remove_suffix`、`to_upper`、
+  `to_lower`、`count`、`chars`、`bytes` 补全 `str`/`int`/`arr<str>`/`arr<int>`
+  参数与返回类型，并给内部 `__len`/`__at` 调用结果补上具体局部类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2530500 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：string 谓词与裁剪/切分
 
 - stage2/std/core/string: 给 `character_code`、`__split_count`、`split`、
