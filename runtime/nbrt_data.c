@@ -836,3 +836,26 @@ NbVal nb_array_concat(NbVal av, NbVal bv) {
     for (i = 0; i < b->len; i++) d->items[a->len + i] = b->items[i];
     return out;
 }
+
+NbVal nb_array_sorted(NbVal av) {
+    NbArr *a;
+    NbVal out;
+    NbArr *d;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("sorted: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    out = nb_arr_new(a->len);
+    d = (NbArr *)out.u.p;
+    for (i = 0; i < a->len; i++) d->items[i] = a->items[i];
+    for (i = 1; i < d->len; i++) {
+        NbVal key = d->items[i];
+        int64_t j = i - 1;
+        while (j >= 0 && nb_le(d->items[j], key).u.i == 0) {
+            d->items[j + 1] = d->items[j];
+            j--;
+        }
+        d->items[j + 1] = key;
+    }
+    return out;
+}

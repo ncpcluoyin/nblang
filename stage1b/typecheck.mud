@@ -735,6 +735,9 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_find_opt" or sym == "nb_array_find_last_opt" or sym == "nb_array_concat" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_UNKNOWN, 0)
   };
+  if sym == "nb_array_sorted" {
+    return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
+  };
   if sym == "nb_file_remove" {
     return __fn(st, [T_STR], T_INT, 0)
   };
@@ -1651,6 +1654,14 @@ let __array_call = lmb (let st, let ctx, let node) {
     if k == "var" or k == "unknown" { return __var(st) };
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return __var(st)
+  };
+  if name == "sorted" and argc == 1 {
+    let rt2 = __expr(st, ctx, array.at(node.args, 0));
+    let k = __kind(st, rt2);
+    if k == "arr" { return rt2 };
+    if k == "var" or k == "unknown" { return __arr(st, __var(st)) };
+    if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
+    return __arr(st, __var(st))
   };
   if name == "copy" and argc == 1 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));

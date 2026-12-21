@@ -1,3 +1,11 @@
+## v4.0 批次：array.sorted
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_sorted`（复制后排序）；
+  `std/core/array.mud` 暴露 c_bind；typechecker 增加静态签名；新增
+  `array_sorted` 用例；
+- basic/control IR 与 golden modules/shapes 快照更新；genesis seed 重建
+  （SAME:0）；v4 173 项通过。
+
 ## v4.0 批次：fs.write_lines
 
 - `std/core/fs.mud` 末尾新增 `write_lines(path,lines)`（以 \n 连接写文件）；
