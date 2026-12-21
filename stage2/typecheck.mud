@@ -46,7 +46,7 @@ let B_NUM = 3;          ;; B_INT | B_FLOAT
 
 ;; ── 类型节点 ──────────────────────────────────────────────────────────
 
-let __new_node = lmb (let st, let kind, let a, let b, let xs, let ys) {
+let __new_node = lmb (let st, let kind<str>, let a<int>, let b<int>, let xs<arr<int>>, let ys<arr<str>>)<int> {
   vec.push(st.nodes, record[ kind: kind, a: a, b: b, xs: xs, ys: ys,
                              strict: 0, allowed: null, poly: 0 ]);
   vec.len(st.nodes) - 1
@@ -77,7 +77,7 @@ let __state = lmb () {
   st
 };
 
-let __resolve = lmb (let st, let id) {
+let __resolve = lmb (let st, let id<int>)<int> {
   var cur = id;
   var guard = 0;
   while guard < 10000 {
@@ -92,42 +92,42 @@ let __resolve = lmb (let st, let id) {
   cur
 };
 
-let __kind = lmb (let st, let id) {
+let __kind = lmb (let st, let id<int>) {
   vec.get(st.nodes, __resolve(st, id)).kind
 };
 
-let __node = lmb (let st, let id) {
+let __node = lmb (let st, let id<int>) {
   vec.get(st.nodes, __resolve(st, id))
 };
 
-let __var = lmb (let st) {
+let __var = lmb (let st)<int> {
   __new_node(st, "var", -1, 0, [], [])
 };
 
-let __poly_var = lmb (let st) {
+let __poly_var = lmb (let st)<int> {
   let id = __var(st);
   let nd = vec.get(st.nodes, id);
   nd.poly = 1;
   id
 };
 
-let __arr = lmb (let st, let elem) {
+let __arr = lmb (let st, let elem<int>)<int> {
   __new_node(st, "arr", elem, 0, [], [])
 };
 
-let __option = lmb (let st, let elem) {
+let __option = lmb (let st, let elem<int>)<int> {
   __new_node(st, "option", elem, 0, [], [])
 };
 
-let __fn = lmb (let st, let params, let ret, let rest) {
+let __fn = lmb (let st, let params<arr<int>>, let ret<int>, let rest<int>)<int> {
   __new_node(st, "fn", ret, rest, params, [])
 };
 
-let __rec = lmb (let st, let names, let types) {
+let __rec = lmb (let st, let names<arr<str>>, let types<arr<int>>)<int> {
   __new_node(st, "rec", 0, 0, types, names)
 };
 
-let __nullable = lmb (let st, let inner) {
+let __nullable = lmb (let st, let inner<int>)<int> {
   __new_node(st, "nullable", inner, 0, [], [])
 };
 
@@ -188,7 +188,7 @@ let __defer_check = lmb (let st, let node, let tid, let what, let allowed) {
                               allowed: allowed ])
 };
 
-let __bump_mismatch = lmb (let st) {
+let __bump_mismatch = lmb (let st)<null> {
   st.stats.mismatches = st.stats.mismatches + 1;
   if st.strict > 0 {
     st.mod_mismatches = st.mod_mismatches + 1
@@ -517,11 +517,11 @@ let __ctx = lmb (let mod_name, let ret) {
   record[ scopes: vec.new(), ret: ret ]
 };
 
-let __push_scope = lmb (let ctx) {
+let __push_scope = lmb (let ctx)<null> {
   vec.push(ctx.scopes, map.new())
 };
 
-let __pop_scope = lmb (let ctx) {
+let __pop_scope = lmb (let ctx)<null> {
   vec.pop(ctx.scopes)
 };
 
@@ -529,11 +529,11 @@ let __scope_top = lmb (let ctx) {
   vec.get(ctx.scopes, vec.len(ctx.scopes) - 1)
 };
 
-let __declare = lmb (let ctx, let name, let tid) {
+let __declare = lmb (let ctx, let name<str>, let tid<int>)<null> {
   map.put(__scope_top(ctx), name, tid)
 };
 
-let __lookup = lmb (let ctx, let name) {
+let __lookup = lmb (let ctx, let name<str>)<int> {
   var i = vec.len(ctx.scopes) - 1;
   while i >= 0 {
     let frame = vec.get(ctx.scopes, i);
@@ -960,7 +960,7 @@ let __make_sig = lmb (let st, let node) {
     };
     i = i + 1
   };
-  var ret = null;
+  var ret<int> = 0;
   if node.ret_types is not null and array.len(node.ret_types) == 1 {
     annotated = 1;
     ret = __ann_type(st, array.at(node.ret_types, 0))

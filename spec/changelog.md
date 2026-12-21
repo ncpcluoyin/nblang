@@ -1,3 +1,12 @@
+## v4.0 批次：stage2 typecheck 类型节点构造/查找 helper 标注
+
+- `stage2/typecheck.mud` 的 `__new_node/__resolve/__kind/__node/__var/
+  __poly_var/__arr/__option/__fn/__rec/__nullable`、`__bump_mismatch`、
+  scope `__push_scope/__pop_scope/__declare/__lookup` 增加标注；
+- `__make_sig` 局部 `ret` 补 `<int>` 初值；
+- `tests/bootstrap_new.py` 固定点 PASS（2531960 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 typecheck 诊断/统一核心标注
 
 - `stage2/typecheck.mud` 的 `__err/__err_node/__hard/__hard_plain`、
