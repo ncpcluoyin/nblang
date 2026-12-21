@@ -805,10 +805,13 @@ let main = lmb ()<int> {
   io.say(option.unwrap(array.find_last_opt(fl, 4)));
   io.say(option.is_none(array.find_last_opt(fl, 9)));
   io.say(option.unwrap(array.find_last_opt("ABAB", 65)));
+  let cc<arr<int>> = array.concat([1, 2], [3]);
+  io.say(array.len(cc));
+  io.say(cc[2]);
   0
 };
 export main;
-""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n2\n4\n8\n1\n2\n3\n1\n3\n65\n90\n2\n8\n15\n8\n1\n90\n4\n1\n65\n", run_it=True)
+""", 0, want_out="2\n-1\n65\n1\n3\n1\n65\n1\n0\n1\n0\n3\n1\n1\n3\n9\n9\n9\n0\n2\n1\n0\n2\n4\n8\n1\n2\n3\n1\n3\n65\n90\n2\n8\n15\n8\n1\n90\n4\n1\n65\n3\n3\n", run_it=True)
 
     check("bad_array_get_or", """
 let array = import("std/core/array");

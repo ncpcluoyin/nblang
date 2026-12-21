@@ -732,7 +732,7 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_first" or sym == "nb_array_last" or sym == "nb_array_min" or sym == "nb_array_max" or sym == "nb_array_sum" {
     return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
   };
-  if sym == "nb_array_find_opt" or sym == "nb_array_find_last_opt" {
+  if sym == "nb_array_find_opt" or sym == "nb_array_find_last_opt" or sym == "nb_array_concat" {
     return __fn(st, [T_UNKNOWN, T_UNKNOWN], T_UNKNOWN, 0)
   };
   if sym == "nb_file_remove" {
@@ -1591,6 +1591,30 @@ let __array_call = lmb (let st, let ctx, let node) {
     if k == "var" or k == "unknown" { return __var(st) };
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return __var(st)
+  };
+  if name == "concat" and argc == 2 {
+    let at = __expr(st, ctx, array.at(node.args, 0));
+    let bt = __expr(st, ctx, array.at(node.args, 1));
+    let ka = __kind(st, at);
+    let kb = __kind(st, bt);
+    if ka == "arr" and kb == "arr" {
+      let et = __elem_type(st, at);
+      let ek = __kind(st, et);
+      var r = et;
+      if st.strict > 0 and ek != "var" and ek != "unknown" {
+        r = __unify_hard(st, node, et, __elem_type(st, bt), "array concat element")
+      } else {
+        r = __unify(st, node, et, __elem_type(st, bt), "array concat element")
+      };
+      return __arr(st, r)
+    };
+    if (ka == "var" or ka == "unknown") and (kb == "var" or kb == "unknown") {
+      return __arr(st, __var(st))
+    };
+    if ka == "arr" { return at };
+    if kb == "arr" { return bt };
+    if st.strict > 0 { __hard(st, node, "type mismatch: concat receiver") };
+    return __arr(st, __var(st))
   };
   if (name == "find_opt" or name == "find_last_opt") and argc == 2 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));

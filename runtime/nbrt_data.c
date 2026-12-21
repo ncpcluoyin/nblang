@@ -817,3 +817,22 @@ NbVal nb_array_find_last_opt(NbVal av, NbVal v) {
     nb_panic_fmt("find_last_opt: want str or arr, got %s", nbx_tag_name(av.tag));
     return nb_null();
 }
+
+NbVal nb_array_concat(NbVal av, NbVal bv) {
+    NbArr *a;
+    NbArr *b;
+    NbVal out;
+    NbArr *d;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("concat: want arr, got %s", nbx_tag_name(av.tag));
+    if (bv.tag != NB_TAG_ARR)
+        nb_panic_fmt("concat: want arr, got %s", nbx_tag_name(bv.tag));
+    a = (NbArr *)av.u.p;
+    b = (NbArr *)bv.u.p;
+    out = nb_arr_new(a->len + b->len);
+    d = (NbArr *)out.u.p;
+    for (i = 0; i < a->len; i++) d->items[i] = a->items[i];
+    for (i = 0; i < b->len; i++) d->items[a->len + i] = b->items[i];
+    return out;
+}
