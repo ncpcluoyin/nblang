@@ -211,7 +211,7 @@ let parse_int = lmb (let s) {
 ;; 无法工作。这里按"直通到文本形式"处理成 "null"（与旧 runtime 行为一致）。
 let __digits = array.filled(24, 0);
 
-let __int_to_string = lmb (let x) {
+let __int_to_string = lmb (let x<int>)<str> {
   ;; 从缓冲尾部向前写十进制位，最后 from_bytes 一次取 [pos, 24)。
   ;; 取位统一在负数域：t % 10 的符号随被除数、t / 10 向零截断，所以
   ;; INT64_MIN 也能逐位取出，不会在"取绝对值"那步回绕（2^63 不可表示）。
@@ -378,14 +378,14 @@ let trim = lmb (let s<str>)<str> {
   slice(s, a, b)
 };
 
-let replace = lmb (let s, let old, let neu) {
+let replace = lmb (let s<str>, let old<str>, let neu<str>)<str> {
   if __len(old) == 0 { return s };
-  let n = __len(s);
-  let parts = array.filled(n + 1, "");
+  let n<int> = __len(s);
+  let parts<arr<str>> = array.filled(n + 1, "");
   var count = 0;
   var pos = 0;
   while pos <= n {
-    let idx = find(s, old, pos);
+    let idx<int> = find(s, old, pos);
     if idx < 0 { break };
     array.set_at(parts, count, slice(s, pos, idx));
     count = count + 1;
@@ -426,9 +426,9 @@ let rfind_opt = lmb (let s, let sub, let from) {
   if idx < 0 { record[has: 0] } else { record[has: 1, value: idx] }
 };
 
-let repeat = lmb (let s, let count) {
+let repeat = lmb (let s<str>, let count<int>)<str> {
   if count < 0 { panic("repeat: negative count") };
-  let parts = array.filled(count, s);
+  let parts<arr<str>> = array.filled(count, s);
   __join_n(parts, count, "")
 };
 
@@ -443,22 +443,22 @@ let parse_float_opt = lmb (let s) {
   __parse_float_opt(s)
 };
 
-let pad_left = lmb (let s, let width, let fill) {
-  let n = __len(s);
+let pad_left = lmb (let s<str>, let width<int>, let fill<str>)<str> {
+  let n<int> = __len(s);
   if width <= n { return s };
   if __len(fill) != 1 { panic("pad_left: fill must be one byte") };
-  let need = width - n;
-  let parts = array.filled(need + 1, fill);
+  let need<int> = width - n;
+  let parts<arr<str>> = array.filled(need + 1, fill);
   array.set_at(parts, need, s);
   __join_n(parts, need + 1, "")
 };
 
-let pad_right = lmb (let s, let width, let fill) {
-  let n = __len(s);
+let pad_right = lmb (let s<str>, let width<int>, let fill<str>)<str> {
+  let n<int> = __len(s);
   if width <= n { return s };
   if __len(fill) != 1 { panic("pad_right: fill must be one byte") };
-  let need = width - n;
-  let parts = array.filled(need + 1, fill);
+  let need<int> = width - n;
+  let parts<arr<str>> = array.filled(need + 1, fill);
   array.set_at(parts, 0, s);
   __join_n(parts, need + 1, "")
 };

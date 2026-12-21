@@ -1,3 +1,10 @@
+## stage2 静态化：string replace/pad/int
+
+- stage2/std/core/string: 给 `replace`、`repeat`、`pad_left`、`pad_right`、
+  `__int_to_string` 补全 `str`/`int` 参数与返回类型，以及 `arr<str>` 局部容器；
+- `tests/bootstrap_new.py` fixpoint PASS（2530791 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：string find/rfind/lines/split
 
 - stage2/std/core/string: 给 `find`、`rfind`、`lines`、`split_whitespace`、
