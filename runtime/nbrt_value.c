@@ -579,6 +579,51 @@ NbVal nb_format_values(NbVal tplv, NbVal argsv) {
     }
     if (argc == 0 && memchr(tpl->bytes, '{', (size_t)n) == NULL
         && memchr(tpl->bytes, '}', (size_t)n) == NULL) return tplv;
+    if (argc == 1) {
+        const char *fb = (const char *)memchr(tpl->bytes, '{', (size_t)n);
+        const char *rb = (const char *)memchr(tpl->bytes, '}', (size_t)n);
+        if (fb != NULL && rb == fb + 1) {
+            const char *rest = fb + 2;
+            size_t rn = (size_t)(tpl->bytes + n - rest);
+            if (memchr(rest, '{', rn) == NULL && memchr(rest, '}', rn) == NULL) {
+                NbVal v = args->items[0];
+                int64_t pre = (int64_t)(fb - tpl->bytes);
+                int64_t suf = n - pre - 2;
+                int64_t alen = 0;
+                char ftmp[64];
+                int64_t tot;
+                char *dst;
+                char *q;
+                if (v.tag == NB_TAG_STR) alen = ((NbStr *)v.u.p)->len;
+                else if (v.tag == NB_TAG_NULL) alen = 4;
+                else if (v.tag == NB_TAG_INT) alen = nbx_int_dec_len(v.u.i);
+                else if (v.tag == NB_TAG_FLOAT) {
+                    int k = snprintf(ftmp, sizeof ftmp, "%.17g", v.u.f);
+                    alen = k < 0 ? 0 : k;
+                } else {
+                    nb_panic_msg("to_string: cannot convert value");
+                }
+                if (alen > INT64_MAX - n) nbx_oom();
+                tot = pre + alen + suf;
+                dst = (char *)nbx_alloc_mul(tot + 1, 1);
+                q = dst;
+                if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
+                if (v.tag == NB_TAG_STR) {
+                    NbStr *sv = (NbStr *)v.u.p;
+                    if (sv->len > 0) { memcpy(q, sv->bytes, (size_t)sv->len); q += sv->len; }
+                } else if (v.tag == NB_TAG_NULL) {
+                    memcpy(q, "null", 4); q += 4;
+                } else if (v.tag == NB_TAG_INT) {
+                    q = nbx_int_write(q, v.u.i);
+                } else {
+                    int k = snprintf(q, (size_t)(tot - (q - dst) + 1), "%.17g", v.u.f);
+                    if (k > 0) q += k;
+                }
+                if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
+                return nb_str(dst, tot);
+            }
+        }
+    }
     for (i = 0; i < argc; i++) {
         NbVal v = args->items[i];
         if (v.tag == NB_TAG_STR) total += ((NbStr *)v.u.p)->len;

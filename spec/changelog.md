@@ -1,3 +1,10 @@
+## perf: nb_format_values 单占位符快路径
+
+- `runtime/nbrt_value.c`: 参数数=1 且模板仅含一个 `{}`（前后可带字面段）时
+  直接定位并一次分配拼接（支持 str/int/float/null），避免通用两遍扫描；
+- tests/run 140 + v4 184（stage2）通过；相对前一版 median 约 97%；
+  无 golden/seed 变化（固定 C 输出不变）。
+
 ## test: 补大表 map 哈希/删除回归
 
 - `tests/v4/run.py`: 新增 `map_hash_large`，插入 100 个字符串键后验证
