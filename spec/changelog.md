@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 modules 首批新语法迁移
+
+- `stage2/modules.mud` 的入口名/路径/字符串/token 扫描等 helper 迁移到
+  v4 lambda 标注（类型化 token 作为参数）；
+- `tests/bootstrap_new.py` 固定点 PASS（2545335 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 lexer 新语法化
 
 - `stage2/lexer.mud` 全部 lambda/局部变量显式标注，token record 改为具体字段

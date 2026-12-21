@@ -80,7 +80,7 @@ let type   = import("std/core/type");
 ;;
 ;; 例：`nblc dir/main.mud` -> main；`nblc D:/x/foo-bar.mud` -> foo_bar；
 ;;     `nblc ./2pass.mud` -> _2pass。
-let entry_module_name = lmb (let path) {
+let entry_module_name = lmb (let path<str>)<str> {
   let n = array.len(path);
 
   ;; 1) 找最后一个路径分隔符。语言没有 rfind / replace，一个循环就够了，
@@ -105,8 +105,8 @@ let entry_module_name = lmb (let path) {
   ;; 3) 逐字节清洗：只留 ASCII 字母、数字与 `_`，其余一律换成 `_`。
   ;;    多字节 UTF-8 的每个字节都会各变一个 `_`，这是"按字节处理"的
   ;;    直接结果，与 stage0 的逐字符循环在合法 ASCII 名字上等价。
-  let out = vec.new();
-  var j = 0;
+  let out<vec<str>> = vec.new();
+  var j<int> = 0;
   while j < array.len(name) {
     let c = array.at(name, j);
     let keep = (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
@@ -132,7 +132,7 @@ let entry_module_name = lmb (let path) {
 ;; ── 通用小工具（stage0 里是 Python 内建，S1 只能手写）──────────────────
 
 ;; 数组里有没有 x（== 逐元素；只用于 str 数组）。
-let __contains = lmb (let xs, let x) {
+let __contains = lmb (let xs<arr<str>>, let x<str>)<int> {
   var i = 0;
   var found = 0;
   while i < array.len(xs) and found == 0 {
@@ -143,7 +143,7 @@ let __contains = lmb (let xs, let x) {
 };
 
 ;; vec 里有没有 x。与 __contains 分开是因为 vec 的接口是 get/len。
-let __vec_contains = lmb (let v, let x) {
+let __vec_contains = lmb (let v<vec<str>>, let x<str>)<int> {
   var i = 0;
   var found = 0;
   while i < vec.len(v) and found == 0 {
@@ -154,7 +154,7 @@ let __vec_contains = lmb (let v, let x) {
 };
 
 ;; 不可变数组追加：grow 出新数组再写末位（语言没有 push）。
-let __append = lmb (let xs, let x) {
+let __append = lmb (let xs<arr<str>>, let x<str>)<arr<str>> {
   let n = array.len(xs);
   let out = array.grow(xs, n + 1);
   array.set_at(out, n, x);
@@ -163,7 +163,7 @@ let __append = lmb (let xs, let x) {
 
 ;; 字符串插入排序（模块名只含 ASCII，字节序 == Python 的 str 序）。
 ;; stage0 的 `sorted(...)` 是稳定排序；插入排序同样稳定，结果一致。
-let __sort_strings = lmb (let xs) {
+let __sort_strings = lmb (let xs<arr<str>>)<arr<str>> {
   let n = array.len(xs);
   let a = array.grow(xs, n);           ;; 拷一份，别改调用方的数组
   var i = 1;
@@ -191,7 +191,7 @@ let __sort_strings = lmb (let xs) {
 ;; `_tok_text` 只对 IDENT/OP/PUNCT 返回原文，其余给空串 —— 这一条很关键：
 ;; 例如 `export "x"` 里那个 STR 不会被当成名字，报错消息里却要原样打印
 ;; 词素（stage0 用 tok.display()，就是原文），所以错误消息里直接用 tok.text。
-let __tok_text = lmb (let tok) {
+let __tok_text = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<str> {
   if tok.kind == "IDENT" or tok.kind == "OP" or tok.kind == "PUNCT" {
     tok.text
   } else {
@@ -199,14 +199,14 @@ let __tok_text = lmb (let tok) {
   }
 };
 
-let __is = lmb (let tok, let text) {
+let __is = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let text<str>)<int> {
   __tok_text(tok) == text
 };
 
 ;; stage0 _scan_binding 里的局部 `at(offset, text, kind=None)`：
 ;; pos 越界 → 0；给了 kind 就要求 kind 相同；给了 text 就要求 _is 相同。
 ;; 用空串表示"这一维不检查"（词素不可能是空串，所以不存在歧义）。
-let __at = lmb (let tokens, let pos, let text, let kind) {
+let __at = lmb (let tokens<arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>, let pos<int>, let text<str>, let kind<str>)<int> {
   if pos < 0 or pos >= array.len(tokens) { return 0 };
   let tok = array.at(tokens, pos);
   if array.len(kind) > 0 {
@@ -220,7 +220,7 @@ let __at = lmb (let tokens, let pos, let text, let kind) {
 
 ;; ── 路径与判重键（08 §1，v3.32）────────────────────────────────────────
 ;; 目录 + "/" + name；目录为空（入口就在 cwd）时不留前导斜杠。
-let __join_dir = lmb (let directory, let name) {
+let __join_dir = lmb (let directory<str>, let name<str>)<str> {
   if array.len(directory) == 0 {
     name
   } else {
@@ -230,7 +230,7 @@ let __join_dir = lmb (let directory, let name) {
 
 ;; 模块的判重键：搜索目录**原样** + "/" + 模块名 + ".mud"。
 ;; 不 abspath、不 normcase —— 判重就是字符串相等；stage0 同样不做规范化。
-let __module_key = lmb (let directory, let name) {
+let __module_key = lmb (let directory<str>, let name<str>)<str> {
   __join_dir(directory, string.format("{}.mud", [name]))
 };
 
@@ -238,7 +238,7 @@ let __module_key = lmb (let directory, let name) {
 ;; 注意不动盘符与大小写；入口路径里的 `..` 段也不折叠（模块名不允许 '.'，
 ;; 但入口参数是用户给的任意路径，这里只要求与 stage0 的 dirname 一致）。
 ;; 根目录（"/x.mud"）保留那个分隔符本身，与 ntpath.dirname 相同。
-let __dirname = lmb (let path) {
+let __dirname = lmb (let path<str>)<str> {
   let n = array.len(path);
   var cut = -1;
   var i = 0;
@@ -256,12 +256,12 @@ let __dirname = lmb (let path) {
 ;; 每个段首字符必须是字母或 '_'。用 split 逐段检查比手写状态机短，
 ;; 而且空段（前导/尾随 '/'、连续 "//"）天然就是"非法"。
 ;; stage0 里是 _invalid_module_name()，返回 True 表示非法；这里返回 1 表示非法。
-let __is_module_char = lmb (let c) {
+let __is_module_char = lmb (let c<int>)<int> {
   (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
   or (c >= 97 and c <= 122) or c == 95
 };
 
-let __invalid_module_name = lmb (let name) {
+let __invalid_module_name = lmb (let name<str>)<int> {
   if array.len(name) == 0 { return 1 };
   let segments = string.split(name, "/");
   var i = 0;
@@ -292,9 +292,9 @@ let __invalid_module_name = lmb (let name) {
 ;; NBLANG_PATH 的分隔符：规范写 ':'；Windows 同时认 ';'（stage0 在
 ;; POSIX 上把 ';' 也先换成 ':'，在 Windows 上按 os.pathsep=';' 切）。
 ;; 两种都算，空段跳过 —— 与 stage0 的 `if part` 一致。
-let __split_paths = lmb (let raw) {
-  let out = vec.new();
-  let n = array.len(raw);
+let __split_paths = lmb (let raw<str>)<arr<str>> {
+  let out<vec<str>> = vec.new();
+  let n<int> = array.len(raw);
   var start = 0;
   var i = 0;
   while i < n {
@@ -310,7 +310,7 @@ let __split_paths = lmb (let raw) {
 };
 
 ;; 编译器可执行文件所在 stage 根：<stage>/bin/nblc -> <stage>。
-let compiler_root = lmb () {
+let compiler_root = lmb ()<str> {
   let exe = io.executable_path();
   let d = __dirname(exe);
   let n = array.len(d);
@@ -324,9 +324,9 @@ let compiler_root = lmb () {
   d
 };
 
-let build_search_path = lmb (let entry_path, let extra_dirs) {
+let build_search_path = lmb (let entry_path<str>, let extra_dirs<arr<str>>)<arr<str>> {
   let entry_dir = __dirname(entry_path);
-  let dirs = vec.new();
+  let dirs<vec<str>> = vec.new();
 
   ;; 1) -I 目录，按给出顺序。
   var i = 0;
