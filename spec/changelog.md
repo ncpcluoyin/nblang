@@ -1,3 +1,13 @@
+## stage2 静态化：typecheck 全量 State 参数
+
+- stage2/typecheck: 所有以 `st` 为参数的函数统一标注完整 State record；
+  `Node.allowed` 改为始终非空的 `arr<arr<int>>`（空数组表示无允许集合），
+  `__make_sig` 使用 `vec<arr<int>>`，`__call` 去掉可空局部判断；
+  `__option_call` 的 `dnode` / `fnode` 用空 Node 记录初始化，避免可空局部
+  赋值问题；`__summary` / `__resolve` / `__kind` / `__node` 同步使用 State；
+- `tests/bootstrap_new.py` fixpoint PASS（2530074 bytes，继续下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：typecheck State 记录
 
 - stage2/typecheck: 为 `__state` 声明完整 State record 类型（类型节点表、
