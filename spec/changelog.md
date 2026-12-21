@@ -1,3 +1,10 @@
+## v4.0 批次：array.product
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_product`（空数组 1，否则
+  nb_mul 累乘）；`std/core/array.mud` 暴露 c_bind；typechecker 与 sum 同组；
+- 扩展 `array_sorted` 用例；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 174 项通过。
+
 ## v4.0 批次：fs.rename_file
 
 - `runtime/nbrt.h` / `nbrt_io.c` 新增 `nb_file_rename`；`std/core/fs.mud`

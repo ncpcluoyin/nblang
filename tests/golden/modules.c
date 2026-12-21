@@ -214,6 +214,7 @@ NbVal nb_array_max(NbVal av);
 NbVal nb_array_sum(NbVal av);
 NbVal nb_array_find_opt(NbVal av, NbVal v);
 NbVal nb_array_find_last_opt(NbVal av, NbVal v);
+NbVal nb_array_product(NbVal av);
 NbVal nb_array_concat(NbVal av, NbVal bv);
 NbVal nb_array_sorted(NbVal av);
 NbVal nb_array_reversed(NbVal av);

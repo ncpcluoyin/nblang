@@ -873,3 +873,16 @@ NbVal nb_array_reversed(NbVal av) {
     for (i = 0; i < a->len; i++) d->items[i] = a->items[a->len - 1 - i];
     return out;
 }
+
+NbVal nb_array_product(NbVal av) {
+    NbArr *a;
+    NbVal total;
+    int64_t i;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("product: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    if (a->len == 0) return nb_int(1);
+    total = a->items[0];
+    for (i = 1; i < a->len; i++) total = nb_mul(total, a->items[i]);
+    return total;
+}

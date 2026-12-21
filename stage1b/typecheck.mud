@@ -729,7 +729,7 @@ let __bind_func_type = lmb (let st, let node) {
   if sym == "nb_array_sort" {
     return __fn(st, [T_UNKNOWN], T_NULL, 0)
   };
-  if sym == "nb_array_first" or sym == "nb_array_last" or sym == "nb_array_min" or sym == "nb_array_max" or sym == "nb_array_sum" {
+  if sym == "nb_array_first" or sym == "nb_array_last" or sym == "nb_array_min" or sym == "nb_array_max" or sym == "nb_array_sum" or sym == "nb_array_product" {
     return __fn(st, [T_UNKNOWN], T_UNKNOWN, 0)
   };
   if sym == "nb_array_find_opt" or sym == "nb_array_find_last_opt" or sym == "nb_array_concat" {
@@ -1642,7 +1642,7 @@ let __array_call = lmb (let st, let ctx, let node) {
     if st.strict > 0 { __hard(st, node, string.format("type mismatch: index receiver ({})", [k])) };
     return __option(st, __var(st))
   };
-  if name == "sum" and argc == 1 {
+  if (name == "sum" or name == "product") and argc == 1 {
     let rt2 = __expr(st, ctx, array.at(node.args, 0));
     let k = __kind(st, rt2);
     if k == "arr" { return __elem_type(st, rt2) };

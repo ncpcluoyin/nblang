@@ -862,10 +862,11 @@ let main = lmb ()<int> {
   io.say(b[2]);
   io.say(c[0]);
   io.say(c[2]);
+  io.say(array.product(a));
   0
 };
 export main;
-""", 0, want_out="3\n1\n3\n2\n3\n", run_it=True)
+""", 0, want_out="3\n1\n3\n2\n3\n6\n", run_it=True)
 
     check("array_at_opt", """
 let io = import("std/core/io");
