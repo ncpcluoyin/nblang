@@ -2167,7 +2167,7 @@ let __vec_call = lmb (let st, let ctx, let node) {
     __vec_check(st, node, vt);
     return T_NULL
   };
-  if name == "sum" and argc == 1 {
+  if (name == "sum" or name == "product") and argc == 1 {
     let vt = __expr(st, ctx, array.at(node.args, 0));
     __vec_check(st, node, vt);
     return __vec_elem(st, vt)

@@ -1,3 +1,9 @@
+## v4.0 批次：vec.product
+
+- `std/core/vec.mud` 末尾新增 `product(v)`；typecheck 与 sum 同组；新增
+  `vec_product` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 175 项通过。
+
 ## v4.0 批次：array.product
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_product`（空数组 1，否则

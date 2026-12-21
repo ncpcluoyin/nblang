@@ -2035,6 +2035,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="6\n4\n", run_it=True)
 
+    check("vec_product", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 2);
+  vec.push(v, 3);
+  vec.push(v, 4);
+  io.say(vec.product(v));
+  0
+};
+export main;
+""", 0, want_out="24\n", run_it=True)
+
     check("vec_find_opt", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
