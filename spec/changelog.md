@@ -1,3 +1,10 @@
+## stage2 静态化：map 哈希与槽位辅助
+
+- stage2/std/core/map: `__make_slots(cap: int) -> arr<int>` 与
+  `__hash_str(s: str) -> int` 补全具体类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2555058 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：string Option 解析入口
 
 - stage2/std/core/string: `parse_int_opt` / `parse_float_opt` 补全

@@ -68,12 +68,12 @@ let __fnv_prime  = 16777619;
 let __empty = 0 - 1;
 
 ;; 新建空槽数组：cap 格、全是 -1。
-let __make_slots = lmb (let cap) {
+let __make_slots = lmb (let cap<int>)<arr<int>> {
   array.filled(cap, __empty)
 };
 
 ;; str 的哈希值。遍历字节（array.at 对 str 给 0..255），int64 回绕。
-let __hash_str = lmb (let s) {
+let __hash_str = lmb (let s<str>)<int> {
   var h = __fnv_offset;
   var i = 0;
   while i < array.len(s) {
