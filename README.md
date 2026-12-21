@@ -807,6 +807,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-21 v4.47 stage2 静态化与性能推进：stage2 编译器全模块注解覆盖
+  534/632（84.5%），`string`/`io`/`fs` 已全量注解；`tests/v4` 在 stage2
+  编译器下链接 `stage2/std`；runtime 热路径优化（字段/下标读取、`nb_eq`、
+  字符串 format、`nb_arity` 内联）后自编译耗时约 stage0 的 22–23%，
+  guardrail 通过；v4 回归 177 项、tests/run 140 项、seed SAME:0。
 - 2026-12-20 v4.46 回归补齐：GC array 覆盖 unique；v4 回归 176 项。
 - 2026-12-20 v4.45 增量：array 增补 `unique`；v4 回归 176 项。
 - 2026-12-20 v4.44 增量：vec 增补 `unique`；v4 回归 176 项。

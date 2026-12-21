@@ -1,3 +1,8 @@
+## docs: README v4.47 修订记录
+
+- README 增加 v4.47 记录：stage2 注解覆盖率 534/632 (84.5%)、string/io/fs
+  全量注解、tests/v4 链接 stage2/std、runtime 热路径优化与自编译约 22–23%。
+
 ## perf: nb_eq 恢复 int 快路径并补充三占位符 format 回归
 
 - `runtime/nbrt.h`: `nb_eq` 在 tag 分派前增加 `int == int` 快路径，
