@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 parser 计数/role helper 标注
+
+- `stage2/parser.mud` 的 `__count_in`、`__skip_block_tokens`、
+  `__parse_return_role` 增加 `<T>` 标注（typed parser state / token 数组）；
+- `tests/bootstrap_new.py` 固定点 PASS（2532085 bytes）。
+
 ## v4.0 批次：stage2 typecheck 绑定类型 helper 标注
 
 - `stage2/typecheck.mud` 的 `__ctx` 参数与 `__bind_func_type` / `__bind_type`

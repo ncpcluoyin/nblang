@@ -1183,7 +1183,7 @@ let __parse_array_literal = lmb (let st) {
 };
 
 ;; 跳过配对的花括号块，不建 AST；返回 } 之后的 token 下标。
-let __skip_block_tokens = lmb (let st) {
+let __skip_block_tokens = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
   var depth = 0;
   var pos = st.pos;
   var done = 0;
@@ -1413,7 +1413,7 @@ let __parse_c_bind_alloc = lmb (let st) {
 
 ;; 返回角色：value/int/float/str/handle/handle!/status/bytes/none。
 ;; `handle!` 由两个 token（IDENT "handle" + PUNCT "!"）拼成，特殊处理。
-let __parse_return_role = lmb (let st, let after_value) {
+let __parse_return_role = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let after_value<int>)<str> {
   let tok = __expect_kind(st, lexer.TK_IDENT, "a return role");
   var role = tok.text;
   if role == "handle" and __at_text(st, "!") == 1 {
@@ -1432,7 +1432,7 @@ let __parse_return_role = lmb (let st, let after_value) {
 };
 
 ;; 数组里等于 value 的元素个数（stage0 的 params.count(x)）。
-let __count_in = lmb (let items, let value) {
+let __count_in = lmb (let items<arr<str>>, let value<str>)<int> {
   var count = 0;
   var i = 0;
   while i < array.len(items) {
