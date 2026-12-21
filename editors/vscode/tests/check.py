@@ -38,8 +38,23 @@ PACKAGE = os.path.join(EXT_DIR, "package.json")
 GRAMMAR = os.path.join(EXT_DIR, "syntaxes", "nblang.tmLanguage.json")
 LANGUAGE_CONF = os.path.join(EXT_DIR, "language-configuration.json")
 SAMPLES = [os.path.join(EXT_DIR, "samples", "demo.mud"),
-           os.path.join(EXT_DIR, "samples", "binding.mud")]
-NBLC = os.path.join(ROOT, "stage0", "nblc.py")
+           os.path.join(EXT_DIR, "samples", "binding.mud"),
+           os.path.join(EXT_DIR, "samples", "v4.mud")]
+
+def find_v4_nblc():
+    """优先用能解析 v4 新语法的 stage1b 编译器，退化到 stage2 或 stage0。"""
+    candidates = [
+        (os.path.join(ROOT, "stage1b", "bin", "nblc.exe"), ["-I", os.path.join(ROOT, "stage1b")]),
+        (os.path.join(ROOT, "stage1b", "bin", "nblc"), ["-I", os.path.join(ROOT, "stage1b")]),
+        (os.path.join(ROOT, "stage2", "bin", "nblc1.exe"), ["-I", os.path.join(ROOT, "stage2")]),
+        (os.path.join(ROOT, "stage2", "bin", "nblc1"), ["-I", os.path.join(ROOT, "stage2")]),
+    ]
+    for path, extra in candidates:
+        if os.path.isfile(path):
+            return [path] + extra
+    return [sys.executable, os.path.join(ROOT, "stage0", "nblc.py")]
+
+NBLC_CMD = find_v4_nblc()
 
 failures = []
 
@@ -154,16 +169,13 @@ def check_language_configuration(conf):
 
 
 def check_samples():
-    """示例必须能被 stage0 parser 解析（-ast 只做词法+语法，不解析模块图）。"""
-    if not os.path.isfile(NBLC):
-        fail("找不到 stage0/nblc.py，无法解析示例")
-        return
+    """示例必须能被当前支持 v4 语法的 nblc 解析（-ast 只做词法+语法）。"""
     for sample in SAMPLES:
         if not os.path.isfile(sample):
             fail("示例不存在: %s" % sample)
             continue
         proc = subprocess.run(
-            [sys.executable, NBLC, "-ast", sample],
+            NBLC_CMD + ["-ast", sample],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if proc.returncode != 0:
             fail("示例解析失败: %s\n%s" % (
@@ -302,6 +314,27 @@ def check_tokenization(grammar):
             ('"SEEK_SET"', 0, "string.quoted.double.c-symbol.nblang"),
             ("int);", 0, "support.type.ffi.nblang"),
             ("export sqrt", 0, "keyword.declaration.nblang"),
+        ],
+        "v4.mud": [
+            ("let x<int>", 4, "variable.other.constant.nblang"),
+            ("x<int>", 2, "support.type.nblang"),
+            ("let add = lmb", 0, "storage.type.nblang"),
+            ("lmb (let a<int>", 0, "keyword.declaration.function.nblang"),
+            (")<int>", 2, "support.type.nblang"),
+            ("maybe<str?>", 7, "support.type.nblang"),
+            ("str?>", 3, "punctuation.nblang"),
+            ("v<vec<int>>", 2, "support.type.nblang"),
+            ("vec<int>", 0, "support.type.nblang"),
+            ("m<map<str, int>>", 2, "support.type.nblang"),
+            ("map<str, int>", 4, "support.type.nblang"),
+            ("o<Option<int>>", 2, "support.type.nblang"),
+            ("Option<int>", 0, "support.type.nblang"),
+            ("record[n:int, name:str]", 0, "keyword.declaration.nblang"),
+            ("n:int", 2, "support.type.nblang"),
+            ("f<fn(int) -> int>", 2, "support.type.nblang"),
+            ("fn(int)", 0, "support.type.nblang"),
+            ("3.5<int>", 0, "constant.numeric.float.nblang"),
+            ("<int>", 1, "support.type.nblang"),
         ],
     }
 

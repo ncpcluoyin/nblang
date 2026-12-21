@@ -1,8 +1,9 @@
 # nblang for VS Code
 
-nblang（`.mud`，规范 v3.32）的**语法高亮**扩展：关键字、运算符、数字、字符串、
-记录字段、函数调用，以及 FFI 角色（`int` / `float` / `str` / `value` /
-`handle` / `out_bytes` / `rest` / `handle!` …）。
+nblang（`.mud`，v4 静态新语法）的**语法高亮**扩展：关键字、类型标注
+（`<T>`、`Option<T>`、`vec<T>`、`map<K,V>`、`fn(...) -> ...`、`record[...]`、
+`str?`、类型转换）、运算符、数字、字符串、记录字段、函数调用，以及 FFI 角色
+（`int` / `float` / `str` / `value` / `handle` / `out_bytes` / `rest` / `handle!` …）。
 
 只做词法高亮，不含语言服务器：没有补全、跳转、诊断、格式化——那些需要另外
 实现 LSP（`nblc` 目前只产 C 源码，见 `spec/04-interfaces.md`）。
@@ -16,12 +17,12 @@ nblang（`.mud`，规范 v3.32）的**语法高亮**扩展：关键字、运算�
 
 | 平台 | 目录 |
 |---|---|
-| Windows | `%USERPROFILE%\.vscode\extensions\nblang.nblang-0.1.0` |
-| macOS / Linux | `~/.vscode/extensions/nblang.nblang-0.1.0` |
+| Windows | `%USERPROFILE%\.vscode\extensions\nblang.nblang-0.2.0` |
+| macOS / Linux | `~/.vscode/extensions/nblang.nblang-0.2.0` |
 
 ```powershell
 # Windows PowerShell，在仓库根目录执行
-Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nblang-0.1.0"
+Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nblang-0.2.0"
 ```
 
 打开任意 `.mud` 文件，右下角语言模式应显示 **nblang**。若没有自动识别，
@@ -33,7 +34,7 @@ Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nb
 ```sh
 cd editors/vscode
 npx @vscode/vsce package        # 需要 Node.js
-code --install-extension nblang-0.1.0.vsix
+code --install-extension nblang-0.2.0.vsix
 ```
 
 ### 方式三：用 VS Code 直接调试扩展
@@ -50,6 +51,7 @@ syntaxes/nblang.tmLanguage.json  TextMate 语法（高亮规则）
 language-configuration.json     注释符 ;;、括号配对、缩进规则
 samples/demo.mud                普通模块的语法示例
 samples/binding.mud             绑定模块（c_header / c_bind_*）的示例
+samples/v4.mud                  v4 静态新语法（类型标注/Option/vec/map/record/fn）示例
 tests/check.py                  静态自检（JSON、include、正则、示例可解析）
 .vscode/launch.json             F5 调试扩展
 ```
@@ -63,6 +65,8 @@ tests/check.py                  静态自检（JSON、include、正则、示例�
 | `42`、`0x1F`、`1.5e-3` | `constant.numeric.integer/hex/float.nblang` |
 | `let` / `var`（及被绑定的名字） | `storage.type.nblang`、`variable.other.*` |
 | `lmb` / `record` / `import` / `export` | `keyword.declaration*.nblang` |
+| 类型标注里的 `int` `float` `str` `handle` `arr` `vec` `Option` `map` `fn` | `support.type.nblang` |
+| 类型标注里的 `<` `>` `?` `,` | `keyword.operator.nblang` / `punctuation.nblang` |
 | `if` `else` `while` `for` `in` `match` `break` `continue` `return` | `keyword.control.nblang` |
 | `and` `or` `not` `is` `not in` `is not` | `keyword.operator.word.nblang` |
 | `null` / `_` | `constant.language.null.nblang`、`constant.other.wildcard.nblang` |
@@ -72,8 +76,9 @@ tests/check.py                  静态自检（JSON、include、正则、示例�
 | `c_header` / `c_link` / `c_bind_func` / `c_bind_value` | `keyword.other.ffi.nblang` |
 | FFI 方括号里的角色名、`handle!` | `support.type.ffi.nblang` |
 
-`int` / `str` 等**不是语言保留字**（可以拿来当变量名），所以只在
-`c_bind_func(...)` / `c_bind_value(...)` 的括号内标成角色类型，别处不标。
+`int` / `str` 等不是旧语法保留字，但 v4 静态语法会把它们作为类型名使用；
+扩展在词法层把常见类型名标成 `support.type.nblang`（FFI 角色仍是
+`support.type.ffi.nblang`），不做完整类型上下文分析。
 
 ## 修改与自检
 
@@ -106,4 +111,4 @@ grammar 刻意只用两者的交集语法，所以静态检查足以覆盖绝大
 - 不做语义分析：`std.say` 和普通变量一样按位置高亮，不区分是不是模块导出。
 - 只支持行注释 `;;`（语言本身没有块注释）。
 - 缩进规则只按 `{ [ (` / `} ] )` 判断；语言其实不依赖缩进，缩进纯属给人看。
-- 关键字集合对应规范 v3.32（`spec/changelog.md`）；规范若再改，记得同步 grammar。
+- 关键字与类型名集合对应 v4.0 语法；规范若再改，记得同步 grammar。

@@ -1,3 +1,10 @@
+## v4 编辑器扩展 0.2.0
+
+- VS Code 扩展升级到 v4 语法高亮：新增类型名 `support.type.nblang`、
+  `?` 标点、`v4.mud` 示例与类型标注扫描校验；
+- `tests/check.py` 改用支持 v4 的 stage1b 编译器解析示例；
+- 重新打包 `editors/nblang-0.2.0.vsix`，移除旧 `nblang-0.1.0.vsix`。
+
 ## v4.0 批次：stage2 lower 表达式/临时变量 helper 标注
 
 - `stage2/lower.mud` 的 `__lower_expr`、`__emit_temp`、
