@@ -1,3 +1,10 @@
+## tests: stage2 编译器使用自带 std 运行 v4 回归
+
+- `build.py`: `stage_root_for` 识别 `stage2` 路径并选择 `stage2/std`，
+  使 `tests/v4/run.py stage2/bin/nblc1.exe` 的 run 用例真正链接 stage2 std；
+- `tests/v4/run.py`: 编译错误用例同样按编译器路径选择 `stage2` / `stage1b`
+  的 std 根；stage1b 与 stage2 两种编译器均通过全部 177 项 v4 回归。
+
 ## perf: 内联 nb_arity 参数个数检查
 
 - `runtime/nbrt.h` / `nbrt_data.c`: 将 `nb_arity` 改为头文件内联函数，

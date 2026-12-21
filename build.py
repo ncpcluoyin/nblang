@@ -41,7 +41,7 @@ BUILD_DIR = os.path.join(ROOT, "build")
 def stage_root_for(compiler_path):
     """按编译器路径选对应 stage 的自带 std 根。"""
     p = os.path.abspath(compiler_path).replace("\\", "/")
-    for name in ("stage1b", "stage1a", "stage0"):
+    for name in ("stage2", "stage1b", "stage1a", "stage0"):
         if ("/" + name + "/") in p:
             return os.path.join(ROOT, name)
     return os.path.join(ROOT, "stage1b")

@@ -31,8 +31,9 @@ def main():
             rc, out, err = run([sys.executable, os.path.join(ROOT, "build.py"),
                                 path, "--nblc", nblc, "-o", exe, "--run"])
         else:
+            root = os.path.join(ROOT, "stage2") if "stage2" in nblc.replace("\\", "/") else os.path.join(ROOT, "stage1b")
             rc, out, err = run([nblc, os.path.basename(path), "-I",
-                                os.path.join(ROOT, "stage1b"), "-c"],
+                                root, "-c"],
                                cwd=BUILD)
         if rc != want_rc:
             fails.append("%s: rc=%d want %d\nstdout=%s\nstderr=%s" %
