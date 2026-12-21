@@ -531,6 +531,33 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="plain\nx5y\nz\n{}\n1: 2\n1 2 3\n", run_it=True)
 
+    check("format_err_short", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.format("{}", []);
+  0
+};
+export main;
+""", 2, want_err="format: not enough arguments", run_it=True)
+
+    check("format_err_extra", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.format("x", [1]);
+  0
+};
+export main;
+""", 2, want_err="format: too many arguments", run_it=True)
+
+    check("format_err_brace", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.format("{", []);
+  0
+};
+export main;
+""", 2, want_err="format: unbalanced braces", run_it=True)
+
     check("string_replace_chars", """
 let io = import("std/core/io");
 let string = import("std/core/string");

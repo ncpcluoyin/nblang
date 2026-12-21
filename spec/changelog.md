@@ -1,3 +1,11 @@
+## test: 补 string.format 错误语义回归
+
+- `tests/v4/run.py`: 新增 `format_err_short` / `format_err_extra` /
+  `format_err_brace`，分别锁定 `format: not enough arguments` /
+  `format: too many arguments` / `format: unbalanced braces` 的 panic 行为
+  （两种编译器均通过）；v4 回归总数 179→182；
+- 文档同步 v4 回归数 182 与 v4.50 修订记录。
+
 ## v4/perf: runtime 实现 string.format（nb_format_values）
 
 - `runtime/nbrt.h` / `nbrt_value.c`: 新增 `nb_format_values(tpl, args)`，
