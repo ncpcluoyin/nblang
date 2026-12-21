@@ -1148,6 +1148,18 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("match_neg_literal", """
+let io = import("std/core/io");
+let main = lmb ()<int> {
+  let a = match -1 { -1 -> "neg", _ -> "no" };
+  let b = match 1.5 { -1.5 -> "nf", _ -> "ok" };
+  io.say(a);
+  io.say(b);
+  0
+};
+export main;
+""", 0, want_out="neg\nok\n", run_it=True)
+
     check("nested_annot", """
 let option = import("std/core/option");
 let vec = import("std/core/vec");

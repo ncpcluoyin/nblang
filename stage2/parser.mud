@@ -1116,14 +1116,14 @@ let __parse_pattern = lmb (let st) {
       let minus = __advance(st);
       let num = __advance(st);
       if num.kind == lexer.TK_INT {
-        var node = __int(minus, 0 - num.value, 0);
+        var node = __int(minus, 0 - num.ival, 0);
         if num.big == 2 {
-          node = __int(minus, 0 - num.value, 2)
+          node = __int(minus, 0 - num.ival, 2)
         };
         vec.push(st.ints, node);
         return node
       };
-      return __float(minus, 0.0 - num.value)
+      return __float(minus, 0.0 - num.fval)
     }
   };
   if tok.kind == lexer.TK_IDENT and tok.text == "null" {

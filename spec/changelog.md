@@ -1,3 +1,10 @@
+## v4.0 批次：修复 stage2 负数模式 token 字段
+
+- `stage2/parser.mud` 的模式解析中 `num.value` 改为 typed token 字段
+  `num.ival` / `num.fval`，修复 stage2 下负字面量 match 模式 panic；
+- 新增 v4 回归 `match_neg_literal`；
+- `tests/bootstrap_new.py` 固定点 PASS（2530164 bytes）。
+
 ## v4.0 批次：stage2 parser 语句/复合表达式解析入口标注
 
 - `stage2/parser.mud` 的 `__parse_block/__parse_block_no_scope/__parse_if/
