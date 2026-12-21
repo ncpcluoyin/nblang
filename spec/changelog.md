@@ -1,3 +1,12 @@
+## stage2 静态化：parser 调用/类型/字面量解析入口
+
+- stage2/parser: 标注 `__call`、`__parse_type`、`__parse_typeset`、
+  `__parse_optional_typeset`、`__parse_arguments`、`__parse_statements`、
+  `parse`、`__parse_record_literal`、`__parse_array_literal` 的返回类型
+  （Type/Node/Mod AST 记录）；
+- `tests/bootstrap_new.py` fixpoint PASS（2525438 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parser cast 节点
 
 - stage2/parser: `__cast` 返回类型补全完整 Type 记录形状作为 target 字段类型；

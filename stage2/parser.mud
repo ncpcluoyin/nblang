@@ -152,7 +152,7 @@ let __sym = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:s
 let __wild = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<record[k:str, line:int, col:int]> {
   record[ k: "Wild", line: tok.line, col: tok.col ]
 };
-let __call = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let callee, let args) {
+let __call = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let callee, let args)<record[k:str, line:int, col:int, callee:record[k:str], args:arr<record[k:str]>]> {
   record[ k: "Call", line: tok.line, col: tok.col,
           callee: callee, args: args ]
 };
@@ -619,7 +619,7 @@ let __expect_gt = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, li
   null
 };
 
-let __parse_type = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_type = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]> {
   let tok = __peek(st, 0);
   if tok.kind != lexer.TK_IDENT {
     __error(st, "expected a type")
@@ -694,7 +694,7 @@ let __parse_type = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, l
 };
 
 ;; <T1, T2, ...>；返回类型数组。
-let __parse_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>> {
   __expect_text_as(st, "<", "'<' before type annotation");
   let ts = vec.new();
   vec.push(ts, __parse_type(st));
@@ -706,7 +706,7 @@ let __parse_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int
   vec.to_array(ts)
 };
 
-let __parse_optional_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_optional_typeset = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<arr<record[k:str, name:str, args:arr<record[k:str]>, fields:arr<record[name:str, type:record[k:str]]>, nullable:int]>?> {
   if __at_text(st, "<") == 1 {
     return __parse_typeset(st)
   };
@@ -910,7 +910,7 @@ let __parse_postfix = lmb (let st) {
 };
 
 ;; 调用实参：`( expr, expr )`。这里不允许末尾逗号（00 §3 未开这个口）。
-let __parse_arguments = lmb (let st) {
+let __parse_arguments = lmb (let st)<arr<record[k:str]>> {
   let args = vec.new();
   if __eat_text(st, ")") is not null { return vec.to_array(args) };
   var done = 0;
@@ -1141,7 +1141,7 @@ let __parse_pattern = lmb (let st) {
 };
 
 ;; `record[ name: expr, … ]`
-let __parse_record_literal = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_record_literal = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, fields:arr<record[name:str, value:record[k:str], line:int, col:int]>]> {
   let tok = __advance(st);
   __expect_text_as(st, "[", "'[' after record");
   let fields = vec.new();
@@ -1167,7 +1167,7 @@ let __parse_record_literal = lmb (let st<record[tokens:arr<record[kind:str, file
 };
 
 ;; `[ elem, … ]`
-let __parse_array_literal = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>) {
+let __parse_array_literal = lmb (let st<record[tokens:arr<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:str, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:str, line:int, col:int, elements:arr<record[k:str]>]> {
   let tok = __advance(st);
   let elements = vec.new();
   while __at_text(st, "]") == 0 {
@@ -1541,7 +1541,7 @@ let __parse_block_no_scope = lmb (let st<record[tokens:arr<record[kind:str, file
 
 ;; 块里的语句序列；遇到 `}` 停（不消费 `}`）。EOF 说明块没闭合，
 ;; 错误位置指向开头的 `{`（stage0 一样）。
-let __parse_statements = lmb (let st, let open_tok) {
+let __parse_statements = lmb (let st, let open_tok)<arr<record[k:str]>> {
   let body = vec.new();
   while __at_text(st, "}") == 0 {
     if __peek(st, 0).kind == lexer.TK_EOF {
@@ -1706,7 +1706,7 @@ let __check_int_literals = lmb (let file<str>, let ints<arr<record[k:str, line:i
 };
 
 ;; 04 §3：parser.parse(tokens, filename) -> 单个模块的 AST。
-let parse = lmb (let tokens, let file) {
+let parse = lmb (let tokens, let file)<record[file:str, statements:arr<record[k:str]>]> {
   let st = __state(tokens, file);
   __push_scope(st);
   let stmts = vec.new();
