@@ -1,3 +1,11 @@
+## perf: 字段读取快路径去掉冗余 shape 空指针检查
+
+- `runtime/nbrt.h`: `nbx_rec_at` 依赖所有记录构造路径都会设置 shape 的
+  运行期不变量，去掉热路径的 `sh == NULL` 检查（仍保留越界检查与冷错误路径）；
+- 相对前一版 stage2 编译器 min/median 约 96%；
+- 重新封存 seed（SAME:0）并刷新 golden；tests 140 + 177 通过；
+  bench 对 stage0 min/median 23%/24%，guardrail PASS。
+
 ## perf: 局部/作用域读取与 len 冷路径拆分
 
 - `runtime/nbrt.h`:
