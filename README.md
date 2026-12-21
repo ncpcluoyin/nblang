@@ -804,6 +804,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.42 增量：vec 增补 `product`；v4 回归 175 项。
 - 2026-12-20 v4.41 增量：array 增补 `product`；v4 回归 174 项。
 - 2026-12-20 v4.40 增量：fs 增补 `rename_file`；v4 回归 174 项。
 - 2026-12-20 v4.39 回归确认：stage1b 140 passed、v4 174 passed、stage0
