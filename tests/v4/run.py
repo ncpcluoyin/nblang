@@ -1898,13 +1898,21 @@ let main = lmb ()<int> {
   map.extend(a, b);
   let t<str> = string.trim_chars(string.reverse("xxabcxx"), "x");
   let p<arr<str>> = string.split_at(t, 1);
+  let sc<vec<int>> = vec.clone(s);
+  let vv<vec<int>> = vec.new();
+  vec.push(vv, 9);
+  let vc<vec<int>> = vec.concat(sc, vv);
+  let mc<map<str, int>> = map.clone(a);
+  map.put(mc, "z", 2);
   io.say(p[0]);
   io.say(p[1]);
   io.say(map.get(a, "k"));
+  io.say(vec.len(vc));
+  io.say(map.len(mc));
   0
 };
 export main;
-""", 0, want_out="c\nba\n1\n", run_it=True)
+""", 0, want_out="c\nba\n1\n4\n2\n", run_it=True)
 
     check("gc_map_grow", """
 let io = import("std/core/io");

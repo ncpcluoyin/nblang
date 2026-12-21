@@ -1,3 +1,7 @@
+## v4.0 GC 容器回归扩展
+
+- `gc_new_apis` 增加 vec.clone / vec.concat / map.clone 校验；v4 174 项通过。
+
 ## v4.0 批次：vec.find_opt / find_last_opt
 
 - `std/core/vec.mud` 末尾新增 `find_opt(v,x)` / `find_last_opt(v,x)`；
