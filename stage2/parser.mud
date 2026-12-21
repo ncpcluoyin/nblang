@@ -236,30 +236,30 @@ let __bind_func = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, 
   record[ k: "BindFunc", line: tok.line, col: tok.col,
           symbol: symbol, params: params, ret: ret ]
 };
-let __bind_value = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let symbol<str>, let ret<str>) {
+let __bind_value = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let symbol<str>, let ret<str>)<record[k:str, line:int, col:int, symbol:str, ret:str]> {
   record[ k: "BindValue", line: tok.line, col: tok.col,
           symbol: symbol, ret: ret ]
 };
-let __bind_field = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let field<str>, let role<str>) {
+let __bind_field = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let field<str>, let role<str>)<record[k:str, line:int, col:int, ctype:str, field:str, role:str]> {
   record[ k: "BindField", line: tok.line, col: tok.col,
           ctype: ctype, field: field, role: role ]
 };
-let __bind_field_set = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let field<str>, let role<str>) {
+let __bind_field_set = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let field<str>, let role<str>)<record[k:str, line:int, col:int, ctype:str, field:str, role:str]> {
   record[ k: "BindFieldSet", line: tok.line, col: tok.col,
           ctype: ctype, field: field, role: role ]
 };
-let __bind_deref = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let role<str>) {
+let __bind_deref = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let role<str>)<record[k:str, line:int, col:int, ctype:str, role:str]> {
   record[ k: "BindDeref", line: tok.line, col: tok.col,
           ctype: ctype, role: role ]
 };
-let __bind_deref_set = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let role<str>) {
+let __bind_deref_set = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>, let role<str>)<record[k:str, line:int, col:int, ctype:str, role:str]> {
   record[ k: "BindDerefSet", line: tok.line, col: tok.col,
           ctype: ctype, role: role ]
 };
-let __bind_alloc = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>) {
+let __bind_alloc = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let ctype<str>)<record[k:str, line:int, col:int, ctype:str]> {
   record[ k: "BindAlloc", line: tok.line, col: tok.col, ctype: ctype ]
 };
-let __import_node = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let module<str>) {
+let __import_node = lmb (let tok<record[kind:str, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let module<str>)<record[k:str, line:int, col:int, module:str]> {
   record[ k: "Import", line: tok.line, col: tok.col, module: module ]
 };
 ;; ── 语句 ──

@@ -1,3 +1,11 @@
+## stage2 静态化：parser FFI 绑定节点构造器
+
+- stage2/parser: 标注 `__bind_value`、`__bind_field`、`__bind_field_set`、
+  `__bind_deref`、`__bind_deref_set`、`__bind_alloc`、`__import_node`
+  七个绑定/导入 AST 构造器的具体 record 返回类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2525508 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## docs: emit_c 完成后复核全量验证
 
 - `tests/bootstrap_new.py` fixpoint PASS（2525508 bytes）；
