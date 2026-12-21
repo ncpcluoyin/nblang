@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 lower 块/match/类型 helper 标注
+
+- `stage2/lower.mud` 的 `__is_block_tail`、`__prefix_len`、
+  `__match_condition`（`str?`）、`__type_name_of`、`__all_value_params`、
+  `__pos_key`、`__node_before` 改为 v4 显式标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530241 bytes）。
+
 ## v4.0 批次：stage2 lower 追加/算术 helper 标注
 
 - `stage2/lower.mud` 的 `__append_vec`、`__builtin_arity`、

@@ -830,7 +830,7 @@ let __load_entry = lmb (let st, let ctx, let entry, let depth) {
 ;; 不会有第二个绑定。
 
 ;; 节点的位置键。line/col 是 int，format 出来就是十进制。
-let __pos_key = lmb (let node) {
+let __pos_key = lmb (let node)<str> {
   string.format("{}:{}", [node.line, node.col])
 };
 
@@ -914,7 +914,7 @@ let __walk_list = lmb (let items, let out) {
 };
 
 ;; 排序判据：(line, col) 升序。
-let __node_before = lmb (let a, let b) {
+let __node_before = lmb (let a, let b)<int> {
   if a.line != b.line { return a.line < b.line };
   a.col < b.col
 };
@@ -2096,7 +2096,7 @@ let __lower_call = lmb (let st, let ctx, let node) {
 
 ;; 块尾判断：最后一条是**不带分号**的 ExprStmt 时，它的值就是块的值；否则
 ;; 块值是 null（00 §4）。stage0 的 body_prefix / block_tail 就按这一条分。
-let __is_block_tail = lmb (let block) {
+let __is_block_tail = lmb (let block)<int> {
   let body = block.body;
   if array.len(body) == 0 { return 0 };
   let last = array.at(body, array.len(body) - 1);
@@ -2106,12 +2106,11 @@ let __is_block_tail = lmb (let block) {
 };
 
 ;; 除尾表达式之外的语句条数（stage0 body_prefix 的切片长度）。
-let __prefix_len = lmb (let block) {
+let __prefix_len = lmb (let block)<int> {
   if __is_block_tail(block) == 1 {
-    array.len(block.body) - 1
-  } else {
-    array.len(block.body)
-  }
+    return array.len(block.body) - 1
+  };
+  array.len(block.body)
 };
 
 ;; 块尾表达式的降级（stage0 block_tail）。没有尾表达式时给原子 null。
@@ -2442,7 +2441,7 @@ let __lower_for = lmb (let st, let ctx, let node) {
 
 ;; match 模式 → C 判定表达式（stage0 match_condition）；`_` 返回 null
 ;; 表示永远命中。判定不走 nb_eq：先比类型再比值（01 §4.3、09 §5.9）。
-let __match_condition = lmb (let pattern, let subject_c) {
+let __match_condition = lmb (let pattern, let subject_c<str>)<str?> {
   let k = pattern.k;
   if k == "Wild" { return null };
   if k == "Int" {
@@ -2461,7 +2460,8 @@ let __match_condition = lmb (let pattern, let subject_c) {
   if k == "Null" {
     return string.format("nb_match_null({})", [subject_c])
   };
-  diag.panic("bad match pattern")
+  diag.panic("bad match pattern");
+  ""
 };
 
 ;; match（stage0 lower_match / 09 §5.9）：降级成 if 链。
@@ -2853,7 +2853,7 @@ let __lower_lambda_one = lmb (let st, let ctx, let node, let forced,
   __temp_value(closure)
 };
 
-let __type_name_of = lmb (let ty) {
+let __type_name_of = lmb (let ty)<str> {
   if ty.nullable == 1 { return "" };
   if ty.name == "int" or ty.name == "float" or ty.name == "str" {
     return ty.name
@@ -3011,7 +3011,7 @@ let __append_vec = lmb (let dst<vec<str>>, let src<vec<str>>)<null> {
   }
 };
 
-let __all_value_params = lmb (let node) {
+let __all_value_params = lmb (let node)<int> {
   var i = 0;
   while i < array.len(node.params) {
     if array.at(node.params, i) != "value" { return 0 };
