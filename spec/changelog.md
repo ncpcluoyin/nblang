@@ -1,3 +1,12 @@
+## v4.0 批次：stage2 lower/emit_c 中间表示记录类型化
+
+- `stage2/lower.mud` 的 `__finish`/`__fn_record` 标注具体 fn/init record 类型；
+- `stage2/emit_c.mud` 的 `__emit_function/__sorted_fns/__emit_ir/
+  generate_ir/__file_names/__links/__entry_mangled` 标注 fn/module record
+  类型；`__sorted_fns` 改为复制数组后原地插入排序；
+- `tests/bootstrap_new.py` 固定点 PASS（2529464 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 emit_c typed_assigns 标注
 
 - `stage2/emit_c.mud` 的 `__typed_assigns` 增加 `vec<str> -> str` 标注；

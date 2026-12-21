@@ -480,10 +480,10 @@ let __label_line = lmb (let line<str>, let suffix<str>)<str?> {
 ;; 收尾：删未使用标签，返回 stage0 finish() 的 dict 形状（fn 的公共五字段）。
 ;; 注意 lines/ir 先转 array 再过滤；返回值是 record 而不是 dict，能直接喂给
 ;; __fn_record 补 id/line/col/params。
-let __finish = lmb (let ctx) {
-  let lines = vec.to_array(ctx.lines);
-  let used = vec.new();
-  var i = 0;
+let __finish = lmb (let ctx)<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>]> {
+  let lines<arr<str>> = vec.to_array(ctx.lines);
+  let used<vec<str>> = vec.new();
+  var i<int> = 0;
   while i < array.len(lines) {
     let lab = __goto_label(array.at(lines, i));
     if lab != null {
@@ -492,7 +492,7 @@ let __finish = lmb (let ctx) {
     i = i + 1
   };
 
-  let kept_lines = vec.new();
+  let kept_lines<vec<str>> = vec.new();
   i = 0;
   while i < array.len(lines) {
     let line = array.at(lines, i);
@@ -505,8 +505,8 @@ let __finish = lmb (let ctx) {
     i = i + 1
   };
 
-  let ir = vec.to_array(ctx.ir);
-  let kept_ir = vec.new();
+  let ir<arr<str>> = vec.to_array(ctx.ir);
+  let kept_ir<vec<str>> = vec.new();
   i = 0;
   while i < array.len(ir) {
     let line = array.at(ir, i);
@@ -529,8 +529,8 @@ let __finish = lmb (let ctx) {
 ;; fn 记录要在 finish() 的五字段上追加 id/file_id/line/col/params。
 ;; nblang 的 record 字段集构造时固定、之后不能加字段，所以单独造一个新的
 ;; record（stage0 是直接往 dict 里塞键）。
-let __fn_record = lmb (let base, let fn_id, let file_id, let line, let col,
-                       let params) {
+let __fn_record = lmb (let base<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>]>, let fn_id<int>, let file_id<int>, let line<int>, let col<int>,
+                       let params<int>)<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]> {
   record[ name: base.name, lines: base.lines, ir: base.ir,
           temps: base.temps, argv: base.argv,
           statics: base.statics, decls: base.decls, id: fn_id,

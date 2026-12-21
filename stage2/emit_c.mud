@@ -147,9 +147,9 @@ let __runtime_sections = lmb (let search_paths) {
 
 ;; 一个降级后的 C 函数：签名 + 局部变量声明 + 平铺语句。
 ;; fn_* 是闭包函数（env/argv/argc 三参），init_* 是模块初始化（无参）。
-let __emit_function = lmb (let fn) {
+let __emit_function = lmb (let fn<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>)<str> {
   let name = fn.name;
-  let lines = vec.new();
+  let lines<vec<str>> = vec.new();
   if __has_prefix(name, "fn_") == 1 {
     vec.push(lines, string.format(
       "static NbVal {}(NScope *env, NbVal *argv, int64_t argc) {{", [name]))
@@ -158,8 +158,8 @@ let __emit_function = lmb (let fn) {
   };
   ;; 09 §8：局部声明在函数开口处一次性给出，顺序按编号。
   if fn.temps > 0 {
-    let decls = array.filled(fn.temps, "");
-    var t = 0;
+    let decls<arr<str>> = array.filled(fn.temps, "");
+    var t<int> = 0;
     while t < fn.temps {
       array.set_at(decls, t, string.format("t{}", [t]));
       t = t + 1
@@ -167,7 +167,7 @@ let __emit_function = lmb (let fn) {
     vec.push(lines, string.format("    NbVal {};", [string.join(decls, ", ")]))
   };
   ;; 实参数组 a0, a1, …：每次调用一个新号，声明同样提到函数头。
-  var a = 0;
+  var a<int> = 0;
   while a < array.len(fn.argv) {
     let slot = array.at(fn.argv, a);
     vec.push(lines, string.format("    NbVal {}[{}];", [slot.name, slot.size]));
@@ -175,17 +175,17 @@ let __emit_function = lmb (let fn) {
   };
   ;; 09 §2（v3.36）：槽位名/冻结位是 static const 表，栈作用域与字符串
   ;; 字面量是函数内的一次性声明；块执行时都没有运行期开销。
-  var st = 0;
+  var st<int> = 0;
   while st < array.len(fn.statics) {
     vec.push(lines, string.format("    {}", [array.at(fn.statics, st)]));
     st = st + 1
   };
-  var d = 0;
+  var d<int> = 0;
   while d < array.len(fn.decls) {
     vec.push(lines, string.format("    {}", [array.at(fn.decls, d)]));
     d = d + 1
   };
-  var s = 0;
+  var s<int> = 0;
   while s < array.len(fn.lines) {
     vec.push(lines, string.format("    {}", [array.at(fn.lines, s)]));
     s = s + 1
@@ -198,30 +198,24 @@ let __emit_function = lmb (let fn) {
 ;; lower 里嵌套闭包是"外层先拿号、函数体后降级"，所以 fns 数组的顺序
 ;; 未必等于编号顺序——这里必须按 id 排序（stage0 的 _sorted_fns）。
 ;; 函数数量很少，插入排序即可，且是稳定排序。
-let __sorted_fns = lmb (let fns) {
-  let out = array.filled(array.len(fns), null);
-  var n = 0;
-  var i = 0;
-  while i < array.len(fns) {
-    let fn = array.at(fns, i);
-    ;; 从后往前找插入点：id 比它大的都往右挪一格。
-    var pos = n;
-    while pos > 0 {
-      let prev = array.at(out, pos - 1);
-      if prev.id < fn.id { break };
-      pos = pos - 1
-    };
-    var j = n;
-    while j > pos {
-      array.set_at(out, j, array.at(out, j - 1));
+let __sorted_fns = lmb (let fns<arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>>)<arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>> {
+  let out<arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>> = array.slice(fns, 0, array.len(fns));
+  var i<int> = 1;
+  while i < array.len(out) {
+    let key<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]> = array.at(out, i);
+    var j<int> = i - 1;
+    while j >= 0 {
+      let prev<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]> = array.at(out, j);
+      if prev.id <= key.id { break };
+      array.set_at(out, j + 1, prev);
       j = j - 1
     };
-    array.set_at(out, pos, fn);
-    n = n + 1;
+    array.set_at(out, j + 1, key);
     i = i + 1
   };
   out
 };
+
 
 ;; 数组中是否有字符串 s（c_link / export 检查的小工具）。
 let __has_in = lmb (let items<arr<str>>, let s<str>)<int> {
@@ -239,10 +233,10 @@ let __has_in = lmb (let items<arr<str>>, let s<str>)<int> {
 ;; 每个函数一段：首行 `fn_<k> @<模块名>:<行>`，然后每条语句缩进 2 空格；
 ;; 函数段之间空一行；每个模块最后是 init_<mangled>（行号固定 1）。
 ;; 模块之间再空一行（generate_ir 负责最后的拼接与结尾换行）。
-let __emit_ir = lmb (let module, let file_name) {
-  let out = vec.new();
-  let fns = __sorted_fns(module.fns);
-  var i = 0;
+let __emit_ir = lmb (let module<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>, let file_name<str>)<str> {
+  let out<vec<str>> = vec.new();
+  let fns<arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>> = __sorted_fns(module.fns);
+  var i<int> = 0;
   while i < array.len(fns) {
     let fn = array.at(fns, i);
     vec.push(out, string.format("{} @{}:{}", [fn.name, file_name, fn.line]));
@@ -254,7 +248,7 @@ let __emit_ir = lmb (let module, let file_name) {
     vec.push(out, "");           ;; 函数段之间的空行
     i = i + 1
   };
-  let init = module.init;
+  let init<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>]> = module.init;
   vec.push(out, string.format("{} @{}:1", [init.name, file_name]));
   var k = 0;
   while k < array.len(init.ir) {
@@ -265,9 +259,9 @@ let __emit_ir = lmb (let module, let file_name) {
 };
 
 ;; -ir 的完整文本：模块之间空一行，末尾一个换行（09 §9）。
-let generate_ir = lmb (let order, let lowered) {
-  let parts = vec.new();
-  var i = 0;
+let generate_ir = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
+  let parts<vec<str>> = vec.new();
+  var i<int> = 0;
   while i < array.len(lowered) {
     let module = array.at(lowered, i);
     vec.push(parts, __emit_ir(module, module.name));
@@ -282,9 +276,9 @@ let generate_ir = lmb (let order, let lowered) {
 
 ;; file_id → 模块显示名，按 file_id 顺序排好（panic 时 runtime 用它查名字）。
 ;; file_id 由扫描期按 DFS 发现顺序分配（04 §1），所以这里只需按 id 放回。
-let __file_names = lmb (let order) {
-  let names = array.filled(array.len(order), "");
-  var i = 0;
+let __file_names = lmb (let order)<arr<str>> {
+  let names<arr<str>> = array.filled(array.len(order), "");
+  var i<int> = 0;
   while i < array.len(order) {
     let info = array.at(order, i);
     array.set_at(names, info.file_id, info.name);
@@ -294,7 +288,7 @@ let __file_names = lmb (let order) {
 };
 
 ;; 链接库：nbrt 在前，然后按模块初始化顺序收集 c_link，去重保首次。
-let __links = lmb (let order) {
+let __links = lmb (let order)<arr<str>> {
   let out = vec.new();
   vec.push(out, "nbrt");
   var i = 0;
@@ -313,7 +307,7 @@ let __links = lmb (let order) {
 
 ;; 入口模块的 mangled 名（09 §7 的启动序列要用它取 main）。
 ;; mangled 由 lower 按单射规则算好；这里不重新实现一遍替换规则。
-let __entry_mangled = lmb (let order, let lowered) {
+let __entry_mangled = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
   let by_name = map.new();
   var i = 0;
   while i < array.len(lowered) {
@@ -328,7 +322,8 @@ let __entry_mangled = lmb (let order, let lowered) {
     };
     j = j + 1
   };
-  diag.panic("no entry module")
+  diag.panic("no entry module");
+  ""
 };
 
 ;; 04 §3：emit_c.emit(...) -> C 文本（stage1 多带一个 links 让 nblc 写 .libs）。
