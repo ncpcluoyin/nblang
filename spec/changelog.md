@@ -1,3 +1,11 @@
+## perf: 短字符串相等内联比较与文档校正
+
+- `runtime/nbrt.h`: `nb_eq` 对长度 ≤16 的字符串使用内联字节循环，
+  避免短标识符/关键字/字段名频繁调用 `memcmp`；
+- 文档修正 `tools/check_static.py` 覆盖率 **511/628 (81.4%)**；
+- 重新封存 seed（SAME:0）并刷新 golden；tests 140 + 177 通过；
+  bench 对 stage0 min/median 23%，guardrail PASS。
+
 ## perf: stage2 string.format 跳过重复模板校验
 
 - `stage2/std/core/string.mud`: format 先转换实参并调用 `__fmt_fast`，

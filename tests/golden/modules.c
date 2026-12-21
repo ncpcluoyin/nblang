@@ -511,6 +511,12 @@ NBX_LEAF NbVal nb_eq(NbVal a, NbVal b) {
             if (sa->len != sb->len) return nb_int(0);
             if (sa == sb || sa->bytes == sb->bytes) return nb_int(1);
             if (sa->len == 0) return nb_int(1);
+            if (sa->len <= 16) {
+                int64_t k;
+                for (k = 0; k < sa->len; k++)
+                    if (sa->bytes[k] != sb->bytes[k]) return nb_int(0);
+                return nb_int(1);
+            }
             return nb_int(memcmp(sa->bytes, sb->bytes, (size_t)sa->len) == 0);
         }
         if (a.tag == NB_TAG_FLOAT) return nb_int(a.u.f == b.u.f);
