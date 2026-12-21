@@ -50,7 +50,7 @@ let __join_n = c_bind_func("nb_join_n", [value, value, value], value);
 
 ;; 字节长度：内部转发 nb_len（同时接受 str/arr/rec），**不导出**。
 ;; 02 §3.3：len 只有 std/core/array 一个来源，同一功能两个名字就是两种写法。
-let len = lmb (let s) {
+let len = lmb (let s<str>)<int> {
   __len(s)
 };
 
@@ -61,7 +61,7 @@ let slice = lmb (let s<str>, let from<int>, let to<int>)<str> {
 
 ;; 内部用的取字节：02 的 string 分组表没有 at，所以不导出。内部循环直接
 ;; 走 __at（私有原语绑定），这一层只留给"名字"用。
-let at = lmb (let s, let i) {
+let at = lmb (let s<str>, let i<int>)<int> {
   __at(s, i)
 };
 

@@ -1,3 +1,10 @@
+## stage2 静态化：string 内部 len/at
+
+- stage2/std/core/string: 内部 `len(str) -> int` 与 `at(str, int) -> int`
+  补全具体类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2555232 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：parse_int、parser token 返回、typecheck defer
 
 - stage2/std/core/string: `parse_int(s: str) -> int` 补全类型；末尾尾 `if`
