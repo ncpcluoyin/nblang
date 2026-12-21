@@ -1,3 +1,12 @@
+## stage2 静态化：typecheck State 记录
+
+- stage2/typecheck: 为 `__state` 声明完整 State record 类型（类型节点表、
+  错误/硬错误、模块 tid、调用/自动特化记录、规则、模块范围、pending_fields、
+  统计等）；`checks.allowed` 改为始终非空 `arr<int>`，空数组表示无允许集合，
+  `__defer_check` 与 `analyze` 的检查逻辑相应调整，避免可空收窄阻塞；
+- `tests/bootstrap_new.py` fixpoint PASS（2541352 bytes，较上批明显下降），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 逃逸扫描辅助
 
 - stage2/lower: `__scan_escape` 补全 `null` 返回，`__name_escapes` 补全

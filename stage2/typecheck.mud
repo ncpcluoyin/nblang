@@ -52,7 +52,7 @@ let __new_node = lmb (let st, let kind<str>, let a<int>, let b<int>, let xs<arr<
   vec.len(st.nodes) - 1
 };
 
-let __state = lmb () {
+let __state = lmb ()<record[nodes:vec<record[kind:str, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<int>?, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]> {
   let st = record[ nodes: vec.new(), errors: vec.new(), hard: vec.new(),
                    strict: 0, strict_all: 0,
                    mod_mismatches: 0, mod_has_ann: 0,
@@ -184,7 +184,7 @@ let __hard_plain = lmb (let st, let msg<str>)<null> {
   }
 };
 
-let __defer_check = lmb (let st, let node, let tid<int>, let what<str>, let allowed<arr<int>?>)<null> {
+let __defer_check = lmb (let st, let node, let tid<int>, let what<str>, let allowed<arr<int>>)<null> {
   vec.push(st.checks, record[ mod: st.mod_name, line: node.line,
                               col: node.col, tid: tid, what: what,
                               allowed: allowed ])
@@ -3048,7 +3048,7 @@ let __lambda = lmb (let st, let ctx, let node) {
     __unify_hard(st, node, n.a, rt, "return annotation");
     __unify_hard(st, node, n.a, body_t, "return");
     if lam_generic == 0 {
-      __defer_check(st, node, body_t, "return", null)
+      __defer_check(st, node, body_t, "return", [])
     }
   } else if node.ret_types is not null and array.len(node.ret_types) > 1 {
     let bk = __kind(st, body_t);
@@ -3235,7 +3235,7 @@ let __stmt = lmb (let st, let ctx, let s)<int> {
         let at = __ann_type(st, array.at(s.types, 0));
         __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]));
         __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
-        __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), null)
+        __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), [])
       }
     } else if tid >= 0 {
       __unify(st, s, tid, vt, string.format("binding '{}'", [s.name]))
@@ -3594,7 +3594,7 @@ let analyze = lmb (let order, let strict_all)<record[node_count:int, concrete_no
     var bad = 0;
     if kk == "unknown" or kk == "var" {
       bad = 1
-    } else if ck.allowed is not null {
+    } else if array.len(ck.allowed) > 0 {
       var okk = 0;
       var aj = 0;
       while aj < array.len(ck.allowed) {
