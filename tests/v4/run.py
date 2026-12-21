@@ -1945,6 +1945,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="4\n3\n2\n1\n0\n", run_it=True)
 
+    check("vec_concat", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let a<vec<int>> = vec.new();
+  let b<vec<int>> = vec.new();
+  vec.push(a, 1);
+  vec.push(b, 2);
+  let c<vec<int>> = vec.concat(a, b);
+  io.say(vec.len(a));
+  io.say(vec.len(c));
+  io.say(vec.get(c, 1));
+  0
+};
+export main;
+""", 0, want_out="1\n2\n2\n", run_it=True)
+
     check("vec_clone", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");

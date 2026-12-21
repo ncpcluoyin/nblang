@@ -1,3 +1,9 @@
+## v4.0 批次：vec.concat
+
+- `std/core/vec.mud` 末尾新增 `concat(v,other)`：复制 v 后追加 other 元素；
+  typecheck 检查两个 vector 并统一元素类型；新增 `vec_concat` 用例；
+- basic/control IR 与 genesis seed 重建（SAME:0）；v4 172 项通过。
+
 ## v4.0 批次：array.concat
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_concat`；
