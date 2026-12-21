@@ -1,3 +1,7 @@
+## v4.0 vec.product 空向量回归
+
+- `vec_product` 扩展覆盖空向量 product=1 / sum=0；v4 175 项通过。
+
 ## v4.0 批次：vec.product
 
 - `std/core/vec.mud` 末尾新增 `product(v)`；typecheck 与 sum 同组；新增

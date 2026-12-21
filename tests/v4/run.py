@@ -2044,10 +2044,13 @@ let main = lmb ()<int> {
   vec.push(v, 3);
   vec.push(v, 4);
   io.say(vec.product(v));
+  let e<vec<int>> = vec.new();
+  io.say(vec.product(e));
+  io.say(vec.sum(e));
   0
 };
 export main;
-""", 0, want_out="24\n", run_it=True)
+""", 0, want_out="24\n1\n0\n", run_it=True)
 
     check("vec_find_opt", """
 let io = import("std/core/io");
