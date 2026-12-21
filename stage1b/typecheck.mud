@@ -2787,6 +2787,10 @@ let __fs_call = lmb (let st, let ctx, let node) {
     __need_mask(st, node, vec.get(av, 0), B_STR, "read_file_opt path");
     return __option(st, T_STR)
   };
+  if name == "read_lines" and argc == 1 {
+    __need_mask(st, node, vec.get(av, 0), B_STR, "read_lines path");
+    return __arr(st, T_STR)
+  };
   if name == "write_file" and argc == 2 {
     __need_mask(st, node, vec.get(av, 0), B_STR, "write_file path");
     __need_mask(st, node, vec.get(av, 1), B_STR, "write_file content");

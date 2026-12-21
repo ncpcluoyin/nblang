@@ -1,3 +1,9 @@
+## v4.0 批次：fs.read_lines
+
+- `std/core/fs.mud` 末尾新增 `read_lines(path)`（read_file + string.lines）；
+  `typecheck.__fs_call` 增加静态签名；扩展 `fs_append_file` 用例验证；
+- 既有 golden/IR 快照无漂移；genesis seed 重建（SAME:0）；v4 172 项通过。
+
 ## v4.0 批次：vec.concat
 
 - `std/core/vec.mud` 末尾新增 `concat(v,other)`：复制 v 后追加 other 元素；

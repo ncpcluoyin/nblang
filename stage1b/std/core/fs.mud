@@ -21,6 +21,7 @@
 ;; 也不自己发明映射，按任务要求先把 POSIX 数字写死并注释。
 
 let io = import("std/core/io");
+let string = import("std/core/string");
 
 ;; 可读且存在给 1，否则 0（02 §3.1：唯一可预期失败的通道）。
 ;; 返回角色用 value：runtime 的 nb_file_exists 返回 NbVal。
@@ -41,7 +42,7 @@ let write_file = lmb (let path, let s) {
   io.close(fd)
 };
 
-export file_exists, read_file, read_file_opt, write_file, append_file, copy_file, remove_file, file_size;
+export file_exists, read_file, read_file_opt, read_lines, write_file, append_file, copy_file, remove_file, file_size;
 
 let read_file_opt = lmb (let path) {
   if file_exists(path) == 0 { record[has: 0] } else {
@@ -65,3 +66,7 @@ let copy_file = lmb (let src, let dst) {
 let remove_file = c_bind_func("nb_file_remove", [value], value);
 
 let file_size = c_bind_func("nb_file_size", [value], value);
+
+let read_lines = lmb (let path) {
+  string.lines(read_file(path))
+};
