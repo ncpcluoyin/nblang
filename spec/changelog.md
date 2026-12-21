@@ -1,3 +1,10 @@
+## test: 补大表 map 哈希/删除回归
+
+- `tests/v4/run.py`: 新增 `map_hash_large`，插入 100 个字符串键后验证
+  len/get/has/remove 以及 key 删除后的状态（stage1b 小表/哈希路径与
+  stage2 runtime 路径均通过）；v4 回归总数 183→184；
+- 文档同步 v4 回归数。
+
 ## perf: stage2 string.slice 直绑 runtime
 
 - `stage2/std/core/string.mud`: 删除 `slice` nblang 包装 lambda，改为直接

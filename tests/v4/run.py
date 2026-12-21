@@ -542,6 +542,29 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="-9223372036854775808\n9223372036854775807\n", run_it=True)
 
+    check("map_hash_large", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m = map.new();
+  var i = 0;
+  while i < 100 {
+    map.put(m, string.format("k{}", [i]), i);
+    i = i + 1
+  };
+  io.say(map.len(m));
+  io.say(map.get(m, "k42"));
+  io.say(map.has(m, "k99"));
+  io.say(map.has(m, "nope"));
+  map.remove(m, "k42");
+  io.say(map.has(m, "k42"));
+  io.say(map.get(m, "k99"));
+  0
+};
+export main;
+""", 0, want_out="100\n42\n1\n0\n0\n99\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
