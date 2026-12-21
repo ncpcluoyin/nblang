@@ -3229,8 +3229,8 @@ let __stmt = lmb (let st, let ctx, let s) {
         __hard(st, s, string.format("local binding '{}' needs one type, not a type set", [s.name]))
       } else if tid >= 0 {
         let at = __ann_type(st, array.at(s.types, 0));
-        __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
         __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]));
+        __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
         __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), null)
       }
     } else if tid >= 0 {

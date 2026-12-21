@@ -77288,9 +77288,9 @@ static NbVal fn_578(NScope *env, NbVal *argv, int64_t argc) {
     static NbStr nbx_lit_3 = {(char *)"local binding '{}' needs one type, not a type set", 49};
     static int64_t nbx_fc_9 = -1;
     static int64_t nbx_fc_10 = -1;
-    static NbStr nbx_lit_4 = {(char *)"binding '{}'", 12};
+    static NbStr nbx_lit_4 = {(char *)"annotation '{}'", 15};
     static int64_t nbx_fc_11 = -1;
-    static NbStr nbx_lit_5 = {(char *)"annotation '{}'", 15};
+    static NbStr nbx_lit_5 = {(char *)"binding '{}'", 12};
     static int64_t nbx_fc_12 = -1;
     static NbStr nbx_lit_6 = {(char *)"binding '{}'", 12};
     static int64_t nbx_fc_13 = -1;
@@ -77533,7 +77533,7 @@ static NbVal fn_578(NScope *env, NbVal *argv, int64_t argc) {
     a7[0] = nbx_lv_578_0;
     a7[1] = nbx_lv_578_2;
     a7[2] = nbx_lb_1_0;
-    a7[3] = nbx_lb_1_2;
+    a7[3] = nbx_lb_8_0;
     a7[4] = t50;
     t51 = fn_539(NULL, a7, 5);
     (void)t51;
@@ -77546,7 +77546,7 @@ static NbVal fn_578(NScope *env, NbVal *argv, int64_t argc) {
     a9[0] = nbx_lv_578_0;
     a9[1] = nbx_lv_578_2;
     a9[2] = nbx_lb_1_0;
-    a9[3] = nbx_lb_8_0;
+    a9[3] = nbx_lb_1_2;
     a9[4] = t54;
     t55 = fn_539(NULL, a9, 5);
     (void)t55;

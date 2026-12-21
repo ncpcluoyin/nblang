@@ -1,3 +1,11 @@
+## v4.0 批次：修复 nullable 变量注解统一顺序
+
+- typecheck Let/Var 带注解时先约束注解类型再约束初值，修复
+  `var x<str?> = null` 后赋 `str` 被误报 `null vs str`；
+- `stage2/modules.mud` 的 `resolve_module` 启用 `str?` 返回与局部标注；
+- stage1b seed 重建（SAME:0）；tests/run 140 passed；
+  tests/bootstrap_new.py 固定点 PASS（2530808 bytes）。
+
 ## v4.0 批次：stage2 modules 扫描回调标注
 
 - `stage2/modules.mud` 的 `scan_top_level` 内部回调 `__err` /

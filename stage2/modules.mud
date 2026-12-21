@@ -380,9 +380,9 @@ let build_search_path = lmb (let entry_path<str>, let extra_dirs<arr<str>>)<arr<
 ;; 按搜索路径把模块名解析成文件路径（= 判重键）；找不到给 null。
 ;; stage0 用 os.path.isfile；这里用 fs.file_exists（"存在且可读"）。
 ;; 差别只在"同名目录"这种病态输入上，正常语料里两者一致。
-let resolve_module = lmb (let name, let search_paths) {
-  var i = 0;
-  var found = null;
+let resolve_module = lmb (let name<str>, let search_paths<arr<str>>)<str?> {
+  var i<int> = 0;
+  var found<str?> = null;
   while i < array.len(search_paths) and found == null {
     let candidate = __module_key(array.at(search_paths, i), name);
     if fs.file_exists(candidate) == 1 { found = candidate };
