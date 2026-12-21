@@ -801,12 +801,8 @@ static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_rec_at_fail(NbVal 
 }
 
 static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
-    if (NBX_LIKELY(rec.tag == NB_TAG_REC)) {
-        NbRec *r = (NbRec *)rec.u.p;
-        const NbShape *sh = r->shape;
-        if (NBX_LIKELY((uint64_t)k < (uint64_t)sh->n))
-            return r->vals[k];
-    }
+    if (NBX_LIKELY(rec.tag == NB_TAG_REC))
+        return ((NbRec *)rec.u.p)->vals[k];
     nbx_rec_at_fail(rec);
 }
 

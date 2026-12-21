@@ -1,3 +1,12 @@
+## perf: 静态字段下标快路径去掉 shape 越界检查
+
+- `runtime/nbrt.h`: `nbx_rec_at` 仅保留记录 tag 检查，字段下标由编译器
+  静态确定时直接读取 `vals[k]`；字段越界由静态形状推断/模块 export
+  下标保证（动态字段访问仍走 `nb_field_c`）；
+- 相对前一版 stage2 编译器 min/median 约 98%/94%；
+- 重新封存 seed（SAME:0）并刷新 golden；tests 140 + 177 通过；
+  bench 对 stage0 min/median 23%，guardrail PASS。
+
 ## perf: 字段读取快路径去掉冗余 shape 空指针检查
 
 - `runtime/nbrt.h`: `nbx_rec_at` 依赖所有记录构造路径都会设置 shape 的
