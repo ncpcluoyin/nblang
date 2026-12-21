@@ -32,6 +32,16 @@
    - 通过 tests/run、tests/v4 与性能护栏（min/median ≤ 25% stage0）
    - 切换默认 bootstrap，冻结旧 `stage1b` 动态路径，逐步删除 Any/动态降级代码
 
+## 当前状态（2026-12-20）
+
+- v4 静态 API 已较完整：`Option`、`vec<T>`、`map<K,V>`、string/array 容器
+  与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
+- `--strict-std` 已通过 `gc/type/array/record`；`string/vec/map/option/io/fs`
+  仍需泛型类型参数才能移除未解析类型变量；
+- tests/run 140 项、tests/v4 174 项、stage0 基线 136 passed + 2 skipped；
+  genesis seed 自编译 SAME:0；
+- 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict。
+
 ## 不做的事
 
 - 不在泛型与 sum type 落地前一次性重写整个编译器
