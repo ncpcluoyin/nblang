@@ -503,16 +503,17 @@ NBX_LEAF NbVal nb_ge(NbVal a, NbVal b) {
 
 NBX_LEAF NbVal nb_eq(NbVal a, NbVal b) {
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) return nb_int(a.u.i == b.u.i);
-    if (NBX_UNLIKELY(nbx_is_ref(a.tag) || nbx_is_ref(b.tag))) nb_panic_msg("use is");
-    if (nbx_is_num(a) && nbx_is_num(b))
-        return nb_int(nbx_as_double(a) == nbx_as_double(b));
     if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR) {
         NbStr *sa = (NbStr *)a.u.p;
         NbStr *sb = (NbStr *)b.u.p;
         if (sa->len != sb->len) return nb_int(0);
+        if (sa == sb || sa->bytes == sb->bytes) return nb_int(1);
         if (sa->len == 0) return nb_int(1);
         return nb_int(memcmp(sa->bytes, sb->bytes, (size_t)sa->len) == 0);
     }
+    if (NBX_UNLIKELY(nbx_is_ref(a.tag) || nbx_is_ref(b.tag))) nb_panic_msg("use is");
+    if (nbx_is_num(a) && nbx_is_num(b))
+        return nb_int(nbx_as_double(a) == nbx_as_double(b));
     if (a.tag == NB_TAG_NULL && b.tag == NB_TAG_NULL) return nb_int(1);
     return nb_int(0);
 }
@@ -535,12 +536,12 @@ static inline NBX_UNUSED NbVal nb_at(NbVal v, NbVal idx) {
     i = idx.u.i;
     if (NBX_LIKELY(v.tag == NB_TAG_ARR)) {
         NbArr *a = (NbArr *)v.u.p;
-        if (NBX_UNLIKELY(i < 0 || i >= a->len)) nb_panic_msg("index out of range");
+        if (NBX_UNLIKELY((uint64_t)i >= (uint64_t)a->len)) nb_panic_msg("index out of range");
         return a->items[i];
     }
     if (v.tag == NB_TAG_STR) {
         NbStr *s = (NbStr *)v.u.p;
-        if (NBX_UNLIKELY(i < 0 || i >= s->len)) nb_panic_msg("index out of range");
+        if (NBX_UNLIKELY((uint64_t)i >= (uint64_t)s->len)) nb_panic_msg("index out of range");
         return nb_int((int64_t)(unsigned char)s->bytes[i]);
     }
     nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));

@@ -1,3 +1,11 @@
+## perf: 字符串相等与其他比较热路径
+
+- `runtime/nbrt.h`: `nb_eq` 将引用检查移到字符串/数字快路径之后，
+  字符串相等先判长度再判对象/字节指针同一性；`nb_at` 越界检查用无符号比较；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0），刷新 golden modules/shapes；
+- 140 + 177 tests 通过；bench stage2 相对 stage0 min/median **23%**，
+  guardrail PASS。
+
 ## perf: runtime 热路径优化与 stage2 剖析入口
 
 - `tools/prof.py` 新增 `--source` / `--include`，可直接构建并剖析
