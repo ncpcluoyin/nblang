@@ -1,3 +1,13 @@
+## stage2 静态化：lower 语句/控制流/字面量返回类型
+
+- stage2/lower: `__lower_stmt` / `__lower_assign` 补全 `null` 返回（panic
+  兜底后显式返回）；`__lower_while` / `__lower_for` / `__lower_record` /
+  `__lower_array` / `__lower_bind_func` 补全 Atom record 返回类型；
+- `__lower_call` / `__lower_block` / `__lower_if` / `__lower_match` 因可空
+  局部状态暂保持未标注，避免引入 dummy record 运行期分配；
+- `tests/bootstrap_new.py` fixpoint PASS（2525906 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower shape 非空与表达式返回
 
 - stage2/lower: `Entry.shape` 从 `arr<str>?` 改为非空 `arr<str>`（空数组表示

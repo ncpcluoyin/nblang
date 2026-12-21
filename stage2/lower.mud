@@ -1070,7 +1070,7 @@ let __lower_module = lmb (let st) {
 
 ;; 单条语句（stage0 lower_stmt）。每条语句（含模块顶层）先写一行 nb_set_here；
 ;; 表达式内部不插桩（09 §6：a[f(x)] 崩了报的是整条语句的位置）。
-let __lower_stmt = lmb (let st, let ctx, let stmt) {
+let __lower_stmt = lmb (let st, let ctx, let stmt)<null> {
   st.here_line = stmt.line;
   st.here_col = stmt.col;
   __emit_here(st, ctx);
@@ -1243,7 +1243,8 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
     };
     return null
   };
-  diag.panic("unknown statement")
+  diag.panic("unknown statement");
+  null
 };
 
 ;; break / continue（stage0 jump_loop）。生成代码是平铺的，跳出块不会自动
@@ -1267,7 +1268,7 @@ let __jump_loop = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, tem
 
 ;; 赋值语句（stage0 lower_assign）。三种目标：名字 / p.f / a[i]。
 ;; 名字目标先解析：c_bind_value 的绑定不能赋值（它是 getter，不是槽位）。
-let __lower_assign = lmb (let st, let ctx, let stmt) {
+let __lower_assign = lmb (let st, let ctx, let stmt)<null> {
   let target = stmt.target;
   if target.k == "Sym" {
     let found = __resolve_symbol(st, ctx, target);
@@ -1370,7 +1371,8 @@ let __lower_assign = lmb (let st, let ctx, let stmt) {
                          [__ir_of(recv), __ir_of(index), __ir_of(value)]));
     return null
   };
-  diag.panic("bad assignment target")
+  diag.panic("bad assignment target");
+  null
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -2285,7 +2287,7 @@ let __lower_if = lmb (let st, let ctx, let node) {
 ;;     看得到；
 ;;   * 标签取号顺序：l_start、l_end、l_break（注意 l_break 是第三个，
 ;;     continue 复用 l_start）。
-let __lower_while = lmb (let st, let ctx, let node) {
+let __lower_while = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let l_start = __new_label(ctx);
   let l_end = __new_label(ctx);
   let l_break = __new_label(ctx);
@@ -2333,7 +2335,7 @@ let __lower_while = lmb (let st, let ctx, let node) {
 ;;      start:; if (index >= len) goto end; item = iter_at(iter,index);
 ;;      <body>; cont:; index = index + 1; goto start; end:; break:;
 ;; 注意 continue 跳 cont（推进迭代变量）而不是 start，否则死循环。
-let __lower_for = lmb (let st, let ctx, let node) {
+let __lower_for = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let iter_value = __lower_expr(st, ctx, node.iter);
   let length = __new_temp(ctx);
   let index = __new_temp(ctx);
@@ -2938,7 +2940,7 @@ let __lower_lambda = lmb (let st, let ctx, let node) {
 
 ;; record 字面量（stage0 lower_record / 09 §5.12）：先降级所有字段值，再
 ;; new，再 key，再 put。注意顺序：值在前（临时变量编号决定于此），new 在后。
-let __lower_record = lmb (let st, let ctx, let node) {
+let __lower_record = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let values = vec.new();
   let names = vec.new();
   var i = 0;
@@ -2968,7 +2970,7 @@ let __lower_record = lmb (let st, let ctx, let node) {
 
 ;; 数组字面量（stage0 lower_array / 09 §5.12）：值先降级（保证左到右求值），
 ;; 再 nb_arr_new + 逐个 nb_arr_put。
-let __lower_array = lmb (let st, let ctx, let node) {
+let __lower_array = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let values = vec.new();
   var i = 0;
   while i < array.len(node.elements) {
@@ -3058,7 +3060,7 @@ let __builtin_arity = lmb (let sym<str?>, let argc<int>)<int> {
 ;; 降级一个绑定表达式（stage0 lower_bind_func）：先生成 glue，再在当前位置
 ;; 建闭包。注意 glue 的生成是**副作用**（写 st.glue），返回的闭包只是引用
 ;; wrap 函数。
-let __lower_bind_func = lmb (let st, let ctx, let node) {
+let __lower_bind_func = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let made = __make_glue(st, node);
   ;; 记下来给 __lower_stmt 用：`let f = c_bind_func(...)` 的调用点可以直调。
   st.last_glue = made.glue;
