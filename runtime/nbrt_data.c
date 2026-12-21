@@ -886,3 +886,37 @@ NbVal nb_array_product(NbVal av) {
     for (i = 1; i < a->len; i++) total = nb_mul(total, a->items[i]);
     return total;
 }
+
+static int64_t nbx_arr_unique_count(NbArr *a) {
+    int64_t i;
+    int64_t j;
+    int64_t n = 0;
+    for (i = 0; i < a->len; i++) {
+        int dup = 0;
+        for (j = 0; j < i; j++)
+            if (nb_eq(a->items[j], a->items[i]).u.i != 0) { dup = 1; break; }
+        if (!dup) n++;
+    }
+    return n;
+}
+
+NbVal nb_array_unique(NbVal av) {
+    NbArr *a;
+    NbVal out;
+    NbArr *d;
+    int64_t i;
+    int64_t j;
+    int64_t k = 0;
+    if (av.tag != NB_TAG_ARR)
+        nb_panic_fmt("unique: want arr, got %s", nbx_tag_name(av.tag));
+    a = (NbArr *)av.u.p;
+    out = nb_arr_new(nbx_arr_unique_count(a));
+    d = (NbArr *)out.u.p;
+    for (i = 0; i < a->len; i++) {
+        int dup = 0;
+        for (j = 0; j < i; j++)
+            if (nb_eq(a->items[j], a->items[i]).u.i != 0) { dup = 1; break; }
+        if (!dup) d->items[k++] = a->items[i];
+    }
+    return out;
+}

@@ -1,3 +1,10 @@
+## v4.0 批次：array.unique
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_array_unique`；
+  `std/core/array.mud` 暴露 c_bind；typechecker 与 sorted/reversed 同组；
+- 扩展 `array_sorted` 用例；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 176 项通过。
+
 ## v4.0 批次：vec.unique
 
 - `std/core/vec.mud` 末尾新增 `unique(v)`：按首次出现顺序去重返回新向量；

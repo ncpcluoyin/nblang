@@ -863,10 +863,13 @@ let main = lmb ()<int> {
   io.say(c[0]);
   io.say(c[2]);
   io.say(array.product(a));
+  let uq<arr<int>> = array.unique([4, 7, 4]);
+  io.say(array.len(uq));
+  io.say(uq[1]);
   0
 };
 export main;
-""", 0, want_out="3\n1\n3\n2\n3\n6\n", run_it=True)
+""", 0, want_out="3\n1\n3\n2\n3\n6\n2\n7\n", run_it=True)
 
     check("array_at_opt", """
 let io = import("std/core/io");

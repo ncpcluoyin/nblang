@@ -217,6 +217,7 @@ NbVal nb_array_product(NbVal av);
 NbVal nb_array_concat(NbVal av, NbVal bv);
 NbVal nb_array_sorted(NbVal av);
 NbVal nb_array_reversed(NbVal av);
+NbVal nb_array_unique(NbVal av);
 NbVal nb_parse_int_opt(NbVal s);
 NbVal nb_parse_float_opt(NbVal s);
 NbVal nb_slice(NbVal v, NbVal from, NbVal to);

@@ -1,5 +1,5 @@
 init_std_S_core_S_array @std/core/array:1
-  scope_new NULL 31
+  scope_new NULL 32
   (void)cur
   here 3 12 1
   t0 = closure nb_c_std_S_core_S_array_g0 2
@@ -94,40 +94,44 @@ init_std_S_core_S_array @std/core/array:1
   here 3 63 1
   t30 = closure nb_c_std_S_core_S_array_g30 1
   slot_set 0 30 t30
-  t31 = rec_new 31
-  t31 rec_put 0 slot_get 0 0
-  t31 rec_put 1 slot_get 0 1
-  t31 rec_put 2 slot_get 0 2
-  t31 rec_put 3 slot_get 0 6
-  t31 rec_put 4 slot_get 0 7
-  t31 rec_put 5 slot_get 0 20
-  t31 rec_put 6 slot_get 0 21
-  t31 rec_put 7 slot_get 0 22
-  t31 rec_put 8 slot_get 0 23
-  t31 rec_put 9 slot_get 0 24
-  t31 rec_put 10 slot_get 0 30
-  t31 rec_put 11 slot_get 0 8
-  t31 rec_put 12 slot_get 0 9
-  t31 rec_put 13 slot_get 0 25
-  t31 rec_put 14 slot_get 0 26
-  t31 rec_put 15 slot_get 0 10
-  t31 rec_put 16 slot_get 0 11
-  t31 rec_put 17 slot_get 0 29
-  t31 rec_put 18 slot_get 0 19
-  t31 rec_put 19 slot_get 0 28
-  t31 rec_put 20 slot_get 0 12
-  t31 rec_put 21 slot_get 0 13
-  t31 rec_put 22 slot_get 0 14
-  t31 rec_put 23 slot_get 0 15
-  t31 rec_put 24 slot_get 0 16
-  t31 rec_put 25 slot_get 0 17
-  t31 rec_put 26 slot_get 0 18
-  t31 rec_put 27 slot_get 0 27
-  t31 rec_put 28 slot_get 0 3
-  t31 rec_put 29 slot_get 0 4
-  t31 rec_put 30 slot_get 0 5
-  nb_mod_std_S_core_S_array = t31
-  ret t31
+  here 3 65 1
+  t31 = closure nb_c_std_S_core_S_array_g31 1
+  slot_set 0 31 t31
+  t32 = rec_new 32
+  t32 rec_put 0 slot_get 0 0
+  t32 rec_put 1 slot_get 0 1
+  t32 rec_put 2 slot_get 0 2
+  t32 rec_put 3 slot_get 0 6
+  t32 rec_put 4 slot_get 0 7
+  t32 rec_put 5 slot_get 0 20
+  t32 rec_put 6 slot_get 0 21
+  t32 rec_put 7 slot_get 0 22
+  t32 rec_put 8 slot_get 0 23
+  t32 rec_put 9 slot_get 0 24
+  t32 rec_put 10 slot_get 0 30
+  t32 rec_put 11 slot_get 0 8
+  t32 rec_put 12 slot_get 0 9
+  t32 rec_put 13 slot_get 0 25
+  t32 rec_put 14 slot_get 0 26
+  t32 rec_put 15 slot_get 0 10
+  t32 rec_put 16 slot_get 0 11
+  t32 rec_put 17 slot_get 0 29
+  t32 rec_put 18 slot_get 0 31
+  t32 rec_put 19 slot_get 0 19
+  t32 rec_put 20 slot_get 0 28
+  t32 rec_put 21 slot_get 0 12
+  t32 rec_put 22 slot_get 0 13
+  t32 rec_put 23 slot_get 0 14
+  t32 rec_put 24 slot_get 0 15
+  t32 rec_put 25 slot_get 0 16
+  t32 rec_put 26 slot_get 0 17
+  t32 rec_put 27 slot_get 0 18
+  t32 rec_put 28 slot_get 0 27
+  t32 rec_put 29 slot_get 0 3
+  t32 rec_put 30 slot_get 0 4
+  t32 rec_put 31 slot_get 0 5
+  nb_mod_std_S_core_S_array = t32
+  ret t32
 
 init_std_S_core_S_type @std/core/type:1
   scope_new NULL 12
