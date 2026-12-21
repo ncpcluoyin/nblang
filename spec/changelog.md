@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 modules 扫描回调标注
+
+- `stage2/modules.mud` 的 `scan_top_level` 内部回调 `__err` /
+  `__scan_export` / `__scan_c` / `__scan_binding` 迁移到 v4 参数标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530808 bytes）。
+
 ## v4.0 批次：stage2 std/core/gc 新语法标注
 
 - `stage2/std/core/gc.mud` 的 c_bind_func 绑定增加具体函数类型标注

@@ -435,7 +435,7 @@ let scan_top_level = lmb (let info) {
   var errors = 0;
 
   ;; 带位置的 error（不退出）。stage0 的 messages.error(msg, loc)。
-  let __err = lmb (let line, let col, let msg) {
+  let __err = lmb (let line<int>, let col<int>, let msg<str>)<null> {
     errors = errors + 1;
     diag.report_at(display, line, col, msg)
   };
@@ -460,7 +460,7 @@ let scan_top_level = lmb (let info) {
   ;; 注意 stage0 对每条 export 都**整体覆盖** exports / export_names_with_loc，
   ;; 所以"第二条 export"最终生效的是第二条的名字；判"至多一条"只靠
   ;; has_export。这里照抄，别自作聪明合并。
-  let __scan_export = lmb (let at) {
+  let __scan_export = lmb (let at<int>) {
     let tok = array.at(tokens, at);
     if has_export == 1 {
       __err(tok.line, tok.col, "module has more than one export statement")
@@ -528,7 +528,7 @@ let scan_top_level = lmb (let info) {
 
   ;; 消费 `c_header "x";` / `c_link "x";`（对应 stage0 _scan_c_directive）。
   ;; 两条诊断都定位在指令关键字上（stage0 传的是 tok 的位置）。
-  let __scan_c = lmb (let at) {
+  let __scan_c = lmb (let at<int>) {
     let tok = array.at(tokens, at);
     let is_header = tok.text == "c_header";
     var cursor = at + 1;
@@ -554,7 +554,7 @@ let scan_top_level = lmb (let info) {
   ;;   * 只有 `let NAME = import ( STR )` 才记依赖。
   ;; 注意顺序：stage0 记录 top_binding 在形状匹配之前，且非法模块名只报
   ;; 一条、不把依赖记进去。
-  let __scan_binding = lmb (let at) {
+  let __scan_binding = lmb (let at<int>) {
     let kind_tok = array.at(tokens, at);
     var cursor = at + 1;
     if cursor >= total or array.at(tokens, cursor).kind != "IDENT" {
