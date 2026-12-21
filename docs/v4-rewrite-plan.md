@@ -43,13 +43,15 @@
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
     typecheck 所有 `st` 与 `ctx` 参数使用完整 State / Ctx record 类型；
-  - `lower` 仅剩 `__lowerer` 未标注（其返回 record 的 `module` 字段含异构
-    AST，需统一节点后才能表达）；Entry / Frame / FnCtx、lookup 非空 Entry、
-    shape / imp 非空化、FFI glue、lambda 统一返回等均已完成；
+  - `lower` 全部函数已完成参数/返回注解，所有 `st` 参数使用完整 Lowerer
+    record、所有 `ctx` 参数使用完整 FnCtx record；Entry / Frame、lookup 非空
+    Entry、shape / imp / fn_specs 非空化、FFI glue、lambda 统一返回等均已完成；
+    `module` 元数据已拆为 module_name/file_id/exports + 单独传 stmts；
   - `modules` 的校验/顶层扫描辅助已标注；`parser` 剩余 68 项与 AST 节点
     异构（表达式/语句构造函数、`generate_c`、`run_frontend`）有关；
-  - `std/core/io`、`fs`、`string` 的多数非泛型函数已标注，Option 返回包装
-    改用 `option.none()/some()`；
+  - `std/core/fs` 已无未标注函数；`string` 仅剩 `to_string` / `format`，
+    `io` 仅剩 `read_byte` / `say` / `print` 等动态签名；`vec` / `map` /
+    `option` 剩余函数依赖泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时与 stage1b 基本持平（min/median
     约 99%/98%）；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，

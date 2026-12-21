@@ -1,3 +1,8 @@
+## docs: 更新 stage2 静态化进度
+
+- 记录 lower 全量函数及 st/ctx 参数类型化完成、fs 全部标注、string/io
+  仅剩多态/动态签名，以及 vec/map/option 的泛型阻塞。
+
 ## stage2 静态化：lower 全量 FnCtx 参数
 
 - stage2/lower: 所有以 `ctx` 为参数的函数统一标注完整 FnCtx record 类型
