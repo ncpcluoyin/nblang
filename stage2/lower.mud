@@ -201,6 +201,12 @@ let __sanitize = lmb (let name<str>)<str> {
   string.join(vec.to_array(parts), "")
 };
 
+;; 静态化用的空记录占位：只作为可空局部状态的非空初始值，不被修改。
+let __zero_atom = record[ kind: "atom", c: "", ir: "", ty: 0 ];
+let __zero_scope = record[ c: "", ir: "" ];
+let __zero_cap = record[ lines: vec.new(), ir: vec.new(),
+                         old_lines: vec.new(), old_ir: vec.new() ];
+
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 表达式值：原子（内联进 C）或临时变量（stage0 的 Atom / Temp）
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -1957,7 +1963,7 @@ let __spec_target = lmb (let st, let ctx, let callee, let args) {
   null
 };
 
-let __lower_call = lmb (let st, let ctx, let node) {
+let __lower_call = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   var target = __direct_glue(st, ctx, node.callee);
   if target == null {
     target = __spec_target(st, ctx, node.callee, node.args);
@@ -1965,7 +1971,7 @@ let __lower_call = lmb (let st, let ctx, let node) {
       target = __direct_fn(st, ctx, node.callee)
     }
   };
-  var callee = null;
+  var callee<record[kind:str, c:str, ir:str, ty:int]> = __zero_atom;
   if target == null {
     callee = __lower_expr(st, ctx, node.callee)
   };
@@ -2143,7 +2149,7 @@ let __block_tail = lmb (let st, let ctx, let block)<record[kind:str, c:str, ir:s
 ;;   t = <尾表达式>;
 ;;   cur = saveN;
 ;; 结果必须在恢复 cur 之前写进 t：尾表达式可能是 nb_slot_get(cur, …)。
-let __lower_block = lmb (let st, let ctx, let node) {
+let __lower_block = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let frame = __frame_new();
   if ctx.localize == 1 {
     frame.local_prefix = string.format("nbx_lb_{}", [ctx.local_blocks]);
@@ -2205,7 +2211,7 @@ let __lower_block = lmb (let st, let ctx, let node) {
   vec.pop(ctx.saves_active);
   vec.pop(ctx.scopes);
   ;; 块体里出现过 lmb → 可能被闭包捕获 → 只能放 arena。
-  var enter = null;
+  var enter<record[c:str, ir:str]> = __zero_scope;
   if ctx.localize == 1 {
     enter = __local_scope(ctx, save)
   } else {
@@ -2239,18 +2245,20 @@ let __lower_block = lmb (let st, let ctx, let node) {
 ;; 等骨架（条件跳转、两个标签）写完再依次插回。
 ;; 无 else 时：`t = nb_null();` 直接填在 else 位置（09 §5.6 的模板）。
 ;; 取号顺序：cond → then/else 内部 → result → l_else → l_end（照抄 stage0）。
-let __lower_if = lmb (let st, let ctx, let node) {
+let __lower_if = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   var cond = __lower_typed(st, ctx, node.cond);
   if cond.ty == 2 { cond = __box_value(cond) };
   let then_cap = __capture(ctx);
   let then_value = __lower_expr(st, ctx, node.then);
   __capture_end(ctx, then_cap);
-  var else_cap = null;
-  var else_value = null;
+  var else_cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]> = __zero_cap;
+  var else_value<record[kind:str, c:str, ir:str, ty:int]> = __zero_atom;
+  var has_else<int> = 0;
   if node.els is not null {
     else_cap = __capture(ctx);
     else_value = __lower_expr(st, ctx, node.els);
-    __capture_end(ctx, else_cap)
+    __capture_end(ctx, else_cap);
+    has_else = 1
   };
   let result = __new_temp(ctx);
   let l_else = __new_label(ctx);
@@ -2267,7 +2275,7 @@ let __lower_if = lmb (let st, let ctx, let node) {
          string.format("goto {}", [l_end]));
   __emit(ctx, string.format("{}:;", [l_else]),
          string.format("{}:", [l_else]));
-  if else_cap is null {
+  if has_else == 0 {
     __emit(ctx, string.format("{} = nb_null();", [result]),
            string.format("{} = null", [result]))
   } else {
@@ -2478,25 +2486,27 @@ let __match_condition = lmb (let pattern, let subject_c<str>)<str?> {
 ;;   * `_` 模式没有判定行，直接进 body；没有 `_` 时链尾是 t = null；
 ;;   * guard 的跳转 IR 行 stage0 用的是 **C 文本**（c_of 而不是 ir_of），
 ;;     照抄——这里不是笔误，改了快照就对不上。
-let __lower_match = lmb (let st, let ctx, let node) {
+let __lower_match = lmb (let st, let ctx, let node)<record[kind:str, c:str, ir:str, ty:int]> {
   let subject = __lower_expr(st, ctx, node.subject);
   let arms = vec.new();
   var i = 0;
   while i < array.len(node.arms) {
     let arm = array.at(node.arms, i);
-    var guard = null;
-    var guard_cap = null;
+    var guard<record[kind:str, c:str, ir:str, ty:int]> = __zero_atom;
+    var guard_cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]> = __zero_cap;
+    var has_guard<int> = 0;
     if arm.guard is not null {
       guard_cap = __capture(ctx);
       guard = __lower_expr(st, ctx, arm.guard);
-      __capture_end(ctx, guard_cap)
+      __capture_end(ctx, guard_cap);
+      has_guard = 1
     };
     let body_cap = __capture(ctx);
     let body_value = __lower_expr(st, ctx, arm.body);
     __capture_end(ctx, body_cap);
-    vec.push(arms, record[ pattern: arm.pattern, guard_cap: guard_cap,
-                           guard: guard, body_cap: body_cap,
-                           body_value: body_value ]);
+    vec.push(arms, record[ pattern: arm.pattern, has_guard: has_guard,
+                           guard_cap: guard_cap, guard: guard,
+                           body_cap: body_cap, body_value: body_value ]);
     i = i + 1
   };
   let result = __new_temp(ctx);
@@ -2512,7 +2522,7 @@ let __lower_match = lmb (let st, let ctx, let node) {
              string.format("if (!{}) goto {};", [condition, next_label]),
              string.format("br_false {} {}", [condition, next_label]))
     };
-    if arm.guard_cap is not null {
+    if arm.has_guard == 1 {
       __replay(ctx, arm.guard_cap);
       __emit(ctx,
              string.format("if (!nb_truth({})) goto {};",

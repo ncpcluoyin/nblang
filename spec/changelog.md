@@ -1,3 +1,12 @@
+## stage2 静态化：lower 控制流/调用返回类型
+
+- stage2/lower: 增加模块级空记录占位 `__zero_atom` / `__zero_scope` /
+  `__zero_cap`（仅作非空初始值、不被修改），让 `__lower_call`、
+  `__lower_block`、`__lower_if`、`__lower_match` 补全 Atom record 返回类型；
+  `if` / `match` 的可选分支改用 `has_else` / `has_guard` 标志；
+- `tests/bootstrap_new.py` fixpoint PASS（2527913 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 语句/控制流/字面量返回类型
 
 - stage2/lower: `__lower_stmt` / `__lower_assign` 补全 `null` 返回（panic
