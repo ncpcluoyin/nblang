@@ -1,3 +1,10 @@
+## test: 补 int 转字符串边界回归
+
+- `tests/v4/run.py`: 新增 `to_string_limits`，覆盖 INT64_MIN/INT64_MAX 的
+  十进制输出（stage1b nblang 转换与 stage2 runtime `nb_value_to_string`
+  均通过）；v4 回归总数 182→183；
+- 文档同步 v4 回归数。
+
 ## perf: nb_format_values 零拷贝快路径
 
 - `runtime/nbrt_value.c`: `nb_format_values` 增加空模板/无花括号空参直接返回

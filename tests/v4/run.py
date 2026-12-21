@@ -531,6 +531,17 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="plain\nx5y\nz\n{}\n1: 2\n1 2 3\n", run_it=True)
 
+    check("to_string_limits", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.to_string(0 - 9223372036854775807 - 1));
+  io.say(string.to_string(9223372036854775807));
+  0
+};
+export main;
+""", 0, want_out="-9223372036854775808\n9223372036854775807\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
