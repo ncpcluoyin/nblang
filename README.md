@@ -804,6 +804,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-20 v4.38 回归补齐：GC 下覆盖 vec/map clone/concat；v4 174 项。
 - 2026-12-20 v4.37 增量：vec 增补 `find_opt/find_last_opt`；v4 回归 174 项。
 - 2026-12-20 v4.36 回归补齐：GC array 覆盖 concat/sorted/reversed；v4 173 项。
 - 2026-12-20 v4.35 增量：array 增补 `reversed`；v4 回归 173 项。
