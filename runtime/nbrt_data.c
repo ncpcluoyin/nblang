@@ -254,6 +254,14 @@ NbVal nb_is_function(NbVal v) {
     return nb_int(v.tag == NB_TAG_FUNCTION ? 1 : 0);
 }
 
+NbVal nb_is_num(NbVal v) {
+    return nb_int(nbx_is_num(v) ? 1 : 0);
+}
+
+NbVal nb_is_handle(NbVal v) {
+    return nb_int(v.tag == NB_TAG_HANDLE ? 1 : 0);
+}
+
 /* 写数组元素；idx 由 codegen 保证在范围内。 */
 void nb_arr_put(NbVal arr, int64_t idx, NbVal v) {
     NbArr *a = nbx_arr(arr, "arr_put");

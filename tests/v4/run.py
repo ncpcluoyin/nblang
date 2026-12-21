@@ -525,10 +525,14 @@ let main = lmb ()<int> {
   io.say(typ.is_rec(record[a: 1]));
   io.say(typ.is_null(null));
   io.say(typ.is_function(lmb ()<int> { 1 }));
+  io.say(typ.is_num(1));
+  io.say(typ.is_num(1.0));
+  io.say(typ.is_num("1"));
+  io.say(typ.is_handle(1));
   0
 };
 export main;
-""", 0, want_out="1\n0\n1\n1\n1\n1\n1\n1\n", run_it=True)
+""", 0, want_out="1\n0\n1\n1\n1\n1\n1\n1\n1\n1\n0\n0\n", run_it=True)
 
     check("string_char_classes", """
 let io = import("std/core/io");

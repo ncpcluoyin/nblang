@@ -1,3 +1,10 @@
+## v4.0 批次：type.is_num / is_handle
+
+- `runtime/nbrt.h` / `nbrt_data.c` 新增 `nb_is_num`、`nb_is_handle`；
+  `std/core/type.mud` 暴露 c_bind；typechecker 增加静态签名；
+- `type_predicates` 用例扩展覆盖；basic/control IR 与 golden modules/shapes
+  快照更新；genesis seed 重建（SAME:0）；v4 165 项通过。
+
 ## v4.0 批次：type 标签谓词
 
 - `runtime/nbrt.h` / `nbrt_data.c` 新增 is_int/is_float/is_str/is_arr/is_rec/

@@ -131,6 +131,8 @@ NbVal nb_is_arr(NbVal v);
 NbVal nb_is_rec(NbVal v);
 NbVal nb_is_null(NbVal v);
 NbVal nb_is_function(NbVal v);
+NbVal nb_is_num(NbVal v);
+NbVal nb_is_handle(NbVal v);
 void nb_arr_put(NbVal arr, int64_t idx, NbVal v);
 NbVal nb_arr_grow(NbVal arr, NbVal n);
 NbVal nb_has_field(NbVal rec, const char *key, int64_t klen);
