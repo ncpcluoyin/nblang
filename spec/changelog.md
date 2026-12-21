@@ -1,3 +1,10 @@
+## perf: nb_eq 优先判定字符串 tag
+
+- `runtime/nbrt.h`: `nb_eq` 同 tag 分派中把字符串分支提到 int 之前
+  （编译器大量 kind/text 字符串比较）；
+- 相对前一版 stage2 编译器约 99%；重新封存 seed（SAME:0）并刷新 golden；
+- tests 140 + 177 通过；bench 对 stage0 min/median 23%，guardrail PASS。
+
 ## tools: 收紧 check_static allowlist
 
 - `tools/check_static.py`: 移除 `std/core/string.mud` 与 `std/core/io.mud`
