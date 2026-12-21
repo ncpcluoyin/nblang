@@ -102,7 +102,7 @@ def build_instrumented(nblc, source, out_exe, cflags, release):
             run([CC] + cflags + ["-g", "-c", src, "-o", obj])
     c_path = os.path.join(build, "prof_stage1.c")
     argv = ([sys.executable, nblc] if nblc.endswith(".py") else [nblc])
-    root = os.path.join(ROOT, "stage0" if nblc.endswith(".py") else "stage1b")
+    root = INCLUDE_ROOT if not nblc.endswith(".py") else os.path.join(ROOT, "stage0")
     run(argv + [source, "-I", root] + (["--release"] if release else [])
         + ["-o", c_path])
     objs = [os.path.join(build, name + ".o")
@@ -120,7 +120,7 @@ def collect(binary, input_path, runs):
     env = dict(os.environ, NB_PROF_OUT=SAMPLES)
     out_c = os.path.join(ROOT, "build", "prof_out.c")
     for _ in range(runs):
-        subprocess.run([binary, input_path, "-I", os.path.join(ROOT, "stage1b"), "-o", out_c],
+        subprocess.run([binary, input_path, "-I", INCLUDE_ROOT, "-o", out_c],
                        env=env, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
     count = sum(1 for line in open(SAMPLES) if not line.startswith("#"))
@@ -129,7 +129,7 @@ def collect(binary, input_path, runs):
 
 def peak_rss(binary, input_path):
     out_c = os.path.join(ROOT, "build", "prof_out.c")
-    proc = subprocess.Popen([binary, input_path, "-I", os.path.join(ROOT, "stage1b"), "-o", out_c],
+    proc = subprocess.Popen([binary, input_path, "-I", INCLUDE_ROOT, "-o", out_c],
                             stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
     peak = 0
@@ -149,6 +149,10 @@ WIN_SRC = os.path.join(TOOLS, "prof_win.c")
 TRACE_SRC = os.path.join(TOOLS, "prof_trace.c")
 TRACE_OBJ = os.path.join(ROOT, "build", "prof_trace.o")
 
+# 剖析 stage2 源码时可被 --source/--include 覆盖；默认仍为 stage1b。
+INCLUDE_ROOT = os.path.join(ROOT, "stage1b")
+SOURCE_PATH = os.path.join(ROOT, "stage1b", "nblc.mud")
+
 
 def build_instrumented_trace(nblc, source, out_exe, cflags, release):
     """-finstrument-functions 版本（trace 模式）。"""
@@ -164,7 +168,7 @@ def build_instrumented_trace(nblc, source, out_exe, cflags, release):
         objs.append(obj)
     c_path = os.path.join(build, "prof_stage1_tr.c")
     argv = ([sys.executable, nblc] if nblc.endswith(".py") else [nblc])
-    root = os.path.join(ROOT, "stage0" if nblc.endswith(".py") else "stage1b")
+    root = INCLUDE_ROOT if not nblc.endswith(".py") else os.path.join(ROOT, "stage0")
     run(argv + [source, "-I", root] + (["--release"] if release else [])
         + ["-o", c_path])
     # -g：mingw 的 COFF 符号表里没有 static 函数，只能靠 DWARF（addr2line）。
@@ -188,7 +192,7 @@ def build_instrumented_win(nblc, source, out_exe, cflags, release):
         objs.append(obj)
     c_path = os.path.join(build, "prof_stage1_win.c")
     argv = ([sys.executable, nblc] if nblc.endswith(".py") else [nblc])
-    root = os.path.join(ROOT, "stage0" if nblc.endswith(".py") else "stage1b")
+    root = INCLUDE_ROOT if not nblc.endswith(".py") else os.path.join(ROOT, "stage0")
     run(argv + [source, "-I", root] + (["--release"] if release else [])
         + ["-o", c_path])
     run([CC] + cflags + ["-g", c_path, win_obj] + objs
@@ -232,7 +236,7 @@ def win_profile(binary, input_path, runs, top):
     for _ in range(runs):
         if os.path.isfile(dump):
             os.remove(dump)
-        proc = subprocess.run([binary, input_path, "-I", os.path.join(ROOT, "stage1b"), "-o", out_c],
+        proc = subprocess.run([binary, input_path, "-I", INCLUDE_ROOT, "-o", out_c],
                               env=env, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL)
         if proc.returncode != 0 or not os.path.isfile(dump):
@@ -290,7 +294,7 @@ def trace_profile(binary, input_path, top):
     if os.path.isfile(dump):
         os.remove(dump)
     env = dict(os.environ, NB_PROF_OUT=dump)
-    proc = subprocess.run([binary, input_path, "-I", os.path.join(ROOT, "stage1b"), "-o", out_c],
+    proc = subprocess.run([binary, input_path, "-I", INCLUDE_ROOT, "-o", out_c],
                           env=env, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL)
     if proc.returncode != 0 or not os.path.isfile(dump):
@@ -400,6 +404,12 @@ def main(argv=None):
                          "debug 模式")
     ap.add_argument("--input", default=os.path.join(ROOT, "stage1b", "nblc.mud"),
                     help="剖析时编译哪份输入（默认 stage1 自编译）")
+    ap.add_argument("--source", metavar="PATH",
+                    help="用哪个源码构建被剖析的编译器（默认 stage1b/nblc.mud；"
+                         "剖析 stage2 时用 stage2/nblc.mud）")
+    ap.add_argument("--include", metavar="DIR",
+                    help="编译源码与运行时输入的模块搜索根（默认跟随 --source 目录，"
+                         "否则 stage1b）")
     ap.add_argument("--bin", metavar="PATH",
                     help="不重新构建，直接剖析这个（带 shim 的）可执行文件")
     ap.add_argument("--no-build", action="store_true",
@@ -416,6 +426,16 @@ def main(argv=None):
     ap.add_argument("--trace", dest="mode", action="store_const", const="trace",
                     help="等同 --mode trace")
     opts = ap.parse_args(argv)
+
+    global INCLUDE_ROOT, SOURCE_PATH
+    if opts.source:
+        SOURCE_PATH = opts.source if os.path.isabs(opts.source) else os.path.join(ROOT, opts.source)
+    if opts.include:
+        INCLUDE_ROOT = opts.include if os.path.isabs(opts.include) else os.path.join(ROOT, opts.include)
+    elif opts.source:
+        INCLUDE_ROOT = os.path.dirname(SOURCE_PATH)
+    if opts.source and not opts.input:
+        pass
 
     mode = opts.mode
     if mode == "auto":
@@ -441,10 +461,13 @@ def main(argv=None):
         builder = {"trace": build_instrumented_trace,
                    "winsample": build_instrumented_win}.get(
                        mode, build_instrumented)
-        builder(nblc, os.path.join(ROOT, "stage1b", "nblc.mud"),
-                target, cflags, release)
+        builder(nblc, SOURCE_PATH, target, cflags, release)
 
-    input_path = opts.input if os.path.isabs(opts.input) else os.path.join(ROOT, opts.input)
+    default_input = os.path.join(ROOT, "stage1b", "nblc.mud")
+    in_opt = opts.input
+    if opts.source and in_opt == default_input:
+        in_opt = SOURCE_PATH
+    input_path = in_opt if os.path.isabs(in_opt) else os.path.join(ROOT, in_opt)
     print("prof: %d runs on %s" % (opts.runs, os.path.relpath(input_path, ROOT)))
     if mode == "winsample":
         rows, total, stats = win_profile(target, input_path, opts.runs,

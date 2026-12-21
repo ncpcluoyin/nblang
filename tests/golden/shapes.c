@@ -502,8 +502,8 @@ NBX_LEAF NbVal nb_ge(NbVal a, NbVal b) {
 }
 
 NBX_LEAF NbVal nb_eq(NbVal a, NbVal b) {
-    if (NBX_UNLIKELY(nbx_is_ref(a.tag) || nbx_is_ref(b.tag))) nb_panic_msg("use is");
     if (NBX_LIKELY(a.tag == NB_TAG_INT && b.tag == NB_TAG_INT)) return nb_int(a.u.i == b.u.i);
+    if (NBX_UNLIKELY(nbx_is_ref(a.tag) || nbx_is_ref(b.tag))) nb_panic_msg("use is");
     if (nbx_is_num(a) && nbx_is_num(b))
         return nb_int(nbx_as_double(a) == nbx_as_double(b));
     if (a.tag == NB_TAG_STR && b.tag == NB_TAG_STR) {
@@ -533,15 +533,15 @@ static inline NBX_UNUSED NbVal nb_at(NbVal v, NbVal idx) {
     if (idx.tag != NB_TAG_INT)
         nb_panic_fmt("at: want int, got %s", nbx_tag_name(idx.tag));
     i = idx.u.i;
+    if (NBX_LIKELY(v.tag == NB_TAG_ARR)) {
+        NbArr *a = (NbArr *)v.u.p;
+        if (NBX_UNLIKELY(i < 0 || i >= a->len)) nb_panic_msg("index out of range");
+        return a->items[i];
+    }
     if (v.tag == NB_TAG_STR) {
         NbStr *s = (NbStr *)v.u.p;
-        if (i < 0 || i >= s->len) nb_panic_msg("index out of range");
+        if (NBX_UNLIKELY(i < 0 || i >= s->len)) nb_panic_msg("index out of range");
         return nb_int((int64_t)(unsigned char)s->bytes[i]);
-    }
-    if (v.tag == NB_TAG_ARR) {
-        NbArr *a = (NbArr *)v.u.p;
-        if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
-        return a->items[i];
     }
     nb_panic_fmt("at: want str or arr, got %s", nbx_tag_name(v.tag));
     return nb_null();
@@ -748,7 +748,7 @@ static inline NBX_UNUSED void nbx_rec_set_at(NbVal rec, int64_t k, NbVal v) {
     if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
         nb_panic_fmt("set_field: want rec, got %s", nbx_tag_name(rec.tag));
     r = (NbRec *)rec.u.p;
-    if (NBX_UNLIKELY(r->shape == NULL || k < 0 || k >= r->shape->n))
+    if (NBX_UNLIKELY(r->shape == NULL || (uint64_t)k >= (uint64_t)r->shape->n))
         nb_panic_msg("no such field:");
     if (NBX_UNLIKELY(r->shape->frozen != 0))
         nb_panic_msg("immutable: module record");
@@ -761,7 +761,7 @@ static inline NBX_UNUSED NbVal nbx_rec_at(NbVal rec, int64_t k) {
     if (NBX_UNLIKELY(rec.tag != NB_TAG_REC))
         nb_panic_fmt("field: want rec, got %s", nbx_tag_name(rec.tag));
     r = (NbRec *)rec.u.p;
-    if (NBX_UNLIKELY(r->shape == NULL || k < 0 || k >= r->shape->n))
+    if (NBX_UNLIKELY(r->shape == NULL || (uint64_t)k >= (uint64_t)r->shape->n))
         nb_panic_msg("no such field:");
     return r->vals[k];
 }

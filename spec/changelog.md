@@ -1,3 +1,15 @@
+## perf: runtime 热路径优化与 stage2 剖析入口
+
+- `tools/prof.py` 新增 `--source` / `--include`，可直接构建并剖析
+  `stage2/nblc.mud`（winsample 模式此前验证可用）；
+- stage2 剖析热点：`nbx_rec_at` 14.2%、`nb_eq` 6.0%、`nb_at` 4.9%；
+- `runtime/nbrt.h`：`nb_eq` 将 int==int 快路径提到引用检查前；
+  `nb_at` 数组分支优先；`nbx_rec_at` / `nbx_rec_set_at` 用无符号比较合并
+  负索引与越界检查；
+- 重新封存 `stage1b/seed/nblc.c`（SAME:0），刷新 golden `modules/shapes`；
+- `tools/bench.py --reps 3 --release --baseline stage0/nblc.py --guardrail 25`
+  min/median **24%**，**guardrail PASS**。
+
 ## docs: 更新 stage2 注解覆盖率
 
 - `tools/check_static.py` 最新统计：?；parser 剩余未注解已降至 30 项；
