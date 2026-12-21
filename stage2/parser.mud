@@ -2004,13 +2004,13 @@ let __parse_if_els = lmb (let st) {
   __parse_expr(st)
 };
 
-let __parse_match_guard = lmb (let st) {
+let __parse_match_guard = lmb (let st)<record[k:str]?> {
   if __at_keyword(st, "if") == 0 { return null };
   __advance(st);
   __parse_expr(st)
 };
 
-let __parse_return_value = lmb (let st) {
+let __parse_return_value = lmb (let st)<record[k:str]?> {
   let nxt = __peek(st, 0);
   if nxt.text == ";" or nxt.text == "}" or nxt.kind == lexer.TK_EOF {
     return null

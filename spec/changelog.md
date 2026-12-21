@@ -1,3 +1,10 @@
+## stage2 静态化：parser 可选节点 helper
+
+- `stage2/parser.mud`: `__parse_match_guard` 与 `__parse_return_value`
+  补全返回类型 `record[k:str]?`（null 表示无 guard/无返回值）；
+- 注解覆盖率升至 **532/632 (84.2%)**，parser 剩余 13 项；
+- fixpoint PASS（2529177 bytes），tests/run 140 + tests/v4 177 通过。
+
 ## stage2 静态化：parser 表达式节点与二元层级
 
 - `stage2/parser.mud`:
