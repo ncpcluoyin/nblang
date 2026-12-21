@@ -426,7 +426,7 @@ let module_info = lmb (let name, let display, let path, let file_id,
 ;; 错误顺序也是 stage0 的：先按 token 顺序报扫描期错误（每条 export 的
 ;; 形状/重名、c 指令形状、非法模块名），扫描结束后再统一报"export 名字不是
 ;; 本模块顶层绑定"。顺序反了 stderr 就对不上。
-let scan_top_level = lmb (let info) {
+let scan_top_level = lmb (let info)<int> {
   let tokens = info.tokens;
   let total = array.len(tokens);
   let display = info.display;
@@ -460,7 +460,7 @@ let scan_top_level = lmb (let info) {
   ;; 注意 stage0 对每条 export 都**整体覆盖** exports / export_names_with_loc，
   ;; 所以"第二条 export"最终生效的是第二条的名字；判"至多一条"只靠
   ;; has_export。这里照抄，别自作聪明合并。
-  let __scan_export = lmb (let at<int>) {
+  let __scan_export = lmb (let at<int>)<null> {
     let tok = array.at(tokens, at);
     if has_export == 1 {
       __err(tok.line, tok.col, "module has more than one export statement")
@@ -528,7 +528,7 @@ let scan_top_level = lmb (let info) {
 
   ;; 消费 `c_header "x";` / `c_link "x";`（对应 stage0 _scan_c_directive）。
   ;; 两条诊断都定位在指令关键字上（stage0 传的是 tok 的位置）。
-  let __scan_c = lmb (let at<int>) {
+  let __scan_c = lmb (let at<int>)<null> {
     let tok = array.at(tokens, at);
     let is_header = tok.text == "c_header";
     var cursor = at + 1;
@@ -554,7 +554,7 @@ let scan_top_level = lmb (let info) {
   ;;   * 只有 `let NAME = import ( STR )` 才记依赖。
   ;; 注意顺序：stage0 记录 top_binding 在形状匹配之前，且非法模块名只报
   ;; 一条、不把依赖记进去。
-  let __scan_binding = lmb (let at<int>) {
+  let __scan_binding = lmb (let at<int>)<null> {
     let kind_tok = array.at(tokens, at);
     var cursor = at + 1;
     if cursor >= total or array.at(tokens, cursor).kind != "IDENT" {
@@ -891,7 +891,7 @@ let require_entry = lmb (let graph) {
 ;; 单次反射遍历收集节点树里的 Import 与 Field 节点（import 位置校验与
 ;; 跨模块字段校验原来各走一遍整棵 AST；合并成一遍，自编译省 ~9 ms）。
 ;; 祖先先于后代（对应 stage0 _walk 的 yield 顺序），错误顺序与原来一致。
-let __walk_collect = lmb (let node, let imports, let fields) {
+let __walk_collect = lmb (let node, let imports, let fields)<null> {
   let t = type.type_of(node);
   if t == "arr" {
     var i = 0;
@@ -920,7 +920,7 @@ let __walk_collect = lmb (let node, let imports, let fields) {
 
 ;; 单模块的解析后校验（stage0 先 _validate_imports 再 _validate_cross_module）：
 ;; import 位置错误先报，跨模块字段错误后报，顺序与 stage0 一致。
-let validate_module = lmb (let info, let name_to_info) {
+let validate_module = lmb (let info, let name_to_info)<int> {
   var errors = 0;
   let fields = vec.new();
   let stmts = info.ast.statements;
@@ -1007,7 +1007,7 @@ let validate_module = lmb (let info, let name_to_info) {
 ;;   1) 先放每个模块自己的名字；
 ;;   2) 再把各模块 dep_infos 里的**别名**放进去（setdefault，不覆盖）。
 ;; 这样 `mod.name` 里 mod 是别名时也能找到目标模块的导出表。
-let validate = lmb (let graph, let order, let entry) {
+let validate = lmb (let graph, let order, let entry)<int> {
   let name_to_info = map.new();
 
   var i = 0;

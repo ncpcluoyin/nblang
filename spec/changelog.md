@@ -1,3 +1,11 @@
+## stage2 静态化：modules 校验与顶层扫描
+
+- stage2/modules: `scan_top_level`（返回 int）、其内部 `__err` / `__scan_export`
+  / `__scan_c` / `__scan_binding`（返回 null）；`__walk_collect`（null）、
+  `validate_module` / `validate`（int）补全返回类型；
+- `tests/bootstrap_new.py` fixpoint PASS（2528212 bytes），
+  `tests/run.py --nblc stage2/bin/nblc1.exe` 140 passed。
+
 ## stage2 静态化：lower 特化目标
 
 - stage2/lower: `__spec_target` 补全可空 `str?` 返回类型；
