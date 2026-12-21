@@ -1,3 +1,12 @@
+## perf: nb_eq 恢复 int 快路径并补充三占位符 format 回归
+
+- `runtime/nbrt.h`: `nb_eq` 在 tag 分派前增加 `int == int` 快路径，
+  避免 int 比较先落入字符串分支；相对前一版编译器 median 约 97%；
+- `tests/v4/run.py`: `format_edges` 增加三占位符
+  `string.format("{} {} {}", [1, 2, 3])` 用例；
+- 重新封存 seed（SAME:0）并刷新 golden；tests 140 + 177 通过
+  （stage1b/stage2）；bench 对 stage0 min/median 23%/22%，guardrail PASS。
+
 ## perf: nb_eq 优先判定字符串 tag
 
 - `runtime/nbrt.h`: `nb_eq` 同 tag 分派中把字符串分支提到 int 之前

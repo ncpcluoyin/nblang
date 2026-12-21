@@ -505,10 +505,11 @@ let main = lmb ()<int> {
   io.say(string.format("{}", ["z"]));
   io.say(string.format("{{}}", []));
   io.say(string.format("{}: {}", [1, 2]));
+  io.say(string.format("{} {} {}", [1, 2, 3]));
   0
 };
 export main;
-""", 0, want_out="plain\nx5y\nz\n{}\n1: 2\n", run_it=True)
+""", 0, want_out="plain\nx5y\nz\n{}\n1: 2\n1 2 3\n", run_it=True)
 
     check("string_replace_chars", """
 let io = import("std/core/io");
