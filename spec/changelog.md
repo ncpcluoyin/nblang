@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 parser 词法/角色 helper 新语法化
+
+- `stage2/parser.mud` 的 keyword/role/ASCII/C 名/比较符判定 helper 改为
+  v4 显式 `<T>` 标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2530526 bytes）。
+
 ## v4.0 批次：stage2 parser 核心状态/作用域 helper 新语法化
 
 - `stage2/parser.mud` 的 parser state record、token peek/advance、错误/期望、

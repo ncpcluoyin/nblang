@@ -44,7 +44,7 @@ let map         = import("std/core/map");
 
 ;; 00 §1 的关键字 + 07 的四个绑定关键字。任何一级都不许把保留字当
 ;; 变量名 / 参数名 / 字段名。与 stage0 的 parser.KEYWORDS 是同一张表。
-let __is_keyword = lmb (let name) {
+let __is_keyword = lmb (let name<str>)<int> {
   match name {
     "lmb" -> 1, "let" -> 1, "var" -> 1, "return" -> 1, "break" -> 1,
     "continue" -> 1, "if" -> 1, "else" -> 1, "while" -> 1, "for" -> 1,
@@ -56,7 +56,7 @@ let __is_keyword = lmb (let name) {
 };
 
 ;; 07 §2 的参数角色（封闭集合）。
-let __is_param_role = lmb (let role) {
+let __is_param_role = lmb (let role<str>)<int> {
   match role {
     "int" -> 1, "float" -> 1, "str" -> 1, "cstr" -> 1, "value" -> 1,
     "handle" -> 1, "out_bytes" -> 1, "out_buf" -> 1, "int_ptr" -> 1,
@@ -66,7 +66,7 @@ let __is_param_role = lmb (let role) {
 };
 
 ;; 07 §3 的返回角色（"handle!" 单独表示，见 __parse_return_role）。
-let __is_return_role = lmb (let role) {
+let __is_return_role = lmb (let role<str>)<int> {
   match role {
     "value" -> 1, "int" -> 1, "float" -> 1, "str" -> 1, "handle" -> 1,
     "handle!" -> 1, "status" -> 1, "bytes" -> 1, "none" -> 1,
@@ -75,7 +75,7 @@ let __is_return_role = lmb (let role) {
 };
 
 ;; c_bind_field 的读角色（07 §8）：标量 int/float，指针 handle，char[N] str。
-let __is_field_role = lmb (let role) {
+let __is_field_role = lmb (let role<str>)<int> {
   match role {
     "int" -> 1, "float" -> 1, "handle" -> 1, "str" -> 1,
     _ -> 0,
@@ -83,7 +83,7 @@ let __is_field_role = lmb (let role) {
 };
 
 ;; 写字段 / 写解引用目标只收标量（07 §8.2）。
-let __is_scalar_role = lmb (let role) {
+let __is_scalar_role = lmb (let role<str>)<int> {
   if role == "int" { return 1 };
   if role == "float" { return 1 };
   0
@@ -91,16 +91,16 @@ let __is_scalar_role = lmb (let role) {
 
 ;; 字符分类（给标识符 / C 名字校验用）。只看 ASCII：非 ASCII 在 nblang 里
 ;; 不是合法标识符（00 §1），lexer 也不会把它切成 IDENT。
-let __is_ascii_alpha = lmb (let c) {
+let __is_ascii_alpha = lmb (let c<int>)<int> {
   (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
 };
-let __is_ascii_digit = lmb (let c) { c >= 48 and c <= 57 };
-let __is_ascii_alnum = lmb (let c) {
+let __is_ascii_digit = lmb (let c<int>)<int> { c >= 48 and c <= 57 };
+let __is_ascii_alnum = lmb (let c<int>)<int> {
   __is_ascii_alpha(c) or __is_ascii_digit(c)
 };
 
 ;; 整个字符串都是 ASCII？（stage0 的 text.isascii()）
-let __is_ascii = lmb (let text) {
+let __is_ascii = lmb (let text<str>)<int> {
   var i = 0;
   var ok = 1;
   while i < array.len(text) and ok == 1 {
@@ -112,7 +112,7 @@ let __is_ascii = lmb (let text) {
 
 ;; 字符在不在允许集合里：只接受 ASCII 字母/数字/`_`（+ 可选空格）。
 ;; used_space=1 时再接受空格（C 类型名允许 `unsigned int`）。
-let __is_c_name = lmb (let text, let allow_space) {
+let __is_c_name = lmb (let text<str>, let allow_space<int>)<int> {
   if array.len(text) == 0 { return 0 };
   let first = array.at(text, 0);
   if __is_ascii_alpha(first) == 0 and first != 95 { return 0 };
@@ -749,7 +749,7 @@ let __parse_binary_level = lmb (let st, let sub, let ops) {
 };
 
 ;; 比较层的运算符集合，给 __parse_comparison 与"链式比较"检查共用。
-let __is_cmp_op = lmb (let text) {
+let __is_cmp_op = lmb (let text<str>)<int> {
   match text {
     "<" -> 1, "<=" -> 1, ">" -> 1, ">=" -> 1, "==" -> 1, "!=" -> 1,
     _ -> 0,
