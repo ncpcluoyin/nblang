@@ -1,3 +1,10 @@
+## v4.0 批次：stage2 std/core/gc 新语法标注
+
+- `stage2/std/core/gc.mud` 的 c_bind_func 绑定增加具体函数类型标注
+  （`fn() -> null` / `fn(int) -> null` / `fn() -> int`）；
+- `tests/bootstrap_new.py` 固定点 PASS（2530672 bytes）；stage2/bin/nblc1
+  tests/run 140 passed。
+
 ## v4.0 批次：stage2 lower 标签/成员 helper 标注
 
 - `stage2/lower.mud` 的 `__vec_has`、`__goto_label`、`__label_line` 改为
