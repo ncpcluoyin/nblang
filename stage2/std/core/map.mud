@@ -84,11 +84,6 @@ let __hash_str = lmb (let s<str>)<int> {
   h
 };
 
-;; 键是否走哈希路径（只有 str 才算；见文件头"键类型"）。
-let __hashed = lmb (let k) {
-  __is_str(k)
-};
-
 ;; 空映射：三个定长数组 + size。keys/vals 先给 0 长度，第一次 put 再扩。
 let new = lmb () {
   record[ keys: array.filled(0, null), vals: array.filled(0, null),
@@ -100,7 +95,7 @@ let new = lmb () {
 ;; size 松"，不影响 str 键的探测终止条件。
 let __insert_pos = lmb (let m, let pos) {
   let key = array.at(m.keys, pos);
-  if __hashed(key) == 0 { return null };
+  if __is_str(key) == 0 { return null };
   let cap = array.len(m.slots);
   let mask = cap - 1;
   var i = __hash_str(key) & mask;
@@ -156,7 +151,7 @@ let __find_linear = lmb (let m, let k) {
 
 let __find = lmb (let m, let k) {
   if m.size <= __small { return __find_linear(m, k) };
-  if __hashed(k) == 0 { return __find_linear(m, k) };
+  if __is_str(k) == 0 { return __find_linear(m, k) };
   let slots = m.slots;
   let keys = m.keys;
   let cap = array.len(slots);

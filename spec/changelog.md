@@ -1,3 +1,9 @@
+## perf: map 移除 __hashed 包装
+
+- `stage2/std/core/map.mud`: 删除 `__hashed` 包装 lambda，`__insert_pos` /
+  `__find` 直接调用 `__is_str`；fixpoint 2546541→2545961 bytes；
+- 覆盖率 534/629（84.9%）；tests/run 140 + v4 186 通过；相对前一版约 99%。
+
 ## refactor: 移除 stage2 map 未使用的 type import
 
 - `stage2/std/core/map.mud`: 删除未使用的 `std/core/type` import（键类型判断已

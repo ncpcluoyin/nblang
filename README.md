@@ -810,7 +810,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 - 2026-12-21 v4.50 严格 std 与 format 运行时化：`io.say/print` 有限类型
   集合参数、`string.format` 改 runtime `nb_format_values`（string/io 通过
   `--strict-std`）、有限类型集合参数/多返回类型变量多态化；parser 关键字
-  首字节整数分派；注解覆盖率 534/630（84.8%）；v4 回归 183 项（新增
+  首字节整数分派；注解覆盖率 534/629（84.9%）；v4 回归 183 项（新增
   format 错误语义回归），tests/run 140、stage0 136+2skip、bootstrap_new
   PASS，seed SAME:0，自编译约 stage0 的 22%。
 - 2026-12-21 v4.49 stage2 表示静态化与热路径收尾：AST 节点 `k` 改为
