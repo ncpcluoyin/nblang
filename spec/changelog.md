@@ -1,3 +1,9 @@
+## v4.0 批次：stage2 typecheck 绑定类型 helper 标注
+
+- `stage2/typecheck.mud` 的 `__ctx` 参数与 `__bind_func_type` / `__bind_type`
+  返回类型增加标注；
+- `tests/bootstrap_new.py` 固定点 PASS（2532206 bytes）。
+
 ## v4.0 批次：stage2 typecheck 兼容/注解解析 helper 标注
 
 - `stage2/typecheck.mud` 的 `__compat`、`__unify_hard`、

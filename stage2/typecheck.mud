@@ -513,7 +513,7 @@ let __solve_rules = lmb (let st) {
 
 ;; ── 作用域 ────────────────────────────────────────────────────────────
 
-let __ctx = lmb (let mod_name, let ret) {
+let __ctx = lmb (let mod_name<str>, let ret<int>) {
   record[ scopes: vec.new(), ret: ret ]
 };
 
@@ -563,7 +563,7 @@ let __role_type = lmb (let role<str>)<int> {
 
 ;; c_bind_func 的类型：先查特殊原语表（02 §3 的"参数类型 → 返回"），
 ;; 其余用角色表；value 角色是 unknown。
-let __bind_func_type = lmb (let st, let node) {
+let __bind_func_type = lmb (let st, let node)<int> {
   let sym = node.symbol;
   if sym == "nb_len" {
     let p = __new_node(st, "var", -1, B_STR | B_ARR | B_REC, [], []);
@@ -778,7 +778,7 @@ let __bind_func_type = lmb (let st, let node) {
   __fn(st, vec.to_array(params), __role_type(node.ret), rest)
 };
 
-let __bind_type = lmb (let st, let node) {
+let __bind_type = lmb (let st, let node)<int> {
   let k = node.k;
   if k == "BindFunc" { return __bind_func_type(st, node) };
   if k == "BindValue" { return __role_type(node.ret) };
