@@ -1753,6 +1753,34 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+    check("operators_runtime", """
+let io = import("std/core/io");
+let main = lmb ()<int> {
+  io.say(1 < 2);
+  io.say(1 <= 1.0);
+  io.say(2.5 > 1);
+  io.say(3 != 4);
+  io.say("abc" == "abc");
+  io.say("abc" != "abd");
+  let a = [1, 2, 3];
+  io.say(2 in a);
+  io.say(4 in a);
+  io.say(4 not in a);
+  let n<str?> = null;
+  io.say(n == null);
+  let r<record[a:int]?> = null;
+  let q<record[a:int]?> = record[a: 1];
+  io.say(r is null);
+  io.say(q is not null);
+  io.say(q is null);
+  io.say(0 and 1);
+  io.say(2 and 3);
+  io.say(2 or 0);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n1\n1\n1\n1\n1\n0\n1\n1\n1\n1\n0\n0\n1\n1\n", run_it=True)
+
     check("in_ops", """
 let main = lmb ()<int> {
   let a<arr<int>> = [1, 2];

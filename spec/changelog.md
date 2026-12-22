@@ -1,3 +1,10 @@
+## test: 补比较/逻辑/in/is 运行期算子回归
+
+- `tests/v4/run.py`: 新增 `operators_runtime`，覆盖 `< <= > !=`、字符串
+  `==/!=`、`in/not in`（arr）、str? 与 null `==`、可空 record `is/is not`、
+  `and/or` 运行期结果；两种编译器均通过；v4 总数 stage1b 211 / stage2 213；
+  文档同步。
+
 ## test: 补 match 标量运行期回归
 
 - `tests/v4/run.py`: 新增 `match_scalars_runtime`，覆盖 int/float/str/null
