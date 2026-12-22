@@ -22,7 +22,7 @@
 3. **不能在热路径上加写屏障或引用计数**（`slot` 读写 1.65 亿次、字段访问 2700 万次）；
 4. **不能要求生成代码维护根表**：FFI 传出的裸指针大量停在 C 栈/寄存器里。
 
-**结论**：做**可启用、默认关闭的保守标记-清除 GC**，元数据走旁路（每 16 字节
+**结论**：做**默认启用的保守标记-清除 GC**（`NB_GC=0/off` 可关），元数据走旁路（每 16 字节
 1 字节），分配快路径保持 bump。默认关闭时编译器零开销；长命程序启用后 RSS
 有界，稳态开销估计 2~5%。另配两处"源头减量"（零成本）先做。
 
@@ -31,18 +31,16 @@
 ## 1. 总体形状
 
 ```
-                    ┌─ GC 关（默认，编译器/短命程序）
-nbx_arena_alloc ────┤    纯 bump，与今天逐指令相同（只多一个预测不跳的分支）
-                    └─ GC 开（长命程序）
+                    ┌─ GC 关（NB_GC=0/off，编译器/基准/排障）
+nbx_arena_alloc ────┤    纯 bump
+                    └─ GC 开（默认，所有程序）
                          bump + 写 1 字节元数据；块耗尽时按阈值触发标记-清除
 ```
 
-- **激活**（二选一）：
-  - 环境变量 `NB_GC=64M`：`nb_startup` 里读，**第一个分配之前**就开 → 所有对象
-    都在受管堆里，无需"旧块"概念（推荐给服务/守护进程）；
-  - `std/core/gc.enable(limit)`：运行期任意时刻开。开启前已存在的块（比如
-    std 初始化的 8.4 MB）变成 **pinned 旧块**：永不回收，但每次 GC 作为额外
-    根做**保守扫描**（8 MB ≈ 100 万字，约 1 ms）。旧块里指向新堆的指针不会丢。
+- **激活/关闭**：
+  - 默认开启（`nbx_gc_on=1`）；`NB_GC=64M` 可设阈值；
+  - `NB_GC=0` / `off`：关闭 GC，走 arena（编译器/基准/排障逃生口）；
+  - `std/core/gc.enable()`：运行期开启；旧 arena 块变成 pinned 旧块保守扫描。
 - **触发**：只在分配慢路径（当前块装不下）检查 `bytes_since_gc >= limit`。
   快路径一个字节都不多碰。`NBX_GC_STRESS=1`（runtime 编译开关）时每次分配都收，
   用来把漏根问题炸出来——这是独立于生成 C 的编译宏，不改产物。
@@ -237,8 +235,8 @@ B3 清扫：`meta` 顺序扫描 + 大小类空闲链表 + 整块 `free`；阈值
 B4 根注册：`emit_c` 在 `main` 前发 `static NbVal *const nbx_globals[] = {...}`
 并调 `nb_gc_add_globals`（`nb_mod_*` 列表；只有一行，无运行时成本）；
 `runtime/nbrt.h` 声明 `nb_gc_add_globals`。
-B5 `std/core/gc.mud`：`enable(limit)` / `collect()` / `limit(n)` / `stats()`
-（薄绑定到 runtime）；`nb_startup` 读 `NB_GC` 环境变量。
+B5 `std/core/gc.mud`：`enable()` / `collect()` / `limit(n)` / `on()` / `live()` / `count()`
+（薄绑定到 runtime）；`nb_startup` 读 `NB_GC` 环境变量（默认开启，`0/off` 关闭）。
 
 ### Phase C：验证（与 B 同步，2 天）
 

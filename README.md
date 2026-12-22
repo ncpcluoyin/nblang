@@ -461,7 +461,7 @@ tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快�
   golden/            codegen 形状快照（整份生成的 C；--update 重新生成）
 docs/                bootstrap.md：自举链、stage0 冻结策略、两步走规则
                      perf-plan.md：性能方案（现状测量 + A~E 五个候选 + 预期）
-                     memory-plan.md：内存回收方案（保守标记-清除 GC，默认关闭）
+                     memory-plan.md：内存回收方案（保守标记-清除 GC，默认启用，NB_GC=0 关闭）
                      types-plan.md：类型推断与 record 静态形状的落地计划
 tools/               prof.py + prof_shim.c / prof_trace.c：编译器自身的剖析器
                      check_static.py：stage2 注解覆盖率检查
@@ -807,6 +807,16 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.93 GC 默认启用（从 arena 迁移到 GC 默认路径）：
+  - `runtime/nbrt_gc.c`：`nbx_gc_on` 默认 1；`NB_GC` 未设置/为空时默认
+    开启保守 mark-sweep；`NB_GC=0` / `off` 作为编译器/基准/排障逃生口；
+    `NB_GC=<bytes>` 设阈值、`NB_GC=stress` 每次分配收集不变；
+  - 生成程序 `main` 启动顺序保持 `nb_startup` → `nb_gc_set_stack_base` →
+    `nb_gc_add_globals` → 模块初始化，保证默认开启时根注册完整；
+  - 新增 stage2 专属测试 `gc_default_reclaim`（默认 `gc.on()==1`、小阈值
+    下 `gc.count()>0` 且 `gc.live()<1MB`；run_it 输出 1/1/1）；
+    v4 268 → **269**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,842,985 bytes）；compiler_strict 通过；check_static 659/659。
 - 2026-12-22 v4.92 管道运算符 `|>`：
   - `x |> f` 脱糖为 `f(x)`，`x |> f(a)` 脱糖为 `f(x, a)`，可链式
     `x |> add(3) |> id<int>()`；低优先级、左结合；`|` 后跟 `>` 时按管道

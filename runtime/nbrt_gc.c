@@ -16,7 +16,7 @@ typedef struct NbxGcHdr {
 #define NBX_GC_MAGIC 0x47434844u
 #define NBX_GC_DEFAULT_LIMIT ((size_t)64 * 1024 * 1024)
 
-int nbx_gc_on;
+int nbx_gc_on = 1;
 void *nbx_stack_base;
 static NbxGcHdr *nbx_gc_list;
 static size_t nbx_gc_since;
@@ -179,8 +179,14 @@ static size_t gc_env_limit(const char *s) {
 
 void nbx_gc_init_env(void) {
     const char *s = getenv("NB_GC");
-    if (s == NULL || *s == '\0') return;
-    if (strcmp(s, "0") == 0 || strcmp(s, "off") == 0) return;
+    if (s == NULL || *s == '\0') {
+        nbx_gc_on = 1;
+        return;
+    }
+    if (strcmp(s, "0") == 0 || strcmp(s, "off") == 0) {
+        nbx_gc_on = 0;
+        return;
+    }
     nbx_gc_on = 1;
     if (strcmp(s, "stress") == 0) {
         nbx_gc_stress = 1;

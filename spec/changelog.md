@@ -1,3 +1,14 @@
+## feat: GC 默认启用（arena -> GC 默认路径）
+
+- `runtime/nbrt_gc.c`: `nbx_gc_on` 默认 1；`nbx_gc_init_env` 对未设置/空
+  `NB_GC` 默认开启，`NB_GC=0`/`off` 关闭，`stress`/数值阈值保持；
+- 生成程序启动顺序已为 `nb_startup` -> `nb_gc_set_stack_base` ->
+  `nb_gc_add_globals` -> 模块初始化；默认 GC 下 stress/回收测试通过；
+- `tests/v4/run.py`: stage2 专属 `gc_default_reclaim`（默认开启 + 小阈值
+  回收断言），v4 269（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,842,985 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 659/659。
+
 ## feat: 管道运算符 |>
 
 - `stage2/parser.mud`: `__parse_pipe` 低优先级左结合，`x |> f` =>

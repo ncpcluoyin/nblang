@@ -3560,6 +3560,25 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("gc_default_reclaim", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(gc.on());
+  gc.limit(65536);
+  var i = 0;
+  while i < 5000 {
+    let s = string.format("item-{}", [i]);
+    i = i + 1
+  };
+  io.say(gc.count() > 0);
+  io.say(gc.live() < 1048576);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n1\n", run_it=True)
+
         check("try_operator", """
 let io = import("std/core/io");
 let result = import("std/core/result");
