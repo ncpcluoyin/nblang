@@ -807,6 +807,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.92 管道运算符 `|>`：
+  - `x |> f` 脱糖为 `f(x)`，`x |> f(a)` 脱糖为 `f(x, a)`，可链式
+    `x |> add(3) |> id<int>()`；低优先级、左结合；`|` 后跟 `>` 时按管道
+    处理，普通按位或不变；
+  - 新增 stage2 专属测试 `pipe_operator`（run_it 输出 8/12）；
+    v4 267 → **268**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,842,985 bytes）；compiler_strict 通过；check_static 659/659。
 - 2026-12-22 v4.91 泛型 UFCS 显式类型实参：
   - 支持 `x.f<int>(args...)` 脱糖为 `f<int>(x, args...)`；接收者非模块
     别名且 `f` 为顶层绑定；模块调用 `mod.f<int>(...)` 保持原样；

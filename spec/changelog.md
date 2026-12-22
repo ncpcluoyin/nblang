@@ -1,3 +1,13 @@
+## feat: 管道运算符 |>
+
+- `stage2/parser.mud`: `__parse_pipe` 低优先级左结合，`x |> f` =>
+  `f(x)`，`x |> f(a)` => `f(x,a)`；`__parse_bitor` 避开 `|>`；新增
+  `__parse_pipe` 标注，check_static 659/659；
+- `tests/v4/run.py`: stage2 专属 `pipe_operator`（run_it 输出 8/12）；
+  v4 268（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,842,985 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 659/659。
+
 ## feat: 泛型 UFCS 显式类型实参
 
 - `stage2/parser.mud`: `x.f<T...>(args...)` 识别并前置接收者，脱糖为

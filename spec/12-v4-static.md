@@ -79,6 +79,11 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   立即返回错误/空值，否则得到内部 `value`；与 `defer` 配合先执行清理；
 - parser 期脱糖，仅支持 Result/Option 返回标注，其他返回类型报错。
 
+## 管道运算符 `|>`（stage2，v4.92）
+
+- 低优先级左结合：`x |> f` => `f(x)`；`x |> f(a)` => `f(x, a)`；
+- 和普通按位或 `|` 区分（仅当 `|` 后紧跟 `>` 才是管道）。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如

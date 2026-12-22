@@ -904,7 +904,38 @@ let __parse_comparison = lmb (let st<record[tokens:arr<record[kind:int, file_id:
 };
 
 let __parse_bitor = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
-  __parse_binary_level(st, __parse_bitxor, ["|"])
+  var left = __parse_bitxor(st);
+  while __at_text(st, "|") == 1 and __peek(st, 1).text != ">" {
+    let tok = __advance(st);
+    left = __binary(tok, "|", left, __parse_bitxor(st))
+  };
+  left
+};
+
+;; 管道 `x |> f` => `f(x)`；`x |> f(a)` => `f(x, a)`（低优先级、左结合）。
+let __parse_pipe = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
+  var left = __parse_or(st);
+  while __peek(st, 0).text == "|" and __peek(st, 1).text == ">" {
+    let tok = __peek(st, 0);
+    __advance(st);
+    __advance(st);
+    var right = __parse_or(st);
+    if right.k == ast.K_CALL {
+      let rc = right;
+      let all<vec<Node>> = vec.new();
+      vec.push(all, left);
+      var ai = 0;
+      while ai < array.len(rc.args) {
+        vec.push(all, array.at(rc.args, ai));
+        ai = ai + 1
+      };
+      right = __call(tok, rc.callee, vec.to_array(all), rc.type_args)
+    } else {
+      right = __call(tok, right, [left], [])
+    };
+    left = right
+  };
+  left
 };
 
 let __parse_bitxor = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
@@ -929,7 +960,7 @@ let __parse_mul = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
 
 let __parse_expr = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   __enter_nesting(st);
-  let node = __parse_or(st);
+  let node = __parse_pipe(st);
   __leave_nesting(st);
   node
 };

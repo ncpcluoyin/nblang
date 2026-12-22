@@ -3638,6 +3638,19 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="defer is only allowed inside a block")
 
+        check("pipe_operator", """
+let io = import("std/core/io");
+let add = lmb (let a<int>, let b<int>)<int> { a + b };
+let id = lmb<T>(let x<T>)<T> { x };
+let main = lmb ()<int> {
+  let x = 5 |> add(3) |> id<int>();
+  io.say(x);
+  io.say(5 |> add(7));
+  0
+};
+export main;
+""", 0, want_out="8\n12\n", run_it=True)
+
         check("ufcs_generic", """
 let io = import("std/core/io");
 let id = lmb<T>(let x<T>)<T> { x };
