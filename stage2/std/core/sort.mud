@@ -1,6 +1,7 @@
 ;; std/core/sort.mud — 数组排序工具（泛型比较器）。
 let array = import("std/core/array");
 let string = import("std/core/string");
+let vec = import("std/core/vec");
 
 ;; 返回新数组；cmp(a, b) < 0 表示 a 在 b 前，> 0 表示 a 在 b 后。
 ;; 稳定自底向上归并排序：不修改输入数组。
@@ -69,4 +70,10 @@ let floats = lmb (let xs<arr<float>>)<arr<float>> {
   })
 };
 
-export sorted_by, ints, strs, floats;
+let sorted_vec = lmb<T>(let v<vec<T>>, let cmp<fn(T, T) -> int>)<vec<T>> {
+  let xs = vec.to_array(v);
+  let ys = sorted_by<T>(xs, cmp);
+  vec.from_arr(ys)
+};
+
+export sorted_by, ints, strs, floats, sorted_vec;

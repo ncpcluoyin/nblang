@@ -1,3 +1,8 @@
+## feat: sort.sorted_vec
+
+- `std/core/sort.mud` 新增 `sorted_vec`；v4 301；
+- check_static 702/702；tests/run 140；bootstrap_new 不变 2,924,715 bytes。
+
 ## feat: gc.disable helper
 
 - `std/core/gc.mud` 新增 `disable()`（limit(0)）；v4 测试 300；

@@ -3599,6 +3599,26 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("sort_sorted_vec", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let sort = import("std/core/sort");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 3);
+  vec.push(v, 1);
+  vec.push(v, 2);
+  let s<vec<int>> = sort.sorted_vec(v, lmb (let a<int>, let b<int>)<int> {
+    if a < b { -1 } else { if a > b { 1 } else { 0 } }
+  });
+  io.say(vec.get(s, 0));
+  io.say(vec.get(s, 1));
+  io.say(vec.get(s, 2));
+  0
+};
+export main;
+""", 0, want_out="1\n2\n3\n", run_it=True)
+
         check("gc_disable_helper", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

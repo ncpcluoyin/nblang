@@ -808,6 +808,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.125 `sort.sorted_vec`：
+  - `std/core/sort` 新增 `sorted_vec(v, cmp)`（返回排序后的新 vec）；
+  - 新增 stage2 专属测试 `sort_sorted_vec`（输出 1/2/3）；
+    v4 300 → **301**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,924,715 bytes）；compiler_strict 通过；check_static 702/702。
 - 2026-12-22 v4.124 `gc.disable()` 便捷函数：
   - `std/core/gc` 新增 `disable()`（等价 `limit(0)`）并 export；
   - 新增 stage2 专属测试 `gc_disable_helper`（输出 1/0/1）；
