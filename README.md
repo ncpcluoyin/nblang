@@ -808,6 +808,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.117 str 标量特化分派：
+  - `stage2/lower.mud` `__static_type_name` 识别 `K_STR` 实参为 `"str"`，
+    有限标量约束包含 `str` 时直接调用也能分派到对应特化版本；
+  - 新增 stage2 专属测试 `generic_str_specialize`
+    （`pick<T: <int,float,str>>` 输出 1/2.5/hi）；
+    v4 292 → **293**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,913,370 bytes）；compiler_strict 通过；check_static 692/692。
 - 2026-12-22 v4.116 `?` 支持 Result/Option 类型别名：
   - parser 预扫描顶层 `type Name = Result<...>/Option<...>;` 别名映射；
     lambda 返回标注使用别名时，`expr?` 正确按 result/option 脱糖；

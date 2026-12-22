@@ -1,3 +1,10 @@
+## feat: str 标量特化分派
+
+- `stage2/lower.mud`: `__static_type_name` 支持 `K_STR` 返回 `"str"`；
+- `tests/v4/run.py`: stage2 专属 `generic_str_specialize`；v4 293；
+- bootstrap_new PASS fixpoint（2,913,370 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 692/692。
+
 ## feat: ? 支持 Result/Option 类型别名
 
 - `stage2/parser.mud`: 预扫描顶层 type alias 到 Result/Option 的映射，

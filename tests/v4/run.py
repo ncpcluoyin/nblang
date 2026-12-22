@@ -3599,6 +3599,18 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("generic_str_specialize", """
+let io = import("std/core/io");
+let pick = lmb<T: <int,float,str>>(let x<T>)<T> { x };
+let main = lmb ()<int> {
+  io.say(pick(1));
+  io.say(pick(2.5));
+  io.say(pick("hi"));
+  0
+};
+export main;
+""", 0, want_out="1\n2.5\nhi\n", run_it=True)
+
         check("try_alias", """
 let io = import("std/core/io");
 let result = import("std/core/result");
