@@ -807,6 +807,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.60 stage1b 同步 enum 支持：
+  - `stage1b/parser.mud` 支持顶层 `enum` 声明（字符串 AST kind `EnumDecl`），
+    `stage1b/lower.mud` 忽略声明；`stage1b/typecheck.mud` 同步 enum 别名
+    缓存、常量标签解析、兼容/统一/并集/字段访问及 `.k == 常量` 标签收窄，
+    AST 节点 kind 使用字符串适配；
+  - stage1b seed 重新封存 SAME:0；bootstrap_new PASS（2,680,142 bytes）；
+    stage1b 编译 enum 示例输出 12/25；tests/run stage1b 140、v4 stage1b 213
+    通过。
 - 2026-12-22 v4.59 stage2 标签联合 enum 与标签收窄：
   - 新增顶层 `enum Name { Variant = tag { field: Type, ... }, ... }` 声明与
     对应的 AST 节点/解析器支持；变体运行时为带隐式 `k: int` 字段的 record；

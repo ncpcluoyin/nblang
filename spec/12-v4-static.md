@@ -24,9 +24,10 @@ enum Shape {
   未收窄访问变体专有字段报 `record has no field`；
 - 变量赋值/返回中 `Shape` 与错误 tag 或字段形状的 record 不兼容，报
   `type mismatch: ... (enum vs rec)`；
-- 该特性当前仅在 stage2 编译器实现；stage1b 自举暂未同步（stage2 源码
-  暂未在编译器自身使用 enum）。`enum_tag_narrow`/`bad_enum_field`/
-  `bad_enum_ctor_mismatch` 为 stage2 专属回归。
+- stage1b 自举编译器已同步 enum 解析/类型检查与标签收窄（AST 节点 kind 为
+  字符串 `"EnumDecl"`/`"Logical"` 等适配），用于后续编译器源码迁移；
+  `enum_tag_narrow`/`bad_enum_field`/`bad_enum_ctor_mismatch` 当前为
+  stage2 专属回归。
 
 
 ## 严格模式

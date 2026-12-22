@@ -26,6 +26,8 @@ let map    = import("std/core/map");
 
 ;; 隐式泛型类型变量缓存（键：模块名:类型名）
 let __tvar_cache = map.new();
+let __alias_cache = map.new();
+let __const_cache = map.new();
 
 ;; 常量类型 id
 let T_INT = 0;
@@ -127,11 +129,279 @@ let __fn = lmb (let st, let params, let ret, let rest) {
 };
 
 let __rec = lmb (let st, let names, let types) {
-  __new_node(st, "rec", 0, 0, types, names)
+  __new_node(st, "rec", -1, 0, types, names)
 };
 
 let __nullable = lmb (let st, let inner) {
   __new_node(st, "nullable", inner, 0, [], [])
+};
+
+let __register_enum = lmb (let st, let s) {
+  let vars = s.variants;
+  let xs = vec.new();
+  let ys = vec.new();
+  var vi = 0;
+  while vi < array.len(vars) {
+    let vr = array.at(vars, vi);
+    let fields = vr.fields;
+    let names = vec.new();
+    let types = vec.new();
+    vec.push(names, "k");
+    vec.push(types, T_INT);
+    var fi = 0;
+    while fi < array.len(fields) {
+      let ff = array.at(fields, fi);
+      vec.push(names, ff.name);
+      vec.push(types, __ann_type(st, ff.type));
+      fi = fi + 1
+    };
+    let rid = __rec(st, vec.to_array(names), vec.to_array(types));
+    let rn = vec.get(st.nodes, rid);
+    rn.a = vr.tag;
+    vec.push(xs, rid);
+    vec.push(ys, vr.name);
+    vi = vi + 1
+  };
+  let eid = __new_node(st, "enum", 0, 0, vec.to_array(xs), vec.to_array(ys));
+  map.put(__alias_cache, s.name, eid);
+  null
+};
+
+let __enum_find_tag = lmb (let st, let en, let tag) {
+  let xs = en.xs;
+  var i = 0;
+  while i < array.len(xs) {
+    let rid = __resolve(st, array.at(xs, i));
+    let rn = vec.get(st.nodes, rid);
+    if rn.kind == "rec" and rn.a == tag { return rid };
+    i = i + 1
+  };
+  -1
+};
+
+let __module_path_of = lmb (let st, let ctx, let name) {
+  let tid = __lookup(ctx, name);
+  if tid < 0 { return "" };
+  let r = __resolve(st, tid);
+  let ks = map.keys(st.mods);
+  var i = 0;
+  while i < array.len(ks) {
+    let p = array.at(ks, i);
+    if map.has(st.mods, p) == 1 {
+      let mt = map.get(st.mods, p);
+      if __resolve(st, mt) == r { return p }
+    };
+    i = i + 1
+  };
+  ""
+};
+
+let __const_int = lmb (let st, let ctx, let expr) {
+  if expr.k == "Int" { return expr.val };
+  if expr.k == "Field" {
+    let recv = expr.recv;
+    if recv.k == "Sym" {
+      let mp = __module_path_of(st, ctx, recv.name);
+      if mp != "" {
+        let key = string.format("{}:{}", [mp, expr.name]);
+        if map.has(__const_cache, key) == 1 { return map.get(__const_cache, key) }
+      }
+    }
+  };
+  if expr.k == "Sym" {
+    let key = string.format("{}:{}", [st.mod_name, expr.name]);
+    if map.has(__const_cache, key) == 1 { return map.get(__const_cache, key) }
+  };
+  -1
+};
+
+let __rec_exact_compat = lmb (let st, let a, let b, let depth) {
+  if array.len(a.xs) != array.len(b.xs) { return 0 };
+  if array.len(a.ys) != array.len(b.ys) { return 0 };
+  var i = 0;
+  while i < array.len(a.xs) {
+    if array.at(a.ys, i) != array.at(b.ys, i) { return 0 };
+    if __compat(st, array.at(a.xs, i), array.at(b.xs, i), depth + 1) == 0 { return 0 };
+    i = i + 1
+  };
+  1
+};
+
+let __enum_match_rec = lmb (let st, let en, let rid, let depth) {
+  let rr = __resolve(st, rid);
+  let rn = vec.get(st.nodes, rr);
+  if rn.kind != "rec" { return -1 };
+  if rn.a >= 0 {
+    let v = __enum_find_tag(st, en, rn.a);
+    if v < 0 { return -1 };
+    let vn = vec.get(st.nodes, v);
+    if __rec_exact_compat(st, vn, rn, depth) == 1 { return v };
+    return -1
+  };
+  let xs = en.xs;
+  var found = -1;
+  var count = 0;
+  var i = 0;
+  while i < array.len(xs) {
+    let v = __resolve(st, array.at(xs, i));
+    let vn = vec.get(st.nodes, v);
+    if vn.kind == "rec" and __rec_exact_compat(st, vn, rn, depth) == 1 {
+      found = v;
+      count = count + 1
+    };
+    i = i + 1
+  };
+  if count == 1 { return found };
+  -1
+};
+
+let __enum_union = lmb (let st, let ea, let eb) {
+  let xs = vec.new();
+  let ys = vec.new();
+  var tags = map.new();
+  var i = 0;
+  while i < array.len(ea.xs) {
+    let rid = __resolve(st, array.at(ea.xs, i));
+    let rn = vec.get(st.nodes, rid);
+    map.put(tags, string.format("{}", [rn.a]), rid);
+    vec.push(xs, rid);
+    vec.push(ys, array.at(ea.ys, i));
+    i = i + 1
+  };
+  i = 0;
+  while i < array.len(eb.xs) {
+    let rid = __resolve(st, array.at(eb.xs, i));
+    let rn = vec.get(st.nodes, rid);
+    let key = string.format("{}", [rn.a]);
+    if map.has(tags, key) == 0 {
+      map.put(tags, key, rid);
+      vec.push(xs, rid);
+      vec.push(ys, array.at(eb.ys, i))
+    };
+    i = i + 1
+  };
+  __new_node(st, "enum", 0, 0, vec.to_array(xs), vec.to_array(ys))
+};
+
+let __narrow_tids = lmb (let st, let tids) {
+  if array.len(tids) == 0 { return T_UNKNOWN };
+  if array.len(tids) == 1 { return array.at(tids, 0) };
+  let ys = array.filled(array.len(tids), "");
+  __new_node(st, "enum", 0, 0, tids, ys)
+};
+
+let __cond_narrow = lmb (let st, let ctx, let c) {
+  if c.k == "Logical" and c.op == "and" {
+    let l = __cond_narrow(st, ctx, c.l);
+    if l.ok == 0 {
+      return record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
+    };
+    let r = __cond_narrow(st, ctx, c.r);
+    var then_t = l.then_t;
+    if r.ok == 1 and r.name == l.name {
+      let out = vec.new();
+      var i = 0;
+      while i < array.len(l.then_t) {
+        let x = array.at(l.then_t, i);
+        var j = 0;
+        while j < array.len(r.then_t) {
+          if array.at(r.then_t, j) == x {
+            vec.push(out, x);
+            j = array.len(r.then_t)
+          } else { j = j + 1 }
+        };
+        i = i + 1
+      };
+      then_t = vec.to_array(out)
+    };
+    return record[ok:1, name:l.name, then_t:then_t, else_ok:0, else_t:[]]
+  };
+  if c.k == "Logical" and c.op == "or" {
+    let l = __cond_narrow(st, ctx, c.l);
+    let r = __cond_narrow(st, ctx, c.r);
+    if l.ok == 1 and r.ok == 1 and l.name == r.name {
+      let out = vec.new();
+      var i = 0;
+      while i < array.len(l.then_t) {
+        vec.push(out, array.at(l.then_t, i));
+        i = i + 1
+      };
+      i = 0;
+      while i < array.len(r.then_t) {
+        let x = array.at(r.then_t, i);
+        var found = 0;
+        var j = 0;
+        while j < array.len(l.then_t) {
+          if array.at(l.then_t, j) == x { found = 1 };
+          j = j + 1
+        };
+        if found == 0 { vec.push(out, x) };
+        i = i + 1
+      };
+      var else_ok = 0;
+      var else_t = [];
+      if l.else_ok == 1 and r.else_ok == 1 {
+        else_ok = 1;
+        let eout = vec.new();
+        i = 0;
+        while i < array.len(l.else_t) {
+          let x = array.at(l.else_t, i);
+          var j = 0;
+          while j < array.len(r.else_t) {
+            if array.at(r.else_t, j) == x {
+              vec.push(eout, x);
+              j = array.len(r.else_t)
+            } else { j = j + 1 }
+          };
+          i = i + 1
+        };
+        else_t = vec.to_array(eout)
+      };
+      return record[ok:1, name:l.name, then_t:vec.to_array(out),
+                    else_ok:else_ok, else_t:else_t]
+    };
+    return record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
+  };
+  if c.k == "Compare" and (c.op == "==" or c.op == "!=") {
+    var var_name = "";
+    var tag = -1;
+    if c.l.k == "Field" and c.l.recv.k == "Sym" and c.l.name == "k" {
+      var_name = c.l.recv.name;
+      tag = __const_int(st, ctx, c.r)
+    } else if c.r.k == "Field" and c.r.recv.k == "Sym" and c.r.name == "k" {
+      var_name = c.r.recv.name;
+      tag = __const_int(st, ctx, c.l)
+    };
+    if tag < 0 {
+      return record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
+    };
+    let tid = __lookup(ctx, var_name);
+    if tid < 0 {
+      return record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
+    };
+    let tr = __resolve(st, tid);
+    let tn = vec.get(st.nodes, tr);
+    if tn.kind != "enum" {
+      return record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
+    };
+    let match_t = vec.new();
+    let other_t = vec.new();
+    let xs = tn.xs;
+    var i = 0;
+    while i < array.len(xs) {
+      let rid = __resolve(st, array.at(xs, i));
+      let rn = vec.get(st.nodes, rid);
+      if rn.a == tag { vec.push(match_t, rid) } else { vec.push(other_t, rid) };
+      i = i + 1
+    };
+    if c.op == "==" {
+      return record[ok:1, name:var_name, then_t:vec.to_array(match_t),
+                    else_ok:1, else_t:vec.to_array(other_t)]
+    };
+    return record[ok:1, name:var_name, then_t:vec.to_array(other_t),
+                  else_ok:1, else_t:vec.to_array(match_t)]
+  };
+  record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
 };
 
 let __is_ref_kind = lmb (let kind) {
@@ -349,6 +619,19 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     return ra
   };
 
+  if ka == "enum" and kb == "enum" {
+    return __enum_union(st, na, nb)
+  };
+  if ka == "enum" and kb == "rec" {
+    if __enum_match_rec(st, na, rb, depth) >= 0 { return ra };
+    __bump_mismatch(st);
+    return T_UNKNOWN
+  };
+  if ka == "rec" and kb == "enum" {
+    if __enum_match_rec(st, nb, ra, depth) >= 0 { return rb };
+    __bump_mismatch(st);
+    return T_UNKNOWN
+  };
   if ka == "option" and kb == "rec" {
     let ok = __option_rec(st, nb);
     if ok == 1 { return ra };
@@ -468,6 +751,17 @@ let __join = lmb (let st, let a, let b) {
   if na.kind == "unknown" or nb.kind == "unknown" { return T_UNKNOWN };
   if na.kind == "var" { return ra };
   if nb.kind == "var" { return rb };
+  if na.kind == "enum" and nb.kind == "enum" {
+    return __enum_union(st, na, nb)
+  };
+  if na.kind == "enum" and nb.kind == "rec" {
+    if __enum_match_rec(st, na, rb, 0) >= 0 { return ra };
+    return T_UNKNOWN
+  };
+  if na.kind == "rec" and nb.kind == "enum" {
+    if __enum_match_rec(st, nb, ra, 0) >= 0 { return rb };
+    return T_UNKNOWN
+  };
   if na.kind == "option" and nb.kind == "rec" and __option_rec(st, nb) > 0 { return ra };
   if nb.kind == "option" and na.kind == "rec" and __option_rec(st, na) > 0 { return rb };
   if na.kind == "rec" and nb.kind == "rec" {
@@ -579,6 +873,20 @@ let __scope_top = lmb (let ctx) {
 
 let __declare = lmb (let ctx, let name, let tid) {
   map.put(__scope_top(ctx), name, tid)
+};
+
+let __set_var_type = lmb (let ctx, let name, let tid) {
+  let frame = __scope_top(ctx);
+  var old = -1;
+  if map.has(frame, name) == 1 { old = map.get(frame, name) };
+  map.put(frame, name, tid);
+  old
+};
+
+let __restore_var_type = lmb (let ctx, let name, let old) {
+  let frame = __scope_top(ctx);
+  if old >= 0 { map.put(frame, name, old) } else { map.remove(frame, name) };
+  null
 };
 
 let __lookup = lmb (let ctx, let name) {
@@ -894,6 +1202,9 @@ let __ann_type_base = lmb (let st, let ty) {
     let types = [__arr(st, kt), __arr(st, vt), __arr(st, T_INT), T_INT];
     return __rec(st, names, types)
   };
+  if map.has(__alias_cache, ty.name) == 1 {
+    return map.get(__alias_cache, ty.name)
+  };
   let gkey = string.format("{}:{}", [st.mod_name, ty.name]);
   let gfound = map.get(__tvar_cache, gkey);
   if gfound != null { return gfound };
@@ -952,6 +1263,28 @@ let __compat = lmb (let st, let a, let b, let depth) {
     let ok = __option_rec(st, na);
     if ok == 1 { return 1 };
     if ok == 2 { return __compat(st, nb.a, array.at(na.xs, 1), depth + 1) };
+    return 0
+  };
+  if ka == "enum" and kb == "enum" {
+    let va = na.xs;
+    let i = 0;
+    while i < array.len(va) {
+      let rid = __resolve(st, array.at(va, i));
+      let rn = vec.get(st.nodes, rid);
+      let v = __enum_find_tag(st, nb, rn.a);
+      if v < 0 { return 0 };
+      let vn = vec.get(st.nodes, v);
+      if __rec_exact_compat(st, vn, rn, depth) == 0 { return 0 };
+      i = i + 1
+    };
+    return 1
+  };
+  if ka == "enum" and kb == "rec" {
+    if __enum_match_rec(st, na, rb, depth) >= 0 { return 1 };
+    return 0
+  };
+  if ka == "rec" and kb == "enum" {
+    if __enum_match_rec(st, nb, ra, depth) >= 0 { return 1 };
     return 0
   };
   if ka != kb { return 0 };
@@ -1299,6 +1632,37 @@ let __field = lmb (let st, let ctx, let node) {
   let recv = __expr(st, ctx, node.recv);
   let r = __resolve(st, recv);
   let n = vec.get(st.nodes, r);
+  if n.kind == "enum" {
+    let xs = n.xs;
+    var ft = -1;
+    var ok = 1;
+    var vi = 0;
+    while vi < array.len(xs) {
+      let rid = __resolve(st, array.at(xs, vi));
+      let rn = vec.get(st.nodes, rid);
+      if rn.kind != "rec" { ok = 0 } else {
+        var j = 0;
+        var found = 0;
+        while j < array.len(rn.ys) {
+          if array.at(rn.ys, j) == node.name {
+            if ft < 0 { ft = array.at(rn.xs, j) };
+            found = 1;
+            j = array.len(rn.ys)
+          } else {
+            j = j + 1
+          }
+        };
+        if found == 0 { ok = 0 }
+      };
+      vi = vi + 1
+    };
+    if ok == 1 and ft >= 0 { return ft };
+    if st.strict > 0 {
+      __hard(st, node, string.format("type mismatch: record has no field '{}'", [node.name]))
+    };
+    __bump_mismatch(st);
+    return T_UNKNOWN
+  };
   if n.kind == "option" {
     if node.name == "has" { return T_INT };
     if node.name == "value" { return n.a };
@@ -1350,7 +1714,20 @@ let __record = lmb (let st, let ctx, let node) {
     vec.push(types, __expr(st, ctx, f.value));
     i = i + 1
   };
-  __rec(st, vec.to_array(names), vec.to_array(types))
+  let rid = __rec(st, vec.to_array(names), vec.to_array(types));
+  i = 0;
+  while i < array.len(node.fields) {
+    let f = array.at(node.fields, i);
+    if f.name == "k" {
+      let tag = __const_int(st, ctx, f.value);
+      if tag >= 0 {
+        let rn = vec.get(st.nodes, rid);
+        rn.a = tag
+      }
+    };
+    i = i + 1
+  };
+  rid
 };
 
 let __array = lmb (let st, let ctx, let node) {
@@ -3168,8 +3545,41 @@ let __lambda = lmb (let st, let ctx, let node) {
 };
 
 let __if = lmb (let st, let ctx, let node) {
+  let tcond = __cond_narrow(st, ctx, node.cond);
+  var tprev = -2;
+  if tcond.ok == 1 {
+    tprev = __set_var_type(ctx, tcond.name, __narrow_tids(st, tcond.then_t))
+  };
   let cond = __expr(st, ctx, node.cond);
   __need_mask(st, node, cond, B_INT, "if condition");
+  if tcond.ok == 1 {
+    let then_t = __expr(st, ctx, node.then);
+    __restore_var_type(ctx, tcond.name, tprev);
+    if node.els is null {
+      var returns = 0;
+      if node.then.k == "Return" or node.then.k == "Break" or node.then.k == "Continue" { returns = 1 }
+      else if node.then.k == "Block" {
+        let tb = node.then.body;
+        if array.len(tb) > 0 {
+          let lk = array.at(tb, array.len(tb) - 1).k;
+          if lk == "Return" or lk == "Break" or lk == "Continue" { returns = 1 }
+        }
+      };
+      if returns == 1 and tcond.else_ok == 1 {
+        __set_var_type(ctx, tcond.name, __narrow_tids(st, tcond.else_t))
+      };
+      return __join(st, then_t, T_NULL)
+    };
+    if tcond.else_ok == 1 {
+      let etid = __narrow_tids(st, tcond.else_t);
+      let eprev = __set_var_type(ctx, tcond.name, etid);
+      let else_t = __expr(st, ctx, node.els);
+      __restore_var_type(ctx, tcond.name, eprev);
+      return __join(st, then_t, else_t)
+    };
+    let else_t = __expr(st, ctx, node.els);
+    return __join(st, then_t, else_t)
+  };
   let then_t = __expr(st, ctx, node.then);
   if node.els is null { return __join(st, then_t, T_NULL) };
   let else_t = __expr(st, ctx, node.els);
@@ -3297,6 +3707,7 @@ let __block_inner = lmb (let st, let ctx, let node) {
 
 let __stmt = lmb (let st, let ctx, let s) {
   let k = s.k;
+  if k == "EnumDecl" { return T_NULL };
   if k == "ExprStmt" {
     __expr(st, ctx, s.expr);
     return T_NULL
@@ -3480,6 +3891,25 @@ let __analyze_module = lmb (let st, let info) {
   let ctx = __ctx(info.name, -1);
   __push_scope(ctx);
   let body = info.ast.statements;
+  var pi = 0;
+  while pi < array.len(body) {
+    let ps = array.at(body, pi);
+    if ps.k == "Let" {
+      let pv = ps.value;
+      if pv.k == "Int" {
+        map.put(__const_cache, string.format("{}:{}", [info.name, ps.name]), pv.val)
+      }
+    };
+    pi = pi + 1
+  };
+  pi = 0;
+  while pi < array.len(body) {
+    let ps = array.at(body, pi);
+    if ps.k == "EnumDecl" {
+      __register_enum(st, ps)
+    };
+    pi = pi + 1
+  };
   __predeclare(st, ctx, body);
   var i = 0;
   while i < array.len(body) {
@@ -3586,6 +4016,8 @@ let __summary = lmb (let st) {
 let analyze = lmb (let order, let strict_all) {
   let st = __state();
   st.strict_all = strict_all;
+  map.clear(__alias_cache);
+  map.clear(__const_cache);
   var i = 0;
   while i < array.len(order) {
     __analyze_module(st, array.at(order, i));

@@ -1081,6 +1081,7 @@ let __lower_stmt = lmb (let st, let ctx, let stmt) {
   st.here_col = stmt.col;
   __emit_here(st, ctx);
   let k = stmt.k;
+  if k == "EnumDecl" { return null };
   if k == "Let" or k == "Var" {
     let frame = __top_frame(ctx);
     let entry = map.get(frame.table, stmt.name);

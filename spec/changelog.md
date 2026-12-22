@@ -1,3 +1,16 @@
+## feat: stage1b 同步 enum 支持
+
+- `stage1b/parser.mud`: `enum` 顶层声明与 `__parse_enum`（显式/默认整数 tag；
+  token 值字段为 `value`），生成 `k: "EnumDecl"` AST 节点并支持格式化；
+- `stage1b/lower.mud`: 忽略 `EnumDecl` 顶层声明；
+- `stage1b/typecheck.mud`: 新增 `__alias_cache`/`__const_cache`、enum 注册/
+  常量标签解析/精确形状匹配/并集，兼容/统一/join/field 支持 `"enum"`，
+  `__record` 记录常量 tag，`__if` 新增字符串 AST kind 适配的标签收窄与
+  早退补集；新增 `__set_var_type`/`__restore_var_type`；
+- stage1b seed 重新封存 SAME:0；bootstrap_new PASS（2,680,142 bytes）；
+  stage1b enum 示例运行通过；tests/run stage1b 140、v4 stage1b 213 通过；
+  spec/12-v4-static.md 与 rewrite-plan 状态更新。
+
 ## feat: stage2 标签联合 enum 与标签收窄
 
 - `stage2/ast.mud`: 新增 `K_ENUM_DECL = 40` 与 `kind_name`/export；
