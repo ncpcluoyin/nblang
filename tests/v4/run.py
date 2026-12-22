@@ -3560,6 +3560,30 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("newtype_ops", """
+let io = import("std/core/io");
+type UserId = new int;
+let main = lmb ()<int> {
+  let a<UserId> = 3<UserId>;
+  let b<UserId> = a + a;
+  let c<UserId> = -b;
+  io.say(c<int>);
+  if a == 3<UserId> { io.say(1) } else { io.say(0) };
+  0
+};
+export main;
+""", 0, want_out="-6\n1\n", run_it=True)
+
+        check("bad_newtype_mix", """
+type UserId = new int;
+let main = lmb ()<int> {
+  let a<UserId> = 3<UserId>;
+  let b<int> = a + 1;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         check("generic_type_bounds", """
 type NumPair<A, B: <int,float>> = record[a: A, b: B];
 type NumBox<T: <int,float>> = new record[value: T];

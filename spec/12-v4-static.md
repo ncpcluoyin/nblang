@@ -73,6 +73,8 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   底层；newtype 之间仅同一 newtype 兼容，不能隐式转换；
 - 泛型 newtype：`type Box<T> = new record[value: T];`；实例按名称+实参类型
   id 缓存，`Box<int>` 与 `Box<str>` 是不同名义类型；
+- 同一 newtype 且底层为数值/字符串时支持算术/一元负号/比较运算，结果保持
+  名义类型；不同 newtype 或与底层混用报错；
 - 运行时表示与底层一致（擦除为 NbVal）。
 
 ## 泛型枚举声明（stage2，v4.71）

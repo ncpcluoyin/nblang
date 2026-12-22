@@ -1950,11 +1950,21 @@ let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
   if op == "+" or op == "-" or op == "*" or op == "/" {
+    let lk = __kind(st, lt);
+    let rk = __kind(st, rt);
+    if lk == K_NEWTYPE or rk == K_NEWTYPE {
+      if lk == K_NEWTYPE and rk == K_NEWTYPE and __resolve(st, lt) == __resolve(st, rt) {
+        let uk = __kind(st, __underlying(st, lt));
+        if uk == K_INT or uk == K_FLOAT { return lt };
+        __hard(st, node, "type mismatch: arithmetic operand (newtype underlying)");
+        return T_UNKNOWN
+      };
+      __hard(st, node, "type mismatch: arithmetic operand (newtype mismatch)");
+      return T_UNKNOWN
+    };
     __need_mask(st, node, lt, B_NUM, "arithmetic operand");
     __need_mask(st, node, rt, B_NUM, "arithmetic operand");
-    let lk = __kind(st, lt);
     if lk == K_VAR and __node(st, lt).poly == 1 { return lt };
-    let rk = __kind(st, rt);
     if rk == K_VAR and __node(st, rt).poly == 1 { return rt };
     let out = __var(st);
     __rule(st, "arith", op, lt, rt, out);
@@ -1969,6 +1979,12 @@ let __unary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
   let xt = __expr(st, ctx, node.x);
   let op = node.op;
   if op == "-" {
+    if __kind(st, xt) == K_NEWTYPE {
+      let uk = __kind(st, __underlying(st, xt));
+      if uk == K_INT or uk == K_FLOAT { return xt };
+      __hard(st, node, "type mismatch: unary - (newtype underlying)");
+      return T_UNKNOWN
+    };
     __need_mask(st, node, xt, B_NUM, "unary -");
     return xt
   };
@@ -1983,6 +1999,13 @@ let __compare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   if op == "==" or op == "!=" or op == "is" or op == "is not" {
     let kl = __kind(st, lt);
     let kr = __kind(st, rt);
+    if kl == K_NEWTYPE or kr == K_NEWTYPE {
+      if kl == K_NEWTYPE and kr == K_NEWTYPE and __resolve(st, lt) == __resolve(st, rt) {
+        return T_INT
+      };
+      __hard(st, node, "type mismatch: compare (newtype mismatch)");
+      return T_INT
+    };
     if st.strict > 0 and kl != K_UNKNOWN and kl != K_VAR
        and kr != K_UNKNOWN and kr != K_VAR and kl != kr {
       var ok = 0;
@@ -2022,6 +2045,14 @@ let __compare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   ;; < <= > >=：数值或 str。
   let kl = __kind(st, lt);
   let kr = __kind(st, rt);
+  if kl == K_NEWTYPE or kr == K_NEWTYPE {
+    if kl == K_NEWTYPE and kr == K_NEWTYPE and __resolve(st, lt) == __resolve(st, rt) {
+      let uk = __kind(st, __underlying(st, lt));
+      if uk == K_INT or uk == K_FLOAT or uk == K_STR { return T_INT }
+    };
+    __hard(st, node, "type mismatch: compare (newtype mismatch)");
+    return T_INT
+  };
   if kl == K_STR or kr == K_STR {
     __need_mask(st, node, lt, B_STR, op);
     __need_mask(st, node, rt, B_STR, op);

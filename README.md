@@ -807,6 +807,15 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.81 newtype 数值运算与比较：
+  - 同一种数值/字符串底层 newtype 支持 `+ - * /`、一元 `-`、`== != is is not`
+    及 `< <= > >=` 比较（如 `UserId + UserId -> UserId`、`a == 3<UserId>`）；
+  - 不同 newtype 或 newtype 与底层类型混用仍报 type mismatch；运算结果保持
+    名义类型；运行时值仍为底层 NbVal；
+  - 新增 stage2 专属测试 `newtype_ops`（run_it 输出 -6/1）与
+    `bad_newtype_mix`；v4 251 → **253**（stage1b 213）；tests/run 140；
+    bootstrap_new PASS（2,754,268 bytes）；compiler_strict 通过；
+    check_static 654/654。
 - 2026-12-22 v4.80 Result 组合子：
   - `stage2/std/core/result.mud` 追加 `unwrap_or_else`、`map`、`map_err`、
     `and_then`，基于泛型枚举/泛型函数/函数类型参数实现；

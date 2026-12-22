@@ -1,3 +1,13 @@
+## feat: newtype 数值运算与比较
+
+- `stage2/typecheck.mud`: `__binary` / `__unary` / `__compare` 支持同一种
+  newtype 的数值运算、一元负号、相等与大小比较；结果保持 newtype 名义类型；
+  不同 newtype 或与底层类型混用报 type mismatch；运行时仍为底层 NbVal；
+- `tests/v4/run.py`: stage2 专属 `newtype_ops`（run_it 输出 -6/1）与
+  `bad_newtype_mix`；v4 253（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,754,268 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 654/654。
+
 ## feat: Result 组合子
 
 - `stage2/std/core/result.mud`: 新增 `unwrap_or_else`、`map`、`map_err`、
