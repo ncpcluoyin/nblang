@@ -1,3 +1,13 @@
+## fix: 可空收窄改为写入当前作用域阴影子
+
+- `stage2/typecheck.mud`: 原先 `__set_var_type` 直接修改找到的外层作用域，
+  嵌套块内 `if r is null { return }` 的收窄会在块结束后泄漏；改为将收窄
+  写入当前顶层作用域（阴影绑定），新增 `__restore_var_type` 用于分支临时
+  收窄的恢复，块 pop 后自动丢弃；
+- `tests/v4/run.py`: stage2 专属新增 `bad_narrow_scope_leak`，验证外层 if
+  块内的提前 return 收窄不会泄漏到块外；bootstrap_new PASS（2,554,660
+  bytes）；v4 215/212、tests/run 140 通过；文档同步。
+
 ## test: 补 type 模块转换/type_of 运行期回归
 
 - `tests/v4/run.py`: 新增 `type_conversions_runtime`，覆盖 type_of 对

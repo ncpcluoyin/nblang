@@ -580,17 +580,17 @@ let __lookup = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let name
 };
 
 let __set_var_type = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let name<str>, let tid<int>)<int> {
-  var i = vec.len(ctx.scopes) - 1;
-  while i >= 0 {
-    let frame = vec.get(ctx.scopes, i);
-    if map.has(frame, name) == 1 {
-      let old = map.get(frame, name);
-      map.put(frame, name, tid);
-      return old
-    };
-    i = i - 1
-  };
-  -1
+  let frame = __scope_top(ctx);
+  var old = -1;
+  if map.has(frame, name) == 1 { old = map.get(frame, name) };
+  map.put(frame, name, tid);
+  old
+};
+
+let __restore_var_type = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let name<str>, let old<int>)<null> {
+  let frame = __scope_top(ctx);
+  if old >= 0 { map.put(frame, name, old) } else { map.remove(frame, name) };
+  null
 };
 
 ;; ── 角色与 c_bind ─────────────────────────────────────────────────────
@@ -3142,7 +3142,6 @@ let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<in
   var narrow_name = "";
   var narrow_mode = 0;
   var narrow_inner = -1;
-  var narrow_old = -1;
   if node.cond.k == ast.K_COMPARE and (node.cond.op == "is" or node.cond.op == "is not")
      and node.cond.l.k == ast.K_SYM and node.cond.r.k == ast.K_NULL {
     let ntid = __lookup(ctx, node.cond.l.name);
@@ -3151,7 +3150,6 @@ let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<in
       if tn.kind == K_NULLABLE {
         narrow_name = node.cond.l.name;
         narrow_inner = tn.a;
-        narrow_old = ntid;
         if node.cond.op == "is" { narrow_mode = 1 } else { narrow_mode = 2 }
       }
     }
@@ -3168,9 +3166,9 @@ let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<in
     then_type = T_NULL;
     else_type = narrow_inner
   };
-  __set_var_type(ctx, narrow_name, then_type);
+  let then_prev = __set_var_type(ctx, narrow_name, then_type);
   let then_t = __expr(st, ctx, node.then);
-  __set_var_type(ctx, narrow_name, narrow_old);
+  __restore_var_type(ctx, narrow_name, then_prev);
   if node.els is null {
     var returns = 0;
     if node.then.k == ast.K_RETURN or node.then.k == ast.K_BREAK or node.then.k == ast.K_CONTINUE { returns = 1 }
@@ -3190,9 +3188,9 @@ let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<in
     };
     return __join(st, then_t, T_NULL)
   };
-  __set_var_type(ctx, narrow_name, else_type);
+  let else_prev = __set_var_type(ctx, narrow_name, else_type);
   let else_t = __expr(st, ctx, node.els);
-  __set_var_type(ctx, narrow_name, narrow_old);
+  __restore_var_type(ctx, narrow_name, else_prev);
   __join(st, then_t, else_t)
 };
 

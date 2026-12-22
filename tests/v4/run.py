@@ -3409,6 +3409,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n-1\n5\n0\n5\n-1\n10\n2\n-1\n3\n5\n-1\n5\n-1\n", run_it=True)
 
+        check("bad_narrow_scope_leak", """
+let bad = lmb (let c<int>, let r<record[a:int]?>)<int> {
+  if c == 1 {
+    if r is null { return 0 };
+    let x = r.a;
+    x
+  } else {
+    0
+  };
+  r.a
+};
+let main = lmb ()<int> { bad(0, null) };
+export main;
+""", 1, want_err="field receiver (nullable)")
+
         clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
         with open(clean_src, "w", encoding="utf-8") as f:
             f.write('let gc = import("std/core/gc");\n'
