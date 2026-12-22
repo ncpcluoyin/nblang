@@ -83,7 +83,8 @@ let __kw_id = lmb (let name<str>)<int> {
     if name == "import" { return 19 }
   } else if c == 101 {               ;; e
     if name == "else" { return 8 };
-    if name == "export" { return 20 }
+    if name == "export" { return 20 };
+    if name == "enum" { return 30 }
   } else if c == 119 {               ;; w
     if name == "while" { return 9 }
   } else if c == 102 {               ;; f
@@ -1632,6 +1633,12 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
     };
     return __parse_module_directive(st)
   };
+  if kw == 30 {
+    if top_level == 0 {
+      __error_at(st, "'enum' is only allowed at top level", tok)
+    };
+    return __parse_enum(st)
+  };
 
   ;; 其余：表达式语句，或 `target = value` 赋值。
   let expr = __parse_expr(st);
@@ -1646,6 +1653,62 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
   var semi = 0;
   if __eat_text(st, ";") is not null { semi = 1 };
   __expr_stmt(tok, expr, semi)
+};
+
+;; `enum Name { Variant = tag { field: Type, ... }, ... }`
+let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int, line:int, col:int, name:str, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:record[k:int, name:str, args:arr<record[k:int]>, fields:arr<record[name:str, type:record[k:int]]>, nullable:int]]>, line:int, col:int]>]> {
+  let tok = __advance(st);
+  let name_tok = __expect_name(st, "an enum name");
+  if string.byte_at(name_tok.text, 0) < 65 or string.byte_at(name_tok.text, 0) > 90 {
+    __error_at(st, "enum name must start with an uppercase letter", name_tok)
+  };
+  __expect_text(st, "{");
+  let variants = vec.new();
+  var next_tag = 0;
+  var done = 0;
+  while done == 0 {
+    if __eat_text(st, "}") is not null {
+      done = 1
+    } else {
+      let vtok = __expect_name(st, "a variant name");
+      var tag = next_tag;
+      if __eat_text(st, "=") is not null {
+        let ntok = __peek(st, 0);
+        if ntok.kind != lexer.TK_INT or ntok.big != 0 {
+          __error_at(st, "expected an integer enum tag", ntok)
+        };
+        __advance(st);
+        tag = ntok.ival
+      };
+      next_tag = tag + 1;
+      __expect_text(st, "{");
+      let fields = vec.new();
+      var fdone = 0;
+      while fdone == 0 {
+        if __eat_text(st, "}") is not null {
+          fdone = 1
+        } else {
+          let fname = __expect_name(st, "a variant field name");
+          __expect_text_as(st, ":", "':' after field name");
+          let ft = __parse_type(st);
+          vec.push(fields, record[ name: fname.text, type: ft ]);
+          if __eat_text(st, ",") is null {
+            __expect_text(st, "}");
+            fdone = 1
+          }
+        }
+      };
+      vec.push(variants, record[ name: vtok.text, tag: tag,
+                                 fields: vec.to_array(fields),
+                                 line: vtok.line, col: vtok.col ]);
+      if __eat_text(st, ",") is null {
+        __expect_text(st, "}");
+        done = 1
+      }
+    }
+  };
+  record[ k: ast.K_ENUM_DECL, line: tok.line, col: tok.col,
+          name: name_tok.text, variants: vec.to_array(variants) ]
 };
 
 ;; `let NAME = expr;` / `var NAME = expr;`
@@ -2036,6 +2099,26 @@ let __fmt_stmt = lmb (let stmt)<str> {
   if k == ast.K_EXPR_STMT {
     if stmt.semi == 1 { return string.format("{};", [__fmt(stmt.expr)]) };
     return __fmt(stmt.expr)
+  };
+  if k == ast.K_ENUM_DECL {
+    let parts<vec<str>> = vec.new();
+    let vars = stmt.variants;
+    var vi = 0;
+    while vi < array.len(vars) {
+      let vr = array.at(vars, vi);
+      let fparts<vec<str>> = vec.new();
+      var fi = 0;
+      while fi < array.len(vr.fields) {
+        let ff = array.at(vr.fields, fi);
+        vec.push(fparts, string.format("{}: {}", [ff.name, __fmt_type(ff.type)]));
+        fi = fi + 1
+      };
+      vec.push(parts, string.format("{} = {} {{ {} }}",
+        [vr.name, vr.tag, string.join(vec.to_array(fparts), ", ")]));
+      vi = vi + 1
+    };
+    return string.format("enum {} {{ {} }}", [stmt.name,
+      string.join(vec.to_array(parts), ", ")])
   };
   diag.panic(string.format("cannot format statement '{}'", [ast.kind_name(k)]));
   ""

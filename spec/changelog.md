@@ -1,3 +1,22 @@
+## feat: stage2 标签联合 enum 与标签收窄
+
+- `stage2/ast.mud`: 新增 `K_ENUM_DECL = 40` 与 `kind_name`/export；
+- `stage2/parser.mud`: `enum` 关键字与顶层 `__parse_enum`（显式/默认整数 tag、
+  变体字段类型列表），生成 `K_ENUM_DECL` AST 节点，`-ast` 格式化支持；
+- `stage2/lower.mud`: 顶层 `K_ENUM_DECL` 不生成代码；
+- `stage2/typecheck.mud`: 新增 `K_ENUM` 类型节点与模块级 `__alias_cache` /
+  `__const_cache`；`__register_enum` 在模块预扫描中注册变体 record 形状
+  （隐式 `k: int` 首字段、常量 tag 存入 record Node.a）；`__const_int`
+  解析整数字面量与模块级常量（如 `ast.K_*`）；`__compat`/`__unify_d`/
+  `__join` 支持 enum↔record 兼容、变体精确形状匹配与 enum 子集联合；
+  `__field` 支持并集共有字段；`__record` 记录常量 tag；`__if` 新增标签
+  收窄（`==`/`!=`/`and`/`or`，无 else 早退补集写回）；`__stmt` 忽略 enum
+  声明；
+- `tests/v4/run.py`: stage2 专属 `enum_tag_narrow`、`bad_enum_field`、
+  `bad_enum_ctor_mismatch`；v4 216 → 219（stage1b 213），tests/run 140；
+- bootstrap_new PASS（2,680,142 bytes）；check_static 643/643 (100%)；
+  spec/12-v4-static.md 记录语法/语义；stage1b 暂未同步（源码尚未使用 enum）。
+
 ## refactor: stage2 parser/emit_c 全静态标注，覆盖率达到 100%
 
 - `stage2/typecheck.mud` + `stage1b/typecheck.mud`: record 兼容/统一改为

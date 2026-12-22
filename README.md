@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.59 stage2 标签联合 enum 与标签收窄：
+  - 新增顶层 `enum Name { Variant = tag { field: Type, ... }, ... }` 声明与
+    对应的 AST 节点/解析器支持；变体运行时为带隐式 `k: int` 字段的 record；
+    record 字面量通过可静态求值的 `k` 常量匹配变体并赋值给 enum 类型；
+  - stage2 typechecker 新增 `K_ENUM` 并集类型、enum↔record 兼容/统一、变体
+    子集联合、共有字段访问，以及 `if s.k == 常量` / `!=`、`and`/`or` 组合
+    条件的标签收窄和早退补集收窄；`__record` 跟踪常量 tag；新增模块常量
+    缓存解析 `ast.K_*` 等标签常量；
+  - 新增 stage2 专属测试 `enum_tag_narrow`、`bad_enum_field`、
+    `bad_enum_ctor_mismatch`；v4 216 → **219**（stage1b 213 + stage2 专属 6）；
+    bootstrap_new PASS（2,680,142 bytes）；check_static 643/643 (100%)；
+    tests/run 140 通过；stage1b seed 未变。
 - 2026-12-22 v4.58 stage2 parser/emit_c 全部静态标注（覆盖率 100%）：
   - record 类型兼容/统一支持结构前缀子类型：较短 record 形状与共享同前缀
     字段的较长 record 形状兼容，统一为较短形状；parser 表达式链/语句函数

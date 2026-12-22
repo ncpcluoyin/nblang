@@ -38,6 +38,7 @@ let K_UNARY = 36;
 let K_VAR = 37;
 let K_WHILE = 38;
 let K_WILD = 39;
+let K_ENUM_DECL = 40;
 
 let kind_name = lmb (let k<int>)<str> {
   if k == K_ARM { return "Arm" };
@@ -79,7 +80,8 @@ let kind_name = lmb (let k<int>)<str> {
   if k == K_VAR { return "Var" };
   if k == K_WHILE { return "While" };
   if k == K_WILD { return "Wild" };
+  if k == K_ENUM_DECL { return "EnumDecl" };
   "?"
 };
 
-export K_ARM, K_ARRAY, K_ASSIGN, K_BINARY, K_BIND_ALLOC, K_BIND_DEREF, K_BIND_DEREF_SET, K_BIND_FIELD, K_BIND_FIELD_SET, K_BIND_FUNC, K_BIND_VALUE, K_BLOCK, K_BREAK, K_CALL, K_CAST, K_COMPARE, K_CONTINUE, K_EXPR_STMT, K_FIELD, K_FLOAT, K_FOR, K_IF, K_IMPORT, K_INDEX, K_INT, K_LAMBDA, K_LET, K_LOGICAL, K_MATCH, K_NULL, K_RECORD, K_RETURN, K_STR, K_SYM, K_TYPE, K_UNARY, K_VAR, K_WHILE, K_WILD, kind_name;
+export K_ARM, K_ARRAY, K_ASSIGN, K_BINARY, K_BIND_ALLOC, K_BIND_DEREF, K_BIND_DEREF_SET, K_BIND_FIELD, K_BIND_FIELD_SET, K_BIND_FUNC, K_BIND_VALUE, K_BLOCK, K_BREAK, K_CALL, K_CAST, K_COMPARE, K_CONTINUE, K_EXPR_STMT, K_FIELD, K_FLOAT, K_FOR, K_IF, K_IMPORT, K_INDEX, K_INT, K_LAMBDA, K_LET, K_LOGICAL, K_MATCH, K_NULL, K_RECORD, K_RETURN, K_STR, K_SYM, K_TYPE, K_UNARY, K_VAR, K_WHILE, K_WILD, K_ENUM_DECL, kind_name;

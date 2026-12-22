@@ -41,7 +41,7 @@
   `vec`/`map`/`option` 通过隐式泛型类型变量（大写类型名映射为模块级 poly
   类型变量，擦除到既有运行时 NbVal 表示）与 Option 运行时 record 兼容/
   `.has`/`.value` 静态访问改写为全静态标注，不再依赖动态回退；
-- tests/run 140 项、tests/v4 216 项（stage1b 213 + stage2 专属 3：strict-std 干净模块、nullable narrowing、收窄作用域回归；stage2 全 std/core strict 通过）、
+- tests/run 140 项、tests/v4 219 项（stage1b 213 + stage2 专属 6：strict-std 干净模块、nullable narrowing、收窄作用域回归、enum 正反各测试；stage2 全 std/core strict 通过）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
@@ -67,8 +67,8 @@
     集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **633/633 (100%)**；
-    对非设计性遗漏返回非零；
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **643/643 (100%)**；
+    对非设计性遗漏返回非零（v4.59 新增 enum 类型检查/收窄 helper）；
 - 已修复 lower 表达式语句丢弃有副作用原子表达式的问题（如裸 `to_int(x)`/
   cast 语句原先不生成求值导致 panic 丢失），stage1b/stage2 lower 同步并重新
   封存 seed；
@@ -76,8 +76,15 @@
   前缀子类型（较短 record 形状与同前缀较长形状兼容），使 parser 表达式
   链与语句函数以 `record[k:int]` 宽节点类型返回、具体节点前缀兼容；
   异构 AST 字段访问通过动态 `nb_field`/`nb_set_field` helper 集中；
-- 距离重写的首要阻塞仍是：sum type/enum、显式用户泛型实例化/单态化，
-  以及 AST 统一节点表示（替代宽 record + 动态字段访问）；
+- stage2 已实现标签联合 `enum`（带显式整数 tag 的记录变体、隐式 `k` 字段、
+  record 字面量构造、`.k == 常量` / `!=` 与 and/or 分支收窄、无 else 早退
+  补集收窄）；先用于语言层测试，尚未把编译器 AST 迁移为 enum；stage1b
+  暂未同步（stage2 编译器源码尚未使用 enum 语法，自举不受影响）；
+- 距离重写的首要阻塞仍是：将编译器 AST 迁移为静态 enum/统一节点表示并
+  为 parser/lower/typecheck/emit_c 的异构节点参数补齐精确类型（进一步
+  消除动态 `nb_field`/反射遍历、让 `--strict` 通过编译器自身），以及显式
+  用户泛型实例化/单态化；届时需把 enum 支持同步到 stage1b 以保持自举
+  生成 C 一致；
   stage2 typecheck 已支持 `if r is null { return/break/continue ... }; r.a` 与
   `if r is null { ... } else { r.a }` 的可空引用流敏感类型收窄
   （stage1b 冻结，不再同步该特性）。

@@ -1,5 +1,34 @@
 
 
+## 标签联合 / enum（stage2）
+
+stage2 支持顶层 `enum` 声明（带显式整数 tag 的记录变体联合）：
+
+```
+enum Shape {
+  Circle = 0 { radius: int },
+  Square = 1 { side: int },
+}
+```
+
+- 每个变体的运行时表示是 record，字段依次为隐式 `k: int`（值等于声明的
+  tag）以及变体声明的字段；构造使用普通 record 字面量且 `k` 为可静态求值
+  的整数常量（字面量或模块级整数常量，例如 `ast.K_*`），其字段名/顺序
+  与某个变体一致才可赋给该 enum 类型；
+- 类型标注 `Shape` 解析为所有变体的并集类型；`__compat`/`__unify` 支持
+  具体变体 record 与 enum 的双向兼容，以及 enum 子集联合；
+- 字段访问：并集下仅允许所有剩余变体共有的字段（如 `k`）；通过
+  `if s.k == 0 { ... }` / `if s.k != 0 { ... }` 对 `s` 做标签收窄，then/else
+  分支分别收窄到对应变体（支持 `and`/`or` 组合标签条件；无 else 且 then
+  以 `return`/`break`/`continue` 结束时，收窄后的补集永久写回当前块）；
+  未收窄访问变体专有字段报 `record has no field`；
+- 变量赋值/返回中 `Shape` 与错误 tag 或字段形状的 record 不兼容，报
+  `type mismatch: ... (enum vs rec)`；
+- 该特性当前仅在 stage2 编译器实现；stage1b 自举暂未同步（stage2 源码
+  暂未在编译器自身使用 enum）。`enum_tag_narrow`/`bad_enum_field`/
+  `bad_enum_ctor_mismatch` 为 stage2 专属回归。
+
+
 ## 严格模式
 
 `nblc --strict` 打开全模块严格检查：对入口及所有非 `std/` 模块在模块作用域

@@ -3448,6 +3448,61 @@ let main = lmb ()<int> { bad(0, null) };
 export main;
 """, 1, want_err="field receiver (nullable)")
 
+        check("enum_tag_narrow", """
+let io = import("std/core/io");
+enum Shape {
+  Circle = 0 { radius: int },
+  Square = 1 { side: int },
+}
+let area = lmb (let s<Shape>)<int> {
+  if s.k == 0 { return s.radius * s.radius * 3 };
+  s.side * s.side
+};
+let pick = lmb (let s<Shape>)<int> {
+  if s.k == 0 { s.radius } else { s.side }
+};
+let big_circle = lmb (let s<Shape>)<int> {
+  if s.k == 0 and s.radius > 2 { return 1 };
+  0
+};
+let main = lmb ()<int> {
+  let a = record[k: 0, radius: 2];
+  let b = record[k: 1, side: 5];
+  io.say(area(a));
+  io.say(area(b));
+  io.say(pick(a));
+  io.say(pick(b));
+  io.say(big_circle(a));
+  io.say(big_circle(b));
+  0
+};
+export main;
+""", 0, want_out="12\n25\n2\n5\n0\n0\n", run_it=True)
+
+        check("bad_enum_field", """
+enum Shape {
+  Circle = 0 { radius: int },
+  Square = 1 { side: int },
+}
+let area = lmb (let s<Shape>)<int> {
+  s.radius
+};
+let main = lmb ()<int> { area(record[k: 0, radius: 1]) };
+export main;
+""", 1, want_err="no field 'radius'")
+
+        check("bad_enum_ctor_mismatch", """
+enum Shape {
+  Circle = 0 { radius: int },
+  Square = 1 { side: int },
+}
+let main = lmb ()<int> {
+  let s<Shape> = record[k: 0, side: 3];
+  0
+};
+export main;
+""", 1, want_err="enum vs rec")
+
         clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
         with open(clean_src, "w", encoding="utf-8") as f:
             f.write('let io = import("std/core/io");\n'
