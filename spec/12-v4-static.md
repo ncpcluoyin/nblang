@@ -135,6 +135,11 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - `std/core/array` 新增 `map_arr/filter/reduce/for_each`，支持泛型 T/U 与
   函数值参数（`fn(T)->U`、`fn(U,T)->U` 等）。
 
+## vec 函数式辅助（v4.110）
+
+- `std/core/vec` 新增 `map_vec/filter_vec/reduce_vec/for_each_vec`，与
+  `array` 对应辅助对齐，返回新的 vec 或累积值。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如

@@ -3599,6 +3599,25 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("vec_functional", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  vec.push(v, 3);
+  let m<vec<int>> = vec.map_vec(v, lmb (let x<int>)<int> { x * 3 });
+  io.say(vec.get(m, 2));
+  let f<vec<int>> = vec.filter_vec(v, lmb (let x<int>)<int> { if x >= 2 { 1 } else { 0 } });
+  io.say(vec.len(f));
+  io.say(vec.get(f, 0));
+  io.say(vec.reduce_vec(v, 0, lmb (let acc<int>, let x<int>)<int> { acc + x }));
+  0
+};
+export main;
+""", 0, want_out="9\n2\n2\n6\n", run_it=True)
+
         check("array_functional", """
 let io = import("std/core/io");
 let array = import("std/core/array");

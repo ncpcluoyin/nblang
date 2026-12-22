@@ -1,3 +1,10 @@
+## feat: vec 函数式辅助
+
+- `std/core/vec.mud` 末尾追加 `map_vec/filter_vec/reduce_vec/for_each_vec`；
+- `tests/v4/run.py`: stage2 专属 `vec_functional`；v4 287；
+- bootstrap_new PASS fixpoint（2,891,212 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 685/685。
+
 ## feat: array 函数式辅助
 
 - `std/core/array.mud` 末尾追加 `map_arr/filter/reduce/for_each` 并 export；

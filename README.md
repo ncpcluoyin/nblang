@@ -808,6 +808,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.110 `std/core/vec` 函数式辅助：
+  - 末尾追加 `map_vec/filter_vec/reduce_vec/for_each_vec`（旧函数行号不变）；
+  - 新增 stage2 专属测试 `vec_functional`（输出 9/2/2/6）；
+    v4 286 → **287**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,891,212 bytes）；compiler_strict 通过；check_static 685/685。
 - 2026-12-22 v4.109 `std/core/array` 函数式辅助：
   - 末尾追加 `map_arr(xs, f)`、`filter(xs, pred)`、`reduce(xs, init, f)`、
     `for_each(xs, f)`（旧函数行号不变）；

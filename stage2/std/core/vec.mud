@@ -105,7 +105,7 @@ let pop_opt = lmb (let v<vec<T>>)<Option<T>> {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, product, find_opt, find_last_opt, slice, clone, concat, swap, contains, unique, index_of, last_index_of, count;
+export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, product, find_opt, find_last_opt, slice, clone, concat, swap, contains, unique, index_of, last_index_of, count, map_vec, filter_vec, reduce_vec, for_each_vec;
 
 
 let get_or = lmb (let v<vec<T>>, let i<int>, let d<T>)<T> {
@@ -411,4 +411,48 @@ let unique = lmb (let v<vec<T>>)<vec<T>> {
     i = i + 1
   };
   out
+};
+
+let map_vec = lmb (let v<vec<T>>, let f<fn(T) -> U>)<vec<U>> {
+  let out<vec<U>> = new();
+  let n = len(v);
+  var i = 0;
+  while i < n {
+    push(out, f(get(v, i)));
+    i = i + 1
+  };
+  out
+};
+
+let filter_vec = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<vec<T>> {
+  let out<vec<T>> = new();
+  let n = len(v);
+  var i = 0;
+  while i < n {
+    let x<T> = get(v, i);
+    if pred(x) != 0 { push(out, x) };
+    i = i + 1
+  };
+  out
+};
+
+let reduce_vec = lmb (let v<vec<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
+  var acc<U> = init;
+  let n = len(v);
+  var i = 0;
+  while i < n {
+    acc = f(acc, get(v, i));
+    i = i + 1
+  };
+  acc
+};
+
+let for_each_vec = lmb (let v<vec<T>>, let f<fn(T) -> null>)<null> {
+  let n = len(v);
+  var i = 0;
+  while i < n {
+    f(get(v, i));
+    i = i + 1
+  };
+  null
 };
