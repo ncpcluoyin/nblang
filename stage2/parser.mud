@@ -1063,10 +1063,17 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
         let rn = recv_node;
         if map.has(__ufcs_modules, rn.name) == 1 { is_mod_recv = 1 }
       };
-      if __at_text(st, "(") == 1 and map.has(__ufcs_names, fname) == 1
-         and is_mod_recv == 0 {
-        let call_tok = __peek(st, 0);
-        __advance(st);
+      if (__at_text(st, "(") == 1
+          or (__at_text(st, "<") == 1 and __looks_like_generic_call(st) == 1))
+         and map.has(__ufcs_names, fname) == 1 and is_mod_recv == 0 {
+        var targs<arr<NodeType>> = [];
+        if __at_text(st, "<") == 1 {
+          targs = __parse_typeset(st);
+          __expect_text(st, "(")
+        } else {
+          __advance(st)
+        };
+        let call_tok = name_tok;
         let rest = __parse_arguments(st);
         let all<vec<Node>> = vec.new();
         vec.push(all, recv_node);
@@ -1075,7 +1082,7 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
           vec.push(all, array.at(rest, ai));
           ai = ai + 1
         };
-        node = __call(call_tok, __sym(name_tok, fname), vec.to_array(all), [])
+        node = __call(call_tok, __sym(name_tok, fname), vec.to_array(all), targs)
       } else {
         node = __field_node(name_tok, node, fname)
       }

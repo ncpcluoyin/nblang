@@ -1,3 +1,12 @@
+## feat: 泛型 UFCS 显式类型实参
+
+- `stage2/parser.mud`: `x.f<T...>(args...)` 识别并前置接收者，脱糖为
+  `f<T...>(x, args...)`；模块调用不受影响；
+- `tests/v4/run.py`: stage2 专属 `ufcs_generic`（run_it 输出 5/12）；
+  v4 267（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,837,817 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 658/658。
+
 ## feat: `?` 错误传播运算符
 
 - `stage2/parser.mud`: `expr?` parser 期脱糖为块表达式（临时绑定 + 条件早

@@ -807,6 +807,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.91 泛型 UFCS 显式类型实参：
+  - 支持 `x.f<int>(args...)` 脱糖为 `f<int>(x, args...)`；接收者非模块
+    别名且 `f` 为顶层绑定；模块调用 `mod.f<int>(...)` 保持原样；
+  - 新增 stage2 专属测试 `ufcs_generic`（run_it 输出 5/12）；
+    v4 266 → **267**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,837,817 bytes）；compiler_strict 通过；check_static 658/658。
 - 2026-12-22 v4.90 `?` 错误传播运算符：
   - parser 级脱糖（不改 typecheck/lower）：在外层函数返回 `Result<...>` /
     `Option<...>` 时，`expr?` 求值后若为 Err/None 则提前返回对应错误/空值，
