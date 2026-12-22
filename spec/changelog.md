@@ -1,3 +1,11 @@
+## test: stage2 strict-std clean 模块回归与文档校正
+
+- `tests/v4/run.py`: stage2 专属新增 `strict_std_stage2_clean`，验证导入
+  `gc/array/record/type` 的模块在 `--strict-std` 下 rc=0；v4 总数
+  stage1b 194 / stage2 195；
+- `docs/v4-rewrite-plan.md` / `README.md`: 澄清 `string/io/fs` 自身错误清零，
+  但传递导入会检查 option/vec，因此当前可达 clean 模块仅 gc/array/record/type。
+
 ## test: 补 vec 全 API 回归
 
 - `tests/v4/run.py`: 新增 `vec_ops_extra`，覆盖 reserve/set/get_opt/get_or/

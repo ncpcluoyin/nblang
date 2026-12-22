@@ -36,10 +36,11 @@
 
 - v4 静态 API 已较完整：`Option`、`vec<T>`、`map<K,V>`、string/array 容器
   与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
-- `--strict-std` 已通过 `gc/type/array/record/fs/io/string`；`vec/map/option`
-  仍需泛型类型参数（`string.format` 已改为 runtime `nb_format_values` 绑定，
-  消除最后一个动态数组参数未解析）；
-- tests/run 140 项、tests/v4 194 项（stage2 编译器同样通过全部 194 项）、
+- `--strict-std` 可达模块图中 `gc/array/record/type` 通过；`string`/`io`/`fs`
+  自身模块错误已清零，但导入它们会传递检查 `option`/`vec`，仍被泛型类型参数
+  阻塞；`map` 同样需泛型（`string.format` 已改为 runtime `nb_format_values`
+  绑定，消除最后一个动态数组参数未解析）；
+- tests/run 140 项、tests/v4 195 项（stage1b 194 + stage2 专属 strict-std 检查 1）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；

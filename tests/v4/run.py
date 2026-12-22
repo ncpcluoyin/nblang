@@ -3066,6 +3066,23 @@ export main;
         else:
             print("PASS v4/gc_stress")
 
+    if "/stage2/" in os.path.abspath(nblc).replace("\\", "/"):
+        clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
+        with open(clean_src, "w", encoding="utf-8") as f:
+            f.write('let gc = import("std/core/gc");\n'
+                    'let array = import("std/core/array");\n'
+                    'let rec = import("std/core/record");\n'
+                    'let typ = import("std/core/type");\n'
+                    'let main = lmb ()<int> { 0 };\n'
+                    'export main;\n')
+        rc, out, err = run([nblc, os.path.basename(clean_src), "-I",
+                            stage_root, "--strict-std", "-c"], cwd=BUILD)
+        if rc != 0:
+            fails.append("strict_std_stage2_clean: rc=%d\nstdout=%s\nstderr=%s" %
+                         (rc, out, err))
+        else:
+            print("PASS v4/strict_std_stage2_clean")
+
     if fails:
         for f in fails:
             print("FAIL " + f)
