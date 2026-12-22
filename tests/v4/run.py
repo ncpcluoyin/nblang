@@ -891,6 +891,56 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="0\n1\n4\n-1\n1\n3\n5\n3\n3\n4\n4\n2\n3\n4\n1\n2\n1\n3\n2\n2\n3\n10\n30\n2\n5\n3\n3\n5\n3\n3\n3\n5\n2\n5\n4\n5\n7\n5\n3\n2\n0\n1\n3\n7\n1\n2\n6\n", run_it=True)
 
+    check("array_ops_extra", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let a<arr<int>> = [4, 7, 2, 2];
+  let e<arr<int>> = [];
+  io.say(array.get_or(a, 1, 0));
+  io.say(array.get_or(a, 9, -1));
+  io.say(option.unwrap(array.first_opt(a)));
+  io.say(option.unwrap(array.last_opt(a)));
+  io.say(array.is_empty(a));
+  io.say(array.is_empty(e));
+  io.say(option.is_none(array.first_opt(e)));
+  io.say(option.is_none(array.last_opt(e)));
+  array.reverse(a);
+  io.say(a[0]);
+  io.say(a[3]);
+  array.swap(a, 0, 3);
+  io.say(a[0]);
+  io.say(a[3]);
+  io.say(array.index_of(a, 7));
+  io.say(array.last_index_of(a, 2));
+  io.say(array.contains(a, 9));
+  io.say(array.count(a, 2));
+  io.say(array.min(a));
+  io.say(array.max(a));
+  io.say(array.sum(a));
+  io.say(array.product(a));
+  io.say(option.unwrap(array.find_opt(a, 7)));
+  io.say(option.is_none(array.find_last_opt(a, 9)));
+  let c<arr<int>> = array.copy(a);
+  array.fill(c, 5);
+  io.say(c[0]);
+  io.say(a[0]);
+  let j<arr<int>> = array.concat(a, [8, 9]);
+  io.say(array.len(j));
+  io.say(j[5]);
+  let rv<arr<int>> = array.reversed(j);
+  io.say(rv[0]);
+  let uq<arr<int>> = array.unique([1, 3, 1, 2, 3]);
+  io.say(array.len(uq));
+  io.say(uq[2]);
+  io.say(array.first(a));
+  io.say(array.last(a));
+  0
+};
+export main;
+""", 0, want_out="7\n-1\n4\n2\n0\n1\n1\n1\n2\n4\n4\n2\n2\n3\n0\n2\n2\n7\n15\n112\n7\n1\n5\n4\n6\n9\n9\n3\n2\n4\n2\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {

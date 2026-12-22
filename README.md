@@ -810,8 +810,8 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 - 2026-12-21 v4.52 自举构建与容器回归补强：`tests/bootstrap_new.py` 的
   stage2 构建改为 `-O3 -flto`；`vec.push` 跨块扩容直接重建块数组/按需分配新块；
   map remove/remove_opt/clone/extend/values、Option 组合子（含注解静态
-  类型）、vec 全 API、字符串相等/format 转义边界回归补齐；v4 回归增至
-  195 项（stage1b 194 + stage2 专属 strict-std 检查 1）、tests/run 140、
+  类型）、vec/array 全 API、字符串相等/format 转义边界回归补齐；v4 回归增至
+  196 项（stage1b 195 + stage2 专属 strict-std 检查 1）、tests/run 140、
   stage0 136+2skip、bootstrap_new PASS，注解覆盖率 534/628（85.0%），
   自编译约 stage0 的 22%。
 - 2026-12-21 v4.51 runtime 热路径与回归：`nb_format_values` 单占位符/零拷贝

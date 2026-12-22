@@ -1,3 +1,11 @@
+## test: 补 array 全 API 回归
+
+- `tests/v4/run.py`: 新增 `array_ops_extra`，覆盖 get_or/first_opt/
+  last_opt/is_empty/reverse/swap/index_of/last_index_of/contains/count/
+  min/max/sum/product/find_opt/find_last_opt/copy/fill/concat/reversed/
+  unique/first/last；两种编译器均通过；v4 总数 stage1b 195 / stage2 196；
+  文档同步。
+
 ## test: stage2 strict-std clean 模块回归与文档校正
 
 - `tests/v4/run.py`: stage2 专属新增 `strict_std_stage2_clean`，验证导入
