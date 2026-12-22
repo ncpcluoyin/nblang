@@ -961,7 +961,7 @@ let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
   let kb = __kind(st, b);
   if __compat(st, a, b, 0) == 0 {
     __hard(st, node, string.format("type mismatch: {} ({} vs {})",
-                                   [what, ka, kb]))
+                                   [what, __tk_name(ka), __tk_name(kb)]))
   };
   __unify(st, node, a, b, what)
 };
@@ -1103,7 +1103,7 @@ let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     if target == "int" or target == "float" {
       if xk != K_UNKNOWN and xk != K_VAR and xk != K_INT and xk != K_FLOAT {
         __hard(st, node, string.format("invalid cast from {} to {}",
-                                       [xk, target]))
+                                       [__tk_name(xk), target]))
       };
       if target == "int" { return T_INT };
       return T_FLOAT
@@ -1196,7 +1196,7 @@ let __compare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
       if kl == K_NULLABLE or kr == K_NULLABLE { ok = 1 };
       if ok == 0 {
         __hard(st, node, string.format("type mismatch: compare ({} vs {})",
-                                       [kl, kr]))
+                                       [__tk_name(kl), __tk_name(kr)]))
       }
     };
     return T_INT
@@ -1211,13 +1211,13 @@ let __compare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
         if ek == K_NULL or lk == K_NULL {
           if ek == K_NULL and lk != K_NULL {
             __hard(st, node, string.format("type mismatch: in element ({} vs {})",
-                                           [lk, ek]))
+                                           [__tk_name(lk), __tk_name(ek)]))
           }
         } else if lk != ek and not ((lk == K_INT and ek == K_FLOAT)
                                     or (lk == K_FLOAT and ek == K_INT)) {
           if __compat(st, lt, __elem_type(st, rt), 0) == 0 {
             __hard(st, node, string.format("type mismatch: in element ({} vs {})",
-                                           [lk, ek]))
+                                           [__tk_name(lk), __tk_name(ek)]))
           }
         }
       }

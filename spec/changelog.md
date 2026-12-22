@@ -1,3 +1,10 @@
+## fix: 补齐 typecheck 多行诊断的类型名还原
+
+- `stage2/typecheck.mud`: `__unify_hard`/cast/比较/赋值/类型实际参数等多行
+  `string.format` 诊断参数遗漏的 kind 整数改用 `__tk_name(...)` 还原为
+  类型名；bootstrap_new PASS（2,540,510 bytes）；tests/run 140、v4
+  200/199 通过；README v4.53 产物字节数同步。
+
 ## test: 加强 gc_stress 覆盖 map/vec/format 新路径
 
 - `tests/v4/run.py`: gc_stress 循环扩展为 8 轮，加入双占位符 format、
