@@ -1,3 +1,10 @@
+## feat: sort 改为稳定归并排序
+
+- `std/core/sort.mud`: `sorted_by` 改为自底向上稳定归并排序；
+- `tests/v4/run.py`: stage2 专属 `sort_merge`；v4 283；
+- tests/run 140；bootstrap_new PASS（2,875,927 bytes）；compiler_strict 通过；
+  check_static 671/671。
+
 ## feat: 泛型 set<T>
 
 - `std/core/set.mud` 改为泛型 map<T,int> 封装，接口支持 int/str 等键；

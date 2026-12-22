@@ -3599,6 +3599,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("sort_merge", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let sort = import("std/core/sort");
+let main = lmb ()<int> {
+  let a<arr<int>> = [5, 1, 4, 2, 3, 3, 9, 0];
+  let b<arr<int>> = sort.ints(a);
+  var i = 0;
+  while i < array.len(b) {
+    io.say(array.at(b, i));
+    i = i + 1
+  };
+  0
+};
+export main;
+""", 0, want_out="0\n1\n2\n3\n3\n4\n5\n9\n", run_it=True)
+
         check("set_generic", """
 let io = import("std/core/io");
 let set = import("std/core/set");

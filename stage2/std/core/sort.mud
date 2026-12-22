@@ -3,22 +3,47 @@ let array = import("std/core/array");
 let string = import("std/core/string");
 
 ;; 返回新数组；cmp(a, b) < 0 表示 a 在 b 前，> 0 表示 a 在 b 后。
-;; 稳定插入排序：不修改输入数组。
+;; 稳定自底向上归并排序：不修改输入数组。
 let sorted_by = lmb<T>(let xs<arr<T>>, let cmp<fn(T, T) -> int>)<arr<T>> {
-  let out<arr<T>> = array.copy(xs);
-  let n = array.len(out);
-  var i = 1;
-  while i < n {
-    let v<T> = array.at(out, i);
-    var j = i - 1;
-    while j >= 0 {
-      let prev<T> = array.at(out, j);
-      if cmp(prev, v) <= 0 { break };
-      array.set_at(out, j + 1, prev);
-      j = j - 1
+  let n = array.len(xs);
+  var out<arr<T>> = array.copy(xs);
+  if n <= 1 { return out };
+  var tmp<arr<T>> = array.copy(xs);
+  var width = 1;
+  while width < n {
+    var left = 0;
+    while left < n {
+      let mid = if left + width < n { left + width } else { n };
+      let right = if mid + width < n { mid + width } else { n };
+      var i = left;
+      var j = mid;
+      var k = left;
+      while i < mid and j < right {
+        if cmp(array.at(out, i), array.at(out, j)) <= 0 {
+          array.set_at(tmp, k, array.at(out, i));
+          i = i + 1
+        } else {
+          array.set_at(tmp, k, array.at(out, j));
+          j = j + 1
+        };
+        k = k + 1
+      };
+      while i < mid {
+        array.set_at(tmp, k, array.at(out, i));
+        i = i + 1;
+        k = k + 1
+      };
+      while j < right {
+        array.set_at(tmp, k, array.at(out, j));
+        j = j + 1;
+        k = k + 1
+      };
+      left = right
     };
-    array.set_at(out, j + 1, v);
-    i = i + 1
+    let swap<arr<T>> = out;
+    out = tmp;
+    tmp = swap;
+    width = width * 2
   };
   out
 };
