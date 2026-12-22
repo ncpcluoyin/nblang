@@ -59,6 +59,14 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 当前限制：尚未支持泛型 record/enum 声明与单态化代码生成；运行时仍使用
   擦除到 `NbVal` 的表示。
 
+## newtype 名义新类型（stage2，v4.74）
+
+- 语法：`type UserId = new int;`；与底层类型名义不同，赋值需要显式 cast：
+  `let u<UserId> = 5<UserId>; let n<int> = u<int>;`；
+- cast 到 newtype 检查源类型与底层类型兼容；cast 到内置类型时解包 newtype
+  底层；newtype 之间仅同一 newtype 兼容，不能隐式转换；
+- 运行时表示与底层一致（擦除为 NbVal），当前仅支持非泛型 newtype。
+
 ## 泛型枚举声明（stage2，v4.71）
 
 - 语法：`enum Maybe<T> { None = 0 { }, Some = 1 { value: T } }`；使用时写

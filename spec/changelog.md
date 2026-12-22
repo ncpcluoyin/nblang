@@ -1,3 +1,18 @@
+## feat: stage2 newtype 名义新类型
+
+- `stage2/ast.mud`: `Node.TypeAlias` 新增 `is_new: int`；
+- `stage2/parser.mud`: `type Name = new Type;` 解析/格式化；
+- `stage2/typecheck.mud`: 新增 `K_NEWTYPE = 13`、`__tk_name`、newtype
+  `__newtype_cache` 与 `__underlying`；模块预扫描注册 newtype 节点（a=底层
+  类型）；`__ann_type_base` 优先解析 newtype；newtype 仅与同一 newtype
+  兼容，不能隐式赋值给底层/其他 newtype；cast 到 newtype 检查源与底层
+  兼容，cast 到内置类型时解包底层；`__compat`/`__join` 处理名义类型；
+- 运行时表示擦除为底层 NbVal；lower 无需改动；
+- `tests/v4/run.py`: stage2 专属 `newtype_basic`（run_it）/
+  `bad_newtype_assign` / `bad_newtype_cast`；v4 240（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,723,030 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 653/653。
+
 ## feat: stage2 递归泛型类型别名
 
 - `stage2/typecheck.mud`: 新增 `__galias_inst<map<str,int>>`；泛型别名实参

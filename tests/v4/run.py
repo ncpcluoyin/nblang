@@ -3541,6 +3541,30 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("newtype_basic", """
+let io = import("std/core/io");
+type UserId = new int;
+let main = lmb ()<int> {
+  let u<UserId> = 5<UserId>;
+  let n<int> = u<int>;
+  io.say(n);
+  0
+};
+export main;
+""", 0, want_out="5\n", run_it=True)
+
+        check("bad_newtype_assign", """
+type UserId = new int;
+let main = lmb ()<int> { let u<UserId> = 5; 0 };
+export main;
+""", 1, want_err="type mismatch")
+
+        check("bad_newtype_cast", """
+type UserId = new int;
+let main = lmb ()<int> { let u<UserId> = "s"<UserId>; 0 };
+export main;
+""", 1, want_err="invalid cast")
+
         check("recursive_generic_alias", """
 type List<T> = record[value: T, next: List<T>?];
 let sum = lmb (let l<List<int>>)<int> {

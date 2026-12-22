@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.74 newtype 名义新类型：
+  - 语法：`type UserId = new int;`；构造/解包用显式转换：
+    `let u<UserId> = 5<UserId>; let n<int> = u<int>;`；
+  - AST `Node.TypeAlias` 新增 `is_new`；parser 解析/格式化 `new`；
+  - typecheck 新增 `K_NEWTYPE` 类型节点与 `__newtype_cache`；newtype 与底层
+    类型/其他 newtype 不兼容（赋值需显式 cast）；cast 到 newtype 检查源类型
+    与底层类型兼容，cast 到内置类型时自动解包 newtype 底层；`__compat`/
+    `__join` 支持名义类型；运行时与底层表示一致（擦除为 NbVal）；
+  - 新增 stage2 专属测试 `newtype_basic` / `bad_newtype_assign` /
+    `bad_newtype_cast`；v4 237 → **240**（stage1b 213）；tests/run 140；
+    bootstrap_new PASS（2,723,030 bytes）；compiler_strict 通过；
+    check_static 653/653。
 - 2026-12-22 v4.73 递归泛型别名与实参实例缓存：
   - typecheck 新增 `__galias_inst<map<str,int>>`，按别名名+实参类型 id 序列
     缓存实例；泛型别名 body 为 `record[...]` 时先创建占位 K_REC 节点并写入

@@ -31,6 +31,7 @@ let __alias_cache<map<str,int>> = map.new();
 let __const_cache<map<str,int>> = map.new();
 let __galias_cache<map<str,record[params:arr<str>, body:NodeType]>> = map.new();
 let __galias_inst<map<str,int>> = map.new();
+let __newtype_cache<map<str,int>> = map.new();
 let __genum_cache<map<str,record[params:arr<str>, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>]>> = map.new();
 let __genum_inst<map<str,int>> = map.new();
 let __tparam_cache<map<str,map<str,int>>> = map.new();
@@ -71,6 +72,7 @@ let K_OPTION = 9;
 let K_FN = 10;
 let K_NULLABLE = 11;
 let K_ENUM = 12;
+let K_NEWTYPE = 13;
 let __tk_name = lmb (let k<int>)<str> {
   if k == K_VAR { return "var" };
   if k == K_UNKNOWN { return "unknown" };
@@ -85,6 +87,7 @@ let __tk_name = lmb (let k<int>)<str> {
   if k == K_FN { return "fn" };
   if k == K_NULLABLE { return "nullable" };
   if k == K_ENUM { return "enum" };
+  if k == K_NEWTYPE { return "newtype" };
   "unknown"
 };
 
@@ -816,6 +819,10 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
 
 ;; 分支合并：相同/可合并才合并，否则 unknown（T2a 不建并集）。
 let __join = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let a<int>, let b<int>)<int> {
+  if __kind(st, a) == K_NEWTYPE or __kind(st, b) == K_NEWTYPE {
+    if __kind(st, a) == K_NEWTYPE and __kind(st, b) == K_NEWTYPE and __resolve(st, a) == __resolve(st, b) { return __resolve(st, a) };
+    return T_UNKNOWN
+  };
   let ra = __resolve(st, a);
   let rb = __resolve(st, b);
   if ra == rb { return ra };
@@ -1285,6 +1292,9 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     let types = [__arr(st, kt), __arr(st, vt), __arr(st, T_INT), T_INT];
     return __rec(st, names, types)
   };
+  if map.has(__newtype_cache, ty.name) == 1 {
+    return map.get(__newtype_cache, ty.name)
+  };
   if map.has(__genum_cache, ty.name) == 1 {
     let gd = map.get(__genum_cache, ty.name);
     if array.len(ty.args) != array.len(gd.params) { return T_UNKNOWN };
@@ -1449,6 +1459,9 @@ let __compat = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   if ka == K_UNKNOWN or kb == K_UNKNOWN or ka == K_VAR or kb == K_VAR {
     return 1
   };
+  if ka == K_NEWTYPE or kb == K_NEWTYPE {
+    return 0
+  };
   if ka == K_NULLABLE and kb == K_NULL { return 1 };
   if kb == K_NULLABLE and ka == K_NULL { return 1 };
   if ka == K_NULLABLE and __is_ref_kind(kb) == 1 {
@@ -1587,6 +1600,17 @@ let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
 
 let __pos_key = lmb (let node<T>)<str> {
   string.format("{}:{}", [node.line, node.col])
+};
+
+let __underlying = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let tid<int>)<int> {
+  var r = __resolve(st, tid);
+  var guard = 0;
+  while guard < 20 {
+    let n = vec.get(st.nodes, r);
+    if n.kind == K_NEWTYPE { r = __resolve(st, n.a) } else { return r };
+    guard = guard + 1
+  };
+  r
 };
 
 ;; 泛型约束类型集合 → kind 位掩码（用于显式 <T: <int,float>> 约束）。
@@ -1783,7 +1807,16 @@ let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   if node.k == ast.K_CAST {
     let xt = __expr(st, ctx, node.value);
     let target = node.type.name;
-    let xk = __kind(st, xt);
+    let targ_t = __ann_type(st, node.type);
+    let xt_eff = __underlying(st, xt);
+    let xk = __kind(st, xt_eff);
+    if __kind(st, targ_t) == K_NEWTYPE {
+      let tn = vec.get(st.nodes, __resolve(st, targ_t));
+      if xk != K_UNKNOWN and xk != K_VAR and __compat(st, xt_eff, tn.a, 0) == 0 {
+        __hard(st, node, string.format("invalid cast from {} to {}", [__tk_name(xk), target]))
+      };
+      return targ_t
+    };
     if target == "int" or target == "float" {
       if xk != K_UNKNOWN and xk != K_VAR and xk != K_INT and xk != K_FLOAT {
         __hard(st, node, string.format("invalid cast from {} to {}",
@@ -4388,7 +4421,13 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   while pi < array.len(body) {
     let ps = array.at(body, pi);
     if ps.k == ast.K_TYPE_ALIAS {
-      if array.len(ps.params) > 0 {
+      if ps.is_new == 1 and array.len(ps.params) == 0 {
+        let uid = __new_node(st, K_NEWTYPE, 0, 0, [], []);
+        let ut = __ann_type(st, ps.type);
+        let un = vec.get(st.nodes, uid);
+        un.a = ut;
+        map.put(__newtype_cache, ps.name, uid)
+      } else if array.len(ps.params) > 0 {
         map.put(__galias_cache, ps.name,
                 record[ params: ps.params, body: ps.type ])
       } else {
@@ -4507,6 +4546,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   map.clear(__alias_cache);
   map.clear(__galias_cache);
   map.clear(__galias_inst);
+  map.clear(__newtype_cache);
   map.clear(__genum_cache);
   map.clear(__genum_inst);
   map.clear(__const_cache);

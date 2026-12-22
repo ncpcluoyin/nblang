@@ -1753,10 +1753,15 @@ let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:
     params = gp.names
   };
   __expect_text_as(st, "=", "'=' after type alias name");
+  var is_new = 0;
+  if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "new" {
+    is_new = 1;
+    __advance(st)
+  };
   let ty = __parse_type(st);
   __expect_text_as(st, ";", "';' after type alias");
   record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
-          name: name_tok.text, params: params, type: ty ]
+          name: name_tok.text, params: params, type: ty, is_new: is_new ]
 };
 
 ;; `enum Name { Variant = tag { field: Type, ... }, ... }`
@@ -2271,8 +2276,10 @@ let __fmt_stmt = lmb (let stmt<Node>)<str> {
     if array.len(stmt.params) > 0 {
       ps = string.format("<{}>", [string.join(stmt.params, ", ")])
     };
-    return string.format("type {}{} = {};", [stmt.name, ps,
-                                             __fmt_type(stmt.type)])
+    let nn = "";
+    if stmt.is_new == 1 { nn = "new " };
+    return string.format("type {}{} = {}{};", [stmt.name, ps, nn,
+                                               __fmt_type(stmt.type)])
   };
   diag.panic(string.format("cannot format statement '{}'", [ast.kind_name(stmt.k)]));
   ""
