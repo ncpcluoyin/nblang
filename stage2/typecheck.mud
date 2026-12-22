@@ -579,6 +579,20 @@ let __lookup = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let name
   -1
 };
 
+let __set_var_type = lmb (let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let name<str>, let tid<int>)<int> {
+  var i = vec.len(ctx.scopes) - 1;
+  while i >= 0 {
+    let frame = vec.get(ctx.scopes, i);
+    if map.has(frame, name) == 1 {
+      let old = map.get(frame, name);
+      map.put(frame, name, tid);
+      return old
+    };
+    i = i - 1
+  };
+  -1
+};
+
 ;; ── 角色与 c_bind ─────────────────────────────────────────────────────
 
 let __role_type = lmb (let role<str>)<int> {
@@ -3125,9 +3139,59 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
 let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
   let cond = __expr(st, ctx, node.cond);
   __need_mask(st, node, cond, B_INT, "if condition");
+  var narrow_name = "";
+  var narrow_mode = 0;
+  var narrow_inner = -1;
+  var narrow_old = -1;
+  if node.cond.k == ast.K_COMPARE and (node.cond.op == "is" or node.cond.op == "is not")
+     and node.cond.l.k == ast.K_SYM and node.cond.r.k == ast.K_NULL {
+    let ntid = __lookup(ctx, node.cond.l.name);
+    if ntid >= 0 {
+      let tn = vec.get(st.nodes, __resolve(st, ntid));
+      if tn.kind == K_NULLABLE {
+        narrow_name = node.cond.l.name;
+        narrow_inner = tn.a;
+        narrow_old = ntid;
+        if node.cond.op == "is" { narrow_mode = 1 } else { narrow_mode = 2 }
+      }
+    }
+  };
+  if narrow_mode == 0 {
+    let then_t = __expr(st, ctx, node.then);
+    if node.els is null { return __join(st, then_t, T_NULL) };
+    let else_t = __expr(st, ctx, node.els);
+    return __join(st, then_t, else_t)
+  };
+  var then_type = narrow_inner;
+  var else_type = T_NULL;
+  if narrow_mode == 1 {
+    then_type = T_NULL;
+    else_type = narrow_inner
+  };
+  __set_var_type(ctx, narrow_name, then_type);
   let then_t = __expr(st, ctx, node.then);
-  if node.els is null { return __join(st, then_t, T_NULL) };
+  __set_var_type(ctx, narrow_name, narrow_old);
+  if node.els is null {
+    var returns = 0;
+    if node.then.k == ast.K_RETURN { returns = 1 }
+    else if node.then.k == ast.K_BLOCK {
+      let tb = node.then.body;
+      if array.len(tb) > 0 {
+        if array.at(tb, array.len(tb) - 1).k == ast.K_RETURN { returns = 1 }
+      }
+    };
+    if returns == 1 {
+      if narrow_mode == 1 {
+        __set_var_type(ctx, narrow_name, narrow_inner)
+      } else {
+        __set_var_type(ctx, narrow_name, T_NULL)
+      }
+    };
+    return __join(st, then_t, T_NULL)
+  };
+  __set_var_type(ctx, narrow_name, else_type);
   let else_t = __expr(st, ctx, node.els);
+  __set_var_type(ctx, narrow_name, narrow_old);
   __join(st, then_t, else_t)
 };
 

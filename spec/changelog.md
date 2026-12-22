@@ -1,3 +1,14 @@
+## feat: stage2 可空引用流敏感收窄
+
+- `stage2/typecheck.mud`: 新增 `__set_var_type`；`__if` 识别
+  `r is null` / `r is not null` 条件（r 为可空局部变量），在 then/else
+  分支收窄为具体类型或 null；无 else 且 then 末尾为 return 时，在后续语句
+  永久收窄（`is null` -> 非空，`is not null` -> null）；分支结束后恢复原类型；
+- 支持 `if r is null { return -1 }; r.a` 与 `if r is null {...} else { r.a }`；
+- `tests/v4/run.py`: stage2 专属新增 `nullable_narrowing`；v4 206 项
+  （stage1b 204 + stage2 专属 2）；注解覆盖率 536/630（85.1%）；
+  bootstrap_new PASS（2,552,673 bytes）；tests/run 140、v4 通过。
+
 ## docs: README v4.54 修订记录
 
 - `README.md`: 新增 v4.54 修订记录，汇总 typecheck 诊断还原、可空 record/
