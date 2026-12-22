@@ -97,6 +97,9 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   body；非泛型别名可引用泛型别名实例；
 - 泛型参数可带类型集约束：`type NumPair<A, B: <int,float>> = ...;`，
   别名、枚举、newtype 声明均支持；实例化时检查实参 kind mask 是否满足约束；
+- 命名类型集约束：`type Numeric = <int, float>;` 后可写
+  `lmb<T: Numeric>(...)` 或 `type Pair<A, B: Numeric> = ...;`；约束别名解析
+  为成员类型 kind mask 的并集；
 - 别名实例按名称+实参类型 id 缓存；支持非泛型与泛型递归 record 别名
   （`type Node = record[value:int, next: Node?];` 与
   `type List<T> = record[value:T, next: List<T>?];`），实例化时先建占位

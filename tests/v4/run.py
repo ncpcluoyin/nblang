@@ -3560,6 +3560,25 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("concept_type_set", """
+type Numeric = <int, float>;
+let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
+type Pair<A, B: Numeric> = record[a: A, b: B];
+let main = lmb ()<int> {
+  let x<int> = add(1, 2);
+  let y<float> = add(1.5, 2.5);
+  let p<Pair<str, int>> = record[a: "x", b: 1];
+  0
+};
+export main;
+""", 0)
+
+        check("bad_concept_type_set", """
+type Numeric = <int, float>;
+let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
+let main = lmb ()<int> { add("a", "b"); 0 }; export main;
+""", 1, want_err="type mismatch")
+
         check("newtype_ops", """
 let io = import("std/core/io");
 type UserId = new int;

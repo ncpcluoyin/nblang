@@ -1,3 +1,16 @@
+## feat: stage2 命名类型集约束（concept）
+
+- `stage2/parser.mud`: `type Name = <T1, ...>;` 解析为 `__typeset` 类型节点；
+  泛型参数约束 `:` 后支持 `<...>` 或单个具名约束；`__looks_like_generic_params`
+  同步支持具名约束扫描；`-ast` 输出概念定义；
+- `stage2/typecheck.mud`: 新增 `__concept_mask<map<str,int>>`；预扫描概念
+  定义时把其类型集成员 mask OR 后登记；`__bound_mask` 优先解析具名概念；
+  analyze 开头清空；
+- `tests/v4/run.py`: stage2 专属 `concept_type_set` / `bad_concept_type_set`；
+  v4 256（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,761,609 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 654/654。
+
 ## feat: Result or_else / or_with
 
 - `stage2/std/core/result.mud`: 新增 `or_else` / `or_with` 组合子；

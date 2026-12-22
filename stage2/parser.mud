@@ -1333,7 +1333,11 @@ let __looks_like_generic_params = lmb (let st<record[tokens:arr<record[kind:int,
   __cur_advance(c);
   if __cur_text(c) == ":" {
     __cur_advance(c);
-    if __scan_type_list(c) == 0 { return 0 }
+    if __cur_text(c) == "<" {
+      if __scan_type_list(c) == 0 { return 0 }
+    } else {
+      if __scan_type(c) == 0 { return 0 }
+    }
   };
   while __cur_text(c) == "," {
     __cur_advance(c);
@@ -1343,7 +1347,11 @@ let __looks_like_generic_params = lmb (let st<record[tokens:arr<record[kind:int,
     __cur_advance(c);
     if __cur_text(c) == ":" {
       __cur_advance(c);
-      if __scan_type_list(c) == 0 { return 0 }
+      if __cur_text(c) == "<" {
+        if __scan_type_list(c) == 0 { return 0 }
+      } else {
+        if __scan_type(c) == 0 { return 0 }
+      }
     }
   };
   if __scan_expect(c, ">") == 0 { return 0 };
@@ -1367,7 +1375,11 @@ let __parse_generic_params = lmb (let st<record[tokens:arr<record[kind:int, file
     map.put(seen, tok.text, 1);
     vec.push(names, tok.text);
     if __eat_text(st, ":") is not null {
-      vec.push(bounds, __parse_typeset(st))
+      if __at_text(st, "<") == 1 {
+        vec.push(bounds, __parse_typeset(st))
+      } else {
+        vec.push(bounds, [__parse_type(st)])
+      }
     } else {
       vec.push(bounds, [])
     };
@@ -1765,11 +1777,17 @@ let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:
   };
   __expect_text_as(st, "=", "'=' after type alias name");
   var is_new = 0;
-  if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "new" {
-    is_new = 1;
-    __advance(st)
+  var ty<NodeType> = __type_node("int", [], [], 0);
+  if __at_text(st, "<") == 1 {
+    let ts = __parse_typeset(st);
+    ty = __type_node("__typeset", ts, [], 0)
+  } else {
+    if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "new" {
+      is_new = 1;
+      __advance(st)
+    };
+    ty = __parse_type(st)
   };
-  let ty = __parse_type(st);
   __expect_text_as(st, ";", "';' after type alias");
   record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
           name: name_tok.text, params: params, type: ty, is_new: is_new,
@@ -2022,6 +2040,14 @@ let __fmt_type = lmb (let ty<NodeType>)<str> {
     let ret = array.at(ty.args, array.len(ty.args) - 1);
     text = string.format("fn({}) -> {}", [string.join(vec.to_array(parts), ", "),
                                          __fmt_type(ret)])
+  } else if ty.name == "__typeset" {
+    let parts = vec.new();
+    var ti = 0;
+    while ti < array.len(ty.args) {
+      vec.push(parts, __fmt_type(array.at(ty.args, ti)));
+      ti = ti + 1
+    };
+    text = string.format("<{}>", [string.join(vec.to_array(parts), ", ")])
   } else if array.len(ty.args) > 0 {
     let parts = vec.new();
     var ai = 0;

@@ -32,6 +32,7 @@ let __const_cache<map<str,int>> = map.new();
 let __galias_cache<map<str,record[params:arr<str>, body:NodeType, bounds:arr<arr<NodeType>>]>> = map.new();
 let __galias_inst<map<str,int>> = map.new();
 let __newtype_cache<map<str,int>> = map.new();
+let __concept_mask<map<str,int>> = map.new();
 let __gnew_cache<map<str,record[params:arr<str>, body:NodeType, bounds:arr<arr<NodeType>>]>> = map.new();
 let __gnew_inst<map<str,int>> = map.new();
 let __genum_cache<map<str,record[params:arr<str>, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>, bounds:arr<arr<NodeType>>]>> = map.new();
@@ -1689,6 +1690,9 @@ let __check_type_bounds = lmb (let st<record[nodes:vec<record[kind:int, a:int, b
 
 ;; 泛型约束类型集合 → kind 位掩码（用于显式 <T: <int,float>> 约束）。
 let __bound_mask = lmb (let ty<NodeType>)<int> {
+  if map.has(__concept_mask, ty.name) == 1 {
+    return map.get(__concept_mask, ty.name)
+  };
   if ty.name == "int" { return B_INT };
   if ty.name == "float" { return B_FLOAT };
   if ty.name == "str" { return B_STR };
@@ -4539,7 +4543,15 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   while pi < array.len(body) {
     let ps = array.at(body, pi);
     if ps.k == ast.K_TYPE_ALIAS {
-      if ps.is_new == 1 and array.len(ps.params) > 0 {
+      if ps.type.name == "__typeset" {
+        var cm = 0;
+        var ci = 0;
+        while ci < array.len(ps.type.args) {
+          cm = cm | __bound_mask(array.at(ps.type.args, ci));
+          ci = ci + 1
+        };
+        map.put(__concept_mask, ps.name, cm)
+      } else if ps.is_new == 1 and array.len(ps.params) > 0 {
         map.put(__gnew_cache, ps.name,
                 record[ params: ps.params, body: ps.type,
                         bounds: ps.param_bounds ])
@@ -4667,6 +4679,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   map.clear(__galias_cache);
   map.clear(__galias_inst);
   map.clear(__newtype_cache);
+  map.clear(__concept_mask);
   map.clear(__gnew_cache);
   map.clear(__gnew_inst);
   map.clear(__genum_cache);

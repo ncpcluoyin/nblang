@@ -807,6 +807,16 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.83 命名类型集约束（concept）：
+  - 语法：`type Numeric = <int, float>;`；随后可在显式泛型和泛型类型声明中
+    使用 `T: Numeric`（替代重复写 `<int,float>`）；
+  - parser 支持 `type Name = <typeset>;`（`-ast` 输出保持 `<...>` 形式），
+    泛型参数约束 `:` 后既支持 `<...>` 也支持单个具名约束；
+  - typecheck 新增 `__concept_mask`，预扫描概念定义并映射为 kind mask；
+    `__bound_mask` 解析具名概念，lambda 泛型与泛型别名/枚举/newtype 均生效；
+  - 新增 stage2 专属测试 `concept_type_set` / `bad_concept_type_set`；
+    v4 254 → **256**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,761,609 bytes）；compiler_strict 通过；check_static 654/654。
 - 2026-12-22 v4.82 Result `or_else` / `or_with`：
   - `stage2/std/core/result.mud` 追加 `or_else(r, f)`（Err 时用错误值调用 f
     得到新 Result）与 `or_with(r, other)`（Err 时回退到 other）；
