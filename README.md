@@ -808,6 +808,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.126 `set.to_array`：
+  - `std/core/set` 新增 `to_array(s)`（等价 keys(s)，返回 arr<T>）；
+  - 新增 stage2 专属测试 `set_to_array`（输出 2/y）；
+    v4 301 → **302**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,924,715 bytes）；compiler_strict 通过；check_static 703/703。
 - 2026-12-22 v4.125 `sort.sorted_vec`：
   - `std/core/sort` 新增 `sorted_vec(v, cmp)`（返回排序后的新 vec）；
   - 新增 stage2 专属测试 `sort_sorted_vec`（输出 1/2/3）；

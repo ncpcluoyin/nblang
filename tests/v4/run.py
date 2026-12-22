@@ -3599,6 +3599,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("set_to_array", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let set = import("std/core/set");
+let main = lmb ()<int> {
+  let a<arr<str>> = ["x", "y"];
+  let s = set.from_arr(a);
+  let out<arr<str>> = set.to_array(s);
+  io.say(array.len(out));
+  io.say(array.at(out, 1));
+  0
+};
+export main;
+""", 0, want_out="2\ny\n", run_it=True)
+
         check("sort_sorted_vec", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");

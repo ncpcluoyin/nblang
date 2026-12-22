@@ -1,3 +1,8 @@
+## feat: set.to_array
+
+- `std/core/set.mud` 新增 `to_array` 并 export；v4 302；
+- check_static 703/703；tests/run 140；bootstrap_new 不变 2,924,715 bytes。
+
 ## feat: sort.sorted_vec
 
 - `std/core/sort.mud` 新增 `sorted_vec`；v4 301；

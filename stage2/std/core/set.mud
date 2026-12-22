@@ -105,4 +105,8 @@ let for_each = lmb (let s<map<T, int>>, let f<fn(T) -> null>)<null> {
 
 export new, add, has, remove, len, is_empty, keys, clear, clone,
        from_arr, union, intersect, difference,
-       is_subset, is_superset, equals, filter, for_each;
+       is_subset, is_superset, equals, filter, for_each, to_array;
+
+let to_array = lmb (let s<map<T, int>>)<arr<T>> {
+  keys(s)
+};
