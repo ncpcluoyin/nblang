@@ -3560,6 +3560,25 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("string_compare_sort", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let string = import("std/core/string");
+let sort = import("std/core/sort");
+let main = lmb ()<int> {
+  io.say(string.compare("a", "b"));
+  io.say(string.compare("a", "a"));
+  io.say(string.compare("b", "a"));
+  let a<arr<str>> = ["b", "a", "c"];
+  let b<arr<str>> = sort.strs(a);
+  io.say(array.at(b, 0));
+  io.say(array.at(b, 1));
+  io.say(array.at(b, 2));
+  0
+};
+export main;
+""", 0, want_out="-1\n0\n1\na\nb\nc\n", run_it=True)
+
         check("sort_module", """
 let io = import("std/core/io");
 let array = import("std/core/array");

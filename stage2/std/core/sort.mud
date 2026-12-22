@@ -1,5 +1,6 @@
 ;; std/core/sort.mud — 数组排序工具（泛型比较器）。
 let array = import("std/core/array");
+let string = import("std/core/string");
 
 ;; 返回新数组；cmp(a, b) < 0 表示 a 在 b 前，> 0 表示 a 在 b 后。
 ;; 稳定插入排序：不修改输入数组。
@@ -29,4 +30,11 @@ let ints = lmb (let xs<arr<int>>)<arr<int>> {
   })
 };
 
-export sorted_by, ints;
+;; str 数组升序（字节字典序）。
+let strs = lmb (let xs<arr<str>>)<arr<str>> {
+  sorted_by<str>(xs, lmb (let a<str>, let b<str>)<int> {
+    string.compare(a, b)
+  })
+};
+
+export sorted_by, ints, strs;

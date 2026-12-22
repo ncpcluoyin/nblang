@@ -808,6 +808,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.98 `string.compare` 与 `sort.strs`：
+  - `std/core/string` 末尾追加 `compare(a,b)`（-1/0/1 字节字典序，旧函数
+    行号不变）；
+  - `std/core/sort` 新增 `strs(arr<str>)` 升序；
+  - 新增 stage2 专属测试 `string_compare_sort`（run_it 输出 -1/0/1/a/b/c）；
+    v4 274 → **275**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,850,347 bytes）；compiler_strict 通过；check_static 659/659。
 - 2026-12-22 v4.97 标准库 `std/core/sort`：
   - 新增泛型排序模块：`sorted_by(xs, cmp)`（返回新数组、稳定插入排序、
     不修改输入）与 `ints(xs)`（int 数组升序）；

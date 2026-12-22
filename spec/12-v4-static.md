@@ -100,7 +100,8 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 ## 标准库 sort（v4.97）
 
 - `std/core/sort`：`sorted_by(xs, cmp)` 返回排序后的新数组（稳定插入排序）；
-  `ints(xs)` 升序整型数组；std 模块全部通过 stage2 strict 检查。
+  `ints(xs)` 升序整型数组；`strs(xs)` 升序字符串数组（基于 `string.compare`）；
+  std 模块全部通过 stage2 strict 检查。
 
 ## 类型导出（stage2，v4.78）
 

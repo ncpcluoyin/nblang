@@ -1,3 +1,11 @@
+## feat: string.compare 与 sort.strs
+
+- `std/core/string.mud` 末尾追加 `compare(a,b)`（保持旧行号），加入 export；
+- `std/core/sort.mud` 新增 `strs`；
+- `tests/v4/run.py`: stage2 专属 `string_compare_sort`；v4 275（stage1b 213）；
+- tests/run 140；bootstrap_new PASS（2,850,347 bytes）；compiler_strict 通过；
+  check_static 659/659。
+
 ## feat: 标准库 std/core/sort
 
 - 新增 `stage2/std/core/sort.mud`：`sorted_by<T>(arr<T>, fn(T,T)->int)`

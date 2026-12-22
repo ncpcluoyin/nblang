@@ -216,7 +216,7 @@ let format = c_bind_func("nb_format_values", [value, value], value);
 ;; 原 nblang 实现一致（to_string 语义、{{ / }} 转义、占位符个数校验）。
 
 export format, join, find, find_opt, rfind, rfind_opt, contains, count, starts_with, ends_with, remove_prefix, remove_suffix, trim, trim_start, trim_end, trim_chars, trim_start_chars, trim_end_chars, reverse, split_at, is_digit, is_alpha, is_alnum, is_ascii, is_lower, is_upper, is_whitespace, byte_at, char_at, pad_left, pad_right, replace, replace_first, repeat, split, split_once, splitn, split_whitespace, lines, chars, bytes, is_empty, to_upper, to_lower, character_code, character, from_bytes,
-       parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice;
+       parse_int, parse_float, parse_int_opt, parse_float_opt, to_string, slice, compare;
 
 
 ;; find_opt：同 find，命中给 Option<int>（some 下标 / none）。
@@ -656,4 +656,20 @@ let byte_at = lmb (let s<str>, let i<int>)<int> {
 
 let char_at = lmb (let s<str>, let i<int>)<str> {
   character(__at(s, i))
+};
+
+;; compare：按字节字典序比较（-1 / 0 / 1）。
+let compare = lmb (let a<str>, let b<str>)<int> {
+  let na = __len(a);
+  let nb = __len(b);
+  let n = if na < nb { na } else { nb };
+  var i = 0;
+  while i < n {
+    let ca = __at(a, i);
+    let cb = __at(b, i);
+    if ca < cb { return -1 };
+    if ca > cb { return 1 };
+    i = i + 1
+  };
+  if na < nb { -1 } else { if na > nb { 1 } else { 0 } }
 };
