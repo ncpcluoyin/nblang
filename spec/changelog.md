@@ -1,3 +1,9 @@
+## test: 扩展 nullable_narrowing 覆盖 break 守卫
+
+- `tests/v4/run.py`: `nullable_narrowing` 新增 `break_get`，验证 while 内
+  `if r is null { break }; out = r.a`；stage2 通过，v4 总数不变
+  （stage1b 209 / stage2 211）。
+
 ## test: 补 record 模块运行期回归
 
 - `tests/v4/run.py`: 新增 `record_ops_runtime`，覆盖 rec.field/set_field/

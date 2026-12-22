@@ -3316,6 +3316,16 @@ let continue_get = lmb (let r<record[a:int]?>)<int> {
   };
   -1
 };
+let break_get = lmb (let r<record[a:int]?>)<int> {
+  var n = 0;
+  var out = -1;
+  while n < 1 {
+    n = 1;
+    if r is null { break };
+    out = r.a
+  };
+  out
+};
 let main = lmb ()<int> {
   let ok<record[a:int]?> = record[a: 5];
   let no<record[a:int]?> = null;
@@ -3333,10 +3343,12 @@ let main = lmb ()<int> {
   io.say(bump(two));
   io.say(continue_get(ok));
   io.say(continue_get(no));
+  io.say(break_get(ok));
+  io.say(break_get(no));
   0
 };
 export main;
-""", 0, want_out="5\n-1\n5\n0\n5\n-1\n10\n2\n-1\n3\n5\n-1\n", run_it=True)
+""", 0, want_out="5\n-1\n5\n0\n5\n-1\n10\n2\n-1\n3\n5\n-1\n5\n-1\n", run_it=True)
 
         clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
         with open(clean_src, "w", encoding="utf-8") as f:
