@@ -807,6 +807,21 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.64 stage2 默认严格静态检查：
+  - `stage2/nblc.mud` 默认 `strict = 1`（非 std 模块默认严格检查），
+    增加隐藏 `--loose` 开关供 legacy/显式宽松模式使用；`--strict` /
+    `--strict-std` 语义保持不变，`-h` 输出不变；
+  - `stage2/typecheck.mud` 修复严格未解析误报：option 分支临时类型变量不再
+    无条件分配孤立 `__var`（仅在非 `K_OPTION` 回退时创建），`__for` 仅在
+    非 arr/str 回退时创建 elem 变量，`option.flatten` 对未解析内层返回
+    `Option<n.a>` 不再丢弃为孤立变量；有限类型集 `<int,float>` 的算术
+    运算在 poly 操作数上直接返回该 poly 类型，避免 `add<int,float>` 类
+    函数在严格模式下报 unresolved；
+  - `tests/run.py`：stage2 legacy 用例显式传 `--loose` 保持旧宽松语义；
+    `tests/v4/run.py` 的 option_combinators 补齐 lambda 标注，并新增
+    stage2 专属 `default_strict_bad` / `default_strict_loose` 回归；
+  - v4 220 → **222**（stage1b 213 + stage2 专属 9）；tests/run 140；
+    bootstrap_new PASS（2,624,136 bytes）；check_static 646/646 (100%)。
 - 2026-12-22 v4.63 compiler_strict 回归：
   - `tests/v4/run.py` stage2 专属块新增 `compiler_strict`：调用当前
     stage2 编译器对 `stage2/nblc.mud` 全源码执行 `--strict -c` 并要求

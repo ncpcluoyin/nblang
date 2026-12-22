@@ -52,6 +52,8 @@ NBLC = os.path.join(STAGE0, "nblc.py")
 # 被测编译器：默认冻结的 stage0；--nblc 可以换成任意编译器（stage1 产物、
 # 上一版 old nblc……）。测试套件因此能脱离 stage0 独立跑（docs/bootstrap.md）。
 NBLC_CMD = None
+# stage2 默认严格检查；legacy tests/run.py 用例沿用旧宽松语义，显式传 --loose。
+NBLC_LOOSE = False
 # 形状快照（-ir / golden）是否参与：只有显式 --nblc 指定"当前编译器"时才跑。
 SHAPE_SNAPSHOTS = False
 STD_DIR = os.path.join(STAGE0)
@@ -166,6 +168,8 @@ def set_nblc(path):
     else:
         NBLC_CMD = [path]
     p = path.replace("\\", "/")
+    global NBLC_LOOSE
+    NBLC_LOOSE = ("/stage2/" in p)
     STD_DIR = None
     for name in ("stage1b", "stage1a", "stage0"):
         if ("/" + name + "/") in p:
@@ -183,7 +187,8 @@ def nblc_cmd(source, extra):
     basename；这样同一份用例的模块名与 cwd、仓库位置都无关。
     """
     program = NBLC_CMD if NBLC_CMD is not None else [sys.executable, NBLC]
-    return program + [os.path.basename(source), "-I", STD_DIR] + extra
+    pre = ["--loose"] if NBLC_LOOSE else []
+    return program + pre + [os.path.basename(source), "-I", STD_DIR] + extra
 
 
 def run_nblc(source, extra):

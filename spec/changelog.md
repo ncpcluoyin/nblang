@@ -1,3 +1,22 @@
+## feat: stage2 默认严格静态检查与 --loose 回退
+
+- `stage2/nblc.mud`: 默认 `strict = 1`，非 std 模块默认执行严格模块检查；
+  新增隐藏 `--loose`（`strict = 0`）供 legacy/显式宽松兼容；
+  `--strict`/`--strict-std` 语义不变；
+- `stage2/typecheck.mud`: 修复严格未解析误报：
+  - option 分支的 `var et/ae/be = __var(st)` 不再在 `K_OPTION` 路径创建
+    孤立类型变量，只在非法回退分支创建；
+  - `__for` 的元素类型变量只在非 arr/str 回退时创建；
+  - `option.flatten` 对未解析内层返回 `Option<n.a>`，避免新增孤立 var；
+  - 有限类型集 poly 操作数的算术运算返回 poly 类型本身，避免
+    `lmb(let a<int,float>, ...){ a + b }` 在严格模式报 unresolved；
+- `tests/run.py`: stage2 legacy 套件调用显式追加 `--loose`，保持旧宽松语义；
+- `tests/v4/run.py`: option_combinators 补 lambda 标注；stage2 专属新增
+  `default_strict_bad`（不传 --strict 仍拒绝非法条件）和
+  `default_strict_loose`（--loose 可通过）；v4 222（stage1b 213）；
+- `tests/bootstrap_new.py`: PASS fixpoint（2,624,136 bytes）；
+  tests/run 140、v4 stage2 222/stage1b 213；check_static 646/646。
+
 ## test: 新增 compiler_strict 全编译器严格检查回归
 
 - `tests/v4/run.py`（stage2 专属块）：新增 `compiler_strict`，使用被测

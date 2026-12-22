@@ -751,28 +751,28 @@ let option = import("std/core/option");
 let main = lmb ()<int> {
   let m = option.some(2);
   let n = option.none();
-  let inc = lmb (let x) { x + 1 };
+  let inc = lmb (let x<int>)<int> { x + 1 };
   io.say(option.unwrap(option.map(m, inc)));
   io.say(option.is_none(option.map(n, inc)));
   io.say(option.unwrap_or(option.map(n, inc), 9));
-  io.say(option.unwrap(option.filter(m, lmb (let x) { x > 1 })));
-  io.say(option.is_none(option.filter(m, lmb (let x) { x > 5 })));
-  io.say(option.unwrap(option.and_then(m, lmb (let x) { option.some(x * 10) })));
-  io.say(option.is_none(option.and_then(n, lmb (let x) { option.some(x) })));
-  io.say(option.unwrap(option.or_else(n, lmb () { option.some(7) })));
-  io.say(option.unwrap(option.or_else(m, lmb () { option.some(8) })));
+  io.say(option.unwrap(option.filter(m, lmb (let x<int>)<int> { x > 1 })));
+  io.say(option.is_none(option.filter(m, lmb (let x<int>)<int> { x > 5 })));
+  io.say(option.unwrap(option.and_then(m, lmb (let x<int>)<Option<int>> { option.some(x * 10) })));
+  io.say(option.is_none(option.and_then(n, lmb (let x<int>)<Option<int>> { option.some(x) })));
+  io.say(option.unwrap(option.or_else(n, lmb ()<Option<int>> { option.some(7) })));
+  io.say(option.unwrap(option.or_else(m, lmb ()<Option<int>> { option.some(8) })));
   io.say(option.unwrap(option.or_with(n, option.some(5))));
   io.say(option.unwrap(option.or_with(m, option.some(5))));
   io.say(option.unwrap(option.flatten(option.some(option.some(4)))));
   io.say(option.is_none(option.flatten(option.none())));
-  io.say(option.unwrap(option.zip(option.some(3), option.some(4), lmb (let a, let b) { a * b })));
-  io.say(option.is_none(option.zip(n, option.some(4), lmb (let a, let b) { a * b })));
+  io.say(option.unwrap(option.zip(option.some(3), option.some(4), lmb (let a<int>, let b<int>)<int> { a * b })));
+  io.say(option.is_none(option.zip(n, option.some(4), lmb (let a<int>, let b<int>)<int> { a * b })));
   io.say(option.unwrap(option.xor(n, option.some(6))));
   io.say(option.is_none(option.xor(m, option.some(6))));
-  io.say(option.unwrap_or_else(n, lmb () { 11 }));
-  io.say(option.map_or(m, 0, lmb (let x) { x + 5 }));
-  io.say(option.map_or(n, 0, lmb (let x) { x + 5 }));
-  io.say(option.map_or_else(n, lmb () { 12 }, lmb (let x) { x + 5 }));
+  io.say(option.unwrap_or_else(n, lmb ()<int> { 11 }));
+  io.say(option.map_or(m, 0, lmb (let x<int>)<int> { x + 5 }));
+  io.say(option.map_or(n, 0, lmb (let x<int>)<int> { x + 5 }));
+  io.say(option.map_or_else(n, lmb ()<int> { 12 }, lmb (let x<int>)<int> { x + 5 }));
   io.say(option.contains(m, 2));
   io.say(option.contains(m, 3));
   io.say(option.expect(m, "bad"));
@@ -3502,6 +3502,23 @@ let main = lmb ()<int> {
 };
 export main;
 """, 1, want_err="enum vs rec")
+
+        check("default_strict_bad", """
+let main = lmb () { if "s" { 1 } else { 0 } };
+export main;
+""", 1, want_err="type mismatch")
+
+        loose_src = os.path.join(BUILD, "default_strict_loose.mud")
+        with open(loose_src, "w", encoding="utf-8") as f:
+            f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'
+                    'export main;\n')
+        rc, out, err = run([nblc, os.path.basename(loose_src), "-I",
+                            stage_root, "--loose", "-c"], cwd=BUILD)
+        if rc != 0:
+            fails.append("default_strict_loose: rc=%d stdout=%s stderr=%s" %
+                         (rc, out, err))
+        else:
+            print("PASS v4/default_strict_loose")
 
         strict_out = os.path.join(BUILD, "compiler_strict.c")
         rc, out, err = run([nblc, os.path.join(ROOT, "stage2", "nblc.mud"),

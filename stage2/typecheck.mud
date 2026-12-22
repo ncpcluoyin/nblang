@@ -1657,6 +1657,10 @@ let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   if op == "+" or op == "-" or op == "*" or op == "/" {
     __need_mask(st, node, lt, B_NUM, "arithmetic operand");
     __need_mask(st, node, rt, B_NUM, "arithmetic operand");
+    let lk = __kind(st, lt);
+    if lk == K_VAR and __node(st, lt).poly == 1 { return lt };
+    let rk = __kind(st, rt);
+    if rk == K_VAR and __node(st, rt).poly == 1 { return rt };
     let out = __var(st);
     __rule(st, "arith", op, lt, rt, out);
     return out
@@ -2902,8 +2906,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, ot, B_OPTION, "option.unwrap_or_else argument");
     let r = __resolve(st, ot);
     let n = vec.get(st.nodes, r);
-    var et = __var(st);
-    if n.kind == K_OPTION { et = n.a };
+    var et = T_UNKNOWN;
+    if n.kind == K_OPTION { et = n.a } else { et = __var(st) };
     let fk = __kind(st, ft);
     if fk == K_FN {
       let fnode = vec.get(st.nodes, __resolve(st, ft));
@@ -2954,12 +2958,12 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, bt, B_OPTION, "option.xor second argument");
     let ar = __resolve(st, at);
     let an = vec.get(st.nodes, ar);
-    var ae = __var(st);
-    if an.kind == K_OPTION { ae = an.a };
+    var ae = T_UNKNOWN;
+    if an.kind == K_OPTION { ae = an.a } else { ae = __var(st) };
     let br = __resolve(st, bt);
     let bn = vec.get(st.nodes, br);
-    var be = __var(st);
-    if bn.kind == K_OPTION { be = bn.a };
+    var be = T_UNKNOWN;
+    if bn.kind == K_OPTION { be = bn.a } else { be = __var(st) };
     if st.strict > 0 {
       __unify_hard(st, node, ae, be, "option.xor elements")
     } else {
@@ -2975,12 +2979,12 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, bt, B_OPTION, "option.zip second argument");
     let ar = __resolve(st, at);
     let an = vec.get(st.nodes, ar);
-    var ae = __var(st);
-    if an.kind == K_OPTION { ae = an.a };
+    var ae = T_UNKNOWN;
+    if an.kind == K_OPTION { ae = an.a } else { ae = __var(st) };
     let br = __resolve(st, bt);
     let bn = vec.get(st.nodes, br);
-    var be = __var(st);
-    if bn.kind == K_OPTION { be = bn.a };
+    var be = T_UNKNOWN;
+    if bn.kind == K_OPTION { be = bn.a } else { be = __var(st) };
     let fk = __kind(st, ft);
     if fk == K_FN {
       let fnode = vec.get(st.nodes, __resolve(st, ft));
@@ -3014,8 +3018,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, ot, B_OPTION, "option.map_or_else argument");
     let r = __resolve(st, ot);
     let n = vec.get(st.nodes, r);
-    var et = __var(st);
-    if n.kind == K_OPTION { et = n.a };
+    var et = T_UNKNOWN;
+    if n.kind == K_OPTION { et = n.a } else { et = __var(st) };
     let dk = __kind(st, dt);
     let fk = __kind(st, ft);
     var has_d = 0;
@@ -3067,8 +3071,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, ot, B_OPTION, "option.map_or argument");
     let r = __resolve(st, ot);
     let n = vec.get(st.nodes, r);
-    var et = __var(st);
-    if n.kind == K_OPTION { et = n.a };
+    var et = T_UNKNOWN;
+    if n.kind == K_OPTION { et = n.a } else { et = __var(st) };
     let fk = __kind(st, ft);
     if fk == K_FN {
       let fnode = vec.get(st.nodes, __resolve(st, ft));
@@ -3100,8 +3104,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, ot, B_OPTION, "option.map argument");
     let r = __resolve(st, ot);
     let n = vec.get(st.nodes, r);
-    var et = __var(st);
-    if n.kind == K_OPTION { et = n.a };
+    var et = T_UNKNOWN;
+    if n.kind == K_OPTION { et = n.a } else { et = __var(st) };
     let fk = __kind(st, ft);
     if fk == K_FN {
       let fnode = vec.get(st.nodes, __resolve(st, ft));
@@ -3129,8 +3133,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, ot, B_OPTION, "option.filter argument");
     let r = __resolve(st, ot);
     let n = vec.get(st.nodes, r);
-    var et = __var(st);
-    if n.kind == K_OPTION { et = n.a };
+    var et = T_UNKNOWN;
+    if n.kind == K_OPTION { et = n.a } else { et = __var(st) };
     let fk = __kind(st, ft);
     if fk == K_FN {
       let fnode = vec.get(st.nodes, __resolve(st, ft));
@@ -3160,8 +3164,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, ot, B_OPTION, "option.and_then argument");
     let r = __resolve(st, ot);
     let n = vec.get(st.nodes, r);
-    var et = __var(st);
-    if n.kind == K_OPTION { et = n.a };
+    var et = T_UNKNOWN;
+    if n.kind == K_OPTION { et = n.a } else { et = __var(st) };
     let fk = __kind(st, ft);
     if fk == K_FN {
       let fnode = vec.get(st.nodes, __resolve(st, ft));
@@ -3193,8 +3197,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     __need_mask(st, node, ot, B_OPTION, "option.or_else argument");
     let r = __resolve(st, ot);
     let n = vec.get(st.nodes, r);
-    var et = __var(st);
-    if n.kind == K_OPTION { et = n.a };
+    var et = T_UNKNOWN;
+    if n.kind == K_OPTION { et = n.a } else { et = __var(st) };
     let fk = __kind(st, ft);
     if fk == K_FN {
       let fnode = vec.get(st.nodes, __resolve(st, ft));
@@ -3255,7 +3259,7 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
       if inn.kind == K_OPTION { return __option(st, inn.a) };
       if inn.kind == K_VAR or inn.kind == K_UNKNOWN {
         __constrain(st, n.a, B_OPTION, node, "option.flatten element");
-        return __option(st, __var(st))
+        return __option(st, n.a)
       };
       if st.strict > 0 {
         __hard(st, node, string.format("type mismatch: option.flatten element ({})", [__tk_name(inn.kind)]))
@@ -3756,12 +3760,13 @@ let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<i
   let iter_t = __expr(st, ctx, node.iter);
   __need_mask(st, node, iter_t, B_STR | B_ARR, "for iterable");
   let ik = __kind(st, iter_t);
-  var elem = __var(st);
+  var elem = T_UNKNOWN;
   if ik == K_ARR {
     elem = __elem_type(st, iter_t)
   } else if ik == K_STR {
     elem = T_INT
   } else {
+    elem = __var(st);
     __rule(st, "at", "for", iter_t, T_INT, elem)
   };
   let ftypes_v = node.types;

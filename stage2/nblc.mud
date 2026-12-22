@@ -199,7 +199,7 @@ let parse_args = lmb (let argv<arr<str>>)
   var output<str> = "";
   var source<str> = "";
   var lib<int> = 0;
-  var strict<int> = 0;
+  var strict<int> = 1;
   let includes<vec<str>> = vec.new();
   let extras<vec<str>> = vec.new();          ;; unrecognized arguments
   var end_options<int> = 0;
@@ -233,6 +233,9 @@ let parse_args = lmb (let argv<arr<str>>)
       i = i + 1
     } else if a == "--strict" {
       strict = 1;
+      i = i + 1
+    } else if a == "--loose" {
+      strict = 0;
       i = i + 1
     } else if a == "--strict-std" {
       strict = 2;

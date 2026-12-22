@@ -41,11 +41,12 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 
 ## 严格模式
 
-`nblc --strict` 打开全模块严格检查：对入口及所有非 `std/` 模块在模块作用域
-全程启用 `strict`（不依赖显式标注），任何类型约束失配在模块结束时以
-`type mismatch: strict module has N mismatch(es)` 报错。`std/` 模块保持动态
-兼容实现，不受严格模式影响。隐藏选项 `--strict-std` 进一步把 `std/` 模块也
-纳入严格检查，用于逐个迁移 std 模块。该开关不改变 `-h` 输出。
+stage2 默认开启严格检查：`strict` 默认值为 1，对入口及所有非 `std/` 模块在
+模块作用域全程启用 `strict`（不依赖显式标注），任何类型约束失配在模块结束时
+以 `type mismatch: strict module has N mismatch(es)` 报错。`std/` 模块保持
+动态兼容实现，不受默认严格模式影响。隐藏选项 `--strict` 可显式再次打开，
+`--loose` 将严格级别降回 0（legacy 宽松兼容），`--strict-std`（等级 2）进一步
+把 `std/` 模块也纳入严格检查。这些隐藏开关不改变 `-h` 输出。
 
 
 ## Option<T>
