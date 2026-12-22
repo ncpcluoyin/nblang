@@ -1,3 +1,11 @@
+## test: 补 vec 全 API 回归
+
+- `tests/v4/run.py`: 新增 `vec_ops_extra`，覆盖 reserve/set/get_opt/get_or/
+  first_opt/last_opt/to_array/insert_at/remove_at/contains/index_of/count/
+  swap/reverse/sum/product/min/max/last_index_of/sorted/find_opt/
+  find_last_opt/unique/slice/clone/concat/clear/is_empty/resize/extend；
+  两种编译器均通过；v4 回归总数 193→194；文档同步。
+
 ## docs: 记录最新 profiling 热点与回退实验
 
 - `docs/perf-plan.md` §9: 补充 277-sample winsample 热点分布，并记录

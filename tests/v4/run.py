@@ -810,6 +810,87 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="120\n120\n0\n1180\n119\n", run_it=True)
 
+    check("vec_ops_extra", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let option = import("std/core/option");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.reserve(v, 3);
+  io.say(vec.len(v));
+  vec.push(v, 5);
+  vec.push(v, 1);
+  vec.push(v, 3);
+  io.say(vec.get(v, 1));
+  vec.set(v, 1, 4);
+  io.say(vec.get(v, 1));
+  io.say(vec.get_or(v, 9, -1));
+  io.say(option.is_none(vec.get_opt(v, 9)));
+  io.say(option.unwrap(vec.get_opt(v, 2)));
+  io.say(option.unwrap(vec.first_opt(v)));
+  io.say(option.unwrap(vec.last_opt(v)));
+  let a = vec.to_array(v);
+  io.say(array.len(a));
+  io.say(array.at(a, 1));
+  vec.insert_at(v, 0, 2);
+  io.say(vec.len(v));
+  io.say(vec.get(v, 0));
+  io.say(vec.get(v, 3));
+  io.say(vec.remove_at(v, 2));
+  io.say(vec.contains(v, 5));
+  io.say(vec.index_of(v, 3));
+  io.say(vec.count(v, 5));
+  vec.swap(v, 0, 2);
+  io.say(vec.get(v, 0));
+  io.say(vec.get(v, 2));
+  vec.reverse(v);
+  io.say(vec.get(v, 0));
+  io.say(vec.get(v, 2));
+  io.say(vec.sum(v));
+  io.say(vec.product(v));
+  io.say(vec.min(v));
+  io.say(vec.max(v));
+  vec.push(v, 3);
+  io.say(vec.last_index_of(v, 3));
+  let so = vec.sorted(v);
+  io.say(vec.get(so, 1));
+  io.say(vec.get(so, 3));
+  io.say(option.unwrap(vec.find_opt(v, 3)));
+  io.say(option.unwrap(vec.find_last_opt(v, 3)));
+  let u = vec.unique(v);
+  io.say(vec.len(u));
+  io.say(vec.get(u, 1));
+  let sl = vec.slice(v, 1, 3);
+  io.say(vec.len(sl));
+  io.say(vec.get(sl, 0));
+  let cl = vec.clone(v);
+  vec.push(cl, 9);
+  io.say(vec.len(v));
+  io.say(vec.len(cl));
+  let ct = vec.concat(sl, cl);
+  io.say(vec.len(ct));
+  io.say(vec.get(ct, 0));
+  io.say(vec.get(ct, 1));
+  io.say(vec.get(ct, 2));
+  vec.clear(v);
+  io.say(vec.len(v));
+  io.say(vec.is_empty(v));
+  let r = vec.new();
+  vec.resize(r, 3, 7);
+  io.say(vec.len(r));
+  io.say(vec.get(r, 2));
+  vec.resize(r, 1, 0);
+  io.say(vec.len(r));
+  let e = vec.new();
+  vec.extend(e, [4, 6]);
+  io.say(vec.len(e));
+  io.say(vec.get(e, 1));
+  0
+};
+export main;
+""", 0, want_out="0\n1\n4\n-1\n1\n3\n5\n3\n3\n4\n4\n2\n3\n4\n1\n2\n1\n3\n2\n2\n3\n10\n30\n2\n5\n3\n3\n5\n3\n3\n3\n5\n2\n5\n4\n5\n7\n5\n3\n2\n0\n1\n3\n7\n1\n2\n6\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
