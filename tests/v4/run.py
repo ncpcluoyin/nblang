@@ -982,6 +982,28 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="7\n-1\n4\n2\n0\n1\n1\n1\n2\n4\n4\n2\n2\n3\n0\n2\n2\n7\n15\n112\n7\n1\n5\n4\n6\n9\n9\n3\n2\n4\n2\n", run_it=True)
 
+    check("nullable_record_return", """
+let io = import("std/core/io");
+let mk = lmb (let x<int>)<record[a:int]?> {
+  if x < 0 { return null };
+  record[a: x]
+};
+let get = lmb (let r<record[a:int]?>)<int> {
+  if r is null { return -1 };
+  1
+};
+let main = lmb ()<int> {
+  let ok<record[a:int]?> = mk(5);
+  let no<record[a:int]?> = mk(-1);
+  io.say(get(ok));
+  io.say(get(no));
+  io.say(ok is null);
+  io.say(no is null);
+  0
+};
+export main;
+""", 0, want_out="1\n-1\n0\n1\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {

@@ -1,3 +1,9 @@
+## test: 补可空 record 返回/参数回归
+
+- `tests/v4/run.py`: 新增 `nullable_record_return`，覆盖 `<record[a:int]?>`
+  返回 null/record、参数传递及 `is null` 判断；两种编译器均通过；v4 总数
+  stage1b 200 / stage2 201；文档同步。
+
 ## fix: 补齐 typecheck 多行诊断的类型名还原
 
 - `stage2/typecheck.mud`: `__unify_hard`/cast/比较/赋值/类型实际参数等多行
