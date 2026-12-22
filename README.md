@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.122 `map.from_arrays`：
+  - `std/core/map` 新增 `from_arrays(keys, vals)`（长度不一致 panic
+    `map: keys/vals length mismatch`）；
+  - 新增 stage2 专属测试 `map_from_arrays`（输出 2/20）；
+    v4 297 → **298**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,924,715 bytes）；compiler_strict 通过；check_static 701/701。
 - 2026-12-22 v4.121 `vec.from_arr`：
   - `std/core/vec` 新增 `from_arr(arr<T>) -> vec<T>`；
   - 新增 stage2 专属测试 `vec_from_arr`（输出 3/6）；

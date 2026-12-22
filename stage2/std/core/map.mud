@@ -267,7 +267,7 @@ let remove_opt = lmb (let m<map<K,T>>, let k<K>)<Option<T>> {
   }
 };
 
-export new, put, put_if_absent, get, get_opt, get_or, has, remove, remove_opt, keys, values, len, is_empty, clear, clone, extend, map_values, filter_keys, for_each;
+export new, from_arrays, put, put_if_absent, get, get_opt, get_or, has, remove, remove_opt, keys, values, len, is_empty, clear, clone, extend, map_values, filter_keys, for_each;
 
 let __is_str = c_bind_func("nb_is_str", [value], value);
 
@@ -369,4 +369,15 @@ let for_each = lmb (let m<map<K,T>>, let f<fn(K, T) -> null>)<null> {
     i = i + 1
   };
   null
+};
+
+let from_arrays = lmb (let ks<arr<K>>, let vs<arr<T>>)<map<K,T>> {
+  if array.len(ks) != array.len(vs) { panic("map: keys/vals length mismatch") };
+  let out<map<K,T>> = new();
+  var i = 0;
+  while i < array.len(ks) {
+    put(out, array.at(ks, i), array.at(vs, i));
+    i = i + 1
+  };
+  out
 };

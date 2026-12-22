@@ -3599,6 +3599,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("map_from_arrays", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let ks<arr<str>> = ["a", "b"];
+  let vs<arr<int>> = [10, 20];
+  let m = map.from_arrays(ks, vs);
+  io.say(map.len(m));
+  io.say(map.get(m, "b"));
+  0
+};
+export main;
+""", 0, want_out="2\n20\n", run_it=True)
+
         check("vec_from_arr", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");

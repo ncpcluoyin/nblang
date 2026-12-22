@@ -132,7 +132,8 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 ## map 泛型键（v4.108）
 
 - `std/core/map` 键类型泛型化为 `K`；int 键走乘法哈希，str 键走 FNV-1a，
-  其余类型仍走线性比较慢路径；插入/重建/查找路径共用哈希槽逻辑。
+  其余类型仍走线性比较慢路径；插入/重建/查找路径共用哈希槽逻辑；
+- 支持 `from_arrays(keys, vals)` 构造。
 
 ## array 函数式辅助（v4.109）
 

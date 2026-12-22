@@ -1,3 +1,10 @@
+## feat: map.from_arrays
+
+- `std/core/map.mud` 新增 `from_arrays` 并 export；
+- `tests/v4/run.py`: stage2 专属 `map_from_arrays`；v4 298；
+- bootstrap_new PASS fixpoint（2,924,715 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 701/701。
+
 ## feat: vec.from_arr
 
 - `std/core/vec.mud` 新增 `from_arr`；
