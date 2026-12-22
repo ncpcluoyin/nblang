@@ -24,12 +24,11 @@ let string = import("std/core/string");
 let array  = import("std/core/array");
 let vec    = import("std/core/vec");
 let map    = import("std/core/map");
-let __field_dyn = c_bind_func("nb_field", [value, str], value);
 
 ;; 隐式泛型类型变量缓存（键：模块名:类型名）
-let __tvar_cache = map.new();
-let __alias_cache = map.new();
-let __const_cache = map.new();
+let __tvar_cache<map<str,int>> = map.new();
+let __alias_cache<map<str,int>> = map.new();
+let __const_cache<map<str,int>> = map.new();
 
 ;; 常量类型 id
 let T_INT = 0;
@@ -171,18 +170,18 @@ let __nullable = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
   __new_node(st, K_NULLABLE, inner, 0, [], [])
 };
 
-let __register_enum = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let s)<null> {
+let __register_enum = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let s<record[k:int, line:int, col:int, name:str, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>]>)<null> {
   let vars = s.variants;
-  let xs = vec.new();
-  let ys = vec.new();
+  let xs<vec<int>> = vec.new();
+  let ys<vec<str>> = vec.new();
   let eid = __new_node(st, K_ENUM, 0, 0, [], []);
   map.put(__alias_cache, s.name, eid);
   var vi = 0;
   while vi < array.len(vars) {
     let vr = array.at(vars, vi);
     let fields = vr.fields;
-    let names = vec.new();
-    let types = vec.new();
+    let names<vec<str>> = vec.new();
+    let types<vec<int>> = vec.new();
     vec.push(names, "k");
     vec.push(types, T_INT);
     var fi = 0;
@@ -234,7 +233,7 @@ let __module_path_of = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   ""
 };
 
-let __const_int = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let expr)<int> {
+let __const_int = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let expr<Node>)<int> {
   if expr.k == ast.K_INT { return expr.val };
   if expr.k == ast.K_FIELD {
     let recv = expr.recv;
@@ -294,9 +293,9 @@ let __enum_match_rec = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
 };
 
 let __enum_union = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ea<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, let eb<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>)<int> {
-  let xs = vec.new();
-  let ys = vec.new();
-  var tags = map.new();
+  let xs<vec<int>> = vec.new();
+  let ys<vec<str>> = vec.new();
+  var tags<map<str,int>> = map.new();
   var i = 0;
   while i < array.len(ea.xs) {
     let rid = __resolve(st, array.at(ea.xs, i));
@@ -328,7 +327,7 @@ let __narrow_tids = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
   __new_node(st, K_ENUM, 0, 0, tids, ys)
 };
 
-let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let c)<record[ok:int, name:str, then_t:arr<int>, else_ok:int, else_t:arr<int>]> {
+let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let c<Node>)<record[ok:int, name:str, then_t:arr<int>, else_ok:int, else_t:arr<int>]> {
   if c.k == ast.K_LOGICAL and c.op == "and" {
     let l = __cond_narrow(st, ctx, c.l);
     if l.ok == 0 {
@@ -337,7 +336,7 @@ let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     let r = __cond_narrow(st, ctx, c.r);
     var then_t = l.then_t;
     if r.ok == 1 and r.name == l.name {
-      let out = vec.new();
+      let out<vec<int>> = vec.new();
       var i = 0;
       while i < array.len(l.then_t) {
         let x = array.at(l.then_t, i);
@@ -358,7 +357,7 @@ let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     let l = __cond_narrow(st, ctx, c.l);
     let r = __cond_narrow(st, ctx, c.r);
     if l.ok == 1 and r.ok == 1 and l.name == r.name {
-      let out = vec.new();
+      let out<vec<int>> = vec.new();
       var i = 0;
       while i < array.len(l.then_t) {
         vec.push(out, array.at(l.then_t, i));
@@ -380,7 +379,7 @@ let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
       var else_t<arr<int>> = [];
       if l.else_ok == 1 and r.else_ok == 1 {
         else_ok = 1;
-        let eout = vec.new();
+        let eout<vec<int>> = vec.new();
         i = 0;
         while i < array.len(l.else_t) {
           let x = array.at(l.else_t, i);
@@ -403,12 +402,23 @@ let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
   if c.k == ast.K_COMPARE and (c.op == "==" or c.op == "!=") {
     var var_name = "";
     var tag = -1;
-    if c.l.k == ast.K_FIELD and c.l.recv.k == ast.K_SYM and c.l.name == "k" {
-      var_name = c.l.recv.name;
-      tag = __const_int(st, ctx, c.r)
-    } else if c.r.k == ast.K_FIELD and c.r.recv.k == ast.K_SYM and c.r.name == "k" {
-      var_name = c.r.recv.name;
-      tag = __const_int(st, ctx, c.l)
+    let cl = c.l;
+    let cr = c.r;
+    if cl.k == ast.K_FIELD {
+      let cfr = cl.recv;
+      if cfr.k == ast.K_SYM and cl.name == "k" {
+        var_name = cfr.name;
+        tag = __const_int(st, ctx, cr)
+      }
+    };
+    if var_name == "" {
+      if cr.k == ast.K_FIELD {
+        let cfr = cr.recv;
+        if cfr.k == ast.K_SYM and cr.name == "k" {
+          var_name = cfr.name;
+          tag = __const_int(st, ctx, cl)
+        }
+      }
     };
     if tag < 0 {
       return record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
@@ -422,8 +432,8 @@ let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     if tn.kind != K_ENUM {
       return record[ok:0, name:"", then_t:[], else_ok:0, else_t:[]]
     };
-    let match_t = vec.new();
-    let other_t = vec.new();
+    let match_t<vec<int>> = vec.new();
+    let other_t<vec<int>> = vec.new();
     let xs = tn.xs;
     var i = 0;
     while i < array.len(xs) {
@@ -468,7 +478,7 @@ let __mask_ok = lmb (let mask<int>, let kind<int>)<int> {
   if mask & __kbit(kind) != 0 { 1 } else { 0 }
 };
 
-let __err = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx, let line<int>, let col<int>, let msg<str>)<null> {
+let __err = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<Node?>,  let line<int>,  let col<int>,  let msg<str>)<null> {
   if vec.len(st.errors) < 500 {
     vec.push(st.errors,
              string.format("{}:{}:{}: {}",
@@ -476,11 +486,11 @@ let __err = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<i
   }
 };
 
-let __err_node = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let msg<str>)<null> {
+let __err_node = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let msg<str>)<null> {
   __err(st, null, node.line, node.col, msg)
 };
 
-let __hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let msg<str>)<null> {
+let __hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let msg<str>)<null> {
   if vec.len(st.hard) < 100 {
     vec.push(st.hard, string.format("{}:{}:{}: {}",
                                     [st.mod_name, node.line, node.col, msg]))
@@ -493,7 +503,7 @@ let __hard_plain = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
   }
 };
 
-let __defer_check = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let tid<int>, let what<str>, let allowed<arr<int>>)<null> {
+let __defer_check = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let tid<int>,  let what<str>,  let allowed<arr<int>>)<null> {
   vec.push(st.checks, record[ mod: st.mod_name, line: node.line,
                               col: node.col, tid: tid, what: what,
                               allowed: allowed ])
@@ -507,7 +517,7 @@ let __bump_mismatch = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
 };
 
 ;; 给一个类型（可能是未绑定变量）加"允许 kind"约束。
-let __constrain = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let id<int>, let mask<int>, let node, let what<str>)<null> {
+let __constrain = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let id<int>,  let mask<int>,  let node<T>,  let what<str>)<null> {
   let r = __resolve(st, id);
   let n = vec.get(st.nodes, r);
   if n.kind == K_VAR {
@@ -528,7 +538,7 @@ let __constrain = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
   null
 };
 
-let __check_mask = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let tid<int>, let mask<int>, let what<str>)<null> {
+let __check_mask = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let tid<int>,  let mask<int>,  let what<str>)<null> {
   let k = __kind(st, tid);
   if k != K_UNKNOWN and k != K_VAR and __mask_ok(mask, k) == 0 {
     __hard(st, node, string.format("type mismatch: {} ({})", [what, __tk_name(k)]))
@@ -536,7 +546,7 @@ let __check_mask = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
   __constrain(st, tid, mask, node, what)
 };
 
-let __need_mask = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let tid<int>, let mask<int>, let what<str>)<null> {
+let __need_mask = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let tid<int>,  let mask<int>,  let what<str>)<null> {
   let k = __kind(st, tid);
   if st.strict > 0 and k != K_UNKNOWN and k != K_VAR
      and __mask_ok(mask, k) == 0 {
@@ -589,7 +599,7 @@ let __occurs = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   0
 };
 
-let __unify = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let a<int>, let b<int>, let what<str>)<int> {
+let __unify = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let a<int>,  let b<int>,  let what<str>)<int> {
   __unify_d(st, node, a, b, what, 0)
 };
 
@@ -598,7 +608,7 @@ let __poison = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   if n.kind == K_VAR { n.a = T_UNKNOWN }
 };
 
-let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let a<int>, let b<int>, let what<str>, let depth<int>)<int> {
+let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let a<int>,  let b<int>,  let what<str>,  let depth<int>)<int> {
   if depth > 40 { return T_UNKNOWN };
   let oa = a;
   let ob = b;
@@ -662,11 +672,29 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   };
   if ka == K_ENUM and kb == K_REC {
     if __enum_match_rec(st, na, rb, depth) >= 0 { return ra };
+    var all_ok = 1;
+    let xs0 = na.xs;
+    var ii = 0;
+    while ii < array.len(xs0) {
+      let rid = __resolve(st, array.at(xs0, ii));
+      if __compat(st, rid, rb, 0) == 0 { all_ok = 0 };
+      ii = ii + 1
+    };
+    if all_ok == 1 { return ra };
     __bump_mismatch(st);
     return T_UNKNOWN
   };
   if ka == K_REC and kb == K_ENUM {
     if __enum_match_rec(st, nb, ra, depth) >= 0 { return rb };
+    var all_ok = 1;
+    let xs1 = nb.xs;
+    var ii = 0;
+    while ii < array.len(xs1) {
+      let rid = __resolve(st, array.at(xs1, ii));
+      if __compat(st, ra, rid, 0) == 0 { all_ok = 0 };
+      ii = ii + 1
+    };
+    if all_ok == 1 { return rb };
     __bump_mismatch(st);
     return T_UNKNOWN
   };
@@ -736,7 +764,7 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
       __bump_mismatch(st);
       return T_UNKNOWN
     };
-    let out = vec.new();
+    let out<vec<int>> = vec.new();
     var i = 0;
     while i < array.len(pa) {
       let p = __unify_d(st, node, array.at(pa, i), array.at(pb, i),
@@ -759,7 +787,7 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
       short_types = types_b;
       long_types = types_a
     };
-    let out = vec.new();
+    let out<vec<int>> = vec.new();
     var i = 0;
     while i < array.len(short_names) {
       if array.at(short_names, i) != array.at(names_a, i)
@@ -827,7 +855,7 @@ let __join = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     let names = na.ys;
     if array.len(names) != array.len(nb.ys) { return T_UNKNOWN };
     var i = 0;
-    let out = vec.new();
+    let out<vec<int>> = vec.new();
     while i < array.len(names) {
       if array.at(names, i) != array.at(nb.ys, i) { return T_UNKNOWN };
       vec.push(out, __join(st, array.at(na.xs, i), array.at(nb.xs, i)));
@@ -959,7 +987,7 @@ let __role_type = lmb (let role<str>)<int> {
 
 ;; c_bind_func 的类型：先查特殊原语表（02 §3 的"参数类型 → 返回"），
 ;; 其余用角色表；value 角色是 unknown。
-let __bind_func_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node)<int> {
+let __bind_func_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<record[k:int, line:int, col:int, symbol:str, params:arr<str>, ret:str]>)<int> {
   let sym = node.symbol;
   if sym == "nb_len" {
     let p = __new_node(st, K_VAR, -1, B_STR | B_ARR | B_REC, [], []);
@@ -1168,7 +1196,7 @@ let __bind_func_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
     return __fn(st, [T_UNKNOWN, T_STR, T_UNKNOWN], T_NULL, 0)
   };
   ;; 通用：按角色表；rest 记 rest 标志（任意元数）。
-  let params = vec.new();
+  let params<vec<int>> = vec.new();
   var rest = 0;
   var i = 0;
   while i < array.len(node.params) {
@@ -1183,20 +1211,19 @@ let __bind_func_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   __fn(st, vec.to_array(params), __role_type(node.ret), rest)
 };
 
-let __bind_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node)<int> {
-  let k = node.k;
-  if k == ast.K_BIND_FUNC { return __bind_func_type(st, node) };
-  if k == ast.K_BIND_VALUE { return __role_type(node.ret) };
-  if k == ast.K_BIND_FIELD {
+let __bind_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<Node>)<int> {
+  if node.k == ast.K_BIND_FUNC { return __bind_func_type(st, node) };
+  if node.k == ast.K_BIND_VALUE { return __role_type(node.ret) };
+  if node.k == ast.K_BIND_FIELD {
     return __fn(st, [T_HANDLE], __role_type(node.role), 0)
   };
-  if k == ast.K_BIND_FIELD_SET {
+  if node.k == ast.K_BIND_FIELD_SET {
     return __fn(st, [T_HANDLE, __role_type(node.role)], T_NULL, 0)
   };
-  if k == ast.K_BIND_DEREF {
+  if node.k == ast.K_BIND_DEREF {
     return __fn(st, [T_HANDLE], __role_type(node.role), 0)
   };
-  if k == ast.K_BIND_DEREF_SET {
+  if node.k == ast.K_BIND_DEREF_SET {
     return __fn(st, [T_HANDLE, __role_type(node.role)], T_NULL, 0)
   };
   __fn(st, [], T_HANDLE, 0)
@@ -1204,7 +1231,7 @@ let __bind_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
 
 ;; ── v4 类型标注解析 ───────────────────────────────────────────────────
 
-let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ty)<int> {
+let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ty<NodeType>)<int> {
   if ty.name == "int" { return T_INT };
   if ty.name == "float" { return T_FLOAT };
   if ty.name == "str" { return T_STR };
@@ -1214,8 +1241,8 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     return __arr(st, __ann_type(st, array.at(ty.args, 0)))
   };
   if ty.name == "record" {
-    let names = vec.new();
-    let types = vec.new();
+    let names<vec<str>> = vec.new();
+    let types<vec<int>> = vec.new();
     var i = 0;
     while i < array.len(ty.fields) {
       let f = array.at(ty.fields, i);
@@ -1226,7 +1253,7 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     return __rec(st, vec.to_array(names), vec.to_array(types))
   };
   if ty.name == "fn" {
-    let ps = vec.new();
+    let ps<vec<int>> = vec.new();
     var i = 0;
     while i + 1 < array.len(ty.args) {
       vec.push(ps, __ann_type(st, array.at(ty.args, i)));
@@ -1262,7 +1289,7 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
   gid
 };
 
-let __ann_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ty)<int> {
+let __ann_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ty<NodeType>)<int> {
   let base = __ann_type_base(st, ty);
   if ty.nullable == 1 { return __nullable(st, base) };
   base
@@ -1344,11 +1371,25 @@ let __compat = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   };
   if ka == K_ENUM and kb == K_REC {
     if __enum_match_rec(st, na, rb, depth) >= 0 { return 1 };
-    return 0
+    let xs0 = na.xs;
+    var ii = 0;
+    while ii < array.len(xs0) {
+      let rid = __resolve(st, array.at(xs0, ii));
+      if __compat(st, rid, rb, depth + 1) == 0 { return 0 };
+      ii = ii + 1
+    };
+    return 1
   };
   if ka == K_REC and kb == K_ENUM {
     if __enum_match_rec(st, nb, ra, depth) >= 0 { return 1 };
-    return 0
+    let xs1 = nb.xs;
+    var ii = 0;
+    while ii < array.len(xs1) {
+      let rid = __resolve(st, array.at(xs1, ii));
+      if __compat(st, ra, rid, depth + 1) == 0 { return 0 };
+      ii = ii + 1
+    };
+    return 1
   };
   if ka != kb { return 0 };
   if ka == K_ARR {
@@ -1388,7 +1429,20 @@ let __compat = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   1
 };
 
-let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let a<int>, let b<int>, let what<str>)<int> {
+let __module_call_name = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let callee<Node>, let mod_tid<int>)<str> {
+  if callee.k == ast.K_FIELD {
+    let recv = callee.recv;
+    if recv.k == ast.K_SYM {
+      let rt = __lookup(ctx, recv.name);
+      if rt >= 0 and __resolve(st, rt) == __resolve(st, mod_tid) {
+        return callee.name
+      }
+    }
+  };
+  ""
+};
+
+let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let a<int>,  let b<int>,  let what<str>)<int> {
   let ka = __kind(st, a);
   let kb = __kind(st, b);
   if __compat(st, a, b, 0) == 0 {
@@ -1400,35 +1454,40 @@ let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
 
 ;; ── lambda 签名与预声明 ───────────────────────────────────────────────
 
-let __pos_key = lmb (let node)<str> {
+let __pos_key = lmb (let node<T>)<str> {
   string.format("{}:{}", [node.line, node.col])
 };
 
-let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node)<int> {
-  let params = vec.new();
+let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<record[k:int, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]>, body:record[k:int, line:int, col:int, body:arr<Node>], has_lmb:int, ret_types:arr<NodeType>?]>)<int> {
+  let params<vec<int>> = vec.new();
   var annotated = 0;
   if node.ret_types is not null { st.mod_has_ann = 1 };
   var i = 0;
   var allowed_list<vec<arr<int>>> = vec.new();
   while i < array.len(node.params) {
     let p = array.at(node.params, i);
-    if p.types is not null {
-      st.mod_has_ann = 1
-    };
-    if p.types is not null and array.len(p.types) == 1 {
-      annotated = 1;
-      vec.push(params, __ann_type(st, array.at(p.types, 0)));
-      vec.push(allowed_list, [])
-    } else if p.types is not null and array.len(p.types) > 1 {
-      annotated = 1;
-      vec.push(params, __poly_var(st));
-      var al = vec.new();
-      var aj = 0;
-      while aj < array.len(p.types) {
-        vec.push(al, __ann_type(st, array.at(p.types, aj)));
-        aj = aj + 1
-      };
-      vec.push(allowed_list, vec.to_array(al))
+    let pts_v = p.types;
+    if pts_v is not null {
+      st.mod_has_ann = 1;
+      let pts = pts_v;
+      if array.len(pts) == 1 {
+        annotated = 1;
+        vec.push(params, __ann_type(st, array.at(pts, 0)));
+        vec.push(allowed_list, [])
+      } else if array.len(pts) > 1 {
+        annotated = 1;
+        vec.push(params, __poly_var(st));
+        var al<vec<int>> = vec.new();
+        var aj = 0;
+        while aj < array.len(pts) {
+          vec.push(al, __ann_type(st, array.at(pts, aj)));
+          aj = aj + 1
+        };
+        vec.push(allowed_list, vec.to_array(al))
+      } else {
+        vec.push(params, __var(st));
+        vec.push(allowed_list, [])
+      }
     } else {
       vec.push(params, __var(st));
       vec.push(allowed_list, [])
@@ -1436,11 +1495,17 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
     i = i + 1
   };
   var ret<int> = 0;
-  if node.ret_types is not null and array.len(node.ret_types) == 1 {
-    annotated = 1;
-    ret = __ann_type(st, array.at(node.ret_types, 0))
-  } else if node.ret_types is not null and array.len(node.ret_types) > 1 {
-    ret = __poly_var(st)
+  let rts_v = node.ret_types;
+  if rts_v is not null {
+    let rts = rts_v;
+    if array.len(rts) == 1 {
+      annotated = 1;
+      ret = __ann_type(st, array.at(rts, 0))
+    } else if array.len(rts) > 1 {
+      ret = __poly_var(st)
+    } else {
+      ret = __var(st)
+    }
   } else {
     ret = __var(st)
   };
@@ -1450,7 +1515,7 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
     nd.strict = 1;
     nd.allowed = vec.to_array(allowed_list)
   } else if node.ret_types is null {
-    let all_plain = vec.new();
+    let all_plain<vec<str>> = vec.new();
     var okp = 1;
     var pi2 = 0;
     while pi2 < array.len(node.params) {
@@ -1469,7 +1534,7 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
 ;; 块/模块入口的预声明：Let/Var 先建类型变量（递归/相互递归可见）；
 ;; `let x = lmb...` 预先造出箭头类型（参数/返回是变量，体内使用再约束）；
 ;; `let m = import(...)` 直接用已知模块记录类型。
-let __predeclare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let body)<null> {
+let __predeclare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let body<arr<Node>>)<null> {
   var i = 0;
   while i < array.len(body) {
     let s = array.at(body, i);
@@ -1495,14 +1560,13 @@ let __predeclare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
 
 ;; ── 表达式分析 ────────────────────────────────────────────────────────
 
-let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<Node>)<int> {
   st.stats.exprs = st.stats.exprs + 1;
-  let k = node.k;
-  if k == ast.K_INT { return T_INT };
-  if k == ast.K_FLOAT { return T_FLOAT };
-  if k == ast.K_STR { return T_STR };
-  if k == ast.K_NULL { return T_NULL };
-  if k == ast.K_SYM {
+  if node.k == ast.K_INT { return T_INT };
+  if node.k == ast.K_FLOAT { return T_FLOAT };
+  if node.k == ast.K_STR { return T_STR };
+  if node.k == ast.K_NULL { return T_NULL };
+  if node.k == ast.K_SYM {
     let t = __lookup(ctx, node.name);
     if t < 0 {
       __err_node(st, node, string.format("unbound symbol: {}", [node.name]));
@@ -1510,25 +1574,25 @@ let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     };
     return t
   };
-  if k == ast.K_CALL { return __call(st, ctx, node) };
-  if k == ast.K_INDEX { return __index(st, ctx, node) };
-  if k == ast.K_FIELD { return __field(st, ctx, node) };
-  if k == ast.K_UNARY { return __unary(st, ctx, node) };
-  if k == ast.K_BINARY { return __binary(st, ctx, node) };
-  if k == ast.K_LOGICAL {
+  if node.k == ast.K_CALL { return __call(st, ctx, node) };
+  if node.k == ast.K_INDEX { return __index(st, ctx, node) };
+  if node.k == ast.K_FIELD { return __field(st, ctx, node) };
+  if node.k == ast.K_UNARY { return __unary(st, ctx, node) };
+  if node.k == ast.K_BINARY { return __binary(st, ctx, node) };
+  if node.k == ast.K_LOGICAL {
     let l = __expr(st, ctx, node.l);
     let r = __expr(st, ctx, node.r);
     __need_mask(st, node, l, B_INT, "and/or operand");
     __need_mask(st, node, r, B_INT, "and/or operand");
     return T_INT
   };
-  if k == ast.K_COMPARE { return __compare(st, ctx, node) };
-  if k == ast.K_BLOCK { return __block(st, ctx, node) };
-  if k == ast.K_IF { return __if(st, ctx, node) };
-  if k == ast.K_WHILE { return __while(st, ctx, node) };
-  if k == ast.K_FOR { return __for(st, ctx, node) };
-  if k == ast.K_MATCH { return __match(st, ctx, node) };
-  if k == ast.K_CAST {
+  if node.k == ast.K_COMPARE { return __compare(st, ctx, node) };
+  if node.k == ast.K_BLOCK { return __block(st, ctx, node) };
+  if node.k == ast.K_IF { return __if(st, ctx, node) };
+  if node.k == ast.K_WHILE { return __while(st, ctx, node) };
+  if node.k == ast.K_FOR { return __for(st, ctx, node) };
+  if node.k == ast.K_MATCH { return __match(st, ctx, node) };
+  if node.k == ast.K_CAST {
     let xt = __expr(st, ctx, node.value);
     let target = node.type.name;
     let xk = __kind(st, xt);
@@ -1566,10 +1630,10 @@ let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     };
     return __ann_type(st, node.type)
   };
-  if k == ast.K_LAMBDA { return __lambda(st, ctx, node) };
-  if k == ast.K_RECORD { return __record(st, ctx, node) };
-  if k == ast.K_ARRAY { return __array(st, ctx, node) };
-  if k == ast.K_IMPORT {
+  if node.k == ast.K_LAMBDA { return __lambda(st, ctx, node) };
+  if node.k == ast.K_RECORD { return __record(st, ctx, node) };
+  if node.k == ast.K_ARRAY { return __array(st, ctx, node) };
+  if node.k == ast.K_IMPORT {
     let m = map.get(st.mods, node.module);
     if m == null {
       __err_node(st, node, string.format("unknown module: {}", [node.module]));
@@ -1577,16 +1641,16 @@ let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     };
     return m
   };
-  if k == ast.K_BIND_FUNC or k == ast.K_BIND_VALUE or k == ast.K_BIND_FIELD
-     or k == ast.K_BIND_FIELD_SET or k == ast.K_BIND_DEREF or k == ast.K_BIND_DEREF_SET
-     or k == ast.K_BIND_ALLOC {
+  if node.k == ast.K_BIND_FUNC or node.k == ast.K_BIND_VALUE or node.k == ast.K_BIND_FIELD
+     or node.k == ast.K_BIND_FIELD_SET or node.k == ast.K_BIND_DEREF or node.k == ast.K_BIND_DEREF_SET
+     or node.k == ast.K_BIND_ALLOC {
     return __bind_type(st, node)
   };
-  __err_node(st, node, string.format("typecheck: unhandled expr {}", [ast.kind_name(k)]));
+  __err_node(st, node, string.format("typecheck: unhandled expr {}", [ast.kind_name(node.k)]));
   T_UNKNOWN
 };
 
-let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, op:str, l:Node, r:Node]>)<int> {
   let lt = __expr(st, ctx, node.l);
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
@@ -1602,7 +1666,7 @@ let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   T_INT
 };
 
-let __unary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __unary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, op:str, x:Node]>)<int> {
   let xt = __expr(st, ctx, node.x);
   let op = node.op;
   if op == "-" {
@@ -1613,7 +1677,7 @@ let __unary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
   T_INT
 };
 
-let __compare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __compare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, op:str, l:Node, r:Node]>)<int> {
   let lt = __expr(st, ctx, node.l);
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
@@ -1669,7 +1733,7 @@ let __compare = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   T_INT
 };
 
-let __index = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __index = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, recv:Node, index:Node]>)<int> {
   let recv = __expr(st, ctx, node.recv);
   let idx = __expr(st, ctx, node.index);
   __need_mask(st, node, idx, B_INT, "index");
@@ -1682,13 +1746,16 @@ let __index = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
   out
 };
 
-let __field = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __field = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, recv:Node, name:str]>)<int> {
   st.stats.fields = st.stats.fields + 1;
-  if st.io_mod_tid >= 0 and node.recv.k == ast.K_SYM {
-    let mrt = __lookup(ctx, node.recv.name);
-    if mrt >= 0 and __resolve(st, mrt) == __resolve(st, st.io_mod_tid) {
-      if node.name == "stdin" or node.name == "stdout" or node.name == "stderr" {
-        return T_INT
+  if st.io_mod_tid >= 0 {
+    let r0 = node.recv;
+    if r0.k == ast.K_SYM {
+      let mrt = __lookup(ctx, r0.name);
+      if mrt >= 0 and __resolve(st, mrt) == __resolve(st, st.io_mod_tid) {
+        if node.name == "stdin" or node.name == "stdout" or node.name == "stderr" {
+          return T_INT
+        }
       }
     }
   };
@@ -1767,9 +1834,9 @@ let __field = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
   T_UNKNOWN
 };
 
-let __record = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
-  let names = vec.new();
-  let types = vec.new();
+let __record = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, fields:arr<record[name:str, value:Node, line:int, col:int]>]>)<int> {
+  let names<vec<str>> = vec.new();
+  let types<vec<int>> = vec.new();
   var i = 0;
   while i < array.len(node.fields) {
     let f = array.at(node.fields, i);
@@ -1793,7 +1860,7 @@ let __record = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   rid
 };
 
-let __array = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __array = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, elements:arr<Node>]>)<int> {
   let elems = node.elements;
   if array.len(elems) == 0 {
     return __arr(st, T_UNKNOWN)
@@ -1837,15 +1904,10 @@ let __map_new_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int,
 };
 
 ;; 返回 -1 表示不是 map 模块调用；否则返回类型 id。
-let __map_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __map_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.map_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD { return -1 };
-  if callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.map_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.map_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   if name == "new" and argc == 0 { return __map_new_type(st) };
   if name == "len" and argc == 1 {
@@ -1970,15 +2032,10 @@ let __rec_field_index = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:i
   -1
 };
 
-let __record_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __record_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.record_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD { return -1 };
-  if callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.record_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.record_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   if name == "keys" and argc == 1 {
     __expr(st, ctx, array.at(node.args, 0));
@@ -2026,14 +2083,10 @@ let __record_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
 
 let __is_arr_kind = lmb (let k<int>)<int> { if k == K_ARR { 1 } else { 0 } };
 
-let __array_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __array_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.array_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.array_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.array_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   if name == "len" and argc == 1 {
     let t = __expr(st, ctx, array.at(node.args, 0));
@@ -2314,14 +2367,10 @@ let __array_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
   -1
 };
 
-let __type_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __type_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.type_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.type_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.type_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   if name == "type_of" and argc == 1 {
     __expr(st, ctx, array.at(node.args, 0));
@@ -2340,16 +2389,12 @@ let __type_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
   -1
 };
 
-let __string_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __string_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.string_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.string_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.string_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
-  let av = vec.new();
+  let av<vec<int>> = vec.new();
   var i = 0;
   while i < argc {
     vec.push(av, __expr(st, ctx, array.at(node.args, i)));
@@ -2537,7 +2582,7 @@ let __vec_elem = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
   __elem_type(st, inner)
 };
 
-let __vec_check = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node, let vt<int>)<int> {
+let __vec_check = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>,  let vt<int>)<int> {
   let k = __kind(st, vt);
   if k == K_VAR or k == K_UNKNOWN or k == K_REC { return 1 };
   if st.strict > 0 {
@@ -2546,14 +2591,10 @@ let __vec_check = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
   0
 };
 
-let __vec_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __vec_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.vec_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.vec_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.vec_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   if name == "new" and argc == 0 { return __vec_new_type(st) };
   if name == "len" and argc == 1 {
@@ -2813,14 +2854,10 @@ let __vec_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
   -1
 };
 
-let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.option_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.option_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.option_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   if name == "none" and argc == 0 {
     let v = __poly_var(st);
@@ -3239,8 +3276,8 @@ let __option_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
   -1
 };
 
-let __mod_args_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<vec<int>> {
-  let av = vec.new();
+let __mod_args_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<vec<int>> {
+  let av<vec<int>> = vec.new();
   var i = 0;
   while i < array.len(node.args) {
     vec.push(av, __expr(st, ctx, array.at(node.args, i)));
@@ -3249,14 +3286,10 @@ let __mod_args_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
   av
 };
 
-let __io_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __io_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.io_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.io_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.io_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   let av = __mod_args_type(st, ctx, node);
   if name == "read_fd" and argc == 2 {
@@ -3323,14 +3356,10 @@ let __io_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   -1
 };
 
-let __fs_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __fs_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.fs_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.fs_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.fs_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   let av = __mod_args_type(st, ctx, node);
   if name == "file_exists" and argc == 1 {
@@ -3385,14 +3414,10 @@ let __fs_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   -1
 };
 
-let __gc_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __gc_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   if st.gc_mod_tid < 0 { return -1 };
-  let callee = node.callee;
-  if callee.k != ast.K_FIELD or callee.recv.k != ast.K_SYM { return -1 };
-  let rt = __lookup(ctx, callee.recv.name);
-  if rt < 0 { return -1 };
-  if __resolve(st, rt) != __resolve(st, st.gc_mod_tid) { return -1 };
-  let name = callee.name;
+  let name = __module_call_name(st, ctx, node.callee, st.gc_mod_tid);
+  if name == "" { return -1 };
   let argc = array.len(node.args);
   let av = __mod_args_type(st, ctx, node);
   if name == "limit" and argc == 1 {
@@ -3409,7 +3434,7 @@ let __gc_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   -1
 };
 
-let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>]>)<int> {
   let cal0 = node.callee;
   if cal0.k == ast.K_FIELD and cal0.recv.k == ast.K_SYM {
     let sres = __string_call(st, ctx, node);
@@ -3435,7 +3460,7 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   };
   st.stats.calls = st.stats.calls + 1;
   let callee = __expr(st, ctx, node.callee);
-  let args = vec.new();
+  let args<vec<int>> = vec.new();
   var i = 0;
   while i < array.len(node.args) {
     vec.push(args, __expr(st, ctx, array.at(node.args, i)));
@@ -3527,7 +3552,7 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   n.a
 };
 
-let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, params:arr<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]>, body:record[k:int, line:int, col:int, body:arr<Node>], has_lmb:int, ret_types:arr<NodeType>?]>)<int> {
   st.stats.lams = st.stats.lams + 1;
   let key = __pos_key(node);
   var fn = map.get(st.sigs, key);
@@ -3546,9 +3571,13 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
     let p = array.at(node.params, i);
     let pt = array.at(params, i);
     __declare(ctx, p.name, pt);
-    if p.types is not null and array.len(p.types) == 1 {
-      let at = __ann_type(st, array.at(p.types, 0));
-      __unify_hard(st, p, pt, at, string.format("parameter '{}'", [p.name]))
+    let pts_v = p.types;
+    if pts_v is not null {
+      let pts = pts_v;
+      if array.len(pts) == 1 {
+        let at = __ann_type(st, array.at(pts, 0));
+        __unify_hard(st, p, pt, at, string.format("parameter '{}'", [p.name]))
+      }
     };
     i = i + 1
   };
@@ -3557,48 +3586,58 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   var ai = 0;
   while ai < array.len(node.params) {
     let pp = array.at(node.params, ai);
-    if pp.types is not null { lam_ann = 1 };
-    if pp.types is not null and array.len(pp.types) > 1 { lam_generic = 1 };
+    let pts_v = pp.types;
+    if pts_v is not null {
+      lam_ann = 1;
+      let pts = pts_v;
+      if array.len(pts) > 1 { lam_generic = 1 }
+    };
     ai = ai + 1
   };
-  if node.ret_types is not null { lam_ann = 1 };
-  if node.ret_types is not null and array.len(node.ret_types) > 1 {
-    lam_generic = 1
+  let lrts_v = node.ret_types;
+  if lrts_v is not null {
+    lam_ann = 1;
+    let lrts = lrts_v;
+    if array.len(lrts) > 1 { lam_generic = 1 }
   };
   if lam_ann == 1 { st.strict = st.strict + 1 };
   let body_t = __block_inner(st, ctx, node.body);
   if lam_ann == 1 { st.strict = st.strict - 1 };
   __pop_scope(ctx);
-  if node.ret_types is not null and array.len(node.ret_types) == 1 {
-    let rt = __ann_type(st, array.at(node.ret_types, 0));
-    __unify_hard(st, node, n.a, rt, "return annotation");
-    __unify_hard(st, node, n.a, body_t, "return");
-    if lam_generic == 0 {
-      __defer_check(st, node, body_t, "return", [])
-    }
-  } else if node.ret_types is not null and array.len(node.ret_types) > 1 {
-    let bk = __kind(st, body_t);
-    let allowed = vec.new();
-    var rj = 0;
-    while rj < array.len(node.ret_types) {
-      vec.push(allowed, __ann_type(st, array.at(node.ret_types, rj)));
-      rj = rj + 1
-    };
-    var okr = 0;
-    if bk == K_UNKNOWN or bk == K_VAR { okr = 1 } else {
-      rj = 0;
-      while rj < array.len(node.ret_types) {
-        if __kind(st, __ann_type(st, array.at(node.ret_types, rj))) == bk {
-          okr = 1
-        };
-        rj = rj + 1
+  let lrts_v2 = node.ret_types;
+  if lrts_v2 is not null {
+    let lrts = lrts_v2;
+    if array.len(lrts) == 1 {
+      let rt = __ann_type(st, array.at(lrts, 0));
+      __unify_hard(st, node, n.a, rt, "return annotation");
+      __unify_hard(st, node, n.a, body_t, "return");
+      if lam_generic == 0 {
+        __defer_check(st, node, body_t, "return", [])
       }
-    };
-    if okr == 0 {
-      __hard(st, node, string.format("type mismatch: return ({}) not in allowed set", [__tk_name(bk)]))
-    };
-    if lam_generic == 0 {
-      __defer_check(st, node, body_t, "return", vec.to_array(allowed))
+    } else if array.len(lrts) > 1 {
+      let bk = __kind(st, body_t);
+      let allowed<vec<int>> = vec.new();
+      var rj = 0;
+      while rj < array.len(lrts) {
+        vec.push(allowed, __ann_type(st, array.at(lrts, rj)));
+        rj = rj + 1
+      };
+      var okr = 0;
+      if bk == K_UNKNOWN or bk == K_VAR { okr = 1 } else {
+        rj = 0;
+        while rj < array.len(lrts) {
+          if __kind(st, __ann_type(st, array.at(lrts, rj))) == bk {
+            okr = 1
+          };
+          rj = rj + 1
+        }
+      };
+      if okr == 0 {
+        __hard(st, node, string.format("type mismatch: return ({}) not in allowed set", [__tk_name(bk)]))
+      };
+      if lam_generic == 0 {
+        __defer_check(st, node, body_t, "return", vec.to_array(allowed))
+      }
     }
   } else {
     __unify(st, node, n.a, body_t, "return")
@@ -3607,7 +3646,7 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   fn
 };
 
-let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, cond:Node, then:record[k:int, line:int, col:int, body:arr<Node>], els:Node?]>)<int> {
   let tcond = __cond_narrow(st, ctx, node.cond);
   var tprev = -2;
   if tcond.ok == 1 {
@@ -3646,15 +3685,23 @@ let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<in
   var narrow_name = "";
   var narrow_mode = 0;
   var narrow_inner = -1;
-  if node.cond.k == ast.K_COMPARE and (node.cond.op == "is" or node.cond.op == "is not")
-     and node.cond.l.k == ast.K_SYM and node.cond.r.k == ast.K_NULL {
-    let ntid = __lookup(ctx, node.cond.l.name);
-    if ntid >= 0 {
-      let tn = vec.get(st.nodes, __resolve(st, ntid));
-      if tn.kind == K_NULLABLE {
-        narrow_name = node.cond.l.name;
-        narrow_inner = tn.a;
-        if node.cond.op == "is" { narrow_mode = 1 } else { narrow_mode = 2 }
+  let c0 = node.cond;
+  if c0.k == ast.K_COMPARE {
+    if c0.op == "is" or c0.op == "is not" {
+      let cl = c0.l;
+      let cr = c0.r;
+      if cl.k == ast.K_SYM {
+        if cr.k == ast.K_NULL {
+          let ntid = __lookup(ctx, cl.name);
+          if ntid >= 0 {
+            let tn = vec.get(st.nodes, __resolve(st, ntid));
+            if tn.kind == K_NULLABLE {
+              narrow_name = cl.name;
+              narrow_inner = tn.a;
+              if c0.op == "is" { narrow_mode = 1 } else { narrow_mode = 2 }
+            }
+          }
+        }
       }
     }
   };
@@ -3698,14 +3745,14 @@ let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<in
   __join(st, then_t, else_t)
 };
 
-let __while = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __while = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, cond:Node, body:record[k:int, line:int, col:int, body:arr<Node>]]>)<int> {
   let cond = __expr(st, ctx, node.cond);
   __need_mask(st, node, cond, B_INT, "while condition");
   __expr(st, ctx, node.body);
   T_NULL
 };
 
-let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, mode:str, name:str, iter:Node, body:record[k:int, line:int, col:int, body:arr<Node>], types:arr<NodeType>?]>)<int> {
   let iter_t = __expr(st, ctx, node.iter);
   __need_mask(st, node, iter_t, B_STR | B_ARR, "for iterable");
   let ik = __kind(st, iter_t);
@@ -3717,20 +3764,22 @@ let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<i
   } else {
     __rule(st, "at", "for", iter_t, T_INT, elem)
   };
-  if node.types is not null {
+  let ftypes_v = node.types;
+  if ftypes_v is not null {
     st.mod_has_ann = 1;
-    if array.len(node.types) == 1 {
-      let ann = __ann_type(st, array.at(node.types, 0));
+    let ftypes = ftypes_v;
+    if array.len(ftypes) == 1 {
+      let ann = __ann_type(st, array.at(ftypes, 0));
       __unify_hard(st, node, elem, ann, string.format("for variable '{}'", [node.name]));
       let ek = __kind(st, elem);
       if ek == K_VAR or ek == K_UNKNOWN { elem = ann }
-    } else if array.len(node.types) > 1 {
+    } else if array.len(ftypes) > 1 {
       let ek = __kind(st, elem);
       var ok = 0;
       if ek == K_UNKNOWN or ek == K_VAR { ok = 1 } else {
         var ai = 0;
-        while ai < array.len(node.types) {
-          if __kind(st, __ann_type(st, array.at(node.types, ai))) == ek { ok = 1 };
+        while ai < array.len(ftypes) {
+          if __kind(st, __ann_type(st, array.at(ftypes, ai))) == ek { ok = 1 };
           ai = ai + 1
         }
       };
@@ -3747,7 +3796,7 @@ let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<i
   T_NULL
 };
 
-let __match = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __match = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, subject:Node, arms:arr<record[k:int, pattern:Node, guard:Node?, body:Node]>]>)<int> {
   let subj = __expr(st, ctx, node.subject);
   let sk = __kind(st, subj);
   let arms = node.arms;
@@ -3791,7 +3840,7 @@ let __match = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
 ;; ── 语句与块 ──────────────────────────────────────────────────────────
 
 ;; 分析一个块（自己 push/pop 作用域、预声明）。
-let __block = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __block = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, body:arr<Node>]>)<int> {
   __push_scope(ctx);
   let t = __block_inner(st, ctx, node);
   __pop_scope(ctx);
@@ -3799,7 +3848,7 @@ let __block = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
 };
 
 ;; 已在当前作用域里（lambda 体等）：只预声明 + 逐条分析，不 push/pop。
-let __block_inner = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let node)<int> {
+let __block_inner = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, body:arr<Node>]>)<int> {
   let body = node.body;
   __predeclare(st, ctx, body);
   var result = T_NULL;
@@ -3807,8 +3856,12 @@ let __block_inner = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
   var i = 0;
   while i < n {
     let s = array.at(body, i);
-    if i == n - 1 and s.k == ast.K_EXPR_STMT and s.semi == 0 {
-      result = __expr(st, ctx, s.expr)
+    if s.k == ast.K_EXPR_STMT {
+      if i == n - 1 and s.semi == 0 {
+        result = __expr(st, ctx, s.expr)
+      } else {
+        __stmt(st, ctx, s)
+      }
     } else {
       __stmt(st, ctx, s)
     };
@@ -3817,14 +3870,13 @@ let __block_inner = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
   result
 };
 
-let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let ctx<record[scopes:vec<map<str,int>>, ret:int]>, let s)<int> {
-  let k = s.k;
-  if k == ast.K_ENUM_DECL { return T_NULL };
-  if k == ast.K_EXPR_STMT {
+let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let s<Node>)<int> {
+  if s.k == ast.K_ENUM_DECL { return T_NULL };
+  if s.k == ast.K_EXPR_STMT {
     __expr(st, ctx, s.expr);
     return T_NULL
   };
-  if k == ast.K_LET or k == ast.K_VAR {
+  if s.k == ast.K_LET or s.k == ast.K_VAR {
     st.stats.binds = st.stats.binds + 1;
     let tid = __lookup(ctx, s.name);
     if s.types is not null { st.mod_has_ann = 1 };
@@ -3837,11 +3889,13 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     if s.types is not null {
       st.strict = st.strict - 1
     };
-    if s.types is not null {
-      if array.len(s.types) != 1 {
+    let stypes_v = s.types;
+    if stypes_v is not null {
+      let stypes = stypes_v;
+      if array.len(stypes) != 1 {
         __hard(st, s, string.format("local binding '{}' needs one type, not a type set", [s.name]))
       } else if tid >= 0 {
-        let at = __ann_type(st, array.at(s.types, 0));
+        let at = __ann_type(st, array.at(stypes, 0));
         __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]));
         __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
         __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), [])
@@ -3851,7 +3905,7 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     };
     return T_NULL
   };
-  if k == ast.K_ASSIGN {
+  if s.k == ast.K_ASSIGN {
     let target = s.target;
     let vt = __expr(st, ctx, s.value);
     if target.k == ast.K_SYM {
@@ -3928,7 +3982,7 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     };
     return T_NULL
   };
-  if k == ast.K_RETURN {
+  if s.k == ast.K_RETURN {
     if s.value is null {
       if ctx.ret >= 0 {
         if st.strict > 0 {
@@ -3949,14 +4003,14 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     };
     return T_NULL
   };
-  if k == ast.K_BREAK or k == ast.K_CONTINUE { return T_NULL };
-  __err_node(st, s, string.format("typecheck: unhandled stmt {}", [ast.kind_name(k)]));
+  if s.k == ast.K_BREAK or s.k == ast.K_CONTINUE { return T_NULL };
+  __err_node(st, s, string.format("typecheck: unhandled stmt {}", [ast.kind_name(s.k)]));
   T_NULL
 };
 
 ;; ── 模块与入口 ────────────────────────────────────────────────────────
 
-let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let info)<null> {
+let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let info<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<null> {
   st.mod_name = info.name;
   var is_std = 0;
   if array.len(info.name) >= 4 and string.slice(info.name, 0, 4) == "std/" {
@@ -4007,11 +4061,10 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   while pi < array.len(body) {
     let ps = array.at(body, pi);
     if ps.k == ast.K_LET {
-      let pv = __field_dyn(ps, "value");
-      if __field_dyn(pv, "k")<int> == ast.K_INT {
-        let pname = __field_dyn(ps, "name")<str>;
-        let pval = __field_dyn(pv, "val")<int>;
-        map.put(__const_cache, string.format("{}:{}", [info.name, pname]), pval)
+      let pv = ps.value;
+      if pv.k == ast.K_INT {
+        map.put(__const_cache,
+                string.format("{}:{}", [info.name, ps.name]), pv.val)
       }
     };
     pi = pi + 1
@@ -4032,7 +4085,7 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   };
   ;; 模块记录：exports 顺序的字段名 → 顶层绑定类型。
   let exports = info.exports;
-  let types = vec.new();
+  let types<vec<int>> = vec.new();
   i = 0;
   while i < array.len(exports) {
     let name = array.at(exports, i);
@@ -4127,7 +4180,7 @@ let __summary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
 };
 
 ;; 对外入口：order 是 modules.resolve 的模块数组（依赖在前）。
-let analyze = lmb (let order, let strict_all)<record[node_count:int, concrete_nodes:int, full_nodes:int, fn_all:int, fn_full:int, errors:int, exprs:int, binds:int, calls:int, fields:int, lams:int, mismatches:int, hard_errors:int, hard_lines:arr<str>, auto_types:map<str,arr<arr<str>>>, error_lines:arr<str>, field_types:map<str,int>]> {
+let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>,  let strict_all<int>)<record[node_count:int, concrete_nodes:int, full_nodes:int, fn_all:int, fn_full:int, errors:int, exprs:int, binds:int, calls:int, fields:int, lams:int, mismatches:int, hard_errors:int, hard_lines:arr<str>, auto_types:map<str,arr<arr<str>>>, error_lines:arr<str>, field_types:map<str,int>]> {
   let st = __state();
   st.strict_all = strict_all;
   map.clear(__alias_cache);
@@ -4158,17 +4211,17 @@ let analyze = lmb (let order, let strict_all)<record[node_count:int, concrete_no
   };
   ;; 未标注顶层 lambda 的调用点类型收集：某形参出现多种具体标量类型时
   ;; 生成类型集合，供 lower 自动特化。
-  let ac = map.new();
-  let aorder = vec.new();
+  let ac<map<str,vec<vec<str>>>> = map.new();
+  let aorder<vec<str>> = vec.new();
   let calls_arr = vec.to_array(st.calls);
   var ci0 = 0;
   while ci0 < array.len(calls_arr) {
     let cr = array.at(calls_arr, ci0);
     if map.has(ac, cr.key) == 0 {
-      let doms = vec.new();
+      let doms<vec<vec<str>>> = vec.new();
       var di = 0;
       while di < cr.n {
-        vec.push(doms, vec.new());
+        let d0<vec<str>> = vec.new(); vec.push(doms, d0);
         di = di + 1
       };
       map.put(ac, cr.key, doms);
@@ -4208,7 +4261,7 @@ let analyze = lmb (let order, let strict_all)<record[node_count:int, concrete_no
       pi = pi + 1
     };
     if all_ok == 1 and multi == 1 {
-      let out = vec.new();
+      let out<vec<arr<str>>> = vec.new();
       pi = 0;
       while pi < vec.len(doms) {
         vec.push(out, vec.to_array(vec.get(doms, pi)));

@@ -627,11 +627,29 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   };
   if ka == "enum" and kb == "rec" {
     if __enum_match_rec(st, na, rb, depth) >= 0 { return ra };
+    var all_ok = 1;
+    let xs0 = na.xs;
+    var ii = 0;
+    while ii < array.len(xs0) {
+      let rid = __resolve(st, array.at(xs0, ii));
+      if __compat(st, rid, rb, 0) == 0 { all_ok = 0 };
+      ii = ii + 2 - 1
+    };
+    if all_ok == 1 { return ra };
     __bump_mismatch(st);
     return T_UNKNOWN
   };
   if ka == "rec" and kb == "enum" {
     if __enum_match_rec(st, nb, ra, depth) >= 0 { return rb };
+    var all_ok = 1;
+    let xs1 = nb.xs;
+    var ii = 0;
+    while ii < array.len(xs1) {
+      let rid = __resolve(st, array.at(xs1, ii));
+      if __compat(st, ra, rid, 0) == 0 { all_ok = 0 };
+      ii = ii + 1
+    };
+    if all_ok == 1 { return rb };
     __bump_mismatch(st);
     return T_UNKNOWN
   };
@@ -1298,11 +1316,25 @@ let __compat = lmb (let st, let a, let b, let depth) {
   };
   if ka == "enum" and kb == "rec" {
     if __enum_match_rec(st, na, rb, depth) >= 0 { return 1 };
-    return 0
+    let xs0 = na.xs;
+    var ii = 0;
+    while ii < array.len(xs0) {
+      let rid = __resolve(st, array.at(xs0, ii));
+      if __compat(st, rid, rb, depth + 1) == 0 { return 0 };
+      ii = ii + 1
+    };
+    return 1
   };
   if ka == "rec" and kb == "enum" {
     if __enum_match_rec(st, nb, ra, depth) >= 0 { return 1 };
-    return 0
+    let xs1 = nb.xs;
+    var ii = 0;
+    while ii < array.len(xs1) {
+      let rid = __resolve(st, array.at(xs1, ii));
+      if __compat(st, ra, rid, depth + 1) == 0 { return 0 };
+      ii = ii + 1
+    };
+    return 1
   };
   if ka != kb { return 0 };
   if ka == "arr" {

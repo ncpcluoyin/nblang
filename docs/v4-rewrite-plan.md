@@ -67,8 +67,8 @@
     集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **644/644 (100%)**；
-    对非设计性遗漏返回非零（v4.61 新增静态 AST walker helper）；
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **646/646 (100%)**；
+    对非设计性遗漏返回非零（v4.62 新增 lower 静态 escape walker helper）；
 - 已修复 lower 表达式语句丢弃有副作用原子表达式的问题（如裸 `to_int(x)`/
   cast 语句原先不生成求值导致 panic 丢失），stage1b/stage2 lower 同步并重新
   封存 seed；
@@ -96,9 +96,21 @@
   - `stage2/nblc.mud` / `emit_c` / `modules` 的 Module.ast statements 字段
     改为 `arr<Node>`；bootstrap_new PASS（2,680,393 bytes）；tests/run 140、
     v4 219/213 通过；check_static 644/644 (100%)；
-- 剩余 strict 未完成模块：lower（大量 AST node 参数待改 Node/NodeType）、
-  typecheck（Node/NodeType 参数）、parser 之外 helper 函数；下一步继续
-  迁移 lower/typecheck AST 参数为 Node 并逐项修复 strict 错误；
+- 编译器 strict 迁移完成（v4.62）：
+  - `stage2/lower.mud`：所有 AST/Type/参数记录参数补齐精确标注（Node 枚举
+    变体记录、NodeType、Frame/FnCtx/Lowerer、Module 数组），分派改用直接
+    `node.k == ast.K_*` 触发标签收窄；`__scan_escape` 反射遍历替换为静态
+    Node 递归遍历；删除 `std/core/record`/`type` 依赖；lower 通过 `--strict`；
+  - `stage2/typecheck.mud`：AST helper/表达式分派/语义函数参数补齐
+    Node/NodeType/变体记录/Ctx/Module 类型，分派直接收窄；诊断 helper 使用
+    泛型类型参数或前缀 record；nullable 字段绑定局部变量后收窄；删除动态
+    `nb_field` helper；typecheck 通过 `--strict`；
+  - stage2 编译器全部模块（nblc/lexer/parser/ast/typecheck/lower/modules/
+    emit_c/diag）在 `--strict` 下通过：`nblc stage2/nblc.mud -I stage2
+    --strict -c` rc=0；编译器源码不再含 `rec.field/rec.keys/type.type_of`
+    或 `c_bind_func("nb_field"/"nb_set_field")` 动态调用；check_static
+    **646/646 (100%)**；
+  - bootstrap_new PASS（2,621,679 bytes）；tests/run 140、v4 219/213 通过；
 - 距离重写的首要阻塞仍是：将编译器 AST 迁移为静态 enum/统一节点表示并
   为 parser/lower/typecheck/emit_c 的异构节点参数补齐精确类型（进一步
   消除动态 `nb_field`/反射遍历、让 `--strict` 通过编译器自身），以及显式

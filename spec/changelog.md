@@ -1,3 +1,19 @@
+## refactor: stage2 编译器全模块 strict 静态检查通过
+
+- `stage2/typecheck.mud`: AST/Type/State/Ctx/Module 参数精确标注，`__expr`/
+  `__stmt`/`__bind_type` 直接 `node.k` 分派收窄；模块调用 helper 统一
+  `__module_call_name`；nullable 字段/标注绑定局部后收窄；诊断 helper 使用
+  泛型参数或前缀 record；删除 `__field_dyn`；
+- `stage2/lower.mud`: AST/Type/Frame/FnCtx/Lowerer/Module 参数完整标注，
+  分派直接收窄；`__scan_escape` 改为 Node 枚举静态递归（新增
+  `__scan_escape_list`）；移除 `record`/`type` std 依赖；
+- `stage2/typecheck.mud` + `stage1b/typecheck.mud`: enum↔broad record 兼容
+  扩展为“所有变体均兼容前缀 record”或“变体唯一匹配”，支持 Node 传入
+  通用诊断/结构 helper；
+- `stage2/nblc.mud -I stage2 --strict -c` rc=0，编译器无动态字段/反射调用；
+  check_static 646/646 (100%)；bootstrap_new PASS（2,621,679 bytes）；
+  stage1b SAME:0；tests/run 140、v4 219/213 通过。
+
 ## refactor: AST Node 枚举与 parser/modules/emit_c 严格静态化
 
 - `stage2/ast.mud`: 声明递归 `NodeType` 与 `Node` 枚举（各变体字段改用

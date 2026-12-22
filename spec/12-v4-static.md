@@ -30,6 +30,15 @@ enum Shape {
   `bad_enum_ctor_mismatch` 当前为 stage2 专属回归。
 
 
+## 编译器 strict 状态（v4.62）
+
+stage2 编译器源码（`stage2/nblc.mud` 及其全部依赖模块）可通过
+`nblc stage2/nblc.mud -I stage2 --strict -c` 严格检查：AST 统一使用
+`ast.mud` 的递归 `Node`/`NodeType` 枚举并全部参数/返回类型化；parser /
+lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_field`、
+`rec.field`、`type.type_of`）已移除；`--strict` 下无 mismatch / unresolved。
+显式泛型单态化与编译器内部运行时表示去装箱仍未完成。
+
 ## 严格模式
 
 `nblc --strict` 打开全模块严格检查：对入口及所有非 `std/` 模块在模块作用域

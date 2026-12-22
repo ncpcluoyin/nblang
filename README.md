@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.62 stage2 编译器全部模块通过严格静态检查：
+  - `stage2/typecheck.mud` / `stage2/lower.mud` 所有 AST/Type/记录参数补齐
+    精确类型（Node/NodeType/变体记录/Ctx/Frame/Module），分派改为直接
+    `node.k == ast.K_*` 标签收窄，nullable 字段改用局部变量收窄；删除最后一个
+    动态 `nb_field` helper；
+  - `stage2/lower.mud` 的 `__scan_escape` 反射遍历替换为静态 Node 递归，
+    删除 record/type std 依赖；`stage2/parser` / `modules` / `emit_c` 已在前
+    一批迁移；
+  - 整个 stage2 编译器 `nblc stage2/nblc.mud -I stage2 --strict -c` 通过
+    （rc=0），源码不再包含动态字段/反射调用；check_static 646/646；
+  - bootstrap_new PASS（2,621,679 bytes）；stage1b seed SAME:0；
+    tests/run 140、v4 219（stage1b 213）通过。
 - 2026-12-22 v4.61 AST Node 枚举与 parser/modules/emit_c 严格静态化：
   - `stage2/ast.mud` 新增递归 `NodeType` 与 `Node` 枚举（40 个 AST 变体，
     字段使用 Node/NodeType 递归类型）；stage2/stage1b enum 注册改为先占位
