@@ -3541,6 +3541,29 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("type_alias", """
+let array = import("std/core/array");
+type NumList = arr<int>;
+type Row = record[x: int, y: str];
+let sum = lmb (let a<NumList>)<int> { array.len(a) };
+let main = lmb ()<int> {
+  let a<NumList> = [1, 2, 3];
+  let r<Row> = record[x: 1, y: "a"];
+  sum(a);
+  0
+};
+export main;
+""", 0)
+
+        check("bad_type_alias", """
+type NumList = arr<int>;
+let main = lmb ()<int> {
+  let a<NumList> = ["x"];
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         check("explicit_generic_bounds", """
 let add = lmb<T: <int,float>>(let a<T>, let b<T>)<T> { a + b };
 let main = lmb ()<int> {

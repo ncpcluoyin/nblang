@@ -807,6 +807,16 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.68 顶层类型别名 `type`：
+  - 语法：`type Name = Type;`（顶层，名称以大写字母开头）；支持别名指向
+    `arr<T>`、`record[...]`、`Option<T>`、其他别名/类型等；静态擦除，无运行时
+    表示；
+  - AST 新增 `K_TYPE_ALIAS = 41` / `Node.TypeAlias`；parser 解析/格式化
+    `type Name = Type;`，typecheck 在模块预声明前按源码顺序注册到
+    `__alias_cache`，lower 跳过，`-ast` 输出保留；
+  - 新增 stage2 专属 v4 测试 `type_alias` / `bad_type_alias`；v4 227 → **229**
+    （stage1b 213）；tests/run 140；bootstrap_new PASS（2,673,857 bytes）；
+    compiler_strict 通过；check_static 651/651。
 - 2026-12-22 v4.67 显式泛型约束类型集：
   - 语法：`lmb<T: <int,float>>(let a<T>, let b<T>)<T> { ... }`；约束写在
     显式泛型参数后，类型集使用已有 `<T1,T2,...>` 语法（嵌套 `>>` 由解析器

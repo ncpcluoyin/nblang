@@ -56,6 +56,13 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 当前限制：尚未支持泛型 record/enum 声明、调用点显式类型实参
   （`f<int>(...)`）与单态化代码生成；运行时仍使用擦除到 `NbVal` 的表示。
 
+## 类型别名（stage2，v4.68）
+
+- 顶层 `type Name = Type;`，`Name` 以大写字母开头；
+- 别名在模块预扫描阶段（enum 注册之后、声明预解析之前）解析并写入
+  `__alias_cache`，可用于参数/返回/局部/字段类型标注；
+- 静态擦除，不产生运行时结构；`-ast` 输出保留 `type Name = Type;`。
+
 ## 严格模式
 
 stage2 默认开启严格检查：`strict` 默认值为 2，对入口、所有非 `std/` 模块以及

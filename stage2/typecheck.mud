@@ -4010,6 +4010,7 @@ let __block_inner = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
 
 let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let s<Node>)<int> {
   if s.k == ast.K_ENUM_DECL { return T_NULL };
+  if s.k == ast.K_TYPE_ALIAS { return T_NULL };
   if s.k == ast.K_EXPR_STMT {
     __expr(st, ctx, s.expr);
     return T_NULL
@@ -4212,6 +4213,15 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
     let ps = array.at(body, pi);
     if ps.k == ast.K_ENUM_DECL {
       __register_enum(st, ps)
+    };
+    pi = pi + 1
+  };
+  pi = 0;
+  while pi < array.len(body) {
+    let ps = array.at(body, pi);
+    if ps.k == ast.K_TYPE_ALIAS {
+      let at = __ann_type(st, ps.type);
+      map.put(__alias_cache, ps.name, at)
     };
     pi = pi + 1
   };

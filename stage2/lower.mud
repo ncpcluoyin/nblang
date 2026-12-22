@@ -1100,6 +1100,7 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
   st.here_col = stmt.col;
   __emit_here(st, ctx);
   if stmt.k == ast.K_ENUM_DECL { return null };
+  if stmt.k == ast.K_TYPE_ALIAS { return null };
   if stmt.k == ast.K_LET or stmt.k == ast.K_VAR {
     let frame = __top_frame(ctx);
     let entry = map.get(frame.table, stmt.name);

@@ -1704,6 +1704,10 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
     };
     return __parse_enum(st)
   };
+  if top_level == 1 and tok.kind == lexer.TK_IDENT and tok.text == "type"
+     and __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 2).text == "=" {
+    return __parse_type_alias(st)
+  };
 
   ;; 其余：表达式语句，或 `target = value` 赋值。
   let expr = __parse_expr(st);
@@ -1718,6 +1722,20 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
   var semi = 0;
   if __eat_text(st, ";") is not null { semi = 1 };
   __expr_stmt(tok, expr, semi)
+};
+
+;; `type Name = Type;`（顶层类型别名，静态擦除）
+let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
+  let tok = __advance(st);
+  let name_tok = __expect_name(st, "a type alias name");
+  if string.byte_at(name_tok.text, 0) < 65 or string.byte_at(name_tok.text, 0) > 90 {
+    __error_at(st, "type alias name must start with an uppercase letter", name_tok)
+  };
+  __expect_text_as(st, "=", "'=' after type alias name");
+  let ty = __parse_type(st);
+  __expect_text_as(st, ";", "';' after type alias");
+  record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
+          name: name_tok.text, type: ty ]
 };
 
 ;; `enum Name { Variant = tag { field: Type, ... }, ... }`
@@ -2205,6 +2223,9 @@ let __fmt_stmt = lmb (let stmt<Node>)<str> {
     };
     return string.format("enum {} {{ {} }}", [stmt.name,
       string.join(vec.to_array(parts), ", ")])
+  };
+  if stmt.k == ast.K_TYPE_ALIAS {
+    return string.format("type {} = {};", [stmt.name, __fmt_type(stmt.type)])
   };
   diag.panic(string.format("cannot format statement '{}'", [ast.kind_name(stmt.k)]));
   ""
