@@ -1151,6 +1151,24 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="he\nllo\n", run_it=True)
 
+    check("type_conversions_runtime", """
+let io = import("std/core/io");
+let typ = import("std/core/type");
+let main = lmb ()<int> {
+  io.say(typ.type_of(1));
+  io.say(typ.type_of(1.5));
+  io.say(typ.type_of("x"));
+  io.say(typ.type_of([1]));
+  io.say(typ.type_of(record[a: 1]));
+  io.say(typ.type_of(null));
+  io.say(typ.to_int(3.9));
+  io.say(typ.to_int(-3.9));
+  io.say(typ.to_float(3));
+  0
+};
+export main;
+""", 0, want_out="int\nfloat\nstr\narr\nrec\nnull\n3\n-3\n3\n", run_it=True)
+
     check("type_predicates", """
 let io = import("std/core/io");
 let typ = import("std/core/type");

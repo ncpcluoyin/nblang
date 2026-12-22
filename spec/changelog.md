@@ -1,3 +1,9 @@
+## test: 补 type 模块转换/type_of 运行期回归
+
+- `tests/v4/run.py`: 新增 `type_conversions_runtime`，覆盖 type_of 对
+  int/float/str/arr/rec/null 的名字与 to_int 正负截断、to_float 转换；
+  两种编译器均通过；v4 总数 stage1b 212 / stage2 214；文档同步。
+
 ## docs: 记录 vec 直接下标内联实验回退
 
 - `docs/perf-plan.md` §9: 补充 vec.get/set fast path 改用直接字段下标
