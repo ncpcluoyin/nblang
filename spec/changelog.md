@@ -1,3 +1,24 @@
+## refactor: AST Node 枚举与 parser/modules/emit_c 严格静态化
+
+- `stage2/ast.mud`: 声明递归 `NodeType` 与 `Node` 枚举（各变体字段改用
+  Node/NodeType/Block 记录/辅助记录；EnumDecl 变体）；
+- `stage2/typecheck.mud` + `stage1b/typecheck.mud`: enum 注册先创建占位
+  节点并缓存别名，再解析变体字段并回填 xs/ys（支持递归 enum）；enum↔enum
+  compat 接受任一方向变体子集；nullable 收窄同步到 stage1b；
+- `stage2/parser.mud`: 全部解析函数/构造器/format 函数参数标注为
+  Node/NodeType/Node?/辅助记录类型；移除动态 nb_field/nb_set_field；
+  `__check_assign_target` 静态收窄遍历；format 直接按 node.k/stmt.k 收窄；
+  parser 通过 stage1b/stage2 `--strict`；
+- `stage2/modules.mud`: 静态 `__walk_node`/`__walk_arr` 按 Node 枚举递归
+  遍历替代反射 walker；validate_module 参数完整 Module record；删除
+  rec/type 依赖；modules 通过 `--strict`；
+- `stage2/emit_c.mud`: `__emit_typed_export` 使用 Node 枚举嵌套收窄，
+  order 参数标注 Module 数组，移除动态 helper；emit_c 通过 `--strict`；
+- `stage2/nblc.mud` / `emit_c.mud` / `modules.mud`: Module.ast statements
+  字段改为 `arr<Node>`；
+- bootstrap_new PASS（2,680,393 bytes）；stage1b seed 重新封存 SAME:0；
+  check_static 644/644 (100%)；tests/run 140、v4 219/213 通过。
+
 ## feat: stage1b 同步 enum 支持
 
 - `stage1b/parser.mud`: `enum` 顶层声明与 `__parse_enum`（显式/默认整数 tag；

@@ -40,7 +40,6 @@ let string = import("std/core/string");
 let array  = import("std/core/array");
 let vec    = import("std/core/vec");
 let map    = import("std/core/map");
-let __field_dyn = c_bind_func("nb_field", [value, str], value);
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 小工具：字符串判定与 C 字面量
@@ -261,7 +260,7 @@ let __emit_ir = lmb (let module<record[name:str, mangled:str, file_id:int, init:
 };
 
 ;; -ir 的完整文本：模块之间空一行，末尾一个换行（09 §9）。
-let generate_ir = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
+let generate_ir = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
   let parts<vec<str>> = vec.new();
   var i<int> = 0;
   while i < array.len(lowered) {
@@ -278,7 +277,7 @@ let generate_ir = lmb (let order, let lowered<arr<record[name:str, mangled:str, 
 
 ;; file_id → 模块显示名，按 file_id 顺序排好（panic 时 runtime 用它查名字）。
 ;; file_id 由扫描期按 DFS 发现顺序分配（04 §1），所以这里只需按 id 放回。
-let __file_names = lmb (let order)<arr<str>> {
+let __file_names = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>)<arr<str>> {
   let names<arr<str>> = array.filled(array.len(order), "");
   var i<int> = 0;
   while i < array.len(order) {
@@ -290,7 +289,7 @@ let __file_names = lmb (let order)<arr<str>> {
 };
 
 ;; 链接库：nbrt 在前，然后按模块初始化顺序收集 c_link，去重保首次。
-let __links = lmb (let order)<arr<str>> {
+let __links = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>)<arr<str>> {
   let out = vec.new();
   vec.push(out, "nbrt");
   var i = 0;
@@ -309,7 +308,7 @@ let __links = lmb (let order)<arr<str>> {
 
 ;; 入口模块的 mangled 名（09 §7 的启动序列要用它取 main）。
 ;; mangled 由 lower 按单射规则算好；这里不重新实现一遍替换规则。
-let __entry_mangled = lmb (let order, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
+let __entry_mangled = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>)<str> {
   let by_name = map.new();
   var i = 0;
   while i < array.len(lowered) {
@@ -341,63 +340,65 @@ let __typed_assigns = lmb (let call_args<vec<str>>)<str> {
   string.join(vec.to_array(out), " ")
 };
 
-let __emit_typed_export = lmb (let entry_info<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, let entry_mod<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>,
+let __emit_typed_export = lmb (let entry_info<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, let entry_mod<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>,
                              let lp<str>, let init_fn<str>,
                              let inited_var<str>, let name<str>, let clen<str>,
                              let init_lines<vec<str>>, let header_lines<vec<str>>)<null> {
   ;; 单类型 int/float 标注的导出 lambda：生成裸 C 标量 ABI 包装。
-  var lam = null;
+  var lam<Node?> = null;
   var si<int> = 0;
-  let stmts<arr<record[k:int]>> = entry_info.ast.statements;
+  let stmts<arr<Node>> = entry_info.ast.statements;
   while si < array.len(stmts) {
     let st = array.at(stmts, si);
-    let stk = __field_dyn(st, "k")<int>;
-    if stk == ast.K_LET or stk == ast.K_VAR {
-      let sname = __field_dyn(st, "name")<str>;
-      let svalue = __field_dyn(st, "value");
-      if sname == name and __field_dyn(svalue, "k")<int> == ast.K_LAMBDA {
+    if st.k == ast.K_LET or st.k == ast.K_VAR {
+      let sname = st.name;
+      let svalue = st.value;
+      if sname == name and svalue.k == ast.K_LAMBDA {
         lam = svalue
       }
     };
     si = si + 1
   };
-  if lam is not null and __field_dyn(lam, "ret_types") is not null {
-    let rets<arr<record[k:int]>> = __field_dyn(lam, "ret_types")<arr<record[k:int]>>;
-    if array.len(rets) == 1 {
-      let rty = array.at(rets, 0);
-      let rname = __field_dyn(rty, "name")<str>;
-      let rnull = __field_dyn(rty, "nullable")<int>;
-      var ok_typed<int> = 0;
-      if rnull == 0 and (rname == "int" or rname == "float"
-                         or rname == "str" or rname == "handle") {
-        ok_typed = 1
-      };
-      let ptypes<vec<str>> = vec.new();
-      let params<arr<record[k:int]>> = __field_dyn(lam, "params")<arr<record[k:int]>>;
-      var pi<int> = 0;
-      while pi < array.len(params) {
-        let p = array.at(params, pi);
-        let ptypes_v = __field_dyn(p, "types");
-        if ptypes_v is null {
-          ok_typed = 0
-        } else {
-          let pts<arr<record[k:int]>> = ptypes_v<arr<record[k:int]>>;
-          if array.len(pts) != 1 {
-            ok_typed = 0
-          } else {
-            let pt = array.at(pts, 0);
-            let pt_name = __field_dyn(pt, "name")<str>;
-            let pt_null = __field_dyn(pt, "nullable")<int>;
-            if pt_null != 0 or (pt_name != "int" and pt_name != "float"
-                                and pt_name != "str" and pt_name != "handle") {
+  if lam is not null {
+    if lam.k == ast.K_LAMBDA {
+      let ret_types = lam.ret_types;
+      if ret_types is not null {
+        let rets = ret_types;
+        if array.len(rets) == 1 {
+          let rty = array.at(rets, 0);
+          let rname = rty.name;
+          let rnull = rty.nullable;
+          var ok_typed<int> = 0;
+          if rnull == 0 and (rname == "int" or rname == "float"
+                             or rname == "str" or rname == "handle") {
+            ok_typed = 1
+          };
+          let ptypes<vec<str>> = vec.new();
+          let params = lam.params;
+          var pi<int> = 0;
+          while pi < array.len(params) {
+            let p = array.at(params, pi);
+            let ptypes_v = p.types;
+            if ptypes_v is null {
               ok_typed = 0
             } else {
-              vec.push(ptypes, pt_name)
-            }
-          }
-        };
-        pi = pi + 1
-      };
+              let pts = ptypes_v;
+              if array.len(pts) != 1 {
+                ok_typed = 0
+              } else {
+                let pt = array.at(pts, 0);
+                let pt_name = pt.name;
+                let pt_null = pt.nullable;
+                if pt_null != 0 or (pt_name != "int" and pt_name != "float"
+                                    and pt_name != "str" and pt_name != "handle") {
+                  ok_typed = 0
+                } else {
+                  vec.push(ptypes, pt_name)
+                }
+              }
+            };
+            pi = pi + 1
+          };
       if ok_typed == 1 {
         var c_ret<str> = "int64_t";
         if rname == "float" { c_ret = "double" }
@@ -441,13 +442,15 @@ let __emit_typed_export = lmb (let entry_info<record[name:str, display:str, path
         };
         vec.push(header_lines,
                  string.format("{} {}_typed_{}({});", [c_ret, lp, name, decl_s]))
+          }
+        }
       }
     }
   };
   null
 };
 
-let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>, let search_paths<arr<str>>, let lib_mode<int>)<record[text:str, links:arr<str>, header:str]> {
+let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>, let search_paths<arr<str>>, let lib_mode<int>)<record[text:str, links:arr<str>, header:str]> {
   let runtime = __runtime_sections(search_paths);
   let parts = vec.new();
 

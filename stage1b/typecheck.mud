@@ -140,6 +140,8 @@ let __register_enum = lmb (let st, let s) {
   let vars = s.variants;
   let xs = vec.new();
   let ys = vec.new();
+  let eid = __new_node(st, "enum", 0, 0, [], []);
+  map.put(__alias_cache, s.name, eid);
   var vi = 0;
   while vi < array.len(vars) {
     let vr = array.at(vars, vi);
@@ -162,8 +164,9 @@ let __register_enum = lmb (let st, let s) {
     vec.push(ys, vr.name);
     vi = vi + 1
   };
-  let eid = __new_node(st, "enum", 0, 0, vec.to_array(xs), vec.to_array(ys));
-  map.put(__alias_cache, s.name, eid);
+  let en = vec.get(st.nodes, eid);
+  en.xs = vec.to_array(xs);
+  en.ys = vec.to_array(ys);
   null
 };
 
@@ -406,7 +409,7 @@ let __cond_narrow = lmb (let st, let ctx, let c) {
 
 let __is_ref_kind = lmb (let kind) {
   if kind == "str" or kind == "arr" or kind == "rec"
-     or kind == "fn" or kind == "handle" { return 1 };
+     or kind == "fn" or kind == "handle" or kind == "enum" { return 1 };
   0
 };
 
@@ -1266,12 +1269,26 @@ let __compat = lmb (let st, let a, let b, let depth) {
     return 0
   };
   if ka == "enum" and kb == "enum" {
+    var oka = 1;
     let va = na.xs;
-    let i = 0;
+    var i = 0;
     while i < array.len(va) {
       let rid = __resolve(st, array.at(va, i));
       let rn = vec.get(st.nodes, rid);
       let v = __enum_find_tag(st, nb, rn.a);
+      if v < 0 { oka = 0 } else {
+        let vn = vec.get(st.nodes, v);
+        if __rec_exact_compat(st, vn, rn, depth) == 0 { oka = 0 }
+      };
+      i = i + 1
+    };
+    if oka == 1 { return 1 };
+    let vb = nb.xs;
+    i = 0;
+    while i < array.len(vb) {
+      let rid = __resolve(st, array.at(vb, i));
+      let rn = vec.get(st.nodes, rid);
+      let v = __enum_find_tag(st, na, rn.a);
       if v < 0 { return 0 };
       let vn = vec.get(st.nodes, v);
       if __rec_exact_compat(st, vn, rn, depth) == 0 { return 0 };
@@ -3580,9 +3597,58 @@ let __if = lmb (let st, let ctx, let node) {
     let else_t = __expr(st, ctx, node.els);
     return __join(st, then_t, else_t)
   };
+  var narrow_name = "";
+  var narrow_mode = 0;
+  var narrow_inner = -1;
+  if node.cond.k == "Compare" and (node.cond.op == "is" or node.cond.op == "is not")
+     and node.cond.l.k == "Sym" and node.cond.r.k == "Null" {
+    let ntid = __lookup(ctx, node.cond.l.name);
+    if ntid >= 0 {
+      let tn = vec.get(st.nodes, __resolve(st, ntid));
+      if tn.kind == "nullable" {
+        narrow_name = node.cond.l.name;
+        narrow_inner = tn.a;
+        if node.cond.op == "is" { narrow_mode = 1 } else { narrow_mode = 2 }
+      }
+    }
+  };
+  if narrow_mode == 0 {
+    let then_t = __expr(st, ctx, node.then);
+    if node.els is null { return __join(st, then_t, T_NULL) };
+    let else_t = __expr(st, ctx, node.els);
+    return __join(st, then_t, else_t)
+  };
+  var then_type = narrow_inner;
+  var else_type = T_NULL;
+  if narrow_mode == 1 {
+    then_type = T_NULL;
+    else_type = narrow_inner
+  };
+  let then_prev = __set_var_type(ctx, narrow_name, then_type);
   let then_t = __expr(st, ctx, node.then);
-  if node.els is null { return __join(st, then_t, T_NULL) };
+  __restore_var_type(ctx, narrow_name, then_prev);
+  if node.els is null {
+    var returns = 0;
+    if node.then.k == "Return" or node.then.k == "Break" or node.then.k == "Continue" { returns = 1 }
+    else if node.then.k == "Block" {
+      let tb = node.then.body;
+      if array.len(tb) > 0 {
+        let lk = array.at(tb, array.len(tb) - 1).k;
+        if lk == "Return" or lk == "Break" or lk == "Continue" { returns = 1 }
+      }
+    };
+    if returns == 1 {
+      if narrow_mode == 1 {
+        __set_var_type(ctx, narrow_name, narrow_inner)
+      } else {
+        __set_var_type(ctx, narrow_name, T_NULL)
+      }
+    };
+    return __join(st, then_t, T_NULL)
+  };
+  let else_prev = __set_var_type(ctx, narrow_name, else_type);
   let else_t = __expr(st, ctx, node.els);
+  __restore_var_type(ctx, narrow_name, else_prev);
   __join(st, then_t, else_t)
 };
 

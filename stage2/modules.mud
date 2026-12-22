@@ -66,7 +66,6 @@ let map    = import("std/core/map");
 let fs     = import("std/core/fs");
 let io     = import("std/core/io");
 let rec    = import("std/core/record");
-let type   = import("std/core/type");
 
 ;; ── 入口模块名（04 §1，v3.30 定死的清洗规则）────────────────────────────
 ;; 入口模块名 = 命令行文件名的**清洗过的 basename**：
@@ -396,10 +395,10 @@ let resolve_module = lmb (let name<str>, let search_paths<arr<str>>)<str> {
 ;; record 字段建好后不能增删，所以这里必须一次给全（包括 dep_infos 之类
 ;; 由 scan 后面才填的容器，先给空容器再赋值）。
 let module_info = lmb (let name<str>, let display<str>, let path<str>, let file_id<int>,
-                       let exports<arr<str>>, let deps<arr<str>>, let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>, let ast<record[file:str, statements:arr<record[k:int]>]>,
+                       let exports<arr<str>>, let deps<arr<str>>, let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>, let ast<record[file:str, statements:arr<Node>]>,
                        let headers<arr<str>>, let links<arr<str>>, let top_bindings<arr<str>>,
                        let dep_locs<map<str,record[line:int, col:int]>>, let import_bindings<map<str,str>>, let dep_infos<map<str,str>>,
-                       let alias_names<arr<str>>, let has_export<int>)<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]> {
+                       let alias_names<arr<str>>, let has_export<int>)<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]> {
   record[ name: name, display: display, path: path, file_id: file_id,
           exports: exports, deps: deps, tokens: tokens, ast: ast,
           headers: headers, links: links, top_bindings: top_bindings,
@@ -427,7 +426,7 @@ let module_info = lmb (let name<str>, let display<str>, let path<str>, let file_
 ;; 错误顺序也是 stage0 的：先按 token 顺序报扫描期错误（每条 export 的
 ;; 形状/重名、c 指令形状、非法模块名），扫描结束后再统一报"export 名字不是
 ;; 本模块顶层绑定"。顺序反了 stderr 就对不上。
-let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<int> {
+let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<int> {
   let tokens = info.tokens;
   let total = array.len(tokens);
   let display = info.display;
@@ -676,13 +675,13 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
 ;; graph.modules 是**先序**（进入模块时追加），resolve 的后序正好让入口
 ;; 排在最后。graph.by_key 只在模块扫描**完成后**才写入：stage0 的
 ;; `if key in graph` 同理，否则环会先命中 "已存在" 而漏报 cycle。
-let scan = lmb (let entry_path<str>, let include_dirs<arr<str>>)<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]> {
+let scan = lmb (let entry_path<str>, let include_dirs<arr<str>>)<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]> {
   ;; 搜索路径在这里构造（stage0 是 nblc.py 调 build_search_path）。
   let search_path = build_search_path(entry_path, include_dirs);
 
-  let by_key<map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = map.new();
-  let by_name<map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = map.new();
-  let modules<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
+  let by_key<map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = map.new();
+  let by_name<map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = map.new();
+  let modules<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
   let visiting<vec<record[key:str, name:str]>> = vec.new();          ;; record[key,name] 栈，环检测用
   var file_id = 0;
 
@@ -690,7 +689,7 @@ let scan = lmb (let entry_path<str>, let include_dirs<arr<str>>)<record[modules:
   ;; loc_file/line/col 是**引入这个模块的那条 import 的位置**；入口没有，
   ;; 传空串 + 0 —— stage0 对入口传 import_loc=None（无位置消息）。
   let visit = lmb (let key<str>, let module_name<str>, let loc_file<str>, let loc_line<int>,
-                   let loc_col<int>)<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]> {
+                   let loc_col<int>)<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]> {
     ;; 1) 同一键已扫完：直接复用。
     let existing = map.get(by_key, key);
     if existing is not null { return existing };
@@ -797,14 +796,14 @@ let scan = lmb (let entry_path<str>, let include_dirs<arr<str>>)<record[modules:
   ;; 唯一导出 main 的那个，0 个或多个都给 null。-deps 不要求 main，
   ;; 真正的入口错误留给 require_entry —— 报错时机与 stage0 一致
   ;; （入口错误在 parse 之前）。
-  let candidates<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
+  let candidates<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
   var i = 0;
   while i < array.len(mods) {
     let m = array.at(mods, i);
     if __contains(m.exports, "main") == 1 { vec.push(candidates, m) };
     i = i + 1
   };
-  var entry<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?> = null;
+  var entry<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?> = null;
   if vec.len(candidates) == 1 { entry = vec.get(candidates, 0) };
 
   record[ modules: mods, entry: entry, by_key: by_key, by_name: by_name ]
@@ -818,11 +817,11 @@ let scan = lmb (let entry_path<str>, let include_dirs<arr<str>>)<record[modules:
 ;;
 ;; 走边用 m.dep_infos（键是 import 里写的名字，包含别名），不能用
 ;; graph.by_name —— by_name 只按模块自己的 name 索引，别名查不到。
-let resolve = lmb (let graph<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]>)<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> {
+let resolve = lmb (let graph<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]>)<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> {
   let visited = map.new();
-  let out<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
+  let out<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
 
-  let dfs = lmb (let m<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<null> {
+  let dfs = lmb (let m<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<null> {
     if map.has(visited, m.path) == 1 { return null };
     map.put(visited, m.path, 1);
     var i = 0;
@@ -855,8 +854,8 @@ let resolve = lmb (let graph<record[modules:arr<record[name:str, display:str, pa
 ;; 入口 = 可达模块中唯一导出 main 的那个（01 §1、08 §2.1）。
 ;; 名字按字典序排序后 ", " 连接 —— stage0 是 sorted()，S1 用插入排序。
 ;; 注意 main 的元数不在编译期检查（08 §2.1），这里只看"导出没导出 main"。
-let require_entry = lmb (let graph<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]>)<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]> {
-  let candidates<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
+let require_entry = lmb (let graph<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]>)<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]> {
+  let candidates<vec<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = vec.new();
   let mods = graph.modules;
   var i = 0;
   while i < array.len(mods) {
@@ -881,92 +880,114 @@ let require_entry = lmb (let graph<record[modules:arr<record[name:str, display:s
   vec.get(candidates, 0)
 };
 
-;; ── 解析后的跨模块与结构校验（对应 stage0 validate / _validate_imports /
-;;    _validate_cross_module）────────────────────────────────────────────
-;;
-;; AST 节点形状以 04 §2 为准（stage1 的 parser 用 record 表达，每个节点带
-;; k/line/col，辅助记录 Arm/Param/RecField 也带 line/col）。stage0 用
-;; dataclass 反射递归，S1 没有反射，只能：
-;;   * rec.keys(node) 拿字段名（插入序确定）；
-;;   * type.type_of(v) 判断 arr / rec 决定要不要递归；
-;;   * str/int/float/null/function 一律跳过。
-;; 这个遍历与 stage0 的 _walk 等价（_walk 也是只对 dataclass 与 list 递归，
-;; 而 Param/Arm/RecordField 都是带 line/col 的 dataclass）。
-;;
-;; 单次反射遍历收集节点树里的 Import 与 Field 节点（import 位置校验与
-;; 跨模块字段校验原来各走一遍整棵 AST；合并成一遍，自编译省 ~9 ms）。
-;; 祖先先于后代（对应 stage0 _walk 的 yield 顺序），错误顺序与原来一致。
-let __walk_collect = lmb (let node, let imports, let fields)<null> {
-  let t = type.type_of(node);
-  if t == "arr" {
-    var i = 0;
-    while i < array.len(node) {
-      __walk_collect(array.at(node, i), imports, fields);
-      i = i + 1
-    }
-  } else if t == "rec" {
-    ;; 辅助记录（Arm/Param/RecField）不一定有 k，先 has_field 再取。
-    if rec.has_field(node, "k") == 1 {
-      let kind = rec.field(node, "k");
-      if kind == ast.K_IMPORT { vec.push(imports, node) }
-      else if kind == ast.K_FIELD { vec.push(fields, node) }
-    };
-    let ks = rec.keys(node);
-    var j = 0;
-    while j < array.len(ks) {
-      let v = rec.field(node, array.at(ks, j));
-      let vt = type.type_of(v);
-      if vt == "rec" or vt == "arr" { __walk_collect(v, imports, fields) };
-      j = j + 1
-    }
+;; ── 解析后的跨模块与结构校验（静态 AST 遍历）────────────────────────
+;; 按 Node 枚举逐变体递归遍历，收集 Import 与 Field 节点；顺序与 stage0
+;; 的 _walk（祖先先于后代、字段声明顺序）一致。
+let __walk_arr = lmb (let xs<arr<Node>>, let imports<vec<Node>>, let fields<vec<Node>>)<null> {
+  var i = 0;
+  while i < array.len(xs) {
+    __walk_node(array.at(xs, i), imports, fields);
+    i = i + 1
   };
   null
 };
 
-;; 单模块的解析后校验（stage0 先 _validate_imports 再 _validate_cross_module）：
-;; import 位置错误先报，跨模块字段错误后报，顺序与 stage0 一致。
-let validate_module = lmb (let info, let name_to_info)<int> {
+let __walk_node = lmb (let node<Node>, let imports<vec<Node>>, let fields<vec<Node>>)<null> {
+  if node.k == ast.K_IMPORT { vec.push(imports, node) }
+  else if node.k == ast.K_FIELD { vec.push(fields, node) };
+  if node.k == ast.K_ARRAY { __walk_arr(node.elements, imports, fields) }
+  else if node.k == ast.K_ASSIGN {
+    __walk_node(node.target, imports, fields);
+    __walk_node(node.value, imports, fields)
+  } else if node.k == ast.K_BINARY or node.k == ast.K_LOGICAL or node.k == ast.K_COMPARE {
+    __walk_node(node.l, imports, fields);
+    __walk_node(node.r, imports, fields)
+  } else if node.k == ast.K_BLOCK { __walk_arr(node.body, imports, fields) }
+  else if node.k == ast.K_CALL {
+    __walk_node(node.callee, imports, fields);
+    __walk_arr(node.args, imports, fields)
+  } else if node.k == ast.K_CAST { __walk_node(node.value, imports, fields) }
+  else if node.k == ast.K_EXPR_STMT { __walk_node(node.expr, imports, fields) }
+  else if node.k == ast.K_FIELD { __walk_node(node.recv, imports, fields) }
+  else if node.k == ast.K_FOR {
+    __walk_node(node.iter, imports, fields);
+    __walk_arr(node.body.body, imports, fields)
+  } else if node.k == ast.K_IF {
+    __walk_node(node.cond, imports, fields);
+    __walk_arr(node.then.body, imports, fields);
+    let els = node.els;
+    if els is not null { __walk_node(els, imports, fields) }
+  } else if node.k == ast.K_INDEX {
+    __walk_node(node.recv, imports, fields);
+    __walk_node(node.index, imports, fields)
+  } else if node.k == ast.K_LAMBDA { __walk_arr(node.body.body, imports, fields) }
+  else if node.k == ast.K_LET or node.k == ast.K_VAR {
+    __walk_node(node.value, imports, fields)
+  } else if node.k == ast.K_MATCH {
+    __walk_node(node.subject, imports, fields);
+    let arms = node.arms;
+    var i = 0;
+    while i < array.len(arms) {
+      let arm = array.at(arms, i);
+      __walk_node(arm.pattern, imports, fields);
+      let guard = arm.guard;
+      if guard is not null { __walk_node(guard, imports, fields) };
+      __walk_node(arm.body, imports, fields);
+      i = i + 1
+    }
+  } else if node.k == ast.K_RECORD {
+    let rfs = node.fields;
+    var i = 0;
+    while i < array.len(rfs) {
+      __walk_node(array.at(rfs, i).value, imports, fields);
+      i = i + 1
+    }
+  } else if node.k == ast.K_RETURN {
+    let value = node.value;
+    if value is not null { __walk_node(value, imports, fields) }
+  } else if node.k == ast.K_UNARY { __walk_node(node.x, imports, fields) }
+  else if node.k == ast.K_WHILE {
+    __walk_node(node.cond, imports, fields);
+    __walk_arr(node.body.body, imports, fields)
+  };
+  null
+};
+
+let validate_module = lmb (let info<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, let name_to_info<map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>)<int> {
   var errors = 0;
   let fields = vec.new();
   let stmts = info.ast.statements;
   var i = 0;
   while i < array.len(stmts) {
     let stmt = array.at(stmts, i);
-    let k = rec.field(stmt, "k");
-    if k == ast.K_LET or k == ast.K_VAR {
-      let value = rec.field(stmt, "value");
-      let value_is_import = type.type_of(value) == "rec"
-                            and rec.has_field(value, "k") == 1
-                            and rec.field(value, "k") == ast.K_IMPORT;
-      if value_is_import == 1 {
-        if k == ast.K_VAR {
+    if stmt.k == ast.K_LET or stmt.k == ast.K_VAR {
+      let value = stmt.value;
+      if value.k == ast.K_IMPORT {
+        if stmt.k == ast.K_VAR {
           errors = errors + 1;
-          diag.report_at(info.display, rec.field(stmt, "line"),
-                         rec.field(stmt, "col"),
+          diag.report_at(info.display, stmt.line, stmt.col,
                          "import is only allowed in a top-level 'let'")
         }
       } else {
         let imports = vec.new();
-        __walk_collect(value, imports, fields);
+        __walk_node(value, imports, fields);
         var j = 0;
         while j < vec.len(imports) {
           let node = vec.get(imports, j);
           errors = errors + 1;
-          diag.report_at(info.display, rec.field(node, "line"),
-                         rec.field(node, "col"),
+          diag.report_at(info.display, node.line, node.col,
                          "import must be the whole initializer of a top-level let");
           j = j + 1
         }
       }
     } else {
       let imports = vec.new();
-      __walk_collect(stmt, imports, fields);
+      __walk_node(stmt, imports, fields);
       var j = 0;
       while j < vec.len(imports) {
         let node = vec.get(imports, j);
         errors = errors + 1;
-        diag.report_at(info.display, rec.field(node, "line"),
-                       rec.field(node, "col"),
+        diag.report_at(info.display, node.line, node.col,
                        "import is only allowed in a top-level 'let'");
         j = j + 1
       }
@@ -976,26 +997,23 @@ let validate_module = lmb (let info, let name_to_info)<int> {
   var j = 0;
   while j < vec.len(fields) {
     let node = vec.get(fields, j);
-    let recv = rec.field(node, "recv");
-    let recv_is_sym = type.type_of(recv) == "rec"
-                      and rec.has_field(recv, "k") == 1
-                      and rec.field(recv, "k") == ast.K_SYM;
-    if recv_is_sym == 1 {
-      let local = rec.field(recv, "name");
-      let module_name = map.get(info.import_bindings, local);
-      if module_name != null {            ;; str 与 null 的 ==/!= 是安全的
-        let target = map.get(name_to_info, module_name);
-        ;; 依赖在扫描期已保证可达；取不到说明图有 bug（stage0 messages.panic）。
-        if target is null {
-          diag.panic(string.format("module {} missing from graph", [module_name]))
-        };
-        let field_name = rec.field(node, "name");
-        if __contains(target.exports, field_name) == 0 {
-          errors = errors + 1;
-          diag.report_at(info.display, rec.field(node, "line"),
-                         rec.field(node, "col"),
-                         string.format("module '{}' has no export: {}",
-                                       [module_name, field_name]))
+    if node.k == ast.K_FIELD {
+      let recv = node.recv;
+      if recv.k == ast.K_SYM {
+        let local = recv.name;
+        let module_name = map.get(info.import_bindings, local);
+        if module_name != null {
+          let target = map.get(name_to_info, module_name);
+          if target is null {
+            diag.panic(string.format("module {} missing from graph", [module_name]))
+          };
+          let field_name = node.name;
+          if __contains(target.exports, field_name) == 0 {
+            errors = errors + 1;
+            diag.report_at(info.display, node.line, node.col,
+                           string.format("module '{}' has no export: {}",
+                                         [module_name, field_name]))
+          }
         }
       }
     };
@@ -1012,8 +1030,8 @@ let validate_module = lmb (let info, let name_to_info)<int> {
 ;;   1) 先放每个模块自己的名字；
 ;;   2) 再把各模块 dep_infos 里的**别名**放进去（setdefault，不覆盖）。
 ;; 这样 `mod.name` 里 mod 是别名时也能找到目标模块的导出表。
-let validate = lmb (let graph<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]>, let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let entry<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<int>{
-  let name_to_info<map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = map.new();
+let validate = lmb (let graph<record[modules:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]?, by_key:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, by_name:map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>]>, let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let entry<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>)<int>{
+  let name_to_info<map<str,record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>> = map.new();
 
   var i = 0;
   while i < array.len(order) {

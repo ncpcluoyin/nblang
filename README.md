@@ -807,6 +807,22 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.61 AST Node 枚举与 parser/modules/emit_c 严格静态化：
+  - `stage2/ast.mud` 新增递归 `NodeType` 与 `Node` 枚举（40 个 AST 变体，
+    字段使用 Node/NodeType 递归类型）；stage2/stage1b enum 注册改为先占位
+    后回填以支持递归类型，并补充 enum↔enum 兼容/宽松方向与 nullable
+    narrowing 同步；
+  - `stage2/parser.mud`：解析函数/构造器改用 Node/NodeType 返回与参数类型，
+    删除动态 `nb_field`/`nb_set_field` helper，format 函数与全部参数补齐
+    标注，parser 通过 `--strict`；
+  - `stage2/modules.mud`：用静态 Node 递归 walker 替换反射
+    `rec.keys/type.type_of/rec.field` 遍历，validate_module 参数完整类型化，
+    删除 rec/type import；modules 通过 `--strict`；
+  - `stage2/emit_c.mud`：`__emit_typed_export` 用 Node 枚举收窄，移除动态
+    字段 helper，order 参数标注 Module 数组；emit_c 通过 `--strict`；
+  - Module.ast statements 改为 `arr<Node>`；bootstrap_new PASS
+    （2,680,393 bytes）；stage1b seed 重新封存 SAME:0；tests/run 140、
+    v4 219（stage1b 213 + stage2 专属 6）通过；check_static 644/644。
 - 2026-12-22 v4.60 stage1b 同步 enum 支持：
   - `stage1b/parser.mud` 支持顶层 `enum` 声明（字符串 AST kind `EnumDecl`），
     `stage1b/lower.mud` 忽略声明；`stage1b/typecheck.mud` 同步 enum 别名

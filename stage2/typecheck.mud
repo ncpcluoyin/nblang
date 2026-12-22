@@ -175,6 +175,8 @@ let __register_enum = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
   let vars = s.variants;
   let xs = vec.new();
   let ys = vec.new();
+  let eid = __new_node(st, K_ENUM, 0, 0, [], []);
+  map.put(__alias_cache, s.name, eid);
   var vi = 0;
   while vi < array.len(vars) {
     let vr = array.at(vars, vi);
@@ -197,8 +199,9 @@ let __register_enum = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     vec.push(ys, vr.name);
     vi = vi + 1
   };
-  let eid = __new_node(st, K_ENUM, 0, 0, vec.to_array(xs), vec.to_array(ys));
-  map.put(__alias_cache, s.name, eid);
+  let en = vec.get(st.nodes, eid);
+  en.xs = vec.to_array(xs);
+  en.ys = vec.to_array(ys);
   null
 };
 
@@ -441,7 +444,7 @@ let __cond_narrow = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
 
 let __is_ref_kind = lmb (let kind<int>)<int> {
   if kind == K_STR or kind == K_ARR or kind == K_REC
-     or kind == K_FN or kind == K_HANDLE { return 1 };
+     or kind == K_FN or kind == K_HANDLE or kind == K_ENUM { return 1 };
   0
 };
 
@@ -1312,12 +1315,26 @@ let __compat = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
     return 0
   };
   if ka == K_ENUM and kb == K_ENUM {
+    var oka = 1;
     let va = na.xs;
-    let i = 0;
+    var i = 0;
     while i < array.len(va) {
       let rid = __resolve(st, array.at(va, i));
       let rn = vec.get(st.nodes, rid);
       let v = __enum_find_tag(st, nb, rn.a);
+      if v < 0 { oka = 0 } else {
+        let vn = vec.get(st.nodes, v);
+        if __rec_exact_compat(st, vn, rn, depth) == 0 { oka = 0 }
+      };
+      i = i + 1
+    };
+    if oka == 1 { return 1 };
+    let vb = nb.xs;
+    i = 0;
+    while i < array.len(vb) {
+      let rid = __resolve(st, array.at(vb, i));
+      let rn = vec.get(st.nodes, rid);
+      let v = __enum_find_tag(st, na, rn.a);
       if v < 0 { return 0 };
       let vn = vec.get(st.nodes, v);
       if __rec_exact_compat(st, vn, rn, depth) == 0 { return 0 };
