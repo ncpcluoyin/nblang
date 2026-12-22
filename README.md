@@ -453,7 +453,7 @@ runtime/             C 运行时源码（不是产物）
   nbrt_internal.h    五个 .c 之间的私有接口（不嵌入产物）
                      以上编成 build/libnbrt.a，与生成的 C 链接
 std/                 标准库（.mud）
-  core/              薄绑定 + 纯 nblang：array record string io fs type vec map sort
+  core/              薄绑定 + 纯 nblang：array record string io fs type vec map sort set
   c/                 外部 C 库绑定：math ctype stdio stdlib time zlib
 examples/            示例：hello / fib / wc / math_demo / guess
 editors/vscode/      VS Code 语法高亮扩展（无 LSP）
@@ -808,6 +808,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.100 标准库 `std/core/set`：
+  - 字符串集合薄封装（map<str,int>，保留插入序）：`new/add/has/remove/
+    len/is_empty/keys/clear/clone`；
+  - `strict_std_stage2_clean` 导入清单加入 `std/core/set`；
+  - 新增 stage2 专属测试 `set_module`（run_it 输出 1/0/1/2/1/1/1）；
+    v4 276 → **277**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,850,347 bytes）；compiler_strict 通过；check_static 659/659。
 - 2026-12-22 v4.99 GC 大对象回收回归：
   - 新增 stage2 专属测试 `gc_large_objects`：小阈值下反复分配 4096 元素
     数组（items BLOB > 8192 走直接 free 路径），断言默认开启/发生回收/

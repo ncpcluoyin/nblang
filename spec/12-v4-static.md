@@ -103,6 +103,11 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   `ints(xs)` 升序整型数组；`strs(xs)` 升序字符串数组（基于 `string.compare`）；
   std 模块全部通过 stage2 strict 检查。
 
+## 标准库 set（v4.100）
+
+- `std/core/set`：字符串集合（map<str,int> 封装），保留插入序；
+- 接口：`new/add/has/remove/len/is_empty/keys/clear/clone`。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如

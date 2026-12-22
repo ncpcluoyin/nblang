@@ -1,3 +1,11 @@
+## feat: 标准库 std/core/set
+
+- 新增 `stage2/std/core/set.mud`：字符串集合（map<str,int> 封装）；
+- `tests/v4/run.py`: stage2 专属 `set_module`；strict_std 加入 set；
+  v4 277（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,850,347 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 659/659。
+
 ## test: GC 大对象回收回归
 
 - `tests/v4/run.py`: stage2 专属 `gc_large_objects`；v4 276（stage1b 213）；

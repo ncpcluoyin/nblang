@@ -3560,6 +3560,23 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("set_module", """
+let io = import("std/core/io");
+let set = import("std/core/set");
+let main = lmb ()<int> {
+  let s = set.new();
+  io.say(set.add(s, "a"));
+  io.say(set.add(s, "a"));
+  io.say(set.add(s, "b"));
+  io.say(set.len(s));
+  io.say(set.has(s, "a"));
+  io.say(set.remove(s, "a"));
+  io.say(set.len(s));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n1\n2\n1\n1\n1\n", run_it=True)
+
         check("string_compare_sort", """
 let io = import("std/core/io");
 let array = import("std/core/array");
@@ -4285,6 +4302,7 @@ export main;
                     'let option = import("std/core/option");\n'
                     'let result = import("std/core/result");\n'
                     'let sort = import("std/core/sort");\n'
+                    'let set = import("std/core/set");\n'
                     'let main = lmb ()<int> { 0 };\n'
                     'export main;\n')
         rc, out, err = run([nblc, os.path.basename(clean_src), "-I",
