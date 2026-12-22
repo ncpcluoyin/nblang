@@ -807,6 +807,15 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.88 UFCS 方法调用糖：
+  - 语法糖：若 `f` 是本模块顶层绑定/函数，且接收者不是 import 模块别名，
+    则 `x.f(args...)` 在解析期脱糖为 `f(x, args...)`；
+  - parser 新增顶层 `let/var` 名与 import 别名预扫描（`__scan_ufcs` /
+    `__ufcs_names` / `__ufcs_modules`）；`io.say(...)` 等模块调用保持原样；
+    解析后的 AST 为普通 Call，不改变 typecheck/lower/codegen；
+  - 新增 stage2 专属测试 `ufcs_method`（run_it 输出 8/ok）；
+    v4 261 → **262**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,782,383 bytes）；compiler_strict 通过；check_static 655/655。
 - 2026-12-22 v4.87 枚举 `match` 标签匹配与穷尽性检查：
   - `match e { 0 -> ..., 1 -> ..., _ -> ... }` 中整数字面量模式匹配枚举变体
     标签（隐式字段 `k`）；typecheck 校验 tag 属于枚举并在无 `_` 时检查所有

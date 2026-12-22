@@ -39,6 +39,9 @@ let string      = import("std/core/string");
 let vec         = import("std/core/vec");
 let map         = import("std/core/map");
 
+let __ufcs_names<map<str,int>> = map.new();
+let __ufcs_modules<map<str,int>> = map.new();
+
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 保留字与角色表
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -976,7 +979,29 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
     } else if tok.text == "." {
       __advance(st);
       let name_tok = __expect_name(st, "a field name");
-      node = __field_node(name_tok, node, name_tok.text)
+      let fname = name_tok.text;
+      var is_mod_recv = 0;
+      let recv_node = node;
+      if recv_node.k == ast.K_SYM {
+        let rn = recv_node;
+        if map.has(__ufcs_modules, rn.name) == 1 { is_mod_recv = 1 }
+      };
+      if __at_text(st, "(") == 1 and map.has(__ufcs_names, fname) == 1
+         and is_mod_recv == 0 {
+        let call_tok = __peek(st, 0);
+        __advance(st);
+        let rest = __parse_arguments(st);
+        let all<vec<Node>> = vec.new();
+        vec.push(all, recv_node);
+        var ai = 0;
+        while ai < array.len(rest) {
+          vec.push(all, array.at(rest, ai));
+          ai = ai + 1
+        };
+        node = __call(call_tok, __sym(name_tok, fname), vec.to_array(all), [])
+      } else {
+        node = __field_node(name_tok, node, fname)
+      }
     } else if tok.text == "<" and __looks_like_generic_call(st) == 1 {
       let targs = __parse_typeset(st);
       __expect_text(st, "(");
@@ -1980,8 +2005,41 @@ let __check_int_literals = lmb (let file<str>, let ints<arr<record[k:int, line:i
 };
 
 ;; 04 §3：parser.parse(tokens, filename) -> 单个模块的 AST。
+let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>)<null> {
+  map.clear(__ufcs_names);
+  map.clear(__ufcs_modules);
+  var depth = 0;
+  var i = 0;
+  let n = array.len(tokens);
+  while i < n {
+    let tok = array.at(tokens, i);
+    if tok.kind == lexer.TK_PUNCT and (tok.text == "(" or tok.text == "[" or tok.text == "{") {
+      depth = depth + 1;
+      i = i + 1
+    } else if tok.kind == lexer.TK_PUNCT and (tok.text == ")" or tok.text == "]" or tok.text == "}") {
+      if depth > 0 { depth = depth - 1 };
+      i = i + 1
+    } else {
+      if depth == 0 and tok.kind == lexer.TK_IDENT
+         and (tok.text == "let" or tok.text == "var")
+         and i + 1 < n and array.at(tokens, i + 1).kind == lexer.TK_IDENT {
+        let nm = array.at(tokens, i + 1).text;
+        map.put(__ufcs_names, nm, 1);
+        if i + 4 < n and array.at(tokens, i + 2).text == "="
+           and array.at(tokens, i + 3).text == "import"
+           and array.at(tokens, i + 4).text == "(" {
+          map.put(__ufcs_modules, nm, 1)
+        }
+      };
+      i = i + 1
+    }
+  };
+  null
+};
+
 let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>,  let file<str>)<record[file:str, statements:arr<Node>]> {
   let st = __state(tokens, file);
+  __scan_ufcs(tokens);
   __push_scope(st);
   let stmts = vec.new();
   while __peek(st, 0).kind != lexer.TK_EOF {

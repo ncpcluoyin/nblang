@@ -1,3 +1,14 @@
+## feat: UFCS 方法调用语法糖
+
+- `stage2/parser.mud`: `__scan_ufcs` 预扫描顶层 let/var 名与 import 别名；
+  postfix `.name(...)` 在 name 为顶层函数且接收者不是 import 模块别名时
+  脱糖为 `name(recv, args...)`；模块调用保持原样；新增两个 parser 辅助
+  函数标注，check_static 655/655；
+- `tests/v4/run.py`: stage2 专属 `ufcs_method`（run_it 输出 8/ok）；
+  v4 262（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,782,383 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 655/655。
+
 ## feat: 枚举 match 标签匹配与穷尽性检查
 
 - `stage2/typecheck.mud`: K_ENUM subject 的 match 接受 int 字面量作为变体

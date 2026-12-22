@@ -3560,6 +3560,19 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("ufcs_method", """
+let io = import("std/core/io");
+let add = lmb (let a<int>, let b<int>)<int> { a + b };
+let main = lmb ()<int> {
+  let a = 5;
+  let x<int> = a.add(3);
+  io.say(x);
+  io.say("ok");
+  0
+};
+export main;
+""", 0, want_out="8\nok\n", run_it=True)
+
         check("enum_match", """
 let io = import("std/core/io");
 enum Color { Red = 0 { }, Blue = 1 { } }

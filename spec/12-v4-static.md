@@ -59,6 +59,13 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 当前限制：尚未支持泛型 record/enum 声明与单态化代码生成；运行时仍使用
   擦除到 `NbVal` 的表示。
 
+## UFCS 方法调用糖（stage2，v4.88）
+
+- 当 `f` 是本模块顶层绑定/函数，且接收者不是 import 模块别名时，
+  `x.f(args...)` 在解析期脱糖为 `f(x, args...)`；
+- `mod.f(args...)` 仍按模块调用处理；没有方法定义/重载/分派语义，只是
+  普通函数调用的语法糖。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如
