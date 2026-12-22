@@ -3560,6 +3560,18 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("generic_single_call_specialize", """
+let io = import("std/core/io");
+let id3 = lmb<T>(let x<T>)<T> { x };
+let add3 = lmb<T>(let a<T>, let b<T>)<T> { a + b };
+let main = lmb ()<int> {
+  io.say(id3(42));
+  io.say(add3(10, 20));
+  0
+};
+export main;
+""", 0, want_out="42\n30\n", run_it=True)
+
         check("generic_inferred_scalar_specialize", """
 let io = import("std/core/io");
 let id2 = lmb<T>(let x<T>)<T> { x };

@@ -1,3 +1,12 @@
+## feat: 单类型显式泛型调用特化
+
+- `stage2/typecheck.mud`: 显式泛型 `fn_pos` 使用 `g:` key，单标量类型调用
+  也进入 `auto_types`；
+- `stage2/lower.mud`: 泛型 lambda 优先使用 `g:` key 的特化域；
+- `tests/v4/run.py`: `generic_single_call_specialize`；v4 280；
+- bootstrap_new PASS fixpoint（2,875,927 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 671/671。
+
 ## feat: 无界显式泛型的调用点标量特化
 
 - `stage2/typecheck.mud`: 为标量/泛型直通签名的显式泛型 lambda 注册

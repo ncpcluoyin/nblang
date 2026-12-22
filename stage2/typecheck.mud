@@ -1846,7 +1846,7 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
         }
       };
       if ok_gen == 1 {
-        let pkey = string.format("{}:{}:{}", [st.mod_name, node.line, node.col]);
+        let pkey = string.format("g:{}:{}:{}", [st.mod_name, node.line, node.col]);
         map.put(st.fn_pos, string.format("{}", [id]),
                 record[ key: pkey, n: array.len(node.params) ])
       }
@@ -4904,7 +4904,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
       if vec.len(dv) > 1 { multi = 1 };
       pi = pi + 1
     };
-    if all_ok == 1 and multi == 1 {
+    if all_ok == 1 and (multi == 1 or string.find(key, "g:", 0) == 0) {
       let out<vec<arr<str>>> = vec.new();
       pi = 0;
       while pi < vec.len(doms) {

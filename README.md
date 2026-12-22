@@ -808,6 +808,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.103 单类型调用的显式泛型也生成特化（单态化第三步）：
+  - 显式泛型的 `fn_pos` key 加 `g:` 前缀；typecheck 对这类调用即使只出现
+    单一标量类型也写入 `auto_types`；
+  - lower 对泛型 lambda 优先查 `g:` 前缀的 `auto_types` 特化域，因此
+    `lmb<T>` 只被 `int` 调用一次也会生成去装箱专用函数；
+  - 新增 stage2 专属测试 `generic_single_call_specialize`（42/30）；
+    v4 279 → **280**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,875,927 bytes）；compiler_strict 通过；check_static 671/671。
 - 2026-12-22 v4.102 无界显式泛型的调用点标量特化（单态化第二步）：
   - `stage2/typecheck.mud` 为参数/返回类型直接是标量或泛型变量的显式泛型
     lambda 注册 `fn_pos`，按调用点实参收集标量类型集到 `auto_types`；

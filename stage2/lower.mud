@@ -2982,7 +2982,11 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
   let domains = vec.new();
   var can_spec = 1;
   var multi = 0;
-  let akey = string.format("{}:{}:{}", [st.module_name, node.line, node.col]);
+  var akey = string.format("{}:{}:{}", [st.module_name, node.line, node.col]);
+  if array.len(node.generics) > 0 {
+    let gk = string.format("g:{}", [akey]);
+    if map.has(st.auto_types, gk) == 1 { akey = gk }
+  };
   let auto = map.get(st.auto_types, akey);
   ;; 显式泛型参数若带有限具体标量类型集约束（如 T: <int,float>），
   ;; 为每个具体类型生成专用版本（复用 auto_types 的 lower 特化机制）。

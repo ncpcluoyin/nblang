@@ -115,6 +115,7 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   通用版本；
 - 无界显式泛型（参数/返回类型直接为 `T` 且调用点实参为标量）也会按调用点
   收集的标量类型集特化（typecheck `fn_pos` → `auto_types` → lower 特化）；
+  即使只有单一标量类型调用也会生成专用版本（`g:` key）；
 - 保留 NbVal ABI 与通用回退路径；容器/record 泛型及完整去装箱仍待后续。
 
 ## 类型导出（stage2，v4.78）
