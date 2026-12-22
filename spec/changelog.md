@@ -7,7 +7,8 @@
   检查实参 kind 是否满足每个类型参数约束）；galias / genum / gnew 模板缓存
   保存 `bounds`，实例化时在缓存查找前检查约束，违反报 type mismatch；
 - `tests/v4/run.py`: stage2 专属 `generic_type_bounds` /
-  `bad_generic_type_bounds`；v4 244（stage1b 213）；
+  `bad_generic_type_bounds`，以及 `bad_generic_enum_bound` /
+  `bad_generic_newtype_bound`；v4 246（stage1b 213）；
 - bootstrap_new PASS fixpoint（2,737,849 bytes）；tests/run 140；
   compiler_strict 通过；check_static 654/654。
 

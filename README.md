@@ -816,8 +816,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
   - typecheck 新增 `__check_type_bounds`，泛型别名/枚举/newtype 实例化时检查
     类型实参 kind mask 是否满足约束，违反则报
     `type mismatch: type argument N violates generic bound`；
-  - 新增 stage2 专属测试 `generic_type_bounds` /
-    `bad_generic_type_bounds`；v4 242 → **244**（stage1b 213）；
+  - 新增 stage2 专属测试 `generic_type_bounds` / `bad_generic_type_bounds`
+    以及枚举/newtype 约束失败回归 `bad_generic_enum_bound` /
+    `bad_generic_newtype_bound`；v4 242 → **246**（stage1b 213）；
     tests/run 140；bootstrap_new PASS（2,737,849 bytes）；compiler_strict
     通过；check_static 654/654。
 - 2026-12-22 v4.75 泛型 newtype：
