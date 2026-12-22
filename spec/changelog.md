@@ -1,3 +1,10 @@
+## test: GC 现代容器回收回归
+
+- `tests/v4/run.py`: stage2 专属 `gc_modern_containers`（map/set/sort 分配
+  与回收断言）；v4 289；
+- `NB_GC=stress` 手动验证通过；bootstrap_new PASS（2,898,234 bytes）；
+  tests/run 140；compiler_strict 通过；check_static 685/685。
+
 ## feat: 命名类型集约束的泛型特化
 
 - `stage2/lower.mud`: 收集模块内 `__typeset` 命名类型集到 `__concept_dom`；

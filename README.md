@@ -808,6 +808,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.112 GC 现代容器回收回归：
+  - 新增 stage2 专属测试 `gc_modern_containers`：默认 GC + 32KB 阈值下
+    循环创建 generic map（int 键）/ set / sort 临时数组，断言
+    `gc.on()==1`、`gc.count()>0`、`gc.live()<4MB`；`NB_GC=stress` 手动
+    运行通过；
+    v4 288 → **289**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,898,234 bytes）；compiler_strict 通过；check_static 685/685。
 - 2026-12-22 v4.111 命名类型集约束的泛型特化（单态化第四步）：
   - `stage2/lower.mud` 收集本模块 `type Name = <int,float,...>;` 命名类型集
     到 `__concept_dom`；显式泛型约束 `T: Numeric` 展开为具体标量特化域，

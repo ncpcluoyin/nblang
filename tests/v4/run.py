@@ -3599,6 +3599,35 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("gc_modern_containers", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let map = import("std/core/map");
+let set = import("std/core/set");
+let sort = import("std/core/sort");
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  gc.limit(32768);
+  var i = 0;
+  while i < 1000 {
+    let m = map.new();
+    map.put(m, i, i * 2);
+    map.put(m, i + 1, i * 3);
+    let s = set.new();
+    set.add(s, i);
+    set.add(s, i + 1);
+    let a<arr<int>> = [3, 1, 2];
+    let b<arr<int>> = sort.ints(a);
+    i = i + 1
+  };
+  io.say(gc.on());
+  io.say(gc.count() > 0);
+  io.say(gc.live() < 4194304);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n1\n", run_it=True)
+
         check("generic_concept_specialize", """
 let io = import("std/core/io");
 type Numeric = <int, float>;
