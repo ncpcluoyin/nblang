@@ -1,3 +1,9 @@
+## test: 补 Option/vec 运行期 panic 回归
+
+- `tests/v4/run.py`: 新增 `panic_option_unwrap`、`panic_option_expect`、
+  `panic_vec_get_empty`，校验 Option/vec 运行期错误文本与退出码；两种编译器
+  均通过；v4 总数 stage1b 199 / stage2 200；文档同步。
+
 ## test: 补 format int64 边界回归
 
 - `tests/v4/run.py`: 新增 `format_int_limits`，覆盖 `{}`、单占位符带前后

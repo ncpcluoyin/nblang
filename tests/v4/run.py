@@ -347,6 +347,34 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="fill must be one byte", run_it=True)
 
+    check("panic_option_unwrap", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  option.unwrap(option.none());
+  0
+};
+export main;
+""", 2, want_err="option: unwrap on none", run_it=True)
+
+    check("panic_option_expect", """
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  option.expect(option.none(), "bad opt");
+  0
+};
+export main;
+""", 2, want_err="bad opt", run_it=True)
+
+    check("panic_vec_get_empty", """
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let v<vec<int>> = vec.new();
+  vec.get(v, 0);
+  0
+};
+export main;
+""", 2, want_err="vec: index out of range", run_it=True)
+
     check("panic_split_once_empty", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
