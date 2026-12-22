@@ -1,3 +1,9 @@
+## chore: 基准脚本默认 NB_GC=0 逃生口
+
+- `tools/bench.py`: benchmark 子进程 `NB_GC` 默认 `0`；
+- `tests/perf.py`: perf/bootom 子进程 `NB_GC` 默认 `0`；
+- 普通程序仍默认 GC 开启；`tests/perf.py --skip-bootstrap --repeats 1` 通过。
+
 ## feat: array/vec any/all
 
 - `std/core/array.mud` 与 `std/core/vec.mud` 末尾追加 `any`/`all`；

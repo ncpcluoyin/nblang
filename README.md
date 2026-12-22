@@ -808,6 +808,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.114 基准脚本使用 `NB_GC=0` 逃生口：
+  - `tools/bench.py` 子进程默认 `NB_GC=0`（仅用于编译器基准对比）；
+  - `tests/perf.py` 字符串性能程序与 bootstrap 计时子进程默认 `NB_GC=0`；
+  - 普通生成程序/全量回归仍默认 GC 开启（`NB_GC` 未设为 0）；
+  - `tests/perf.py --skip-bootstrap --repeats 1` 通过（三项 PASS）。
 - 2026-12-22 v4.113 array/vec 谓词辅助 `any` / `all`：
   - `std/core/array` 与 `std/core/vec` 末尾各追加 `any(xs,pred)`、
     `all(xs,pred)`（旧函数行号不变）；

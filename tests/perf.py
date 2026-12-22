@@ -66,8 +66,12 @@ def build_perf_program(results):
 def measure_strings(results, exe, repeats):
     """跑 repeats 次，每个键取最短（最稳定的一侧）。"""
     best = {}
+    env = os.environ.copy()
+    env.setdefault("NB_GC", "0")  # benchmark escape for default-on GC
     for _ in range(repeats):
-        rc, out, err = runner.run_command([exe])
+        proc = subprocess.run([exe], cwd=TESTS, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        rc, out, err = proc.returncode, proc.stdout, proc.stderr
         if rc != 0:
             results.fail_case("perf/strings",
                               "perf program failed (%d): %r"
@@ -100,8 +104,11 @@ def check_bootstrap(results, repeats):
     """跑 bootstrap.py 的 bench（--bench-repeats 1），取自举版编译 stage1 的耗时。"""
     print("\nbootstrap: 自举版编译 stage1（占位符 27，target 0.7 s / alarm 1.4 s）")
     script = os.path.join(ROOT, "bootstrap.py")
+    env = os.environ.copy()
+    env.setdefault("NB_GC", "0")  # benchmark escape for default-on GC
     proc = subprocess.run([sys.executable, script, "--bench-repeats",
                            str(repeats)], cwd=ROOT,
+                          env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     text = proc.stdout.decode("utf-8", "replace")
     if proc.returncode != 0:

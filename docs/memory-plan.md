@@ -39,7 +39,8 @@ nbx_arena_alloc ────┤    纯 bump
 
 - **激活/关闭**：
   - 默认开启（`nbx_gc_on=1`）；`NB_GC=64M` 可设阈值；
-  - `NB_GC=0` / `off`：关闭 GC，走 arena（编译器/基准/排障逃生口）；
+  - `NB_GC=0` / `off`：关闭 GC，走 arena（编译器/基准/排障逃生口；
+    `tools/bench.py` 与 `tests/perf.py` 的子进程默认使用该逃生口）；
   - `std/core/gc.enable()`：运行期开启；旧 arena 块变成 pinned 旧块保守扫描。
 - **触发**：只在分配慢路径（当前块装不下）检查 `bytes_since_gc >= limit`。
   快路径一个字节都不多碰。`NBX_GC_STRESS=1`（runtime 编译开关）时每次分配都收，
