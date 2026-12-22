@@ -688,6 +688,49 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="3\n1\n9\n2\n1\n20\n1\n7\n2\n5\n2\n4\n1\n12\n1\n6\n1\n11\n7\n0\n12\n1\n0\n2\n1\n2\n0\n", run_it=True)
 
+    check("option_static_combinators", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let string = import("std/core/string");
+let option = import("std/core/option");
+let inc = lmb (let o<Option<int>>)<Option<int>> {
+  option.map(o, lmb (let x<int>)<int> { x + 1 })
+};
+let tostr = lmb (let o<Option<int>>)<Option<str>> {
+  option.map(o, lmb (let x<int>)<str> { string.format("v={}", [x]) })
+};
+let main = lmb ()<int> {
+  let a<Option<int>> = inc(option.some(4));
+  io.say(option.unwrap(a));
+  let n<Option<int>> = option.none();
+  io.say(option.is_none(inc(n)));
+  let s<Option<str>> = tostr(option.some(7));
+  io.say(option.unwrap(s));
+  let f<Option<int>> = option.filter(a, lmb (let x<int>)<int> { x > 3 });
+  io.say(option.unwrap_or(f, -1));
+  let z<Option<int>> = option.and_then(a, lmb (let x<int>)<Option<int>> { option.some(x * 2) });
+  io.say(option.unwrap(z));
+  let e<Option<int>> = option.or_else(n, lmb ()<Option<int>> { option.some(9) });
+  io.say(option.unwrap(e));
+  let w<Option<int>> = option.or_with(n, option.some(8));
+  io.say(option.unwrap(w));
+  let fl<Option<int>> = option.flatten(option.some(option.some(6)));
+  io.say(option.unwrap(fl));
+  let zp<Option<int>> = option.zip(option.some(3), option.some(4), lmb (let x<int>, let y<int>)<int> { x + y });
+  io.say(option.unwrap(zp));
+  let xo<Option<int>> = option.xor(n, option.some(5));
+  io.say(option.unwrap(xo));
+  io.say(option.contains(a, 5));
+  let xs<arr<int>> = option.to_array(a);
+  io.say(array.at(xs, 0));
+  io.say(option.unwrap_or_else(n, lmb ()<int> { 11 }));
+  io.say(option.map_or(a, 0, lmb (let x<int>)<int> { x + 2 }));
+  io.say(option.map_or_else(n, lmb ()<int> { 12 }, lmb (let x<int>)<int> { x + 2 }));
+  0
+};
+export main;
+""", 0, want_out="5\n1\nv=7\n5\n10\n9\n8\n6\n7\n5\n1\n5\n11\n7\n12\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {

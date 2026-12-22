@@ -1,3 +1,10 @@
+## test: 补 Option 组合子静态类型回归
+
+- `tests/v4/run.py`: 新增 `option_static_combinators`，在 `<Option<T>>`
+  注解上下文中校验 map/filter/and_then/or_else/or_with/flatten/zip/xor/
+  to_array/unwrap_or_else/map_or/map_or_else 的元素类型推断与返回类型；
+  两种编译器均通过；v4 回归总数 189→190；文档同步。
+
 ## test: 补 Option 组合子完整回归
 
 - `tests/v4/run.py`: 新增 `option_combinators`，覆盖 map/filter/and_then/
