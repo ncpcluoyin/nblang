@@ -1,3 +1,9 @@
+## test: 补 format 多占位符非标量实参 panic 回归
+
+- `tests/v4/run.py`: 新增 `panic_format_non_scalar_multi`，覆盖通用多占位符
+  路径的 `to_string: cannot convert value` 错误与退出码 2；两种编译器均
+  通过；v4 总数 stage1b 208 / stage2 210；文档同步。
+
 ## feat: nullable narrowing 覆盖 break/continue 终止分支
 
 - `stage2/typecheck.mud`: 无 else 的 `if r is null` 分支末尾为

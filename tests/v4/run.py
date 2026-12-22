@@ -1070,6 +1070,15 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="to_string: cannot convert value", run_it=True)
 
+    check("panic_format_non_scalar_multi", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.format("{} {}", [1, record[a: 2]]);
+  0
+};
+export main;
+""", 2, want_err="to_string: cannot convert value", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
