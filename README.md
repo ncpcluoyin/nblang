@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.69 显式泛型调用类型实参：
+  - 语法：`f<int>(x)` / `first<str, int>("a", 2)`；调用表达式 AST `Call`
+    新增 `type_args: arr<NodeType>`，`-ast` 输出保留 `<...>`；
+  - parser 在后缀 `<` 处优先识别“类型实参列表后紧跟 `(`”为泛型调用，
+    否则仍按原有 cast 规则解析；普通调用 `type_args=[]`；
+  - typecheck：显式类型实参数量须匹配泛型参数数量；实参类型经 `__ann_type`
+    解析后检查是否满足泛型变量 mask 约束，并用实际类型直接实例化参数/
+    返回类型，从而 `id<int>("s")` 报 arg 类型错误；非泛型函数带类型实参报错；
+  - 新增 stage2 专属测试 `explicit_call_type_args` /
+    `bad_explicit_call_type_arg`；v4 229 → **231**（stage1b 213）；
+    tests/run 140；bootstrap_new PASS（2,683,466 bytes）；compiler_strict
+    通过；check_static 652/652。
 - 2026-12-22 v4.68 顶层类型别名 `type`：
   - 语法：`type Name = Type;`（顶层，名称以大写字母开头）；支持别名指向
     `arr<T>`、`record[...]`、`Option<T>`、其他别名/类型等；静态擦除，无运行时

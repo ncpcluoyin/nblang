@@ -41,7 +41,7 @@
   `vec`/`map`/`option` 通过隐式泛型类型变量（大写类型名映射为模块级 poly
   类型变量，擦除到既有运行时 NbVal 表示）与 Option 运行时 record 兼容/
   `.has`/`.value` 静态访问改写为全静态标注，不再依赖动态回退；
-- tests/run 140 项、tests/v4 229 项（stage1b 213 + stage2 专属 16：strict-std 干净模块、nullable narrowing、收窄作用域回归、enum 正反各测试、compiler_strict 全编译器严格检查、默认 strict 正反测试、显式泛型与约束正反测试、类型别名正反测试；stage2 全 std/core strict 通过）；stage2 编译器默认严格检查（含 std 模块，strict=2），`--loose` 为隐藏宽松兼容开关；
+- tests/run 140 项、tests/v4 231 项（stage1b 213 + stage2 专属 18：strict-std 干净模块、nullable narrowing、收窄作用域回归、enum 正反各测试、compiler_strict 全编译器严格检查、默认 strict 正反测试、显式泛型与约束正反测试、显式调用类型实参正反测试、类型别名正反测试；stage2 全 std/core strict 通过）；stage2 编译器默认严格检查（含 std 模块，strict=2），`--loose` 为隐藏宽松兼容开关；
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
@@ -112,7 +112,7 @@
     **646/646 (100%)**；
   - bootstrap_new PASS（2,621,679 bytes）；tests/run 140、v4 220/213 通过；
 - 距离完整 v4 静态语言的首要阻塞仍是：显式泛型体系的后续能力（泛型
-  record/enum 类型声明、调用点显式类型实参、单态化代码生成），以及 newtype/可见性与 trait/protocol 抽象；
+  record/enum 类型声明、单态化代码生成），以及 newtype/可见性与 trait/protocol 抽象；
   显式泛型 lambda 参数+调用点新鲜实例化已在 v4.65 完成第一步；
   stage2 typecheck 已支持 `if r is null { return/break/continue ... }; r.a` 与
   `if r is null { ... } else { r.a }` 的可空引用流敏感类型收窄

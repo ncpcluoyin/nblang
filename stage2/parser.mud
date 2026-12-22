@@ -202,9 +202,9 @@ let __sym = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:s
 let __wild = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<Node> {
   record[ k: ast.K_WILD, line: tok.line, col: tok.col ]
 };
-let __call = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let callee<Node>,  let args<arr<Node>>)<Node> {
+let __call = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let callee<Node>,  let args<arr<Node>>,  let type_args<arr<NodeType>>)<Node> {
   record[ k: ast.K_CALL, line: tok.line, col: tok.col,
-          callee: callee, args: args ]
+          callee: callee, args: args, type_args: type_args ]
 };
 let __index_node = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let recv<Node>,  let index<Node>)<Node> {
   record[ k: ast.K_INDEX, line: tok.line, col: tok.col,
@@ -937,6 +937,14 @@ let __parse_unary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
   __parse_postfix(st)
 };
 
+;; `f<T, U>(...)`：泛型调用显式类型实参。
+let __looks_like_generic_call = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
+  let c = __scan_cursor(st.tokens, st.pos);
+  if __scan_type_list(c) == 0 { return 0 };
+  if __cur_text(c) != "(" { return 0 };
+  1
+};
+
 ;; 后缀：调用 / 索引 / 成员，绑定最紧、左结合（00 §3）。
 ;; 这里逐次判 tok.text，不要求 kind —— stage0 也是这么写的，反正符号只在
 ;; 这几种 kind 上出现。
@@ -947,7 +955,7 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
     let tok = __peek(st, 0);
     if tok.text == "(" {
       __advance(st);
-      node = __call(tok, node, __parse_arguments(st))
+      node = __call(tok, node, __parse_arguments(st), [])
     } else if tok.text == "[" {
       __advance(st);
       let index = __parse_expr(st);
@@ -957,6 +965,10 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
       __advance(st);
       let name_tok = __expect_name(st, "a field name");
       node = __field_node(name_tok, node, name_tok.text)
+    } else if tok.text == "<" and __looks_like_generic_call(st) == 1 {
+      let targs = __parse_typeset(st);
+      __expect_text(st, "(");
+      node = __call(tok, node, __parse_arguments(st), targs)
     } else if tok.text == "<" and __looks_like_cast(st) == 1 {
       __advance(st);
       let target = __parse_type(st);
@@ -2032,7 +2044,10 @@ let __fmt = lmb (let node<Node>)<str> {
   if node.k == ast.K_SYM { return node.name };
   if node.k == ast.K_WILD { return "_" };
   if node.k == ast.K_CALL {
-    return string.format("{}({})", [__fmt(node.callee), __fmt_list(node.args)])
+    var ta = "";
+    if array.len(node.type_args) > 0 { ta = __fmt_types(node.type_args) };
+    return string.format("{}{}({})", [__fmt(node.callee), ta,
+                                     __fmt_list(node.args)])
   };
   if node.k == ast.K_INDEX {
     return string.format("{}[{}]", [__fmt(node.recv), __fmt(node.index)])

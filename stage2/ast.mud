@@ -103,7 +103,7 @@ enum Node {
   BindValue = 11 { line: int, col: int, symbol: str, ret: str },
   Block = 12 { line: int, col: int, body: arr<Node> },
   Break = 13 { line: int, col: int },
-  Call = 14 { line: int, col: int, callee: Node, args: arr<Node> },
+  Call = 14 { line: int, col: int, callee: Node, args: arr<Node>, type_args: arr<NodeType> },
   Cast = 15 { line: int, col: int, value: Node, type: NodeType },
   Compare = 16 { line: int, col: int, op: str, l: Node, r: Node },
   Continue = 17 { line: int, col: int },

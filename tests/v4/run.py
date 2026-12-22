@@ -3541,6 +3541,28 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("explicit_call_type_args", """
+let id = lmb<T>(let x<T>)<T> { x };
+let first = lmb<T, U: <int,float>>(let x<T>, let y<U>)<T> { x };
+let main = lmb ()<int> {
+  let a<int> = id<int>(1);
+  let b<str> = id<str>("s");
+  let c<str> = first<str, int>("a", 2);
+  0
+};
+export main;
+""", 0)
+
+        check("bad_explicit_call_type_arg", """
+let id = lmb<T>(let x<T>)<T> { x };
+let first = lmb<T, U: <int,float>>(let x<T>, let y<U>)<T> { x };
+let main = lmb ()<int> {
+  first<str, str>("a", "b");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         check("type_alias", """
 let array = import("std/core/array");
 type NumList = arr<int>;
