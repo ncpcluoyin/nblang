@@ -1,3 +1,11 @@
+## feat: 语法冻结基线 Library Syntax 1.0
+
+- 新增 `docs/syntax-freeze.md`：冻结 v4 静态语法/保留字/标准库约定；
+- `tests/v4/run.py`: stage2 专属 `syntax_freeze_smoke` 与
+  `bad_defer_keyword`；v4 271（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,842,985 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 659/659。
+
 ## feat: GC 默认启用（arena -> GC 默认路径）
 
 - `runtime/nbrt_gc.c`: `nbx_gc_on` 默认 1；`nbx_gc_init_env` 对未设置/空

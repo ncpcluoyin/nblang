@@ -462,6 +462,7 @@ tests/               回归测试：运行 / 编译错误 / CLI 快照 / IR 快�
 docs/                bootstrap.md：自举链、stage0 冻结策略、两步走规则
                      perf-plan.md：性能方案（现状测量 + A~E 五个候选 + 预期）
                      memory-plan.md：内存回收方案（保守标记-清除 GC，默认启用，NB_GC=0 关闭）
+                     syntax-freeze.md：v4 静态语法冻结基线（Library Syntax 1.0）
                      types-plan.md：类型推断与 record 静态形状的落地计划
 tools/               prof.py + prof_shim.c / prof_trace.c：编译器自身的剖析器
                      check_static.py：stage2 注解覆盖率检查
@@ -807,6 +808,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.94 静态语法冻结基线 Library Syntax 1.0：
+  - 新增 `docs/syntax-freeze.md`，明确冻结的类型/泛型/表达式/保留字/标准库
+    语法约定；此后只做兼容增量或硬 bug 修复，不再摇摆现有语法；
+  - 新增 stage2 专属测试 `syntax_freeze_smoke`（组合泛型枚举/递归 alias/
+    命名 concept/Result+Option/`?`/defer/UFCS/管道/export 类型）与
+    `bad_defer_keyword`；v4 269 → **271**（stage1b 213）；tests/run 140；
+    bootstrap_new PASS（2,842,985 bytes）；compiler_strict 通过；
+    check_static 659/659。
 - 2026-12-22 v4.93 GC 默认启用（从 arena 迁移到 GC 默认路径）：
   - `runtime/nbrt_gc.c`：`nbx_gc_on` 默认 1；`NB_GC` 未设置/为空时默认
     开启保守 mark-sweep；`NB_GC=0` / `off` 作为编译器/基准/排障逃生口；

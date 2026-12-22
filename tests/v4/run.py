@@ -3560,6 +3560,52 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("syntax_freeze_smoke", """
+let io = import("std/core/io");
+let result = import("std/core/result");
+let option = import("std/core/option");
+enum Maybe<T> {
+  None = 0 { },
+  Some = 1 { value: T },
+}
+type Numeric = <int, float>;
+type Boxed<T> = record[value: T, next: Boxed<T>?];
+let id = lmb<T>(let x<T>)<T> { x };
+let add = lmb (let a<int>, let b<int>)<int> { a + b };
+let inc = lmb (let m<Maybe<int>>)<int> {
+  if m.k == 0 { 0 } else { m.value + 1 }
+};
+let src = lmb (let ok<int>)<Result<int,str>> {
+  if ok == 1 { result.ok<int,str>(7) } else { result.err<int,str>("e") }
+};
+let use = lmb (let x<int>)<Result<int,str>> {
+  defer io.say("done");
+  let v<int> = src(x)?;
+  result.ok<int,str>(v |> add(1) |> id<int>())
+};
+let main = lmb ()<int> {
+  let a = 5;
+  let b<int> = a |> add(3) |> id<int>();
+  io.say(b);
+  let m<Maybe<int>> = record[k: 1, value: 4];
+  io.say(inc(m));
+  let r = use(1);
+  io.say(result.unwrap(r));
+  let o<Option<int>> = option.some(9);
+  io.say(option.unwrap(o));
+  let node<Boxed<int>> = record[value: 1, next: null];
+  io.say(node.value);
+  0
+};
+export main, Maybe, Boxed, Numeric;
+""", 0, want_out="8\n5\ndone\n8\n9\n1\n", run_it=True)
+
+        check("bad_defer_keyword", """
+let defer = 1;
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="reserved keyword 'defer'")
+
         check("gc_default_reclaim", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");
