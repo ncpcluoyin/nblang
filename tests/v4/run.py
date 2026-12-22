@@ -3541,6 +3541,29 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("generic_type_bounds", """
+type NumPair<A, B: <int,float>> = record[a: A, b: B];
+type NumBox<T: <int,float>> = new record[value: T];
+enum MaybeNum<T: <int,float>> { None = 0 { }, Some = 1 { value: T } }
+let main = lmb ()<int> {
+  let p<NumPair<str, int>> = record[a: "x", b: 1];
+  let raw = record[value: 2.5];
+  let b<NumBox<float>> = raw<NumBox<float>>;
+  let m<MaybeNum<int>> = record[k: 1, value: 3];
+  0
+};
+export main;
+""", 0)
+
+        check("bad_generic_type_bounds", """
+type NumPair<A, B: <int,float>> = record[a: A, b: B];
+let main = lmb ()<int> {
+  let p<NumPair<str, str>> = record[a: "x", b: "s"];
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         check("generic_newtype", """
 type Box<T> = new record[value: T];
 let main = lmb ()<int> {

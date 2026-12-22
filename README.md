@@ -807,6 +807,19 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.76 泛型类型声明约束（别名/枚举/newtype）：
+  - 语法统一支持类型参数约束：
+    `type NumPair<A, B: <int,float>> = record[a: A, b: B];`、
+    `type NumBox<T: <int,float>> = new record[value: T];`、
+    `enum MaybeNum<T: <int,float>> { ... }`；
+  - AST `TypeAlias` / `EnumDecl` 新增 `param_bounds`；parser 保存类型参数约束；
+  - typecheck 新增 `__check_type_bounds`，泛型别名/枚举/newtype 实例化时检查
+    类型实参 kind mask 是否满足约束，违反则报
+    `type mismatch: type argument N violates generic bound`；
+  - 新增 stage2 专属测试 `generic_type_bounds` /
+    `bad_generic_type_bounds`；v4 242 → **244**（stage1b 213）；
+    tests/run 140；bootstrap_new PASS（2,737,849 bytes）；compiler_strict
+    通过；check_static 654/654。
 - 2026-12-22 v4.75 泛型 newtype：
   - 语法：`type Box<T> = new record[value: T];`；使用时 `Box<int>` 与
     `Box<str>` 是不同名义 newtype，需显式 cast 构造/解包；

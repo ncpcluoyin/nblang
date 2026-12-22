@@ -1,3 +1,16 @@
+## feat: stage2 泛型类型声明约束
+
+- `stage2/ast.mud`: `Node.TypeAlias` / `Node.EnumDecl` 新增
+  `param_bounds: arr<arr<NodeType>>`；
+- `stage2/parser.mud`: 类型别名/枚举泛型参数解析保存 bounds；
+- `stage2/typecheck.mud`: 新增 `__check_type_bounds`（按 `__bound_mask`
+  检查实参 kind 是否满足每个类型参数约束）；galias / genum / gnew 模板缓存
+  保存 `bounds`，实例化时在缓存查找前检查约束，违反报 type mismatch；
+- `tests/v4/run.py`: stage2 专属 `generic_type_bounds` /
+  `bad_generic_type_bounds`；v4 244（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,737,849 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 654/654。
+
 ## feat: stage2 泛型 newtype
 
 - `stage2/typecheck.mud`: 新增 `__gnew_cache<map<str,record[params:arr<str>,

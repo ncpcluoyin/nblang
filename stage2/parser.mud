@@ -1757,9 +1757,11 @@ let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:
     __error_at(st, "type alias name must start with an uppercase letter", name_tok)
   };
   var params<arr<str>> = [];
+  var param_bounds<arr<arr<NodeType>>> = [];
   if __at_text(st, "<") == 1 {
     let gp = __parse_generic_params(st);
-    params = gp.names
+    params = gp.names;
+    param_bounds = gp.bounds
   };
   __expect_text_as(st, "=", "'=' after type alias name");
   var is_new = 0;
@@ -1770,7 +1772,8 @@ let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:
   let ty = __parse_type(st);
   __expect_text_as(st, ";", "';' after type alias");
   record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
-          name: name_tok.text, params: params, type: ty, is_new: is_new ]
+          name: name_tok.text, params: params, type: ty, is_new: is_new,
+          param_bounds: param_bounds ]
 };
 
 ;; `enum Name { Variant = tag { field: Type, ... }, ... }`
@@ -1781,9 +1784,11 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
     __error_at(st, "enum name must start with an uppercase letter", name_tok)
   };
   var params<arr<str>> = [];
+  var param_bounds<arr<arr<NodeType>>> = [];
   if __at_text(st, "<") == 1 {
     let gp = __parse_generic_params(st);
-    params = gp.names
+    params = gp.names;
+    param_bounds = gp.bounds
   };
   __expect_text(st, "{");
   let variants = vec.new();
@@ -1832,7 +1837,7 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
   };
   record[ k: ast.K_ENUM_DECL, line: tok.line, col: tok.col,
           name: name_tok.text, variants: vec.to_array(variants),
-          params: params ]
+          params: params, param_bounds: param_bounds ]
 };
 
 ;; `let NAME = expr;` / `var NAME = expr;`
