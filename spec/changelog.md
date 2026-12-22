@@ -1,3 +1,10 @@
+## test: 补 Option 组合子完整回归
+
+- `tests/v4/run.py`: 新增 `option_combinators`，覆盖 map/filter/and_then/
+  or_else/or_with/flatten/zip/xor/unwrap_or_else/map_or/map_or_else/
+  contains/expect/to_array 的 some/none 分支；两种编译器均通过；v4 回归
+  总数 188→189；文档同步。
+
 ## test: 补 map clone/extend/values 回归
 
 - `tests/v4/run.py`: 新增 `map_clone_extend_values`，覆盖 clone 独立性、

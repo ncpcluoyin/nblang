@@ -646,6 +646,48 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="2\n3\n1\n1\n9\n3\n9\n1\n2\n", run_it=True)
 
+    check("option_combinators", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let m = option.some(2);
+  let n = option.none();
+  let inc = lmb (let x) { x + 1 };
+  io.say(option.unwrap(option.map(m, inc)));
+  io.say(option.is_none(option.map(n, inc)));
+  io.say(option.unwrap_or(option.map(n, inc), 9));
+  io.say(option.unwrap(option.filter(m, lmb (let x) { x > 1 })));
+  io.say(option.is_none(option.filter(m, lmb (let x) { x > 5 })));
+  io.say(option.unwrap(option.and_then(m, lmb (let x) { option.some(x * 10) })));
+  io.say(option.is_none(option.and_then(n, lmb (let x) { option.some(x) })));
+  io.say(option.unwrap(option.or_else(n, lmb () { option.some(7) })));
+  io.say(option.unwrap(option.or_else(m, lmb () { option.some(8) })));
+  io.say(option.unwrap(option.or_with(n, option.some(5))));
+  io.say(option.unwrap(option.or_with(m, option.some(5))));
+  io.say(option.unwrap(option.flatten(option.some(option.some(4)))));
+  io.say(option.is_none(option.flatten(option.none())));
+  io.say(option.unwrap(option.zip(option.some(3), option.some(4), lmb (let a, let b) { a * b })));
+  io.say(option.is_none(option.zip(n, option.some(4), lmb (let a, let b) { a * b })));
+  io.say(option.unwrap(option.xor(n, option.some(6))));
+  io.say(option.is_none(option.xor(m, option.some(6))));
+  io.say(option.unwrap_or_else(n, lmb () { 11 }));
+  io.say(option.map_or(m, 0, lmb (let x) { x + 5 }));
+  io.say(option.map_or(n, 0, lmb (let x) { x + 5 }));
+  io.say(option.map_or_else(n, lmb () { 12 }, lmb (let x) { x + 5 }));
+  io.say(option.contains(m, 2));
+  io.say(option.contains(m, 3));
+  io.say(option.expect(m, "bad"));
+  let a1 = option.to_array(m);
+  io.say(array.len(a1));
+  io.say(array.at(a1, 0));
+  let a0 = option.to_array(n);
+  io.say(array.len(a0));
+  0
+};
+export main;
+""", 0, want_out="3\n1\n9\n2\n1\n20\n1\n7\n2\n5\n2\n4\n1\n12\n1\n6\n1\n11\n7\n0\n12\n1\n0\n2\n1\n2\n0\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
