@@ -3599,6 +3599,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("try_alias", """
+let io = import("std/core/io");
+let result = import("std/core/result");
+type Res = Result<int,str>;
+let f = lmb (let ok<int>)<Res> {
+  let v<int> = (if ok == 1 { result.ok<int,str>(7) } else { result.err<int,str>("bad") })?;
+  result.ok<int,str>(v + 1)
+};
+let main = lmb ()<int> {
+  io.say(result.is_ok(f(1)));
+  io.say(result.unwrap(f(1)));
+  io.say(result.is_err(f(0)));
+  0
+};
+export main;
+""", 0, want_out="1\n8\n1\n", run_it=True)
+
         check("set_relations", """
 let io = import("std/core/io");
 let set = import("std/core/set");

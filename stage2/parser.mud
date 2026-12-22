@@ -44,6 +44,7 @@ let __ufcs_modules<map<str,int>> = map.new();
 
 let __defer_frames<vec<record[items:vec<Node>, lambda:int, loop:int]>> = vec.new();
 let __lambda_rets<vec<str>> = vec.new();
+let __type_ret_kind<map<str,str>> = map.new();
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 保留字与角色表
@@ -1596,7 +1597,10 @@ let __parse_lambda = lmb (let st<record[tokens:arr<record[kind:int, file_id:int,
     let rts = rts_v;
     if array.len(rts) == 1 {
       let rt = array.at(rts, 0);
-      if rt.name == "Result" { rk = "result" }
+      if map.has(__type_ret_kind, rt.name) == 1 {
+        let kk = map.get(__type_ret_kind, rt.name);
+        if kk != null { rk = kk }
+      } else if rt.name == "Result" { rk = "result" }
       else if rt.name == "Option" { rk = "option" }
     }
   };
@@ -2282,6 +2286,7 @@ let __check_int_literals = lmb (let file<str>, let ints<arr<record[k:int, line:i
 let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>)<null> {
   map.clear(__ufcs_names);
   map.clear(__ufcs_modules);
+  map.clear(__type_ret_kind);
   var depth = 0;
   var i = 0;
   let n = array.len(tokens);
@@ -2306,6 +2311,36 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
         }
       };
       i = i + 1
+    }
+  };
+  ;; 顶层类型别名到 Result/Option 的映射（供 `?` 识别别名返回类型）。
+  var ti = 0;
+  var td = 0;
+  while ti < n {
+    let tt = array.at(tokens, ti);
+    if tt.kind == lexer.TK_PUNCT and (tt.text == "(" or tt.text == "[" or tt.text == "{") {
+      td = td + 1;
+      ti = ti + 1
+    } else if tt.kind == lexer.TK_PUNCT and (tt.text == ")" or tt.text == "]" or tt.text == "}") {
+      if td > 0 { td = td - 1 };
+      ti = ti + 1
+    } else {
+      if td == 0 and tt.kind == lexer.TK_IDENT and tt.text == "type"
+         and ti + 1 < n and array.at(tokens, ti + 1).kind == lexer.TK_IDENT {
+        let anm = array.at(tokens, ti + 1).text;
+        var k = ti + 2;
+        while k < n and array.at(tokens, k).text != "="
+              and array.at(tokens, k).text != ";" and array.at(tokens, k).text != "{" {
+          k = k + 1
+        };
+        if k + 1 < n and array.at(tokens, k).text == "="
+           and array.at(tokens, k + 1).kind == lexer.TK_IDENT {
+          let rn = array.at(tokens, k + 1).text;
+          if rn == "Result" { map.put(__type_ret_kind, anm, "result") }
+          else if rn == "Option" { map.put(__type_ret_kind, anm, "option") }
+        }
+      };
+      ti = ti + 1
     }
   };
   null

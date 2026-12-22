@@ -1,3 +1,11 @@
+## feat: ? 支持 Result/Option 类型别名
+
+- `stage2/parser.mud`: 预扫描顶层 type alias 到 Result/Option 的映射，
+  `expr?` 在返回类型为别名时正确脱糖；
+- `tests/v4/run.py`: stage2 专属 `try_alias`；v4 292；
+- bootstrap_new PASS fixpoint（2,913,053 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 692/692。
+
 ## feat: set 关系辅助
 
 - `std/core/set.mud` 新增 `is_subset/is_superset/equals`；

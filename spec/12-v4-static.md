@@ -77,7 +77,8 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 
 - 外层函数返回 `Result<T,E>` 或 `Option<T>` 时，`expr?` 遇到 Err/None
   立即返回错误/空值，否则得到内部 `value`；与 `defer` 配合先执行清理；
-- parser 期脱糖，仅支持 Result/Option 返回标注，其他返回类型报错。
+- parser 期脱糖，支持直接 Result/Option 返回标注以及同文件 `type Name =
+  Result<...>/Option<...>;` 别名，其他返回类型报错。
 
 ## 管道运算符 `|>`（stage2，v4.92）
 
