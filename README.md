@@ -808,6 +808,15 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.96 `for` 支持 map / vec 迭代（静态语法不变）：
+  - `for let k in m` 按插入序遍历 map 的键（str）；`for let x in v` 按序
+    遍历 vec 元素；`runtime/nbrt_data.c` 的 `nb_iter_len`/`nb_iter_at`
+    识别 map 形状（keys/vals/slots/size）与 vec 形状（blocks/size）；
+  - `stage2/typecheck.mud` `__for` 支持 K_REC 的 map/vec 元素类型推导，
+    其它 record 仍报 `type mismatch: for iterable (rec)`；
+  - 新增 stage2 专属测试 `for_map_vec`（run_it 输出 a/b/10/20）；
+    v4 272 → **273**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,850,347 bytes）；compiler_strict 通过；check_static 659/659。
 - 2026-12-22 v4.95 GC 循环引用回收回归：
   - 新增 stage2 专属测试 `gc_cycle_reclaim`：默认 GC + 32KB 阈值下反复创建
     record 自环 + 字符串，断言 `gc.on()==1`、`gc.count()>0`、

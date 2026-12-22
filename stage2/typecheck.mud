@@ -4206,13 +4206,52 @@ let __while = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
 
 let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, mode:str, name:str, iter:Node, body:record[k:int, line:int, col:int, body:arr<Node>], types:arr<NodeType>?]>)<int> {
   let iter_t = __expr(st, ctx, node.iter);
-  __need_mask(st, node, iter_t, B_STR | B_ARR, "for iterable");
+  __need_mask(st, node, iter_t, B_STR | B_ARR | B_REC, "for iterable");
   let ik = __kind(st, iter_t);
   var elem = T_UNKNOWN;
   if ik == K_ARR {
     elem = __elem_type(st, iter_t)
   } else if ik == K_STR {
     elem = T_INT
+  } else if ik == K_REC {
+    let rid = __resolve(st, iter_t);
+    let rn = vec.get(st.nodes, rid);
+    let names = rn.ys;
+    var has_keys = 0;
+    var has_vals = 0;
+    var has_slots = 0;
+    var has_blocks = 0;
+    var has_size = 0;
+    var ni = 0;
+    while ni < array.len(names) {
+      let nm = array.at(names, ni);
+      if nm == "keys" { has_keys = 1 }
+      else if nm == "vals" { has_vals = 1 }
+      else if nm == "slots" { has_slots = 1 }
+      else if nm == "blocks" { has_blocks = 1 }
+      else if nm == "size" { has_size = 1 };
+      ni = ni + 1
+    };
+    var iter_ok = 0;
+    if has_keys == 1 and has_vals == 1 and has_slots == 1 and has_size == 1 {
+      let kt = __rec_field_type(st, rid, "keys");
+      if __kind(st, kt) == K_ARR {
+        elem = __elem_type(st, kt);
+        iter_ok = 1
+      }
+    } else if has_blocks == 1 and has_size == 1 {
+      let bt = __rec_field_type(st, rid, "blocks");
+      if __kind(st, bt) == K_ARR {
+        let inner = __elem_type(st, bt);
+        if __kind(st, inner) == K_ARR {
+          elem = __elem_type(st, inner);
+          iter_ok = 1
+        }
+      }
+    };
+    if iter_ok == 0 {
+      __hard(st, node, "type mismatch: for iterable (rec)")
+    }
   } else {
     elem = __var(st);
     __rule(st, "at", "for", iter_t, T_INT, elem)

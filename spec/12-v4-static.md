@@ -90,6 +90,13 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 冻结后语法只做兼容增量或严重 bug 修复；GC 默认化、单态化、性能优化
   不得改变已有源码语义；新增 std 函数继续追加在文件末尾。
 
+## `for` 迭代 map / vec（v4.96）
+
+- `for let x in arr` / `str` 原有；
+- `for let k in map`：按插入序迭代键（str）；`for let x in vec`：按序迭代元素；
+- 语法不变，运行时按 record 形状识别 map（keys/vals/slots/size）与
+  vec（blocks/size），typecheck 推导元素类型。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如

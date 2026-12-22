@@ -1,3 +1,12 @@
+## feat: for 支持 map / vec 迭代
+
+- `runtime/nbrt_data.c`: `nb_iter_len`/`nb_iter_at` 识别 map 形状（返回键）
+  与 vec 形状（分块取元素）；arr/str 行为不变；
+- `stage2/typecheck.mud`: `__for` 允许 K_REC 的 map/vec 形状并推导元素类型；
+- `tests/v4/run.py`: stage2 专属 `for_map_vec`；v4 273（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,850,347 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 659/659。
+
 ## test: GC 循环引用回收回归
 
 - `tests/v4/run.py`: stage2 专属 `gc_cycle_reclaim`（默认 GC + 小阈值下

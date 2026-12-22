@@ -3560,6 +3560,28 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("for_map_vec", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let m<map<str,int>> = map.new();
+  map.put(m, "a", 1);
+  map.put(m, "b", 2);
+  for let k in m {
+    io.say(k)
+  };
+  let v<vec<int>> = vec.new();
+  vec.push(v, 10);
+  vec.push(v, 20);
+  for let x in v {
+    io.say(x)
+  };
+  0
+};
+export main;
+""", 0, want_out="a\nb\n10\n20\n", run_it=True)
+
         check("gc_cycle_reclaim", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

@@ -432,16 +432,53 @@ NbVal nb_slice(NbVal v, NbVal from, NbVal to) {
  * 10. 迭代与 match
  * -------------------------------------------------------------- */
 
-/* for 的迭代长度：arr/str，返回 int 值（09 §5.8 存进 NbVal 临时变量）。
- * 其它类型 panic。 */
+/* 识别 map 记录形状：keys/vals/slots/size。 */
+static int nbx_iter_map(NbRec *r, NbArr **keys, int64_t *size) {
+    int64_t ik, iv, is, iz;
+    if (r == NULL || r->shape == NULL) return 0;
+    ik = nbx_field_index(r, "keys", 4);
+    iv = nbx_field_index(r, "vals", 4);
+    is = nbx_field_index(r, "slots", 5);
+    iz = nbx_field_index(r, "size", 4);
+    if (ik < 0 || iv < 0 || is < 0 || iz < 0) return 0;
+    if (r->vals[ik].tag != NB_TAG_ARR || r->vals[iz].tag != NB_TAG_INT) return 0;
+    *keys = (NbArr *)r->vals[ik].u.p;
+    *size = r->vals[iz].u.i;
+    return 1;
+}
+
+/* 识别 vec 记录形状：blocks/size。 */
+static int nbx_iter_vec(NbRec *r, NbArr **blocks, int64_t *size) {
+    int64_t ib, iz;
+    if (r == NULL || r->shape == NULL) return 0;
+    ib = nbx_field_index(r, "blocks", 6);
+    iz = nbx_field_index(r, "size", 4);
+    if (ib < 0 || iz < 0) return 0;
+    if (r->vals[ib].tag != NB_TAG_ARR || r->vals[iz].tag != NB_TAG_INT) return 0;
+    *blocks = (NbArr *)r->vals[ib].u.p;
+    *size = r->vals[iz].u.i;
+    return 1;
+}
+
+/* for 的迭代长度：arr/str/map 键序列/vec，返回 int 值（09 §5.8 存进
+ * NbVal 临时变量）。其它类型 panic。 */
 NbVal nb_iter_len(NbVal v) {
     if (v.tag == NB_TAG_ARR) return nb_int(((NbArr *)v.u.p)->len);
     if (v.tag == NB_TAG_STR) return nb_int(((NbStr *)v.u.p)->len);
+    if (v.tag == NB_TAG_REC) {
+        NbRec *r = (NbRec *)v.u.p;
+        NbArr *a;
+        int64_t n;
+        if (nbx_iter_map(r, &a, &n) == 1) return nb_int(n);
+        if (nbx_iter_vec(r, &a, &n) == 1) return nb_int(n);
+        nb_panic_msg("for: cannot iterate rec");
+    }
     nb_panic_fmt("for: cannot iterate %s", nbx_tag_name(v.tag));
     return nb_null();
 }
 
-/* for 的迭代取值：arr 给元素、str 给 int 字节；越界 panic。 */
+/* for 的迭代取值：arr 给元素、str 给 int 字节、map 给键、vec 给元素；
+ * 越界 panic。 */
 NbVal nb_iter_at(NbVal v, NbVal idx) {
     int64_t i;
 
@@ -457,6 +494,31 @@ NbVal nb_iter_at(NbVal v, NbVal idx) {
         NbStr *s = (NbStr *)v.u.p;
         if (i < 0 || i >= s->len) nb_panic_msg("index out of range");
         return nb_int((int64_t)(unsigned char)s->bytes[i]);
+    }
+    if (v.tag == NB_TAG_REC) {
+        NbRec *r = (NbRec *)v.u.p;
+        NbArr *a;
+        int64_t n;
+        if (nbx_iter_map(r, &a, &n) == 1) {
+            if (i < 0 || i >= n || i >= a->len)
+                nb_panic_msg("index out of range");
+            return a->items[i];
+        }
+        if (nbx_iter_vec(r, &a, &n) == 1) {
+            NbArr *blk;
+            int64_t bi;
+            int64_t off;
+            if (i < 0 || i >= n) nb_panic_msg("index out of range");
+            bi = i >> 5;
+            off = i & 31;
+            if (bi >= a->len) nb_panic_msg("index out of range");
+            if (a->items[bi].tag != NB_TAG_ARR)
+                nb_panic_msg("vec: invalid block");
+            blk = (NbArr *)a->items[bi].u.p;
+            if (off >= blk->len) nb_panic_msg("index out of range");
+            return blk->items[off];
+        }
+        nb_panic_msg("for: cannot iterate rec");
     }
     nb_panic_fmt("for: cannot iterate %s", nbx_tag_name(v.tag));
     return nb_null();
