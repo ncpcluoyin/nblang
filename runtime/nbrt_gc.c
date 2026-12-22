@@ -203,7 +203,15 @@ void nb_gc_enable(void) {
 }
 
 void nb_gc_limit(int64_t bytes) {
-    if (bytes > 0) nbx_gc_limit = (size_t)bytes;
+    if (bytes == 0) {
+        nbx_gc_on = 0;
+        return;
+    }
+    if (bytes < 0) {
+        nbx_gc_on = 1;
+        return;
+    }
+    nbx_gc_limit = (size_t)bytes;
 }
 
 int64_t nb_gc_on(void) {

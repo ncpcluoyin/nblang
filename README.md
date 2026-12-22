@@ -808,6 +808,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.123 `gc.limit` 程序内开关：
+  - `gc.limit(0)` 关闭 GC（nbx_gc_on=0），`gc.limit(-1)` 或 `gc.enable()`
+    重新开启，`gc.limit(n>0)` 设置阈值；
+  - 新增 stage2 专属测试 `gc_toggle`（默认开 → limit(0) 关 → enable 开，
+    输出 1/0/1）；
+    v4 298 → **299**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,924,715 bytes）；compiler_strict 通过；check_static 701/701。
 - 2026-12-22 v4.122 `map.from_arrays`：
   - `std/core/map` 新增 `from_arrays(keys, vals)`（长度不一致 panic
     `map: keys/vals length mismatch`）；

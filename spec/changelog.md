@@ -1,3 +1,10 @@
+## feat: gc.limit(0) 关闭 GC
+
+- `runtime/nbrt_gc.c`: `nb_gc_limit(0)` 设 `nbx_gc_on=0`，负值重新开启；
+- `tests/v4/run.py`: stage2 专属 `gc_toggle`；v4 299；
+- tests/run 140；bootstrap_new PASS（2,924,715 bytes）；compiler_strict 通过；
+  check_static 701/701。
+
 ## feat: map.from_arrays
 
 - `std/core/map.mud` 新增 `from_arrays` 并 export；
