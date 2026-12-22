@@ -1,3 +1,16 @@
+## feat: stage2 泛型枚举声明
+
+- `stage2/ast.mud`: `Node.EnumDecl` 新增 `params: arr<str>`；
+- `stage2/parser.mud`: `enum Name<T, ...>` 解析泛型参数并输出到 `-ast`；
+- `stage2/typecheck.mud`: 新增 `__genum_cache<map<str,record[params:arr<str>,
+  variants:...]>>`；模块预扫描对带 params 的枚举缓存模板；`__ann_type_base`
+  解析 `Maybe<int>` 时按实参建立活动类型变量映射并实例化 K_ENUM 及各变体
+  record（隐式 k 字段 + tag + 字段类型替换）；支持标签收窄访问字段；
+- `tests/v4/run.py`: stage2 专属 `generic_enum` / `bad_generic_enum`；
+  v4 235（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,701,880 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 652/652。
+
 ## feat: stage2 泛型类型别名
 
 - `stage2/ast.mud`: `Node.TypeAlias` 新增 `params: arr<str>`；

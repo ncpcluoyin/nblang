@@ -128,7 +128,7 @@ enum Node {
   Var = 37 { line: int, col: int, name: str, value: Node, types: arr<NodeType>? },
   While = 38 { line: int, col: int, cond: Node, body: record[k:int, line:int, col:int, body:arr<Node>] },
   Wild = 39 { line: int, col: int },
-  EnumDecl = 40 { line: int, col: int, name: str, variants: arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]> },
+  EnumDecl = 40 { line: int, col: int, name: str, variants: arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>, params: arr<str> },
   TypeAlias = 41 { line: int, col: int, name: str, params: arr<str>, type: NodeType },
 }
 

@@ -59,6 +59,14 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 当前限制：尚未支持泛型 record/enum 声明与单态化代码生成；运行时仍使用
   擦除到 `NbVal` 的表示。
 
+## 泛型枚举声明（stage2，v4.71）
+
+- 语法：`enum Maybe<T> { None = 0 { }, Some = 1 { value: T } }`；使用时写
+  `Maybe<int>` / `Maybe<str>`；
+- 解析类型标注时按实参实例化枚举变体并集：各变体 record 的字段类型替换为
+  实参类型，保留隐式 `k` 与显式 tag；支持 `if m.k == 1 { m.value }` 标签收窄；
+- 当前限制：泛型枚举模板不缓存相同实参实例，递归泛型枚举未支持。
+
 ## 类型别名（stage2，v4.68）
 
 - 顶层 `type Name = Type;`，`Name` 以大写字母开头；

@@ -30,6 +30,7 @@ let __tvar_cache<map<str,int>> = map.new();
 let __alias_cache<map<str,int>> = map.new();
 let __const_cache<map<str,int>> = map.new();
 let __galias_cache<map<str,record[params:arr<str>, body:NodeType]>> = map.new();
+let __genum_cache<map<str,record[params:arr<str>, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>]>> = map.new();
 let __tparam_cache<map<str,map<str,int>>> = map.new();
 let __tparam_active<vec<map<str,int>>> = vec.new();
 var __fn_generics<map<str,arr<int>>> = map.new();
@@ -1281,6 +1282,47 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     let names = ["keys", "vals", "slots", "size"];
     let types = [__arr(st, kt), __arr(st, vt), __arr(st, T_INT), T_INT];
     return __rec(st, names, types)
+  };
+  if map.has(__genum_cache, ty.name) == 1 {
+    let gd = map.get(__genum_cache, ty.name);
+    if array.len(ty.args) != array.len(gd.params) { return T_UNKNOWN };
+    let gm<map<str,int>> = map.new();
+    var gi = 0;
+    while gi < array.len(gd.params) {
+      map.put(gm, array.at(gd.params, gi), __ann_type(st, array.at(ty.args, gi)));
+      gi = gi + 1
+    };
+    vec.push(__tparam_active, gm);
+    let gvars = gd.variants;
+    let gxs<vec<int>> = vec.new();
+    let gys<vec<str>> = vec.new();
+    let geid = __new_node(st, K_ENUM, 0, 0, [], []);
+    gi = 0;
+    while gi < array.len(gvars) {
+      let gv = array.at(gvars, gi);
+      let gnames<vec<str>> = vec.new();
+      let gtypes<vec<int>> = vec.new();
+      vec.push(gnames, "k");
+      vec.push(gtypes, T_INT);
+      var fi = 0;
+      while fi < array.len(gv.fields) {
+        let ff = array.at(gv.fields, fi);
+        vec.push(gnames, ff.name);
+        vec.push(gtypes, __ann_type(st, ff.type));
+        fi = fi + 1
+      };
+      let grid = __rec(st, vec.to_array(gnames), vec.to_array(gtypes));
+      let grn = vec.get(st.nodes, grid);
+      grn.a = gv.tag;
+      vec.push(gxs, grid);
+      vec.push(gys, gv.name);
+      gi = gi + 1
+    };
+    vec.pop(__tparam_active);
+    let gen = vec.get(st.nodes, geid);
+    gen.xs = vec.to_array(gxs);
+    gen.ys = vec.to_array(gys);
+    return geid
   };
   if map.has(__galias_cache, ty.name) == 1 {
     let ad = map.get(__galias_cache, ty.name);
@@ -4266,7 +4308,14 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   while pi < array.len(body) {
     let ps = array.at(body, pi);
     if ps.k == ast.K_ENUM_DECL {
-      __register_enum(st, ps)
+      if array.len(ps.params) > 0 {
+        if map.has(__genum_cache, ps.name) == 0 {
+          map.put(__genum_cache, ps.name,
+                  record[ params: ps.params, variants: ps.variants ])
+        }
+      } else {
+        __register_enum(st, ps)
+      }
     };
     pi = pi + 1
   };
@@ -4392,6 +4441,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   st.strict_all = strict_all;
   map.clear(__alias_cache);
   map.clear(__galias_cache);
+  map.clear(__genum_cache);
   map.clear(__const_cache);
   map.clear(__tparam_cache);
   map.clear(__fn_generics);

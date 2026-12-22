@@ -3541,6 +3541,36 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("generic_enum", """
+enum Maybe<T> {
+  None = 0 { },
+  Some = 1 { value: T },
+}
+let unwrap_or = lmb (let m<Maybe<int>>, let d<int>)<int> {
+  if m.k == 1 { m.value } else { d }
+};
+let main = lmb ()<int> {
+  let a<Maybe<int>> = record[k: 1, value: 3];
+  let b<Maybe<str>> = record[k: 1, value: "s"];
+  let c<Maybe<int>> = record[k: 0];
+  unwrap_or(a, 0);
+  0
+};
+export main;
+""", 0)
+
+        check("bad_generic_enum", """
+enum Maybe<T> {
+  None = 0 { },
+  Some = 1 { value: T },
+}
+let main = lmb ()<int> {
+  let a<Maybe<int>> = record[k: 1, value: "s"];
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         check("generic_type_alias", """
 type Pair<A, B> = record[first: A, second: B];
 type Box<T> = Option<T>;

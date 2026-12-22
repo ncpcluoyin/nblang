@@ -807,6 +807,17 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.71 泛型枚举声明：
+  - 语法：`enum Maybe<T> { None = 0 { }, Some = 1 { value: T } }`；
+    使用时标注为 `Maybe<int>` / `Maybe<str>`；
+  - AST `Node.EnumDecl` 新增 `params: arr<str>`；parser 解析枚举名后可选
+    `<...>` 泛型参数并在 `-ast` 中保留输出；
+  - typecheck 新增 `__genum_cache` 别名模板（params + variants），在
+    `__ann_type_base` 解析 `Maybe<...>` 时求值实参、压入 `__tparam_active`
+    并实例化每个变体 record 形状与 tag；变体标签收窄可正常访问实例化字段；
+  - 新增 stage2 专属测试 `generic_enum` / `bad_generic_enum`；
+    v4 233 → **235**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,701,880 bytes）；compiler_strict 通过；check_static 652/652。
 - 2026-12-22 v4.70 泛型类型别名：
   - 语法：`type Pair<A, B> = record[first: A, second: B];` /
     `type Box<T> = Option<T>;`；类型标注支持 `Pair<int, str>` 等

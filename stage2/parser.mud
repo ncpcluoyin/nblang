@@ -1766,6 +1766,11 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
   if string.byte_at(name_tok.text, 0) < 65 or string.byte_at(name_tok.text, 0) > 90 {
     __error_at(st, "enum name must start with an uppercase letter", name_tok)
   };
+  var params<arr<str>> = [];
+  if __at_text(st, "<") == 1 {
+    let gp = __parse_generic_params(st);
+    params = gp.names
+  };
   __expect_text(st, "{");
   let variants = vec.new();
   var next_tag = 0;
@@ -1812,7 +1817,8 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
     }
   };
   record[ k: ast.K_ENUM_DECL, line: tok.line, col: tok.col,
-          name: name_tok.text, variants: vec.to_array(variants) ]
+          name: name_tok.text, variants: vec.to_array(variants),
+          params: params ]
 };
 
 ;; `let NAME = expr;` / `var NAME = expr;`
@@ -2253,7 +2259,11 @@ let __fmt_stmt = lmb (let stmt<Node>)<str> {
         [vr.name, vr.tag, string.join(vec.to_array(fparts), ", ")]));
       vi = vi + 1
     };
-    return string.format("enum {} {{ {} }}", [stmt.name,
+    var eps = "";
+    if array.len(stmt.params) > 0 {
+      eps = string.format("<{}>", [string.join(stmt.params, ", ")])
+    };
+    return string.format("enum {}{} {{ {} }}", [stmt.name, eps,
       string.join(vec.to_array(parts), ", ")])
   };
   if stmt.k == ast.K_TYPE_ALIAS {
