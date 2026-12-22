@@ -42,6 +42,8 @@ let map         = import("std/core/map");
 let __ufcs_names<map<str,int>> = map.new();
 let __ufcs_modules<map<str,int>> = map.new();
 
+let __defer_frames<vec<record[items:vec<Node>, lambda:int, loop:int]>> = vec.new();
+
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 保留字与角色表
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -90,6 +92,8 @@ let __kw_id = lmb (let name<str>)<int> {
     if name == "while" { return 9 }
   } else if c == 102 {               ;; f
     if name == "for" { return 10 }
+  } else if c == 100 {               ;; d
+    if name == "defer" { return 31 }
   } else if c == 109 {               ;; m
     if name == "match" { return 12 }
   } else if c == 97 {                ;; a
@@ -105,7 +109,7 @@ let __kw_id = lmb (let name<str>)<int> {
 
 let __is_keyword = lmb (let name<str>)<int> {
   let id = __kw_id(name);
-  if id >= 1 and id <= 24 { 1 } else { 0 }
+  if (id >= 1 and id <= 24) or id == 31 { 1 } else { 0 }
 };
 
 ;; 07 §2 的参数角色（封闭集合）。
@@ -1094,7 +1098,7 @@ let __parse_primary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
     if kw == 0 and text == "_" {
       __error_at(st, "'_' is only a wildcard pattern, not an expression", tok)
     };
-    if kw >= 1 and kw <= 24 {
+    if (kw >= 1 and kw <= 24) or kw == 31 {
       __error_at(st, string.format("expected expression, got keyword '{}'",
                                    [text]), tok)
     };
@@ -1697,6 +1701,40 @@ let __check_c_field = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
   text
 };
 
+;; defer 栈工具（parser 期脱糖，块作用域；LIFO，return/break/continue 前插入）。
+let __defer_any = lmb (let lambda_depth<int>, let loop_depth<int>, let mode<int>)<int> {
+  var fi = vec.len(__defer_frames) - 1;
+  while fi >= 0 {
+    let fr = vec.get(__defer_frames, fi);
+    if fr.lambda == lambda_depth
+       and (mode == 0 or fr.loop >= loop_depth)
+       and vec.len(fr.items) > 0 {
+      return 1
+    };
+    fi = fi - 1
+  };
+  0
+};
+
+let __defer_emit = lmb (let lambda_depth<int>, let loop_depth<int>, let mode<int>, let out<vec<Node>>)<null> {
+  var fi = vec.len(__defer_frames) - 1;
+  while fi >= 0 {
+    let fr = vec.get(__defer_frames, fi);
+    if fr.lambda == lambda_depth and (mode == 0 or fr.loop >= loop_depth) {
+      var k = vec.len(fr.items) - 1;
+      while k >= 0 {
+        let ex = vec.get(fr.items, k);
+        let es = record[ k: ast.K_EXPR_STMT, line: ex.line, col: ex.col,
+                         expr: ex, semi: 1 ];
+        vec.push(out, es);
+        k = k - 1
+      }
+    };
+    fi = fi - 1
+  };
+  null
+};
+
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 块与语句
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -1727,13 +1765,111 @@ let __parse_block_no_scope = lmb (let st<record[tokens:arr<record[kind:int, file
 ;; 块里的语句序列；遇到 `}` 停（不消费 `}`）。EOF 说明块没闭合，
 ;; 错误位置指向开头的 `{`（stage0 一样）。
 let __parse_statements = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>,  let open_tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<arr<Node>> {
+  let frame<record[items:vec<Node>, lambda:int, loop:int]> = record[ items: vec.new(), lambda: st.lambda_depth, loop: st.loop_depth ];
+  vec.push(__defer_frames, frame);
   let body = vec.new();
   while __at_text(st, "}") == 0 {
     if __peek(st, 0).kind == lexer.TK_EOF {
       __error_at(st, "unterminated block", open_tok)
     };
     let stmt = __parse_statement(st, 0);
-    if stmt is not null { vec.push(body, stmt) }
+    if stmt is not null {
+      var handled = 0;
+      if stmt.k == ast.K_RETURN {
+        let ret = stmt;
+        if __defer_any(st.lambda_depth, st.loop_depth, 0) == 1 {
+          handled = 1;
+          let rv = ret.value;
+          if rv is null {
+            __defer_emit(st.lambda_depth, st.loop_depth, 0, body);
+            vec.push(body, ret)
+          } else {
+            let tmpname = string.format("__defer_ret_{}_{}", [ret.line, ret.col]);
+            let decl = record[ k: ast.K_LET, line: ret.line, col: ret.col,
+                               name: tmpname, value: rv, types: null ];
+            vec.push(body, decl);
+            __defer_emit(st.lambda_depth, st.loop_depth, 0, body);
+            let sym = record[ k: ast.K_SYM, line: ret.line, col: ret.col,
+                              name: tmpname ];
+            let ret2 = record[ k: ast.K_RETURN, line: ret.line, col: ret.col,
+                               value: sym ];
+            vec.push(body, ret2)
+          }
+        }
+      } else if stmt.k == ast.K_BREAK or stmt.k == ast.K_CONTINUE {
+        if __defer_any(st.lambda_depth, st.loop_depth, 1) == 1 {
+          handled = 1;
+          __defer_emit(st.lambda_depth, st.loop_depth, 1, body);
+          vec.push(body, stmt)
+        }
+      };
+      if handled == 0 { vec.push(body, stmt) }
+    }
+  };
+  let fi = vec.len(__defer_frames) - 1;
+  let cur_frame = vec.get(__defer_frames, fi);
+  vec.pop(__defer_frames);
+  let nitems = vec.len(cur_frame.items);
+  if nitems > 0 {
+    let nbody = vec.len(body);
+    var skip_end = 0;
+    if nbody > 0 {
+      let last = vec.get(body, nbody - 1);
+      if last.k == ast.K_RETURN or last.k == ast.K_BREAK
+         or last.k == ast.K_CONTINUE {
+        skip_end = 1
+      }
+    };
+    if skip_end == 0 {
+      if nbody > 0 {
+        let last = vec.get(body, nbody - 1);
+        if last.k == ast.K_EXPR_STMT and last.semi == 0 {
+          let es = last;
+          let tmpname = string.format("__defer_tail_{}_{}", [es.line, es.col]);
+          vec.pop(body);
+          let decl = record[ k: ast.K_LET, line: es.line, col: es.col,
+                             name: tmpname, value: es.expr, types: null ];
+          vec.push(body, decl);
+          let tmpfr = vec.new();
+          var di = nitems - 1;
+          while di >= 0 {
+            let ex = vec.get(cur_frame.items, di);
+            let ds = record[ k: ast.K_EXPR_STMT, line: ex.line, col: ex.col,
+                             expr: ex, semi: 1 ];
+            vec.push(tmpfr, ds);
+            di = di - 1
+          };
+          var ti = 0;
+          while ti < vec.len(tmpfr) {
+            vec.push(body, vec.get(tmpfr, ti));
+            ti = ti + 1
+          };
+          let sym = record[ k: ast.K_SYM, line: es.line, col: es.col,
+                            name: tmpname ];
+          let tail = record[ k: ast.K_EXPR_STMT, line: es.line, col: es.col,
+                             expr: sym, semi: 0 ];
+          vec.push(body, tail)
+        } else {
+          var di = nitems - 1;
+          while di >= 0 {
+            let ex = vec.get(cur_frame.items, di);
+            let ds = record[ k: ast.K_EXPR_STMT, line: ex.line, col: ex.col,
+                             expr: ex, semi: 1 ];
+            vec.push(body, ds);
+            di = di - 1
+          }
+        }
+      } else {
+        var di = nitems - 1;
+        while di >= 0 {
+          let ex = vec.get(cur_frame.items, di);
+          let ds = record[ k: ast.K_EXPR_STMT, line: ex.line, col: ex.col,
+                           expr: ex, semi: 1 ];
+          vec.push(body, ds);
+          di = di - 1
+        }
+      }
+    }
   };
   vec.to_array(body)
 };
@@ -1750,6 +1886,18 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
   if kw == 4 { return __parse_return(st) };
   if kw == 5 { return __parse_break_continue(st, 0) };
   if kw == 6 { return __parse_break_continue(st, 1) };
+  if kw == 31 {
+    __advance(st);
+    let expr = __parse_expr(st);
+    __expect_text_as(st, ";", "';' after defer expression");
+    if vec.len(__defer_frames) == 0 {
+      __error_at(st, "defer is only allowed inside a block", tok)
+    };
+    let fi = vec.len(__defer_frames) - 1;
+    let fr = vec.get(__defer_frames, fi);
+    vec.push(fr.items, expr);
+    return null
+  };
 
   ;; 模块声明只在顶层；嵌套位置出现是好读的编译错误，不是"表达式"。
   if kw == 20 or kw == 21 or kw == 22 {

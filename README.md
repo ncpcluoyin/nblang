@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.89 `defer` 作用域清理糖：
+  - parser 级脱糖，块作用域 LIFO：`defer expr;` 在当前块正常结束、
+    `return`、`break`/`continue` 离开块前执行；支持循环体内每次迭代、
+    `if` 内提前返回触发外层块 defer；块尾值表达式先求值存临时再执行
+    defer 并保持块值；
+  - `defer` 成为保留字（不能在表达式/绑定名中使用）；顶层 `defer` 报
+    `defer is only allowed inside a block`；AST 中不新增节点，脱糖为普通
+    Let/ExprStmt/Return；
+  - 新增 stage2 专属测试 `defer_scope`（run_it 输出 body/bye/7/outer/3/
+    loop/loop/brk）与 `bad_defer_outside`；v4 262 → **264**（stage1b 213）；
+    tests/run 140；bootstrap_new PASS（2,810,862 bytes）；compiler_strict
+    通过；check_static 657/657。
 - 2026-12-22 v4.88 UFCS 方法调用糖：
   - 语法糖：若 `f` 是本模块顶层绑定/函数，且接收者不是 import 模块别名，
     则 `x.f(args...)` 在解析期脱糖为 `f(x, args...)`；

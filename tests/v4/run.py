@@ -3560,6 +3560,42 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("defer_scope", """
+let io = import("std/core/io");
+let f = lmb ()<int> {
+  defer io.say("bye");
+  io.say("body");
+  7
+};
+let g = lmb ()<int> {
+  defer io.say("outer");
+  if 1 { return 3 };
+  9
+};
+let main = lmb ()<int> {
+  io.say(f());
+  io.say(g());
+  var i = 0;
+  while i < 2 {
+    defer io.say("loop");
+    i = i + 1
+  };
+  var j = 0;
+  while 1 {
+    defer io.say("brk");
+    if j == 0 { j = 1; break }
+  };
+  0
+};
+export main;
+""", 0, want_out="body\nbye\n7\nouter\n3\nloop\nloop\nbrk\n", run_it=True)
+
+        check("bad_defer_outside", """
+defer 1;
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="defer is only allowed inside a block")
+
         check("ufcs_method", """
 let io = import("std/core/io");
 let add = lmb (let a<int>, let b<int>)<int> { a + b };

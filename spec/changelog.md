@@ -1,3 +1,13 @@
+## feat: defer 作用域清理语法糖
+
+- `stage2/parser.mud`: 新增保留字 `defer`；parser 期块作用域脱糖，LIFO 在
+  块正常结束/return/break/continue 前发射；return 值先存临时，块尾值表达
+  式保持语义；新增 `__defer_any`/`__defer_emit` 标注；
+- `tests/v4/run.py`: stage2 专属 `defer_scope`（run_it 8 行输出）与
+  `bad_defer_outside`；v4 264（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,810,862 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 657/657。
+
 ## feat: UFCS 方法调用语法糖
 
 - `stage2/parser.mud`: `__scan_ufcs` 预扫描顶层 let/var 名与 import 别名；

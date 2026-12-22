@@ -66,6 +66,12 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - `mod.f(args...)` 仍按模块调用处理；没有方法定义/重载/分派语义，只是
   普通函数调用的语法糖。
 
+## defer 作用域清理糖（stage2，v4.89）
+
+- 块内 `defer expr;`：按 LIFO 在当前块正常结束、`return`、`break`/
+  `continue` 离开块前执行；`defer` 为保留字；
+- parser 期脱糖为普通 Let/ExprStmt/Return，不新增 AST kind；块尾值保持。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如
