@@ -585,6 +585,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="100\n42\n1\n0\n0\n99\n", run_it=True)
 
+    check("format_int_limits", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.format("{}", [0 - 9223372036854775807 - 1]));
+  io.say(string.format("{}", [9223372036854775807]));
+  io.say(string.format("v={} end", [0 - 9223372036854775807 - 1]));
+  io.say(string.format("{}:{}", [0 - 9223372036854775807 - 1, 9223372036854775807]));
+  0
+};
+export main;
+""", 0, want_out="-9223372036854775808\n9223372036854775807\nv=-9223372036854775808 end\n-9223372036854775808:9223372036854775807\n", run_it=True)
+
     check("format_single_literals", """
 let io = import("std/core/io");
 let string = import("std/core/string");

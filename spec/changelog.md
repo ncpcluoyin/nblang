@@ -1,3 +1,9 @@
+## test: 补 format int64 边界回归
+
+- `tests/v4/run.py`: 新增 `format_int_limits`，覆盖 `{}`、单占位符带前后
+  字面段与双占位符场景下 INT64_MIN/INT64_MAX 的十进制输出；两种编译器均
+  通过；v4 总数 stage1b 196 / stage2 197；文档同步。
+
 ## perf: format 单占位符 float 只格式化一次
 
 - `runtime/nbrt_value.c`: `nb_format_values` 单占位符带字面段快路径中
