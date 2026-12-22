@@ -1,3 +1,11 @@
+## feat: set 集合代数与 sort.floats
+
+- `std/core/set`: 新增 `from_arr/union/intersect/difference`；
+- `std/core/sort`: 新增 `floats`；
+- `tests/v4/run.py`: stage2 专属 `set_algebra_sort_floats`；v4 281；
+- tests/run 140；bootstrap_new PASS（2,875,927 bytes）；compiler_strict 通过；
+  check_static 671/671。
+
 ## feat: 单类型显式泛型调用特化
 
 - `stage2/typecheck.mud`: 显式泛型 `fn_pos` 使用 `g:` key，单标量类型调用

@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.104 集合代数与 float 排序：
+  - `std/core/set` 新增 `from_arr/union/intersect/difference`；
+  - `std/core/sort` 新增 `floats` 升序；
+  - 新增 stage2 专属测试 `set_algebra_sort_floats`（输出 3/1/1/1.5/3.5）；
+    v4 280 → **281**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,875,927 bytes）；compiler_strict 通过；check_static 671/671。
 - 2026-12-22 v4.103 单类型调用的显式泛型也生成特化（单态化第三步）：
   - 显式泛型的 `fn_pos` key 加 `g:` 前缀；typecheck 对这类调用即使只出现
     单一标量类型也写入 `auto_types`；

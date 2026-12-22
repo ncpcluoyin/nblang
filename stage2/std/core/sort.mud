@@ -37,4 +37,11 @@ let strs = lmb (let xs<arr<str>>)<arr<str>> {
   })
 };
 
-export sorted_by, ints, strs;
+;; float 数组升序。
+let floats = lmb (let xs<arr<float>>)<arr<float>> {
+  sorted_by<float>(xs, lmb (let a<float>, let b<float>)<int> {
+    if a < b { -1 } else { if a > b { 1 } else { 0 } }
+  })
+};
+
+export sorted_by, ints, strs, floats;

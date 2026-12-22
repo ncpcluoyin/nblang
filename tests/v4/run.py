@@ -3599,6 +3599,31 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("set_algebra_sort_floats", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let set = import("std/core/set");
+let sort = import("std/core/sort");
+let main = lmb ()<int> {
+  let a<arr<str>> = ["a", "b"];
+  let b<arr<str>> = ["b", "c"];
+  let sa = set.from_arr(a);
+  let sb = set.from_arr(b);
+  let u = set.union(sa, sb);
+  let i = set.intersect(sa, sb);
+  let d = set.difference(sa, sb);
+  io.say(set.len(u));
+  io.say(set.len(i));
+  io.say(set.len(d));
+  let fs<arr<float>> = [2.5, 1.5, 3.5];
+  let sf<arr<float>> = sort.floats(fs);
+  io.say(array.at(sf, 0));
+  io.say(array.at(sf, 2));
+  0
+};
+export main;
+""", 0, want_out="3\n1\n1\n1.5\n3.5\n", run_it=True)
+
         check("set_module", """
 let io = import("std/core/io");
 let set = import("std/core/set");

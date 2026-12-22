@@ -40,4 +40,37 @@ let clone = lmb (let s<map<str, int>>)<map<str, int>> {
   map.clone(s)
 };
 
-export new, add, has, remove, len, is_empty, keys, clear, clone;
+let from_arr = lmb (let xs<arr<str>>)<map<str, int>> {
+  let s = new();
+  for let x in xs {
+    add(s, x)
+  };
+  s
+};
+
+let union = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> {
+  let out = clone(a);
+  for let k in b {
+    map.put(out, k, 1)
+  };
+  out
+};
+
+let intersect = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> {
+  let out = new();
+  for let k in a {
+    if has(b, k) == 1 { map.put(out, k, 1) }
+  };
+  out
+};
+
+let difference = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> {
+  let out = new();
+  for let k in a {
+    if has(b, k) == 0 { map.put(out, k, 1) }
+  };
+  out
+};
+
+export new, add, has, remove, len, is_empty, keys, clear, clone,
+       from_arr, union, intersect, difference;
