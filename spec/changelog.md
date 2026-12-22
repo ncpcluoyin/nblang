@@ -1,3 +1,9 @@
+## test: 补 record 模块运行期回归
+
+- `tests/v4/run.py`: 新增 `record_ops_runtime`，覆盖 rec.field/set_field/
+  has_field/keys 运行期值、键顺序与 string.join 配合；两种编译器均通过；
+  v4 总数 stage1b 209 / stage2 211；文档同步。
+
 ## test: 补 format 多占位符非标量实参 panic 回归
 
 - `tests/v4/run.py`: 新增 `panic_format_non_scalar_multi`，覆盖通用多占位符

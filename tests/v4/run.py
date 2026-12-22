@@ -2334,6 +2334,27 @@ let main = lmb () {
 export main;
 """, 0)
 
+    check("record_ops_runtime", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let string = import("std/core/string");
+let rec = import("std/core/record");
+let main = lmb ()<int> {
+  let r<record[x: int, y: str]> = record[x: 1, y: "ok"];
+  io.say(rec.field(r, "x"));
+  rec.set_field(r, "x", 2);
+  io.say(rec.field(r, "x"));
+  io.say(rec.field(r, "y"));
+  io.say(rec.has_field(r, "y"));
+  io.say(rec.has_field(r, "z"));
+  let ks<arr<str>> = rec.keys(r);
+  io.say(array.len(ks));
+  io.say(string.join(ks, ","));
+  0
+};
+export main;
+""", 0, want_out="1\n2\nok\n1\n0\n2\nx,y\n", run_it=True)
+
     check("bad_record_field", """
 let rec = import("std/core/record");
 let main = lmb () {
