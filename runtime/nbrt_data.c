@@ -173,7 +173,7 @@ void nb_rec_put(NbVal rec, int64_t idx, NbVal v) {
 /* 只分配、不填元素：内部用（新建后一定会覆盖全部元素的那种）。
  * v3.42：nb_filled / grow 原本先 nb_arr_new 填一遍 null 再覆盖，
  * 等于每个元素白写一次（一次自举几千万个元素）。 */
-static NbArr *nbx_arr_alloc(int64_t n) {
+NBX_LEAF NbArr *nbx_arr_alloc(int64_t n) {
     NbArr *a;
 
     if (n < 0) nb_panic_fmt("array: negative size: %lld", (long long)n);

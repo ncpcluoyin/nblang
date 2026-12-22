@@ -1,3 +1,9 @@
+## perf: nbx_arr_alloc 强制内联
+
+- `runtime/nbrt_data.c`: `nbx_arr_alloc` 标记 `NBX_LEAF`，在数组创建/vec 块
+  分配同 TU 内强制内联；bootstrap_new PASS（2553469 bytes）；tests/run 140、
+  v4 191 通过；相对前一版 median 约 98%（min 101%，噪声范围内）。
+
 ## docs: README v4.52 修订记录
 
 - `README.md`: 新增 v4.52 修订记录，汇总 `vec.push` 扩容/新块、`-O3 -flto`、
