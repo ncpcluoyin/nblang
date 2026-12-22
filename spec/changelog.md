@@ -1,3 +1,12 @@
+## feat: 无界显式泛型的调用点标量特化
+
+- `stage2/typecheck.mud`: 为标量/泛型直通签名的显式泛型 lambda 注册
+  `fn_pos`，调用点类型写入 `auto_types`；
+- `stage2/lower.mud`: 无显式标量约束的泛型参数使用 `auto_types` 特化域；
+- `tests/v4/run.py`: `generic_inferred_scalar_specialize`；v4 279；
+- bootstrap_new PASS fixpoint（2,874,500 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 671/671。
+
 ## feat: 有限标量约束显式泛型特化
 
 - `stage2/lower.mud`: `__lower_lambda` 从 `generics`/`generic_bounds` 提取

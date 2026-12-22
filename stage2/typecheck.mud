@@ -1803,7 +1803,54 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
   if annotated == 1 {
     let nd = vec.get(st.nodes, id);
     nd.strict = 1;
-    nd.allowed = vec.to_array(allowed_list)
+    nd.allowed = vec.to_array(allowed_list);
+    if gen_count > 0 and map.has(st.fn_pos, string.format("{}", [id])) == 0 {
+      var ok_gen = 1;
+      var pi = 0;
+      while pi < array.len(node.params) {
+        let p = array.at(node.params, pi);
+        let pts_v = p.types;
+        if pts_v is null { ok_gen = 0 } else {
+          let pts = pts_v;
+          if array.len(pts) != 1 { ok_gen = 0 } else {
+            let pt = array.at(pts, 0);
+            let pnm = pt.name;
+            let simple = (pnm == "int" or pnm == "float" or pnm == "str");
+            var gin = 0;
+            var gi = 0;
+            while gi < array.len(node.generics) {
+              if array.at(node.generics, gi) == pnm { gin = 1 };
+              gi = gi + 1
+            };
+            if pt.nullable == 1 or array.len(pt.args) > 0 or array.len(pt.fields) > 0
+               or (simple == 0 and gin == 0) { ok_gen = 0 }
+          }
+        };
+        pi = pi + 1
+      };
+      let rts_v = node.ret_types;
+      if rts_v is not null {
+        let rts = rts_v;
+        if array.len(rts) != 1 { ok_gen = 0 } else {
+          let rt = array.at(rts, 0);
+          let rnm = rt.name;
+          let rsimple = (rnm == "int" or rnm == "float" or rnm == "str");
+          var rgin = 0;
+          var gi = 0;
+          while gi < array.len(node.generics) {
+            if array.at(node.generics, gi) == rnm { rgin = 1 };
+            gi = gi + 1
+          };
+          if rt.nullable == 1 or array.len(rt.args) > 0 or array.len(rt.fields) > 0
+             or (rsimple == 0 and rgin == 0) { ok_gen = 0 }
+        }
+      };
+      if ok_gen == 1 {
+        let pkey = string.format("{}:{}:{}", [st.mod_name, node.line, node.col]);
+        map.put(st.fn_pos, string.format("{}", [id]),
+                record[ key: pkey, n: array.len(node.params) ])
+      }
+    }
   } else if node.ret_types is null {
     let all_plain<vec<str>> = vec.new();
     var okp = 1;

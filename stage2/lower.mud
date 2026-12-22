@@ -3049,6 +3049,22 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
           } else {
             can_spec = 0
           }
+        } else if pt.nullable == 0 and array.len(pt.args) == 0
+                  and array.len(pt.fields) == 0 and auto is not null
+                  and i < array.len(auto) {
+          let ad = array.at(auto, i);
+          var okad = 1;
+          var qi = 0;
+          while qi < array.len(ad) {
+            let nm2 = array.at(ad, qi);
+            if nm2 == "int" or nm2 == "float" or nm2 == "str" {
+              vec.push(dom, nm2)
+            } else {
+              okad = 0
+            };
+            qi = qi + 1
+          };
+          if okad == 0 or vec.len(dom) == 0 { can_spec = 0 } else { multi = 1 }
         } else {
           can_spec = 0
         };

@@ -808,6 +808,15 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.102 无界显式泛型的调用点标量特化（单态化第二步）：
+  - `stage2/typecheck.mud` 为参数/返回类型直接是标量或泛型变量的显式泛型
+    lambda 注册 `fn_pos`，按调用点实参收集标量类型集到 `auto_types`；
+  - `stage2/lower.mud` 对无显式标量约束的泛型参数回退使用 `auto_types`
+    特化域，生成去装箱专用函数，递归复用现有 `__spec_make`/`__spec_target`；
+  - 新增 stage2 专属测试 `generic_inferred_scalar_specialize`
+    （`id2<int>/id2<float>/add2<int>/add2<float>` 输出 9/2.5/7/4）；
+    v4 278 → **279**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,874,500 bytes）；compiler_strict 通过；check_static 671/671。
 - 2026-12-22 v4.101 有限标量约束显式泛型的特化（单态化第一步）：
   - `stage2/lower.mud` `__lower_lambda` 识别显式泛型参数上的具体标量
     类型集约束（如 `lmb<T: <int,float>>`），把约束展开为特化域并复用现有

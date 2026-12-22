@@ -113,7 +113,9 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - `lmb<T: <int,float>>(...)` 等具体标量类型集约束在 lower 展开为特化域，
   生成去装箱参数的专用函数；直接调用按实参静态类型分派，无法判定回退
   通用版本；
-- 这是单态化第一步，仍保留 NbVal ABI 与通用回退路径。
+- 无界显式泛型（参数/返回类型直接为 `T` 且调用点实参为标量）也会按调用点
+  收集的标量类型集特化（typecheck `fn_pos` → `auto_types` → lower 特化）；
+- 保留 NbVal ABI 与通用回退路径；容器/record 泛型及完整去装箱仍待后续。
 
 ## 类型导出（stage2，v4.78）
 
