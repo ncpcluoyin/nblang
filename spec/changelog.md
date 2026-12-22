@@ -1,3 +1,9 @@
+## test: 补 format 非标量实参 panic 回归
+
+- `tests/v4/run.py`: 新增 `panic_format_non_scalar`，覆盖单占位符带字面段
+  路径的 `to_string: cannot convert value` 错误与退出码 2；两种编译器均
+  通过；v4 总数 stage1b 207 / stage2 209；文档同步。
+
 ## test: 补 format 多参数标量混合回归
 
 - `tests/v4/run.py`: 新增 `format_multi_scalars`，覆盖通用路径的

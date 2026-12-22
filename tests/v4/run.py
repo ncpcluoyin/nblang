@@ -1061,6 +1061,15 @@ let main = lmb ()<int> { bad(null) };
 export main;
 """, 1, want_err="field receiver (nullable)")
 
+    check("panic_format_non_scalar", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.format("a{}b", [record[a: 1]]);
+  0
+};
+export main;
+""", 2, want_err="to_string: cannot convert value", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
