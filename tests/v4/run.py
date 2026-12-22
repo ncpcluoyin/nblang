@@ -3599,6 +3599,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("gc_disable_helper", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let main = lmb ()<int> {
+  io.say(gc.on());
+  gc.disable();
+  io.say(gc.on());
+  gc.enable();
+  io.say(gc.on());
+  0
+};
+export main;
+""", 0, want_out="1\n0\n1\n", run_it=True)
+
         check("gc_toggle", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

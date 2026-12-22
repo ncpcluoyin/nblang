@@ -1,3 +1,8 @@
+## feat: gc.disable helper
+
+- `std/core/gc.mud` 新增 `disable()`（limit(0)）；v4 测试 300；
+- check_static 702/702；tests/run 140；bootstrap_new 不变 2,924,715 bytes。
+
 ## feat: gc.limit(0) 关闭 GC
 
 - `runtime/nbrt_gc.c`: `nb_gc_limit(0)` 设 `nbx_gc_on=0`，负值重新开启；

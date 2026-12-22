@@ -5,4 +5,5 @@ let collect<fn() -> int> = c_bind_func("nb_gc_collect", [], int);
 let on<fn() -> int>      = c_bind_func("nb_gc_on", [], int);
 let live<fn() -> int>    = c_bind_func("nb_gc_live_bytes", [], int);
 let count<fn() -> int>   = c_bind_func("nb_gc_collections", [], int);
-export enable, limit, collect, on, live, count;
+let disable = lmb ()<null> { limit(0) };
+export enable, disable, limit, collect, on, live, count;

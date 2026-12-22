@@ -808,6 +808,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.124 `gc.disable()` 便捷函数：
+  - `std/core/gc` 新增 `disable()`（等价 `limit(0)`）并 export；
+  - 新增 stage2 专属测试 `gc_disable_helper`（输出 1/0/1）；
+    v4 299 → **300**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,924,715 bytes）；compiler_strict 通过；check_static 702/702。
 - 2026-12-22 v4.123 `gc.limit` 程序内开关：
   - `gc.limit(0)` 关闭 GC（nbx_gc_on=0），`gc.limit(-1)` 或 `gc.enable()`
     重新开启，`gc.limit(n>0)` 设置阈值；
