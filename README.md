@@ -807,6 +807,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.72 递归泛型枚举与实例缓存：
+  - typecheck 新增 `__genum_inst<map<str,int>>`，按枚举名 + 实参类型 id 序列
+    缓存实例化结果；首次实例化先创建占位 K_ENUM 节点并登记缓存，再实例化
+    变体，使递归引用 `Tree<T>` 在字段中命中占位节点，支持
+    `enum Tree<T> { Leaf = 0 { value:T }, Branch = 1 { left:Tree<T>, right:Tree<T> } }`；
+  - 新增 stage2 专属测试 `recursive_generic_enum`；v4 235 → **236**
+    （stage1b 213）；tests/run 140；bootstrap_new PASS（2,704,559 bytes）；
+    compiler_strict 通过；check_static 652/652。
 - 2026-12-22 v4.71 泛型枚举声明：
   - 语法：`enum Maybe<T> { None = 0 { }, Some = 1 { value: T } }`；
     使用时标注为 `Maybe<int>` / `Maybe<str>`；

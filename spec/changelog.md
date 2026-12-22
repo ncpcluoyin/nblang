@@ -1,3 +1,14 @@
+## feat: stage2 递归泛型枚举与实例缓存
+
+- `stage2/typecheck.mud`: 新增 `__genum_inst<map<str,int>>`；泛型枚举实例化
+  先求值类型实参并构造稳定 key（name:id:id...），命中缓存直接返回；首次
+  实例化先建占位 K_ENUM 节点写入缓存，再解析变体字段并回填 xs/ys，支持
+  递归泛型枚举（Tree<T> 字段引用自身）；analyze 开头清空实例缓存；
+- `tests/v4/run.py`: stage2 专属 `recursive_generic_enum`；v4 236
+  （stage1b 213）；
+- bootstrap_new PASS fixpoint（2,704,559 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 652/652。
+
 ## feat: stage2 泛型枚举声明
 
 - `stage2/ast.mud`: `Node.EnumDecl` 新增 `params: arr<str>`；

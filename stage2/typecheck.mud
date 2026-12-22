@@ -31,6 +31,7 @@ let __alias_cache<map<str,int>> = map.new();
 let __const_cache<map<str,int>> = map.new();
 let __galias_cache<map<str,record[params:arr<str>, body:NodeType]>> = map.new();
 let __genum_cache<map<str,record[params:arr<str>, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>]>> = map.new();
+let __genum_inst<map<str,int>> = map.new();
 let __tparam_cache<map<str,map<str,int>>> = map.new();
 let __tparam_active<vec<map<str,int>>> = vec.new();
 var __fn_generics<map<str,arr<int>>> = map.new();
@@ -1286,18 +1287,34 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
   if map.has(__genum_cache, ty.name) == 1 {
     let gd = map.get(__genum_cache, ty.name);
     if array.len(ty.args) != array.len(gd.params) { return T_UNKNOWN };
-    let gm<map<str,int>> = map.new();
-    var gi = 0;
-    while gi < array.len(gd.params) {
-      map.put(gm, array.at(gd.params, gi), __ann_type(st, array.at(ty.args, gi)));
-      gi = gi + 1
+    let ga<vec<int>> = vec.new();
+    var gai = 0;
+    while gai < array.len(gd.params) {
+      vec.push(ga, __ann_type(st, array.at(ty.args, gai)));
+      gai = gai + 1
     };
+    var gkey<str> = ty.name;
+    gai = 0;
+    while gai < vec.len(ga) {
+      gkey = string.format("{}:{}", [gkey, vec.get(ga, gai)]);
+      gai = gai + 1
+    };
+    if map.has(__genum_inst, gkey) == 1 {
+      return map.get(__genum_inst, gkey)
+    };
+    let gm<map<str,int>> = map.new();
+    gai = 0;
+    while gai < array.len(gd.params) {
+      map.put(gm, array.at(gd.params, gai), vec.get(ga, gai));
+      gai = gai + 1
+    };
+    let geid = __new_node(st, K_ENUM, 0, 0, [], []);
+    map.put(__genum_inst, gkey, geid);
     vec.push(__tparam_active, gm);
     let gvars = gd.variants;
     let gxs<vec<int>> = vec.new();
     let gys<vec<str>> = vec.new();
-    let geid = __new_node(st, K_ENUM, 0, 0, [], []);
-    gi = 0;
+    var gi = 0;
     while gi < array.len(gvars) {
       let gv = array.at(gvars, gi);
       let gnames<vec<str>> = vec.new();
@@ -4442,6 +4459,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   map.clear(__alias_cache);
   map.clear(__galias_cache);
   map.clear(__genum_cache);
+  map.clear(__genum_inst);
   map.clear(__const_cache);
   map.clear(__tparam_cache);
   map.clear(__fn_generics);

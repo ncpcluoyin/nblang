@@ -65,7 +65,9 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   `Maybe<int>` / `Maybe<str>`；
 - 解析类型标注时按实参实例化枚举变体并集：各变体 record 的字段类型替换为
   实参类型，保留隐式 `k` 与显式 tag；支持 `if m.k == 1 { m.value }` 标签收窄；
-- 当前限制：泛型枚举模板不缓存相同实参实例，递归泛型枚举未支持。
+- 泛型枚举实例按名称+实参类型 id 缓存；支持递归泛型枚举（如
+  `Tree<T> { Branch { left: Tree<T>, right: Tree<T> } }`），首次实例化用
+  占位节点避免递归无限展开。
 
 ## 类型别名（stage2，v4.68）
 
