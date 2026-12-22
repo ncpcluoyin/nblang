@@ -807,6 +807,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-21 v4.53 typecheck 类型节点整数化：`stage2/typecheck.mud` 的
+  `Node.kind` 从字符串改为整数编码（K_VAR..K_NULLABLE），类型比较免字符串
+  比较，诊断经 `__tk_name` 还原；注解覆盖率 535/629（85.1%），stage2 自举
+  产物缩小到 2,539,833 字节，bootstrap_new PASS、tests/run 140、v4 200/199
+  （stage1b/stage2）通过。
 - 2026-12-21 v4.52 自举构建与容器回归补强：`tests/bootstrap_new.py` 的
   stage2 构建改为 `-O3 -flto`；`vec.push` 跨块扩容直接重建块数组/按需分配新块；
   map remove/remove_opt/clone/extend/values、Option 组合子（含注解静态

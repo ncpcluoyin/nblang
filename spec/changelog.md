@@ -1,3 +1,14 @@
+## refactor: stage2 typecheck 类型节点 kind 整数化
+
+- `stage2/typecheck.mud`: Node.kind 由字符串改为整数编码
+  K_VAR/K_UNKNOWN/K_INT/K_FLOAT/K_STR/K_NULL/K_HANDLE/K_REC/K_ARR/
+  K_OPTION/K_FN/K_NULLABLE，新增 `__tk_name` 供诊断还原名字；`__kind` /
+  `__new_node` / `__is_ref_kind` / `__kbit` / `__mask_ok` / `__is_arr_kind`
+  及全部比较/规则/模式匹配分支同步改整数；auto_types 输出仍保持字符串名；
+- bootstrap_new PASS fixpoint 2,539,833 bytes（较 2,553,469 缩小 13,636）；
+  tests/run 140、v4 200（stage2）/199（stage1b）通过；注解覆盖率 535/629
+  （85.1%）；相对前版基准约 100–101%。
+
 ## test: 补 Option/vec 运行期 panic 回归
 
 - `tests/v4/run.py`: 新增 `panic_option_unwrap`、`panic_option_expect`、

@@ -48,6 +48,8 @@
     AST 节点的 `k` 字段也改为 `ast.mud` 的整数枚举（`-ast` 输出名字保持
     不变）；
     typecheck 所有 `st` 与 `ctx` 参数使用完整 State / Ctx record 类型；
+    typecheck 内部类型节点 `Node.kind` 也改为整数编码（K_VAR..K_NULLABLE，
+    诊断统一经 `__tk_name` 还原名字）；
   - `lower` 全部函数已完成参数/返回注解，所有 `st` 参数使用完整 Lowerer
     record、所有 `ctx` 参数使用完整 FnCtx record；Entry / Frame、lookup 非空
     Entry、shape / imp / fn_specs 非空化、FFI glue、lambda 统一返回等均已完成；
@@ -66,7 +68,7 @@
     集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **534/628 (85.0%)**，
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **535/629 (85.1%)**，
     对非设计性遗漏返回非零；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
   以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）。
