@@ -1,3 +1,9 @@
+## docs: 记录 vec 直接下标内联实验回退
+
+- `docs/perf-plan.md` §9: 补充 vec.get/set fast path 改用直接字段下标
+  vals[0]/vals[1] 的两次基准（median 98% / 101%，噪声范围），因收益不稳定
+  且需 header/golden/seed 变更而回退；运行时恢复 2,554,218 bytes fixpoint。
+
 ## test: 补比较/逻辑/in/is 运行期算子回归
 
 - `tests/v4/run.py`: 新增 `operators_runtime`，覆盖 `< <= > !=`、字符串

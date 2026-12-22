@@ -391,4 +391,7 @@ typecheck 类型节点 `Node.kind` 整数化之后的最新 winsample 剖析
   `nb_c_std_S_core_S_vec_g7` glue，剖析中 glue+`nb_vec_get` 合计约 19%，
   相对原来的 nblang 直接 lambda（fn_74+fn_153 约 11%）更差，已回退；
 - 随后改为私有 c_bind + 导出 lambda 包装（让调用方仍直接调 fn，fast path
-  内联进 `nbrt.h`，慢路径 `nbx_vec_get_slow`）：median 仍慢约 1–2%，已回退。
+  内联进 `nbrt.h`，慢路径 `nbx_vec_get_slow`）：带 shape cache 版本 median
+  仍慢约 1–2%，已回退；再试直接按 vec 规范字段顺序读 `vals[0]/vals[1]`
+  的内联 fast path，两次测量分别 median 98% 与 101%（噪声范围内），
+  不值得引入 header/golden/seed 变更，同样回退。
