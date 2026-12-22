@@ -1,3 +1,9 @@
+## test: 补 format 花括号转义混合回归
+
+- `tests/v4/run.py`: 新增 `format_braces_mix`，覆盖 `{{`/`}}` 与占位符
+  混合、前缀/后缀字面段及多参数场景；两种编译器均通过；v4 回归总数
+  191→192；文档同步。
+
 ## perf: nbx_arr_alloc 强制内联
 
 - `runtime/nbrt_data.c`: `nbx_arr_alloc` 标记 `NBX_LEAF`，在数组创建/vec 块

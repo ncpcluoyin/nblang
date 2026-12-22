@@ -754,6 +754,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n1\n1\n1\n0\n1\n1\n0\n1\n0\n", run_it=True)
 
+    check("format_braces_mix", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.format("{{}} {}", [7]));
+  io.say(string.format("a{{b}}c{}", [8]));
+  io.say(string.format("{{{}}}", [9]));
+  io.say(string.format("{} {{x}} {}", ["a", "b"]));
+  io.say(string.format("pre{{mid}}post {}", ["tail"]));
+  0
+};
+export main;
+""", 0, want_out="{} 7\na{b}c8\n{9}\na {x} b\npre{mid}post tail\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
