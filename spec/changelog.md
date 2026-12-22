@@ -1,3 +1,10 @@
+## feat: array/vec find_index
+
+- `std/core/array.mud` 与 `std/core/vec.mud` 末尾追加 `find_index`；
+- `tests/v4/run.py`: stage2 专属 `array_vec_find_index`；v4 294；
+- bootstrap_new PASS fixpoint（2,916,251 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 694/694。
+
 ## feat: str 标量特化分派
 
 - `stage2/lower.mud`: `__static_type_name` 支持 `K_STR` 返回 `"str"`；

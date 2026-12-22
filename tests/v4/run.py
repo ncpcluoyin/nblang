@@ -3599,6 +3599,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("array_vec_find_index", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2, 3];
+  io.say(array.find_index(a, lmb (let x<int>)<int> { if x == 2 { 1 } else { 0 } }));
+  io.say(array.find_index(a, lmb (let x<int>)<int> { if x > 9 { 1 } else { 0 } }));
+  let v<vec<int>> = vec.new();
+  vec.push(v, 4);
+  vec.push(v, 5);
+  io.say(vec.find_index(v, lmb (let x<int>)<int> { if x == 5 { 1 } else { 0 } }));
+  0
+};
+export main;
+""", 0, want_out="1\n-1\n1\n", run_it=True)
+
         check("generic_str_specialize", """
 let io = import("std/core/io");
 let pick = lmb<T: <int,float,str>>(let x<T>)<T> { x };

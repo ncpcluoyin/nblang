@@ -105,7 +105,7 @@ let pop_opt = lmb (let v<vec<T>>)<Option<T>> {
   }
 };
 
-export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, product, find_opt, find_last_opt, slice, clone, concat, swap, contains, unique, index_of, last_index_of, count, map_vec, filter_vec, reduce_vec, for_each_vec, any, all;
+export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, product, find_opt, find_last_opt, slice, clone, concat, swap, contains, unique, index_of, last_index_of, count, map_vec, filter_vec, reduce_vec, for_each_vec, any, all, find_index;
 
 
 let get_or = lmb (let v<vec<T>>, let i<int>, let d<T>)<T> {
@@ -475,4 +475,14 @@ let all = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<int> {
     i = i + 1
   };
   1
+};
+
+let find_index = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<int> {
+  let n = len(v);
+  var i = 0;
+  while i < n {
+    if pred(get(v, i)) != 0 { return i };
+    i = i + 1
+  };
+  -1
 };

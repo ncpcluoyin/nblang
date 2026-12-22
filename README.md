@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.118 array/vec 谓词查找 `find_index`：
+  - `std/core/array` 与 `std/core/vec` 末尾各追加 `find_index(xs, pred)`
+    （命中返回下标，否则 -1；旧函数行号不变）；
+  - 新增 stage2 专属测试 `array_vec_find_index`（输出 1/-1/1）；
+    v4 293 → **294**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,916,251 bytes）；compiler_strict 通过；check_static 694/694。
 - 2026-12-22 v4.117 str 标量特化分派：
   - `stage2/lower.mud` `__static_type_name` 识别 `K_STR` 实参为 `"str"`，
     有限标量约束包含 `str` 时直接调用也能分派到对应特化版本；
