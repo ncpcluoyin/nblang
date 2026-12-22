@@ -807,6 +807,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.82 Result `or_else` / `or_with`：
+  - `stage2/std/core/result.mud` 追加 `or_else(r, f)`（Err 时用错误值调用 f
+    得到新 Result）与 `or_with(r, other)`（Err 时回退到 other）；
+  - 新增 stage2 专属测试 `result_or`（run_it 输出 7/5）；v4 253 → **254**
+    （stage1b 213）；本轮无编译器源码改动；tests/v4 stage2 254 passed；
+    tests/run 140；check_static 654/654。
 - 2026-12-22 v4.81 newtype 数值运算与比较：
   - 同一种数值/字符串底层 newtype 支持 `+ - * /`、一元 `-`、`== != is is not`
     及 `< <= > >=` 比较（如 `UserId + UserId -> UserId`、`a == 3<UserId>`）；

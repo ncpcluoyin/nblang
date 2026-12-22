@@ -48,4 +48,13 @@ let and_then = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T) -> Result<U, E>>)<R
   if r.k == 0 { f(r.value) } else { err<U, E>(r.error) }
 };
 
-export ok, err, is_ok, is_err, unwrap_or, unwrap_or_else, map, map_err, and_then;
+let or_else = lmb<T, E>(let r<Result<T, E>>, let f<fn(E) -> Result<T, E>>)<Result<T, E>> {
+  if r.k == 0 { r } else { f(r.error) }
+};
+
+let or_with = lmb<T, E>(let r<Result<T, E>>, let other<Result<T, E>>)<Result<T, E>> {
+  if r.k == 0 { r } else { other }
+};
+
+export ok, err, is_ok, is_err, unwrap_or, unwrap_or_else, map, map_err, and_then,
+       or_else, or_with;

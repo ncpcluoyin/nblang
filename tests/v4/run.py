@@ -3688,6 +3688,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="v=5\n7\nok\n11\n", run_it=True)
 
+        check("result_or", """
+let io = import("std/core/io");
+let result = import("std/core/result");
+let main = lmb ()<int> {
+  let b<Result<int, str>> = result.err("bad");
+  let a<Result<int, str>> = result.ok(5);
+  let c<Result<int, str>> = result.or_else(b, lmb (let e<str>)<Result<int, str>> { result.ok(7) });
+  io.say(result.unwrap_or(c, 0));
+  let d<Result<int, str>> = result.or_with(b, a);
+  io.say(result.unwrap_or(d, 0));
+  0
+};
+export main;
+""", 0, want_out="7\n5\n", run_it=True)
+
         check("export_type", """
 type Point = record[x: int, y: int];
 let make = lmb ()<Point> { record[x: 1, y: 2] };

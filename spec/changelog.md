@@ -1,3 +1,11 @@
+## feat: Result or_else / or_with
+
+- `stage2/std/core/result.mud`: 新增 `or_else` / `or_with` 组合子；
+- `tests/v4/run.py`: stage2 专属 `result_or`（run_it 输出 7/5）；
+  v4 254（stage1b 213）；
+- 无编译器源码改动；tests/v4 stage2 254 passed；tests/run 140；
+  check_static 654/654。
+
 ## feat: newtype 数值运算与比较
 
 - `stage2/typecheck.mud`: `__binary` / `__unary` / `__compare` 支持同一种
