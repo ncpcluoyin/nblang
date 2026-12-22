@@ -663,6 +663,17 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="-9223372036854775808\n9223372036854775807\nv=-9223372036854775808 end\n-9223372036854775808:9223372036854775807\n", run_it=True)
 
+    check("format_multi_scalars", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say(string.format("{} {} {} {}", [1, 2.5, "x", null]));
+  io.say(string.format("a{}b{}c{}", [2.5, null, -3]));
+  0
+};
+export main;
+""", 0, want_out="1 2.5 x null\na2.5bnullc-3\n", run_it=True)
+
     check("format_single_literals", """
 let io = import("std/core/io");
 let string = import("std/core/string");

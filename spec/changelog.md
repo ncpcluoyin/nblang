@@ -1,3 +1,9 @@
+## test: 补 format 多参数标量混合回归
+
+- `tests/v4/run.py`: 新增 `format_multi_scalars`，覆盖通用路径的
+  int/float/str/null 混合多占位符与带字面段模板；两种编译器均通过；
+  v4 总数 stage1b 206 / stage2 208；文档同步。
+
 ## test: 扩展 nullable_narrowing 覆盖 is not null + return
 
 - `tests/v4/run.py`: `nullable_narrowing` 增加 `pick2`，验证
