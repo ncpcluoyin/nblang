@@ -807,6 +807,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-21 v4.54 回归与诊断补齐：补齐 typecheck 多行诊断的 `__tk_name`
+  类型名还原；新增可空 record 返回/参数、float→int 越界/NaN cast panic、
+  parse_int 非法/溢出 panic、array 全 API、Option/vec panic 回归；
+  gc_stress 扩展覆盖双占位符 format、map 删除重插与跨块 vec；记录可空引用
+  `is null` 流敏感收窄缺口与 vec.get/set runtime 直绑负收益回退实验；
+  v4 回归 205 项（stage1b 204 + stage2 专属 strict-std 检查 1），tests/run
+  140、stage0 136+2skip、bootstrap_new PASS（2,540,510 bytes），注解覆盖率
+  535/629（85.1%）。
 - 2026-12-21 v4.53 typecheck 类型节点整数化：`stage2/typecheck.mud` 的
   `Node.kind` 从字符串改为整数编码（K_VAR..K_NULLABLE），类型比较免字符串
   比较，诊断经 `__tk_name` 还原；注解覆盖率 535/629（85.1%），stage2 自举

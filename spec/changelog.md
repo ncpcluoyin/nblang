@@ -1,3 +1,8 @@
+## docs: README v4.54 修订记录
+
+- `README.md`: 新增 v4.54 修订记录，汇总 typecheck 诊断还原、可空 record/
+  cast/parse_int panic/array 回归、gc_stress 扩展与 vec 读取优化回退实验。
+
 ## test: 补 parse_int 非法/溢出 panic 回归与可空收窄缺口记录
 
 - `tests/v4/run.py`: 新增 `panic_parse_int_invalid`、
