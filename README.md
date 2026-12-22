@@ -807,6 +807,16 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.75 泛型 newtype：
+  - 语法：`type Box<T> = new record[value: T];`；使用时 `Box<int>` 与
+    `Box<str>` 是不同名义 newtype，需显式 cast 构造/解包；
+  - typecheck 新增 `__gnew_cache` / `__gnew_inst`；按别名名+实参类型 id 缓存
+    K_NEWTYPE 实例，实例化时在类型参数作用域解析底层类型；
+  - parser 的类型预扫描 `__scan_type` 支持命名类型带 `<...>` 实参，使
+    `expr<Box<int>>` 等 newtype cast 能正确识别（不再误判为比较）；
+  - 新增 stage2 专属测试 `generic_newtype` / `bad_generic_newtype`；
+    v4 240 → **242**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,732,112 bytes）；compiler_strict 通过；check_static 653/653。
 - 2026-12-22 v4.74 newtype 名义新类型：
   - 语法：`type UserId = new int;`；构造/解包用显式转换：
     `let u<UserId> = 5<UserId>; let n<int> = u<int>;`；

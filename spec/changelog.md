@@ -1,3 +1,16 @@
+## feat: stage2 泛型 newtype
+
+- `stage2/typecheck.mud`: 新增 `__gnew_cache<map<str,record[params:arr<str>,
+  body:NodeType]>>` 与 `__gnew_inst<map<str,int>>`；带 params 的 `new` 别名
+  注册模板；`__ann_type_base` 求值实参并缓存 K_NEWTYPE 实例（a=实例化底层
+  类型），按名称+实参 id 区分名义身份；analyze 清空缓存；
+- `stage2/parser.mud`: `__scan_type` 对命名类型支持 `<T1,...>` 实参，
+  修复嵌套泛型在 cast/lookahead 中被误判为比较的问题；
+- `tests/v4/run.py`: stage2 专属 `generic_newtype` /
+  `bad_generic_newtype`；v4 242（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,732,112 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 653/653。
+
 ## feat: stage2 newtype 名义新类型
 
 - `stage2/ast.mud`: `Node.TypeAlias` 新增 `is_new: int`；

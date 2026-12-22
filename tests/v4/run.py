@@ -3541,6 +3541,29 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("generic_newtype", """
+type Box<T> = new record[value: T];
+let main = lmb ()<int> {
+  let raw_int = record[value: 3];
+  let raw_str = record[value: "s"];
+  let a<Box<int>> = raw_int<Box<int>>;
+  let b<Box<str>> = raw_str<Box<str>>;
+  let r<record[value: int]> = a<record[value: int]>;
+  0
+};
+export main;
+""", 0)
+
+        check("bad_generic_newtype", """
+type Box<T> = new record[value: T];
+let main = lmb ()<int> {
+  let raw = record[value: "s"];
+  let a<Box<int>> = raw<Box<int>>;
+  0
+};
+export main;
+""", 1, want_err="invalid cast")
+
         check("newtype_basic", """
 let io = import("std/core/io");
 type UserId = new int;

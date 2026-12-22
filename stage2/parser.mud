@@ -618,7 +618,16 @@ let __scan_type = lmb (let c<record[tokens:arr<record[kind:int, file_id:int, lin
     };
     if __scan_expect(c, "]") == 0 { return 0 }
   } else if string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90 {
-    ;; 泛型类型变量 T/K/V/U...
+    ;; 泛型类型变量/命名类型；命名类型可带 <T1,...> 实参。
+    if __cur_text(c) == "<" {
+      if __scan_expect(c, "<") == 0 { return 0 };
+      if __scan_type(c) == 0 { return 0 };
+      while __cur_text(c) == "," {
+        __cur_advance(c);
+        if __scan_type(c) == 0 { return 0 }
+      };
+      if __scan_expect(c, ">") == 0 { return 0 }
+    }
   } else {
     return 0
   };

@@ -65,7 +65,9 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   `let u<UserId> = 5<UserId>; let n<int> = u<int>;`；
 - cast 到 newtype 检查源类型与底层类型兼容；cast 到内置类型时解包 newtype
   底层；newtype 之间仅同一 newtype 兼容，不能隐式转换；
-- 运行时表示与底层一致（擦除为 NbVal），当前仅支持非泛型 newtype。
+- 泛型 newtype：`type Box<T> = new record[value: T];`；实例按名称+实参类型
+  id 缓存，`Box<int>` 与 `Box<str>` 是不同名义类型；
+- 运行时表示与底层一致（擦除为 NbVal）。
 
 ## 泛型枚举声明（stage2，v4.71）
 

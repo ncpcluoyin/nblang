@@ -32,6 +32,8 @@ let __const_cache<map<str,int>> = map.new();
 let __galias_cache<map<str,record[params:arr<str>, body:NodeType]>> = map.new();
 let __galias_inst<map<str,int>> = map.new();
 let __newtype_cache<map<str,int>> = map.new();
+let __gnew_cache<map<str,record[params:arr<str>, body:NodeType]>> = map.new();
+let __gnew_inst<map<str,int>> = map.new();
 let __genum_cache<map<str,record[params:arr<str>, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>]>> = map.new();
 let __genum_inst<map<str,int>> = map.new();
 let __tparam_cache<map<str,map<str,int>>> = map.new();
@@ -1291,6 +1293,37 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     let names = ["keys", "vals", "slots", "size"];
     let types = [__arr(st, kt), __arr(st, vt), __arr(st, T_INT), T_INT];
     return __rec(st, names, types)
+  };
+  if map.has(__gnew_cache, ty.name) == 1 {
+    let gd = map.get(__gnew_cache, ty.name);
+    if array.len(ty.args) != array.len(gd.params) { return T_UNKNOWN };
+    let gaa<vec<int>> = vec.new();
+    var gai = 0;
+    while gai < array.len(gd.params) {
+      vec.push(gaa, __ann_type(st, array.at(ty.args, gai)));
+      gai = gai + 1
+    };
+    var gkey = ty.name;
+    gai = 0;
+    while gai < vec.len(gaa) {
+      gkey = string.format("{}:{}", [gkey, vec.get(gaa, gai)]);
+      gai = gai + 1
+    };
+    if map.has(__gnew_inst, gkey) == 1 { return map.get(__gnew_inst, gkey) };
+    let gid = __new_node(st, K_NEWTYPE, 0, 0, [], []);
+    map.put(__gnew_inst, gkey, gid);
+    let gm<map<str,int>> = map.new();
+    gai = 0;
+    while gai < array.len(gd.params) {
+      map.put(gm, array.at(gd.params, gai), vec.get(gaa, gai));
+      gai = gai + 1
+    };
+    vec.push(__tparam_active, gm);
+    let gut = __ann_type(st, gd.body);
+    vec.pop(__tparam_active);
+    let gun = vec.get(st.nodes, gid);
+    gun.a = gut;
+    return gid
   };
   if map.has(__newtype_cache, ty.name) == 1 {
     return map.get(__newtype_cache, ty.name)
@@ -4421,7 +4454,10 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   while pi < array.len(body) {
     let ps = array.at(body, pi);
     if ps.k == ast.K_TYPE_ALIAS {
-      if ps.is_new == 1 and array.len(ps.params) == 0 {
+      if ps.is_new == 1 and array.len(ps.params) > 0 {
+        map.put(__gnew_cache, ps.name,
+                record[ params: ps.params, body: ps.type ])
+      } else if ps.is_new == 1 {
         let uid = __new_node(st, K_NEWTYPE, 0, 0, [], []);
         let ut = __ann_type(st, ps.type);
         let un = vec.get(st.nodes, uid);
@@ -4547,6 +4583,8 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   map.clear(__galias_cache);
   map.clear(__galias_inst);
   map.clear(__newtype_cache);
+  map.clear(__gnew_cache);
+  map.clear(__gnew_inst);
   map.clear(__genum_cache);
   map.clear(__genum_inst);
   map.clear(__const_cache);
