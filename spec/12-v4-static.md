@@ -119,6 +119,12 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   即使只有单一标量类型调用也会生成专用版本（`g:` key）；
 - 保留 NbVal ABI 与通用回退路径；容器/record 泛型及完整去装箱仍待后续。
 
+## Result 组合子补充（v4.107）
+
+- `std/core/result` 新增 `to_array`、`contains`、`flatten`；
+- 与既有 `ok/err/is_ok/is_err/unwrap/.../map/map_err/and_then/or_else/...`
+  共同构成 Result 静态错误处理 API。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如

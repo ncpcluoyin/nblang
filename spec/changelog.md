@@ -1,3 +1,10 @@
+## feat: Result to_array/contains/flatten
+
+- `std/core/result.mud` 末尾追加 `to_array`、`contains`、`flatten` 并 export；
+- `tests/v4/run.py`: stage2 专属 `result_more`；v4 284；
+- tests/run 140；bootstrap_new PASS（2,875,927 bytes）；compiler_strict 通过；
+  check_static 671/671。
+
 ## feat: sort 改为稳定归并排序
 
 - `std/core/sort.mud`: `sorted_by` 改为自底向上稳定归并排序；

@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.107 Result 补充组合子：
+  - `std/core/result` 末尾追加 `to_array`、`contains`、`flatten`（旧函数
+    行号不变）；
+  - 新增 stage2 专属测试 `result_more`（输出 1/0/1/0/9）；
+    v4 283 → **284**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,875,927 bytes）；compiler_strict 通过；check_static 671/671。
 - 2026-12-22 v4.106 `sort.sorted_by` 改为稳定归并排序：
   - `std/core/sort` 自底向上归并排序（O(n log n)，稳定，不修改输入），
     `ints/strs/floats` 自动受益；

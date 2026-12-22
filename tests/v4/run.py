@@ -3599,6 +3599,28 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("result_more", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let result = import("std/core/result");
+let main = lmb ()<int> {
+  let r1<Result<int,str>> = result.ok<int,str>(5);
+  let r2<Result<int,str>> = result.err<int,str>("e");
+  let a1<arr<int>> = result.to_array(r1);
+  let a2<arr<int>> = result.to_array(r2);
+  io.say(array.len(a1));
+  io.say(array.len(a2));
+  io.say(result.contains(r1, 5));
+  io.say(result.contains(r1, 6));
+  let inner<Result<int,str>> = result.ok<int,str>(9);
+  let nested<Result<Result<int,str>,str>> = result.ok<Result<int,str>,str>(inner);
+  let flat<Result<int,str>> = result.flatten(nested);
+  io.say(result.unwrap(flat));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n1\n0\n9\n", run_it=True)
+
         check("sort_merge", """
 let io = import("std/core/io");
 let array = import("std/core/array");

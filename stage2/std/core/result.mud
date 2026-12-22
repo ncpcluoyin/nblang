@@ -88,4 +88,21 @@ let map_or_else = lmb<T, E, U>(let r<Result<T, E>>, let on_err<fn(E) -> U>, let 
 
 export ok, err, is_ok, is_err, unwrap, expect, unwrap_err,
        unwrap_or, unwrap_or_else, map, map_err, and_then,
-       or_else, or_with, map_or, map_or_else, to_option, from_option;
+       or_else, or_with, map_or, map_or_else, to_option, from_option,
+       to_array, contains, flatten;
+
+let to_array = lmb<T, E>(let r<Result<T, E>>)<arr<T>> {
+  if r.k == 0 { [r.value] } else { [] }
+};
+
+let contains = lmb<T, E>(let r<Result<T, E>>, let v<T>)<int> {
+  if r.k == 0 {
+    if r.value == v { 1 } else { 0 }
+  } else {
+    0
+  }
+};
+
+let flatten = lmb<T, E>(let r<Result<Result<T, E>, E>>)<Result<T, E>> {
+  if r.k == 0 { r.value } else { err<T, E>(r.error) }
+};
