@@ -72,6 +72,12 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   `continue` 离开块前执行；`defer` 为保留字；
 - parser 期脱糖为普通 Let/ExprStmt/Return，不新增 AST kind；块尾值保持。
 
+## `?` 错误传播（stage2，v4.90）
+
+- 外层函数返回 `Result<T,E>` 或 `Option<T>` 时，`expr?` 遇到 Err/None
+  立即返回错误/空值，否则得到内部 `value`；与 `defer` 配合先执行清理；
+- parser 期脱糖，仅支持 Result/Option 返回标注，其他返回类型报错。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如

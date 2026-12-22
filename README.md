@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.90 `?` 错误传播运算符：
+  - parser 级脱糖（不改 typecheck/lower）：在外层函数返回 `Result<...>` /
+    `Option<...>` 时，`expr?` 求值后若为 Err/None 则提前返回对应错误/空值，
+    否则读取 `value`；支持 Result 与 Option，要求外层 lambda 有
+    `Result`/`Option` 返回标注，否则报
+    `'?' requires the enclosing function to return Result or Option`；
+  - 与 `defer` 交互：`?` 早返回前按块作用域 LIFO 执行 defer；生成的字段
+    访问使用合成列号避免 field_types 位置冲突；
+  - 新增 stage2 专属测试 `try_operator`（run_it 输出 cleanup×2/1/11/1/bad/6/0）
+    与 `bad_try_annotation`；v4 264 → **266**（stage1b 213）；tests/run 140；
+    bootstrap_new PASS（2,836,638 bytes）；compiler_strict 通过；
+    check_static 658/658。
 - 2026-12-22 v4.89 `defer` 作用域清理糖：
   - parser 级脱糖，块作用域 LIFO：`defer expr;` 在当前块正常结束、
     `return`、`break`/`continue` 离开块前执行；支持循环体内每次迭代、

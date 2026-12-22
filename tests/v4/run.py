@@ -3560,6 +3560,48 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("try_operator", """
+let io = import("std/core/io");
+let result = import("std/core/result");
+let option = import("std/core/option");
+let src = lmb (let ok<int>)<Result<int,str>> {
+  if ok == 1 { result.ok<int,str>(10) } else { result.err<int,str>("bad") }
+};
+let use = lmb (let x<int>)<Result<int,str>> {
+  defer io.say("cleanup");
+  let v<int> = src(x)?;
+  result.ok<int,str>(v + 1)
+};
+let inc = lmb (let o<Option<int>>)<Option<int>> {
+  let v<int> = o?;
+  option.some(v + 1)
+};
+let main = lmb ()<int> {
+  let r1 = use(1);
+  let r2 = use(0);
+  io.say(result.is_ok(r1));
+  io.say(result.unwrap(r1));
+  io.say(result.is_err(r2));
+  io.say(result.unwrap_err(r2));
+  let o1 = inc(option.some(5));
+  let o2 = inc(option.none());
+  io.say(o1.value);
+  io.say(o2.has);
+  0
+};
+export main;
+""", 0, want_out="cleanup\ncleanup\n1\n11\n1\nbad\n6\n0\n", run_it=True)
+
+        check("bad_try_annotation", """
+let result = import("std/core/result");
+let f = lmb ()<int> {
+  let x<int> = result.ok<int,str>(1)?;
+  x
+};
+let main = lmb ()<int> { f(); 0 };
+export main;
+""", 1, want_err="'?' requires the enclosing function to return Result or Option")
+
         check("defer_scope", """
 let io = import("std/core/io");
 let f = lmb ()<int> {

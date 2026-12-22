@@ -1,3 +1,14 @@
+## feat: `?` 错误传播运算符
+
+- `stage2/parser.mud`: `expr?` parser 期脱糖为块表达式（临时绑定 + 条件早
+  返回 + 取 value），按外层 lambda 返回标注区分 Result（`k == 1` 返回
+  `record[k:1,error:...]`）与 Option（`has == 0` 返回 `record[has:0]`）；
+  早返回前插入当前 defer；新增 `__try_sugar` 标注，check_static 658/658；
+- `tests/v4/run.py`: stage2 专属 `try_operator`（run_it 8 行）与
+  `bad_try_annotation`；v4 266（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,836,638 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 658/658。
+
 ## feat: defer 作用域清理语法糖
 
 - `stage2/parser.mud`: 新增保留字 `defer`；parser 期块作用域脱糖，LIFO 在

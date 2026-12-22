@@ -43,6 +43,7 @@ let __ufcs_names<map<str,int>> = map.new();
 let __ufcs_modules<map<str,int>> = map.new();
 
 let __defer_frames<vec<record[items:vec<Node>, lambda:int, loop:int]>> = vec.new();
+let __lambda_rets<vec<str>> = vec.new();
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 保留字与角色表
@@ -964,6 +965,78 @@ let __looks_like_generic_call = lmb (let st<record[tokens:arr<record[kind:int, f
   1
 };
 
+;; `expr?` 脱糖：外层函数返回 Result/Option 时，错误/空值早返回，成功取值。
+let __try_sugar = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>,  let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let expr<Node>)<Node> {
+  if vec.len(__lambda_rets) == 0 {
+    __error_at(st, "'?' is only allowed inside a function", tok)
+  };
+  let rk = vec.get(__lambda_rets, vec.len(__lambda_rets) - 1);
+  if rk == "" {
+    __error_at(st, "'?' requires the enclosing function to return Result or Option", tok)
+  };
+  let ln = tok.line;
+  let cl = tok.col;
+  let tmpname = string.format("__try_{}_{}", [ln, cl]);
+  let decl = record[ k: ast.K_LET, line: ln, col: cl,
+                     name: tmpname, value: expr, types: null ];
+  let sym = record[ k: ast.K_SYM, line: ln, col: cl, name: tmpname ];
+  let one = record[ k: ast.K_INT, line: ln, col: cl, val: 1, big: 0 ];
+  let zero = record[ k: ast.K_INT, line: ln, col: cl, val: 0, big: 0 ];
+  var tagfield = "k";
+  var tagval<Node> = one;
+  var ret_node<Node> = record[ k: ast.K_RETURN, line: ln, col: cl, value: one ];
+  if rk == "result" {
+    let fk = record[ k: ast.K_FIELD, line: ln, col: cl, recv: sym, name: "k" ];
+    tagfield = "k";
+    let fe = record[ k: ast.K_FIELD, line: ln, col: cl + 100000, recv: sym, name: "error" ];
+    let f1 = record[ name: "k", value: one, line: ln, col: cl ];
+    let f2 = record[ name: "error", value: fe, line: ln, col: cl ];
+    let flds<vec<record[name:str, value:Node, line:int, col:int]>> = vec.new();
+    vec.push(flds, f1);
+    vec.push(flds, f2);
+    let recv = record[ k: ast.K_RECORD, line: ln, col: cl, fields: vec.to_array(flds) ];
+    let ret = record[ k: ast.K_RETURN, line: ln, col: cl, value: recv ];
+    let cond = record[ k: ast.K_COMPARE, line: ln, col: cl, op: "==",
+                       l: fk, r: one ];
+    let then_body<vec<Node>> = vec.new();
+    __defer_emit(st.lambda_depth, st.loop_depth, 0, then_body);
+    vec.push(then_body, ret);
+    let thenb = record[ k: ast.K_BLOCK, line: ln, col: cl, body: vec.to_array(then_body) ];
+    let ifn = record[ k: ast.K_IF, line: ln, col: cl, cond: cond,
+                      then: thenb, els: null ];
+    let ifs = record[ k: ast.K_EXPR_STMT, line: ln, col: cl, expr: ifn, semi: 1 ];
+    let fv = record[ k: ast.K_FIELD, line: ln, col: cl + 200000, recv: sym, name: "value" ];
+    let tail = record[ k: ast.K_EXPR_STMT, line: ln, col: cl, expr: fv, semi: 0 ];
+    let body<vec<Node>> = vec.new();
+    vec.push(body, decl);
+    vec.push(body, ifs);
+    vec.push(body, tail);
+    return record[ k: ast.K_BLOCK, line: ln, col: cl, body: vec.to_array(body) ]
+  };
+  let fh = record[ k: ast.K_FIELD, line: ln, col: cl, recv: sym, name: "has" ];
+  let f0 = record[ name: "has", value: zero, line: ln, col: cl ];
+  let nonef<vec<record[name:str, value:Node, line:int, col:int]>> = vec.new();
+  vec.push(nonef, f0);
+  let nonerec = record[ k: ast.K_RECORD, line: ln, col: cl, fields: vec.to_array(nonef) ];
+  let ret = record[ k: ast.K_RETURN, line: ln, col: cl, value: nonerec ];
+  let cond = record[ k: ast.K_COMPARE, line: ln, col: cl, op: "==",
+                     l: fh, r: zero ];
+  let then_body<vec<Node>> = vec.new();
+  __defer_emit(st.lambda_depth, st.loop_depth, 0, then_body);
+  vec.push(then_body, ret);
+  let thenb = record[ k: ast.K_BLOCK, line: ln, col: cl, body: vec.to_array(then_body) ];
+  let ifn = record[ k: ast.K_IF, line: ln, col: cl, cond: cond,
+                    then: thenb, els: null ];
+  let ifs = record[ k: ast.K_EXPR_STMT, line: ln, col: cl, expr: ifn, semi: 1 ];
+  let fv = record[ k: ast.K_FIELD, line: ln, col: cl + 200000, recv: sym, name: "value" ];
+  let tail = record[ k: ast.K_EXPR_STMT, line: ln, col: cl, expr: fv, semi: 0 ];
+  let body<vec<Node>> = vec.new();
+  vec.push(body, decl);
+  vec.push(body, ifs);
+  vec.push(body, tail);
+  record[ k: ast.K_BLOCK, line: ln, col: cl, body: vec.to_array(body) ]
+};
+
 ;; 后缀：调用 / 索引 / 成员，绑定最紧、左结合（00 §3）。
 ;; 这里逐次判 tok.text，不要求 kind —— stage0 也是这么写的，反正符号只在
 ;; 这几种 kind 上出现。
@@ -1006,6 +1079,9 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
       } else {
         node = __field_node(name_tok, node, fname)
       }
+    } else if tok.text == "?" {
+      __advance(st);
+      node = __try_sugar(st, tok, node)
     } else if tok.text == "<" and __looks_like_generic_call(st) == 1 {
       let targs = __parse_typeset(st);
       __expect_text(st, "(");
@@ -1476,8 +1552,20 @@ let __parse_lambda = lmb (let st<record[tokens:arr<record[kind:int, file_id:int,
   st.import_ok = 0;               ;; lambda 体里不允许 import
   let before_lmb = st.lmb_seen;
   st.lmb_seen = st.lmb_seen + 1;
+  var rk = "";
+  let rts_v = ret_types;
+  if rts_v is not null {
+    let rts = rts_v;
+    if array.len(rts) == 1 {
+      let rt = array.at(rts, 0);
+      if rt.name == "Result" { rk = "result" }
+      else if rt.name == "Option" { rk = "option" }
+    }
+  };
+  vec.push(__lambda_rets, rk);
   st.pos = body_start;
   let body = __parse_block_no_scope(st);
+  vec.pop(__lambda_rets);
   st.pos = after_parts;
   var has_lmb = 0;
   if st.lmb_seen > before_lmb + 1 { has_lmb = 1 };
@@ -2188,6 +2276,7 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
 let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>,  let file<str>)<record[file:str, statements:arr<Node>]> {
   let st = __state(tokens, file);
   __scan_ufcs(tokens);
+  vec.clear(__lambda_rets);
   __push_scope(st);
   let stmts = vec.new();
   while __peek(st, 0).kind != lexer.TK_EOF {
