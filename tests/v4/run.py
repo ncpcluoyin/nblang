@@ -3560,6 +3560,26 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("sort_module", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let sort = import("std/core/sort");
+let main = lmb ()<int> {
+  let a<arr<int>> = [3, 1, 2];
+  let b<arr<int>> = sort.sorted_by<int>(a, lmb (let x<int>, let y<int>)<int> {
+    if x < y { 1 } else { if x > y { -1 } else { 0 } }
+  });
+  io.say(array.at(b, 0));
+  io.say(array.at(b, 1));
+  io.say(array.at(b, 2));
+  let c<arr<int>> = sort.ints(a);
+  io.say(array.at(c, 0));
+  io.say(array.at(c, 2));
+  0
+};
+export main;
+""", 0, want_out="3\n2\n1\n1\n3\n", run_it=True)
+
         check("for_map_vec", """
 let io = import("std/core/io");
 let map = import("std/core/map");
@@ -4226,6 +4246,7 @@ export main;
                     'let map = import("std/core/map");\n'
                     'let option = import("std/core/option");\n'
                     'let result = import("std/core/result");\n'
+                    'let sort = import("std/core/sort");\n'
                     'let main = lmb ()<int> { 0 };\n'
                     'export main;\n')
         rc, out, err = run([nblc, os.path.basename(clean_src), "-I",

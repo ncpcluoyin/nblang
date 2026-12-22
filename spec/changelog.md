@@ -1,3 +1,12 @@
+## feat: 标准库 std/core/sort
+
+- 新增 `stage2/std/core/sort.mud`：`sorted_by<T>(arr<T>, fn(T,T)->int)`
+  （稳定插入排序、返回新数组）与 `ints(arr<int>)`；
+- `tests/v4/run.py`: stage2 专属 `sort_module`；strict_std_stage2_clean
+  加入 sort；v4 274（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,850,347 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 659/659。
+
 ## feat: for 支持 map / vec 迭代
 
 - `runtime/nbrt_data.c`: `nb_iter_len`/`nb_iter_at` 识别 map 形状（返回键）
