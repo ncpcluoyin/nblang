@@ -1,3 +1,10 @@
+## feat: vec.from_arr
+
+- `std/core/vec.mud` 新增 `from_arr`；
+- `tests/v4/run.py`: stage2 专属 `vec_from_arr`；v4 297；
+- bootstrap_new PASS fixpoint（2,923,007 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 700/700。
+
 ## feat: set filter/for_each
 
 - `std/core/set.mud` 新增 `filter`、`for_each`；

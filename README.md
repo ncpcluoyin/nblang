@@ -808,6 +808,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.121 `vec.from_arr`：
+  - `std/core/vec` 新增 `from_arr(arr<T>) -> vec<T>`；
+  - 新增 stage2 专属测试 `vec_from_arr`（输出 3/6）；
+    v4 296 → **297**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,923,007 bytes）；compiler_strict 通过；check_static 700/700。
 - 2026-12-22 v4.120 set 函数式辅助：
   - `std/core/set` 新增 `filter(s, pred)` 返回满足谓词的新集合、
     `for_each(s, f)` 遍历集合；

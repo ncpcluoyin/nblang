@@ -3599,6 +3599,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("vec_from_arr", """
+let io = import("std/core/io");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let a<arr<int>> = [4, 5, 6];
+  let v<vec<int>> = vec.from_arr(a);
+  io.say(vec.len(v));
+  io.say(vec.get(v, 2));
+  0
+};
+export main;
+""", 0, want_out="3\n6\n", run_it=True)
+
         check("set_functional", """
 let io = import("std/core/io");
 let set = import("std/core/set");

@@ -141,7 +141,7 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 
 ## vec 函数式辅助（v4.110）
 
-- `std/core/vec` 新增 `map_vec/filter_vec/reduce_vec/for_each_vec`，与
+- `std/core/vec` 新增 `from_arr` 构造；`map_vec/filter_vec/reduce_vec/for_each_vec`，与
   `array` 对应辅助对齐，返回新的 vec 或累积值；
 - `array`/`vec` 各新增 `any(xs,pred)` / `all(xs,pred)`。
 
