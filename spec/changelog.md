@@ -1,3 +1,17 @@
+## feat: stage2 泛型类型别名
+
+- `stage2/ast.mud`: `Node.TypeAlias` 新增 `params: arr<str>`；
+- `stage2/parser.mud`: 类型别名名后可跟 `<A, B>` 泛型参数；`__parse_type`
+  对命名类型支持 `<T1,T2>` 实参列表；`-ast` 输出保留泛型别名与实参；
+- `stage2/typecheck.mud`: 新增 `__galias_cache<map<str,record[params:arr<str>,
+  body:NodeType]>>`；解析带参数的别名时求值实参并压入 `__tparam_active`，
+  递归解析 body 后弹出；非泛型别名继续走 `__alias_cache`；支持别名组合
+  （如 `type IntPair = Pair<int, str>;`）与 `Box<T> = Option<T>`；
+- `tests/v4/run.py`: stage2 专属 `generic_type_alias` /
+  `bad_generic_type_alias`；v4 233（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,691,799 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 652/652。
+
 ## feat: stage2 显式泛型调用类型实参
 
 - `stage2/ast.mud`: `Node.Call` 新增 `type_args: arr<NodeType>`；

@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.70 泛型类型别名：
+  - 语法：`type Pair<A, B> = record[first: A, second: B];` /
+    `type Box<T> = Option<T>;`；类型标注支持 `Pair<int, str>` 等
+    带类型实参的命名类型；非泛型别名仍写 `type IntPair = Pair<int, str>;`；
+  - AST `Node.TypeAlias` 新增 `params: arr<str>`；parser 解析类型名后的
+    `<...>` 实参并在 `-ast` 中保留输出；
+  - typecheck 新增 `__galias_cache`（别名模板 params/body），解析泛型别名
+    时把实参求值后压入 `__tparam_active` 并递归解析 body，支持别名间组合
+    及显式泛型 lambda 中的别名类型；
+  - 新增 stage2 专属测试 `generic_type_alias` / `bad_generic_type_alias`；
+    v4 231 → **233**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,691,799 bytes）；compiler_strict 通过；check_static 652/652。
 - 2026-12-22 v4.69 显式泛型调用类型实参：
   - 语法：`f<int>(x)` / `first<str, int>("a", 2)`；调用表达式 AST `Call`
     新增 `type_args: arr<NodeType>`，`-ast` 输出保留 `<...>`；

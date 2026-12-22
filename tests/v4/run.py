@@ -3541,6 +3541,30 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("generic_type_alias", """
+type Pair<A, B> = record[first: A, second: B];
+type Box<T> = Option<T>;
+type IntPair = Pair<int, str>;
+let option = import("std/core/option");
+let main = lmb ()<int> {
+  let p<Pair<int, str>> = record[first: 1, second: "a"];
+  let q<Pair<str, int>> = record[first: "b", second: 2];
+  let r<IntPair> = record[first: 3, second: "c"];
+  let b<Box<int>> = option.some(4);
+  0
+};
+export main;
+""", 0)
+
+        check("bad_generic_type_alias", """
+type Pair<A, B> = record[first: A, second: B];
+let main = lmb ()<int> {
+  let p<Pair<int, str>> = record[first: 1, second: 2];
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         check("explicit_call_type_args", """
 let id = lmb<T>(let x<T>)<T> { x };
 let first = lmb<T, U: <int,float>>(let x<T>, let y<U>)<T> { x };

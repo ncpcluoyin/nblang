@@ -734,7 +734,10 @@ let __parse_type = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
     fields = vec.to_array(fs)
   } else if string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90 {
     args = [];
-    fields = []
+    fields = [];
+    if __at_text(st, "<") == 1 {
+      args = __parse_typeset(st)
+    }
   } else {
     __error_at(st, string.format("expected a type, got '{}'", [name]), tok)
   };
@@ -1717,7 +1720,8 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
     return __parse_enum(st)
   };
   if top_level == 1 and tok.kind == lexer.TK_IDENT and tok.text == "type"
-     and __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 2).text == "=" {
+     and __peek(st, 1).kind == lexer.TK_IDENT
+     and (__peek(st, 2).text == "=" or __peek(st, 2).text == "<") {
     return __parse_type_alias(st)
   };
 
@@ -1743,11 +1747,16 @@ let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:
   if string.byte_at(name_tok.text, 0) < 65 or string.byte_at(name_tok.text, 0) > 90 {
     __error_at(st, "type alias name must start with an uppercase letter", name_tok)
   };
+  var params<arr<str>> = [];
+  if __at_text(st, "<") == 1 {
+    let gp = __parse_generic_params(st);
+    params = gp.names
+  };
   __expect_text_as(st, "=", "'=' after type alias name");
   let ty = __parse_type(st);
   __expect_text_as(st, ";", "';' after type alias");
   record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
-          name: name_tok.text, type: ty ]
+          name: name_tok.text, params: params, type: ty ]
 };
 
 ;; `enum Name { Variant = tag { field: Type, ... }, ... }`
@@ -1988,6 +1997,14 @@ let __fmt_type = lmb (let ty<NodeType>)<str> {
     let ret = array.at(ty.args, array.len(ty.args) - 1);
     text = string.format("fn({}) -> {}", [string.join(vec.to_array(parts), ", "),
                                          __fmt_type(ret)])
+  } else if array.len(ty.args) > 0 {
+    let parts = vec.new();
+    var ai = 0;
+    while ai < array.len(ty.args) {
+      vec.push(parts, __fmt_type(array.at(ty.args, ai)));
+      ai = ai + 1
+    };
+    text = string.format("{}<{}>", [ty.name, string.join(vec.to_array(parts), ", ")])
   } else if ty.name == "record" {
     let parts = vec.new();
     var i = 0;
@@ -2240,7 +2257,12 @@ let __fmt_stmt = lmb (let stmt<Node>)<str> {
       string.join(vec.to_array(parts), ", ")])
   };
   if stmt.k == ast.K_TYPE_ALIAS {
-    return string.format("type {} = {};", [stmt.name, __fmt_type(stmt.type)])
+    var ps = "";
+    if array.len(stmt.params) > 0 {
+      ps = string.format("<{}>", [string.join(stmt.params, ", ")])
+    };
+    return string.format("type {}{} = {};", [stmt.name, ps,
+                                             __fmt_type(stmt.type)])
   };
   diag.panic(string.format("cannot format statement '{}'", [ast.kind_name(stmt.k)]));
   ""

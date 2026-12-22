@@ -29,6 +29,7 @@ let map    = import("std/core/map");
 let __tvar_cache<map<str,int>> = map.new();
 let __alias_cache<map<str,int>> = map.new();
 let __const_cache<map<str,int>> = map.new();
+let __galias_cache<map<str,record[params:arr<str>, body:NodeType]>> = map.new();
 let __tparam_cache<map<str,map<str,int>>> = map.new();
 let __tparam_active<vec<map<str,int>>> = vec.new();
 var __fn_generics<map<str,arr<int>>> = map.new();
@@ -1280,6 +1281,22 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     let names = ["keys", "vals", "slots", "size"];
     let types = [__arr(st, kt), __arr(st, vt), __arr(st, T_INT), T_INT];
     return __rec(st, names, types)
+  };
+  if map.has(__galias_cache, ty.name) == 1 {
+    let ad = map.get(__galias_cache, ty.name);
+    if array.len(ty.args) != array.len(ad.params) {
+      return T_UNKNOWN
+    };
+    let am<map<str,int>> = map.new();
+    var ai = 0;
+    while ai < array.len(ad.params) {
+      map.put(am, array.at(ad.params, ai), __ann_type(st, array.at(ty.args, ai)));
+      ai = ai + 1
+    };
+    vec.push(__tparam_active, am);
+    let ar = __ann_type(st, ad.body);
+    vec.pop(__tparam_active);
+    return ar
   };
   if map.has(__alias_cache, ty.name) == 1 {
     return map.get(__alias_cache, ty.name)
@@ -4257,8 +4274,13 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   while pi < array.len(body) {
     let ps = array.at(body, pi);
     if ps.k == ast.K_TYPE_ALIAS {
-      let at = __ann_type(st, ps.type);
-      map.put(__alias_cache, ps.name, at)
+      if array.len(ps.params) > 0 {
+        map.put(__galias_cache, ps.name,
+                record[ params: ps.params, body: ps.type ])
+      } else {
+        let at = __ann_type(st, ps.type);
+        map.put(__alias_cache, ps.name, at)
+      }
     };
     pi = pi + 1
   };
@@ -4369,6 +4391,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   let st = __state();
   st.strict_all = strict_all;
   map.clear(__alias_cache);
+  map.clear(__galias_cache);
   map.clear(__const_cache);
   map.clear(__tparam_cache);
   map.clear(__fn_generics);

@@ -64,7 +64,11 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 顶层 `type Name = Type;`，`Name` 以大写字母开头；
 - 别名在模块预扫描阶段（enum 注册之后、声明预解析之前）解析并写入
   `__alias_cache`，可用于参数/返回/局部/字段类型标注；
-- 静态擦除，不产生运行时结构；`-ast` 输出保留 `type Name = Type;`。
+- 泛型类型别名：`type Pair<A, B> = record[first: A, second: B];`，使用时写
+  `Pair<int, str>`；解析时把实参求值后作为作用域内类型变量递归解析别名
+  body；非泛型别名可引用泛型别名实例；
+- 静态擦除，不产生运行时结构；`-ast` 输出保留 `type Name = Type;` /
+  `type Name<A, B> = ...;`。
 
 ## 严格模式
 
