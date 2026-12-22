@@ -3560,6 +3560,28 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("gc_cycle_reclaim", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let string = import("std/core/string");
+type Node = record[value: int, next: Node?];
+let main = lmb ()<int> {
+  io.say(gc.on());
+  gc.limit(32768);
+  var i = 0;
+  while i < 4000 {
+    let a<Node> = record[value: i, next: null];
+    a.next = a;
+    let s = string.format("node-{}", [i]);
+    i = i + 1
+  };
+  io.say(gc.count() > 0);
+  io.say(gc.live() < 1048576);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n1\n", run_it=True)
+
         check("syntax_freeze_smoke", """
 let io = import("std/core/io");
 let result = import("std/core/result");

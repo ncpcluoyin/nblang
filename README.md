@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.95 GC 循环引用回收回归：
+  - 新增 stage2 专属测试 `gc_cycle_reclaim`：默认 GC + 32KB 阈值下反复创建
+    record 自环 + 字符串，断言 `gc.on()==1`、`gc.count()>0`、
+    `gc.live()<1MB`；`NB_GC=stress` 手动验证通过；
+    v4 271 → **272**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,842,985 bytes）；compiler_strict 通过；check_static 659/659。
 - 2026-12-22 v4.94 静态语法冻结基线 Library Syntax 1.0：
   - 新增 `docs/syntax-freeze.md`，明确冻结的类型/泛型/表达式/保留字/标准库
     语法约定；此后只做兼容增量或硬 bug 修复，不再摇摆现有语法；

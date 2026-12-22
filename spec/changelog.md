@@ -1,3 +1,10 @@
+## test: GC 循环引用回收回归
+
+- `tests/v4/run.py`: stage2 专属 `gc_cycle_reclaim`（默认 GC + 小阈值下
+  record 自环/字符串回收与 live 上界断言）；v4 272（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,842,985 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 659/659。
+
 ## feat: 语法冻结基线 Library Syntax 1.0
 
 - 新增 `docs/syntax-freeze.md`：冻结 v4 静态语法/保留字/标准库约定；
