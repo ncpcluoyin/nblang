@@ -3269,19 +3269,33 @@ let pick2 = lmb (let r<record[a:int]?>)<int> {
   if r is not null { return r.a };
   -1
 };
+let pick3 = lmb (let r<record[a:int]?>)<int> {
+  if r is null { -1 } else if r.a == 1 { 10 } else { r.a }
+};
+let bump = lmb (let r<record[a:int]?>)<int> {
+  if r is null { return -1 };
+  r.a = r.a + 1;
+  r.a
+};
 let main = lmb ()<int> {
   let ok<record[a:int]?> = record[a: 5];
   let no<record[a:int]?> = null;
+  let one<record[a:int]?> = record[a: 1];
+  let two<record[a:int]?> = record[a: 2];
   io.say(get(ok));
   io.say(get(no));
   io.say(pick(ok));
   io.say(pick(no));
   io.say(pick2(ok));
   io.say(pick2(no));
+  io.say(pick3(one));
+  io.say(pick3(two));
+  io.say(pick3(no));
+  io.say(bump(two));
   0
 };
 export main;
-""", 0, want_out="5\n-1\n5\n0\n5\n-1\n", run_it=True)
+""", 0, want_out="5\n-1\n5\n0\n5\n-1\n10\n2\n-1\n3\n", run_it=True)
 
         clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
         with open(clean_src, "w", encoding="utf-8") as f:

@@ -1,3 +1,9 @@
+## test: 扩展 nullable_narrowing 覆盖 else-if 与字段赋值
+
+- `tests/v4/run.py`: `nullable_narrowing` 增加 `pick3`（else-if 中字段访问）
+  与 `bump`（收窄后字段赋值/读回）；stage2 通过，v4 总数不变
+  （stage1b 207 / stage2 209）。
+
 ## test: 补 format 非标量实参 panic 回归
 
 - `tests/v4/run.py`: 新增 `panic_format_non_scalar`，覆盖单占位符带字面段
