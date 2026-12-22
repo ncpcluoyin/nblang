@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.113 array/vec 谓词辅助 `any` / `all`：
+  - `std/core/array` 与 `std/core/vec` 末尾各追加 `any(xs,pred)`、
+    `all(xs,pred)`（旧函数行号不变）；
+  - 新增 stage2 专属测试 `array_vec_any_all`（输出 1/1/0/1）；
+    v4 289 → **290**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,903,887 bytes）；compiler_strict 通过；check_static 689/689。
 - 2026-12-22 v4.112 GC 现代容器回收回归：
   - 新增 stage2 专属测试 `gc_modern_containers`：默认 GC + 32KB 阈值下
     循环创建 generic map（int 键）/ set / sort 临时数组，断言

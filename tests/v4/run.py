@@ -3599,6 +3599,24 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("array_vec_any_all", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2, 3];
+  io.say(array.any(a, lmb (let x<int>)<int> { if x == 2 { 1 } else { 0 } }));
+  io.say(array.all(a, lmb (let x<int>)<int> { if x > 0 { 1 } else { 0 } }));
+  let v<vec<int>> = vec.new();
+  vec.push(v, 1);
+  vec.push(v, 2);
+  io.say(vec.any(v, lmb (let x<int>)<int> { if x > 2 { 1 } else { 0 } }));
+  io.say(vec.all(v, lmb (let x<int>)<int> { if x >= 0 { 1 } else { 0 } }));
+  0
+};
+export main;
+""", 0, want_out="1\n1\n0\n1\n", run_it=True)
+
         check("gc_modern_containers", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

@@ -1,3 +1,10 @@
+## feat: array/vec any/all
+
+- `std/core/array.mud` 与 `std/core/vec.mud` 末尾追加 `any`/`all`；
+- `tests/v4/run.py`: stage2 专属 `array_vec_any_all`；v4 290；
+- bootstrap_new PASS fixpoint（2,903,887 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 689/689。
+
 ## test: GC 现代容器回收回归
 
 - `tests/v4/run.py`: stage2 专属 `gc_modern_containers`（map/set/sort 分配

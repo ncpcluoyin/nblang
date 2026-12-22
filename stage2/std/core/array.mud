@@ -19,7 +19,7 @@ let grow   = c_bind_func("nb_arr_grow", [value, value], value);
 ;; 读但不 panic：越界返回 none()，否则 some(元素)。
 let at_opt = c_bind_func("nb_at_opt", [value, value], value);
 
-export filled, len, at, at_opt, get_or, first, last, min, max, sum, product, first_opt, last_opt, find_opt, find_last_opt, is_empty, reverse, reversed, unique, sort, sorted, swap, fill, index_of, last_index_of, contains, count, copy, concat, set_at, slice, grow, map_arr, filter, reduce, for_each;
+export filled, len, at, at_opt, get_or, first, last, min, max, sum, product, first_opt, last_opt, find_opt, find_last_opt, is_empty, reverse, reversed, unique, sort, sorted, swap, fill, index_of, last_index_of, contains, count, copy, concat, set_at, slice, grow, map_arr, filter, reduce, for_each, any, all;
 
 let get_or = c_bind_func("nb_array_get_or", [value, value, value], value);
 
@@ -120,4 +120,24 @@ let for_each = lmb (let xs<arr<T>>, let f<fn(T) -> null>)<null> {
     i = i + 1
   };
   null
+};
+
+let any = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<int> {
+  let n = len(xs);
+  var i = 0;
+  while i < n {
+    if pred(at(xs, i)) != 0 { return 1 };
+    i = i + 1
+  };
+  0
+};
+
+let all = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<int> {
+  let n = len(xs);
+  var i = 0;
+  while i < n {
+    if pred(at(xs, i)) == 0 { return 0 };
+    i = i + 1
+  };
+  1
 };
