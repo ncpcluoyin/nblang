@@ -1,7 +1,14 @@
+## feat: set 关系辅助
+
+- `std/core/set.mud` 新增 `is_subset/is_superset/equals`；
+- `tests/v4/run.py`: stage2 专属 `set_relations`；v4 291；
+- tests/run 140；bootstrap_new PASS（2,903,887 bytes）；compiler_strict 通过；
+  check_static 692/692。
+
 ## chore: 基准脚本默认 NB_GC=0 逃生口
 
 - `tools/bench.py`: benchmark 子进程 `NB_GC` 默认 `0`；
-- `tests/perf.py`: perf/bootom 子进程 `NB_GC` 默认 `0`；
+- `tests/perf.py`: perf/bootstrap 子进程 `NB_GC` 默认 `0`；
 - 普通程序仍默认 GC 开启；`tests/perf.py --skip-bootstrap --repeats 1` 通过。
 
 ## feat: array/vec any/all

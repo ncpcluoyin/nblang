@@ -3599,6 +3599,27 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("set_relations", """
+let io = import("std/core/io");
+let set = import("std/core/set");
+let main = lmb ()<int> {
+  let a = set.new();
+  set.add(a, 1);
+  set.add(a, 2);
+  let b = set.new();
+  set.add(b, 1);
+  set.add(b, 2);
+  set.add(b, 3);
+  io.say(set.is_subset(a, b));
+  io.say(set.is_subset(b, a));
+  io.say(set.is_superset(b, a));
+  io.say(set.equals(a, b));
+  io.say(set.equals(a, a));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n1\n0\n1\n", run_it=True)
+
         check("array_vec_any_all", """
 let io = import("std/core/io");
 let array = import("std/core/array");

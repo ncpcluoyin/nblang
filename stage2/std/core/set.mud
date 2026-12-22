@@ -72,5 +72,22 @@ let difference = lmb (let a<map<T, int>>, let b<map<T, int>>)<map<T, int>> {
   out
 };
 
+let is_subset = lmb (let a<map<T, int>>, let b<map<T, int>>)<int> {
+  for let k in a {
+    if has(b, k) == 0 { return 0 }
+  };
+  1
+};
+
+let is_superset = lmb (let a<map<T, int>>, let b<map<T, int>>)<int> {
+  is_subset(b, a)
+};
+
+let equals = lmb (let a<map<T, int>>, let b<map<T, int>>)<int> {
+  if len(a) != len(b) { return 0 };
+  is_subset(a, b)
+};
+
 export new, add, has, remove, len, is_empty, keys, clear, clone,
-       from_arr, union, intersect, difference;
+       from_arr, union, intersect, difference,
+       is_subset, is_superset, equals;

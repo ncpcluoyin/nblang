@@ -808,6 +808,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.115 集合关系辅助：
+  - `std/core/set` 新增 `is_subset(a,b)`、`is_superset(a,b)`、`equals(a,b)`；
+  - 新增 stage2 专属测试 `set_relations`（输出 1/0/1/0/1）；
+    v4 290 → **291**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,903,887 bytes）；compiler_strict 通过；check_static 692/692。
 - 2026-12-22 v4.114 基准脚本使用 `NB_GC=0` 逃生口：
   - `tools/bench.py` 子进程默认 `NB_GC=0`（仅用于编译器基准对比）；
   - `tests/perf.py` 字符串性能程序与 bootstrap 计时子进程默认 `NB_GC=0`；
