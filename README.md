@@ -807,6 +807,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.78 导出名单允许类型声明：
+  - `export Point, make;` 可包含顶层 `type`/`enum` 声明名；类型名通过
+    export 校验但不进入运行时模块记录/代码导出字段（避免把类型当值导出）；
+  - `stage2/modules.mud` 扫描顶层 type/enum 名到 `type_names`，export 校验
+    接受 top_bindings 或 type_names，写回 `info.exports` 前过滤类型名；
+  - 新增 stage2 专属测试 `export_type` / `bad_export_type`；
+    v4 247 → **249**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,740,840 bytes）；compiler_strict 通过；check_static 654/654。
 - 2026-12-22 v4.77 递归非泛型类型别名：
   - 非泛型别名也注册到 `__galias_cache`（params=[]），复用占位 K_REC
     机制，支持 `type Node = record[value: int, next: Node?];` 这类递归

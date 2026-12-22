@@ -3630,6 +3630,19 @@ let main = lmb ()<int> { let u<UserId> = "s"<UserId>; 0 };
 export main;
 """, 1, want_err="invalid cast")
 
+        check("export_type", """
+type Point = record[x: int, y: int];
+let make = lmb ()<Point> { record[x: 1, y: 2] };
+let main = lmb ()<int> { let p<Point> = make(); 0 };
+export Point, main;
+""", 0)
+
+        check("bad_export_type", """
+type Point = record[x: int, y: int];
+let main = lmb ()<int> { 0 };
+export Missing, main;
+""", 1, want_err="not a top-level binding")
+
         check("recursive_alias", """
 type Node = record[value: int, next: Node?];
 let sum = lmb (let n<Node>)<int> {

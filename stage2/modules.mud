@@ -447,6 +447,7 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
 
   ;; 摘要字段的暂存容器（vec/map）；函数末尾一次性写回 info。
   var has_export = 0;
+  let type_names<vec<str>> = vec.new(); ;; 顶层 type/enum 声明名（允许出现在 export）
   var export_names = vec.new();      ;; 最后一次 export 的 record[name,line,col]
   var exports = vec.new();           ;; 最后一次 export 的名字
   let deps = vec.new();              ;; 依赖名（可能含重复，末尾去重）
@@ -622,6 +623,11 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
           __scan_c(index)
         } else if text == "let" or text == "var" {
           __scan_binding(index)
+        } else if text == "type" or text == "enum" {
+          if index + 1 < total and array.at(tokens, index + 1).kind == lexer.TK_IDENT {
+            let tn = array.at(tokens, index + 1).text;
+            if __vec_contains(type_names, tn) == 0 { vec.push(type_names, tn) }
+          }
         }
       };
       at_statement_start = 0;
@@ -636,7 +642,8 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
   var q = 0;
   while q < vec.len(export_names) {
     let item = vec.get(export_names, q);
-    if __vec_contains(top_bindings, item.name) == 0 {
+    if __vec_contains(top_bindings, item.name) == 0
+       and __vec_contains(type_names, item.name) == 0 {
       __err(item.line, item.col,
             string.format("export name is not a top-level binding: {}",
                           [item.name]))
@@ -654,7 +661,14 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
   };
 
   ;; 写回摘要记录。
-  info.exports = vec.to_array(exports);
+  let runtime_exports<vec<str>> = vec.new();
+  var ei = 0;
+  while ei < vec.len(exports) {
+    let en = vec.get(exports, ei);
+    if __vec_contains(type_names, en) == 0 { vec.push(runtime_exports, en) };
+    ei = ei + 1
+  };
+  info.exports = vec.to_array(runtime_exports);
   info.deps = vec.to_array(unique);
   info.headers = vec.to_array(headers);
   info.links = vec.to_array(links);

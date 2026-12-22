@@ -59,6 +59,12 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 当前限制：尚未支持泛型 record/enum 声明与单态化代码生成；运行时仍使用
   擦除到 `NbVal` 的表示。
 
+## 类型导出（stage2，v4.78）
+
+- `export` 名单允许包含顶层 `type`/`enum` 声明名，例如
+  `export Point, make;`；类型名通过导出校验，但不会作为运行时模块记录字段
+  或 C 导出符号；非法名字仍报错。
+
 ## newtype 名义新类型（stage2，v4.74）
 
 - 语法：`type UserId = new int;`；与底层类型名义不同，赋值需要显式 cast：

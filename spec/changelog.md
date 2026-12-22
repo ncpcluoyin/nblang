@@ -1,3 +1,14 @@
+## feat: stage2 export 名单允许类型声明
+
+- `stage2/modules.mud`: scan_top_level 记录顶层 `type`/`enum` 名到
+  `type_names`；export 校验接受 top_bindings 或 type_names 中的名字；
+  写回 info.exports 前过滤 type_names，类型不进入运行时模块记录/代码生成
+  导出字段；未知名字仍报 not a top-level binding；
+- `tests/v4/run.py`: stage2 专属 `export_type` / `bad_export_type`；
+  v4 249（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,740,840 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 654/654。
+
 ## fix: 非泛型递归类型别名
 
 - `stage2/typecheck.mud`: 所有非 newtype 的类型别名（含 params 为空）统一
