@@ -3503,6 +3503,16 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="enum vs rec")
 
+        strict_out = os.path.join(BUILD, "compiler_strict.c")
+        rc, out, err = run([nblc, os.path.join(ROOT, "stage2", "nblc.mud"),
+                            "-I", stage_root, "--strict", "-c",
+                            "-o", strict_out])
+        if rc != 0:
+            fails.append("compiler_strict: rc=%d\nstdout=%s\nstderr=%s" %
+                         (rc, out, err))
+        else:
+            print("PASS v4/compiler_strict")
+
         clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
         with open(clean_src, "w", encoding="utf-8") as f:
             f.write('let io = import("std/core/io");\n'

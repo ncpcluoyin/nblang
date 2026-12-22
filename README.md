@@ -807,6 +807,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.63 compiler_strict 回归：
+  - `tests/v4/run.py` stage2 专属块新增 `compiler_strict`：调用当前
+    stage2 编译器对 `stage2/nblc.mud` 全源码执行 `--strict -c` 并要求
+    rc=0，锁定编译器自身严格静态状态；
+  - v4 219 → **220**（stage1b 213 + stage2 专属 7）；docs 计数同步。
 - 2026-12-22 v4.62 stage2 编译器全部模块通过严格静态检查：
   - `stage2/typecheck.mud` / `stage2/lower.mud` 所有 AST/Type/记录参数补齐
     精确类型（Node/NodeType/变体记录/Ctx/Frame/Module），分派改为直接

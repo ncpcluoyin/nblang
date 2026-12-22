@@ -1,3 +1,10 @@
+## test: 新增 compiler_strict 全编译器严格检查回归
+
+- `tests/v4/run.py`（stage2 专属块）：新增 `compiler_strict`，使用被测
+  stage2 编译器编译 `stage2/nblc.mud` 全源码并传 `--strict -c`，要求 rc=0；
+  锁定 stage2 编译器无 strict mismatch/unresolved / 无动态字段回退；
+- v4 219 → 220（stage1b 213 + stage2 专属 7）；docs 计数同步。
+
 ## refactor: stage2 编译器全模块 strict 静态检查通过
 
 - `stage2/typecheck.mud`: AST/Type/State/Ctx/Module 参数精确标注，`__expr`/

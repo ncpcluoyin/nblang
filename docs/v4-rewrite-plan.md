@@ -41,7 +41,7 @@
   `vec`/`map`/`option` 通过隐式泛型类型变量（大写类型名映射为模块级 poly
   类型变量，擦除到既有运行时 NbVal 表示）与 Option 运行时 record 兼容/
   `.has`/`.value` 静态访问改写为全静态标注，不再依赖动态回退；
-- tests/run 140 项、tests/v4 219 项（stage1b 213 + stage2 专属 6：strict-std 干净模块、nullable narrowing、收窄作用域回归、enum 正反各测试；stage2 全 std/core strict 通过）、
+- tests/run 140 项、tests/v4 220 项（stage1b 213 + stage2 专属 7：strict-std 干净模块、nullable narrowing、收窄作用域回归、enum 正反各测试、compiler_strict 全编译器严格检查；stage2 全 std/core strict 通过）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
@@ -95,7 +95,7 @@
     order 参数标注 Module 数组；emit_c 通过 `--strict`；
   - `stage2/nblc.mud` / `emit_c` / `modules` 的 Module.ast statements 字段
     改为 `arr<Node>`；bootstrap_new PASS（2,680,393 bytes）；tests/run 140、
-    v4 219/213 通过；check_static 644/644 (100%)；
+    v4 220/213 通过；check_static 646/646 (100%)；
 - 编译器 strict 迁移完成（v4.62）：
   - `stage2/lower.mud`：所有 AST/Type/参数记录参数补齐精确标注（Node 枚举
     变体记录、NodeType、Frame/FnCtx/Lowerer、Module 数组），分派改用直接
@@ -110,7 +110,7 @@
     --strict -c` rc=0；编译器源码不再含 `rec.field/rec.keys/type.type_of`
     或 `c_bind_func("nb_field"/"nb_set_field")` 动态调用；check_static
     **646/646 (100%)**；
-  - bootstrap_new PASS（2,621,679 bytes）；tests/run 140、v4 219/213 通过；
+  - bootstrap_new PASS（2,621,679 bytes）；tests/run 140、v4 220/213 通过；
 - 距离重写的首要阻塞仍是：将编译器 AST 迁移为静态 enum/统一节点表示并
   为 parser/lower/typecheck/emit_c 的异构节点参数补齐精确类型（进一步
   消除动态 `nb_field`/反射遍历、让 `--strict` 通过编译器自身），以及显式
