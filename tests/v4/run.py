@@ -3541,6 +3541,21 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("recursive_generic_alias", """
+type List<T> = record[value: T, next: List<T>?];
+let sum = lmb (let l<List<int>>)<int> {
+  let next<List<int>?> = l.next;
+  if next is null { l.value } else { l.value + sum(next) }
+};
+let main = lmb ()<int> {
+  let tail<List<int>> = record[value: 2, next: null];
+  let head<List<int>> = record[value: 1, next: tail];
+  sum(head);
+  0
+};
+export main;
+""", 0)
+
         check("recursive_generic_enum", """
 enum Tree<T> {
   Leaf = 0 { value: T },

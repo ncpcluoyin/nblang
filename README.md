@@ -807,6 +807,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.73 递归泛型别名与实参实例缓存：
+  - typecheck 新增 `__galias_inst<map<str,int>>`，按别名名+实参类型 id 序列
+    缓存实例；泛型别名 body 为 `record[...]` 时先创建占位 K_REC 节点并写入
+    缓存，再解析字段并回填，支持递归泛型别名
+    `type List<T> = record[value: T, next: List<T>?];`；
+  - 新增 stage2 专属测试 `recursive_generic_alias`；v4 236 → **237**
+    （stage1b 213）；tests/run 140；bootstrap_new PASS（2,712,152 bytes）；
+    compiler_strict 通过；check_static 652/652。
 - 2026-12-22 v4.72 递归泛型枚举与实例缓存：
   - typecheck 新增 `__genum_inst<map<str,int>>`，按枚举名 + 实参类型 id 序列
     缓存实例化结果；首次实例化先创建占位 K_ENUM 节点并登记缓存，再实例化

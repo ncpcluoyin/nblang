@@ -30,6 +30,7 @@ let __tvar_cache<map<str,int>> = map.new();
 let __alias_cache<map<str,int>> = map.new();
 let __const_cache<map<str,int>> = map.new();
 let __galias_cache<map<str,record[params:arr<str>, body:NodeType]>> = map.new();
+let __galias_inst<map<str,int>> = map.new();
 let __genum_cache<map<str,record[params:arr<str>, variants:arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>]>> = map.new();
 let __genum_inst<map<str,int>> = map.new();
 let __tparam_cache<map<str,map<str,int>>> = map.new();
@@ -1346,15 +1347,62 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     if array.len(ty.args) != array.len(ad.params) {
       return T_UNKNOWN
     };
-    let am<map<str,int>> = map.new();
+    let aa<vec<int>> = vec.new();
     var ai = 0;
     while ai < array.len(ad.params) {
-      map.put(am, array.at(ad.params, ai), __ann_type(st, array.at(ty.args, ai)));
+      vec.push(aa, __ann_type(st, array.at(ty.args, ai)));
       ai = ai + 1
     };
+    var akey = ty.name;
+    ai = 0;
+    while ai < vec.len(aa) {
+      akey = string.format("{}:{}", [akey, vec.get(aa, ai)]);
+      ai = ai + 1
+    };
+    if map.has(__galias_inst, akey) == 1 {
+      return map.get(__galias_inst, akey)
+    };
+    let am<map<str,int>> = map.new();
+    ai = 0;
+    while ai < array.len(ad.params) {
+      map.put(am, array.at(ad.params, ai), vec.get(aa, ai));
+      ai = ai + 1
+    };
+    let abody = ad.body;
+    if abody.name == "record" {
+      if array.len(abody.args) > 0 {
+        vec.push(__tparam_active, am);
+        let ar0 = __ann_type(st, abody);
+        vec.pop(__tparam_active);
+        map.put(__galias_inst, akey, ar0);
+        return ar0
+      };
+      let anames<vec<str>> = vec.new();
+      var afi = 0;
+      while afi < array.len(abody.fields) {
+        vec.push(anames, array.at(abody.fields, afi).name);
+        afi = afi + 1
+      };
+      let ahold = __new_node(st, K_REC, -1, 0,
+                             array.filled(array.len(abody.fields), T_UNKNOWN),
+                             vec.to_array(anames));
+      map.put(__galias_inst, akey, ahold);
+      vec.push(__tparam_active, am);
+      let atypes<vec<int>> = vec.new();
+      afi = 0;
+      while afi < array.len(abody.fields) {
+        vec.push(atypes, __ann_type(st, array.at(abody.fields, afi).type));
+        afi = afi + 1
+      };
+      vec.pop(__tparam_active);
+      let ahn = vec.get(st.nodes, ahold);
+      ahn.xs = vec.to_array(atypes);
+      return ahold
+    };
     vec.push(__tparam_active, am);
-    let ar = __ann_type(st, ad.body);
+    let ar = __ann_type(st, abody);
     vec.pop(__tparam_active);
+    map.put(__galias_inst, akey, ar);
     return ar
   };
   if map.has(__alias_cache, ty.name) == 1 {
@@ -4458,6 +4506,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   st.strict_all = strict_all;
   map.clear(__alias_cache);
   map.clear(__galias_cache);
+  map.clear(__galias_inst);
   map.clear(__genum_cache);
   map.clear(__genum_inst);
   map.clear(__const_cache);

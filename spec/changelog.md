@@ -1,3 +1,15 @@
+## feat: stage2 递归泛型类型别名
+
+- `stage2/typecheck.mud`: 新增 `__galias_inst<map<str,int>>`；泛型别名实参
+  求值后构造 name:id:id... key 并缓存实例；body 为 record 时先创建占位
+  K_REC（字段类型暂为 unknown）并登记缓存，再解析字段类型并回填 xs，支持
+  `type List<T> = record[value: T, next: List<T>?]` 递归泛型别名；非 record
+  body 解析后写入缓存；analyze 清空实例缓存；
+- `tests/v4/run.py`: stage2 专属 `recursive_generic_alias`；v4 237
+  （stage1b 213）；
+- bootstrap_new PASS fixpoint（2,712,152 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 652/652。
+
 ## feat: stage2 递归泛型枚举与实例缓存
 
 - `stage2/typecheck.mud`: 新增 `__genum_inst<map<str,int>>`；泛型枚举实例化

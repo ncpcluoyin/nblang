@@ -77,6 +77,9 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 泛型类型别名：`type Pair<A, B> = record[first: A, second: B];`，使用时写
   `Pair<int, str>`；解析时把实参求值后作为作用域内类型变量递归解析别名
   body；非泛型别名可引用泛型别名实例；
+- 泛型别名实例按名称+实参类型 id 缓存；支持递归泛型 record 别名（如
+  `type List<T> = record[value: T, next: List<T>?];`），实例化时先建占位
+  K_REC 节点再回填字段类型；
 - 静态擦除，不产生运行时结构；`-ast` 输出保留 `type Name = Type;` /
   `type Name<A, B> = ...;`。
 
