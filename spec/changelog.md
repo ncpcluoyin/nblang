@@ -1,3 +1,9 @@
+## test: 补字符串相等边界回归
+
+- `tests/v4/run.py`: 新增 `string_eq_edges`，覆盖空串、短串、16 字节边界、
+  >16 字节 memcmp 路径、动态 slice 长串与可空字符串 null 比较；两种编译器
+  均通过；v4 回归总数 190→191；文档同步。
+
 ## test: 补 Option 组合子静态类型回归
 
 - `tests/v4/run.py`: 新增 `option_static_combinators`，在 `<Option<T>>`

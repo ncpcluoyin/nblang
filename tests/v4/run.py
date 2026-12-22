@@ -731,6 +731,29 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n1\nv=7\n5\n10\n9\n8\n6\n7\n5\n1\n5\n11\n7\n12\n", run_it=True)
 
+    check("string_eq_edges", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  io.say("" == "");
+  io.say("abc" == "abc");
+  io.say("abc" != "abd");
+  io.say("0123456789abcdef" == "0123456789abcdef");
+  io.say("0123456789abcdefX" == "0123456789abcdefY");
+  io.say("0123456789abcdefX" == "0123456789abcdefX");
+  let a = string.slice("xxhello world 0123456789", 2, 24);
+  let b = string.slice("yyhello world 0123456789", 2, 24);
+  let c = string.slice("zzhello world 012345678X", 2, 24);
+  io.say(a == b);
+  io.say(a == c);
+  let n<str?> = null;
+  io.say(n == null);
+  io.say(n != null);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n1\n1\n0\n1\n1\n0\n1\n0\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {
