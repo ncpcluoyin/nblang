@@ -1,3 +1,10 @@
+## perf: format 单占位符 float 只格式化一次
+
+- `runtime/nbrt_value.c`: `nb_format_values` 单占位符带字面段快路径中
+  float 复用已计算长度的 `ftmp` 直接 `memcpy`，不再第二次 `snprintf`；
+  bootstrap_new PASS（2553469 bytes）；tests/run 140、v4 196/195 通过；
+  相对前版 min/median 100%（mean 略降）。
+
 ## test: 补 array 全 API 回归
 
 - `tests/v4/run.py`: 新增 `array_ops_extra`，覆盖 get_or/first_opt/

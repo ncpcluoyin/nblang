@@ -616,8 +616,7 @@ NbVal nb_format_values(NbVal tplv, NbVal argsv) {
                 } else if (v.tag == NB_TAG_INT) {
                     q = nbx_int_write(q, v.u.i);
                 } else {
-                    int k = snprintf(q, (size_t)(tot - (q - dst) + 1), "%.17g", v.u.f);
-                    if (k > 0) q += k;
+                    if (alen > 0) { memcpy(q, ftmp, (size_t)alen); q += alen; }
                 }
                 if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
                 return nb_str(dst, tot);
