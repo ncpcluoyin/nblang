@@ -1041,6 +1041,15 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n-1\n0\n1\n", run_it=True)
 
+    check("bad_nullable_no_narrow", """
+let bad = lmb (let r<record[a:int]?>)<int> {
+  if r is null { 0 } else { 0 };
+  r.a
+};
+let main = lmb ()<int> { bad(null) };
+export main;
+""", 1, want_err="field receiver (nullable)")
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {

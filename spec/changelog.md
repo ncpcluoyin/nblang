@@ -1,3 +1,9 @@
+## test: 防止可空收窄过度生效回归
+
+- `tests/v4/run.py`: 新增 `bad_nullable_no_narrow`，验证无提前 return 的
+  `if r is null {...} else {...}` 之后 `r.a` 仍按 nullable 报错；两种编译器
+  均通过；v4 总数 stage1b 205 / stage2 207；文档同步。
+
 ## feat: stage2 可空引用流敏感收窄
 
 - `stage2/typecheck.mud`: 新增 `__set_var_type`；`__if` 识别

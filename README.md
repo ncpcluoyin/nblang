@@ -811,7 +811,7 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
   `__set_var_type`，在 `if r is null` / `is not null` 分支及提前 return 后
   对可空局部变量做流敏感收窄，支持 `if r is null { return -1 }; r.a` 与
   `if r is null { ... } else { r.a }`；stage2 专属新增 `nullable_narrowing`
-  回归；v4 206 项（stage1b 204 + stage2 专属 2），注解覆盖率 536/630
+  回归；v4 207 项（stage1b 205 + stage2 专属 2），注解覆盖率 536/630
   （85.1%），bootstrap_new PASS（2,552,673 bytes），tests/run 140 通过。
 - 2026-12-21 v4.54 回归与诊断补齐：补齐 typecheck 多行诊断的 `__tk_name`
   类型名还原；新增可空 record 返回/参数、float→int 越界/NaN cast panic、
