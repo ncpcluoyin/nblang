@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.119 map 函数式辅助：
+  - `std/core/map` 末尾追加 `map_values(m, f)`、`filter_keys(m, pred)`、
+    `for_each(m, f)`（旧函数行号不变）；
+  - 新增 stage2 专属测试 `map_functional`（输出 11/21/1/0/20）；
+    v4 294 → **295**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,921,718 bytes）；compiler_strict 通过；check_static 697/697。
 - 2026-12-22 v4.118 array/vec 谓词查找 `find_index`：
   - `std/core/array` 与 `std/core/vec` 末尾各追加 `find_index(xs, pred)`
     （命中返回下标，否则 -1；旧函数行号不变）；

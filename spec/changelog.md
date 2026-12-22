@@ -1,3 +1,10 @@
+## feat: map 函数式辅助
+
+- `std/core/map.mud` 末尾追加 `map_values/filter_keys/for_each` 并 export；
+- `tests/v4/run.py`: stage2 专属 `map_functional`；v4 295；
+- bootstrap_new PASS fixpoint（2,921,718 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 697/697。
+
 ## feat: array/vec find_index
 
 - `std/core/array.mud` 与 `std/core/vec.mud` 末尾追加 `find_index`；

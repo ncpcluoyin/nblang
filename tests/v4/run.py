@@ -3599,6 +3599,25 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("map_functional", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m = map.new();
+  map.put(m, 1, 10);
+  map.put(m, 2, 20);
+  let m2 = map.map_values(m, lmb (let x<int>)<int> { x + 1 });
+  io.say(map.get(m2, 1));
+  io.say(map.get(m2, 2));
+  let m3 = map.filter_keys(m, lmb (let k<int>)<int> { if k == 2 { 1 } else { 0 } });
+  io.say(map.len(m3));
+  io.say(map.has(m3, 1));
+  io.say(map.get(m3, 2));
+  0
+};
+export main;
+""", 0, want_out="11\n21\n1\n0\n20\n", run_it=True)
+
         check("array_vec_find_index", """
 let io = import("std/core/io");
 let array = import("std/core/array");

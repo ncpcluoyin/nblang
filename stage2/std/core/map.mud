@@ -267,7 +267,7 @@ let remove_opt = lmb (let m<map<K,T>>, let k<K>)<Option<T>> {
   }
 };
 
-export new, put, put_if_absent, get, get_opt, get_or, has, remove, remove_opt, keys, values, len, is_empty, clear, clone, extend;
+export new, put, put_if_absent, get, get_opt, get_or, has, remove, remove_opt, keys, values, len, is_empty, clear, clone, extend, map_values, filter_keys, for_each;
 
 let __is_str = c_bind_func("nb_is_str", [value], value);
 
@@ -334,4 +334,39 @@ let __hash_key = lmb (let k<K>)<int> {
   } else {
     __hash_str(k<str>)
   }
+};
+
+let map_values = lmb (let m<map<K,T>>, let f<fn(T) -> U>)<map<K,U>> {
+  let out<map<K,U>> = new();
+  let ks = keys(m);
+  var i = 0;
+  while i < array.len(ks) {
+    let k = array.at(ks, i);
+    put(out, k, f(get(m, k)));
+    i = i + 1
+  };
+  out
+};
+
+let filter_keys = lmb (let m<map<K,T>>, let pred<fn(K) -> int>)<map<K,T>> {
+  let out<map<K,T>> = new();
+  let ks = keys(m);
+  var i = 0;
+  while i < array.len(ks) {
+    let k = array.at(ks, i);
+    if pred(k) != 0 { put(out, k, get(m, k)) };
+    i = i + 1
+  };
+  out
+};
+
+let for_each = lmb (let m<map<K,T>>, let f<fn(K, T) -> null>)<null> {
+  let ks = keys(m);
+  var i = 0;
+  while i < array.len(ks) {
+    let k = array.at(ks, i);
+    f(k, get(m, k));
+    i = i + 1
+  };
+  null
 };
