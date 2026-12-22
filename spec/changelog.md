@@ -1,3 +1,10 @@
+## feat: 泛型 set<T>
+
+- `std/core/set.mud` 改为泛型 map<T,int> 封装，接口支持 int/str 等键；
+- `tests/v4/run.py`: stage2 专属 `set_generic`；v4 282；
+- tests/run 140；bootstrap_new PASS（2,875,927 bytes）；compiler_strict 通过；
+  check_static 671/671。
+
 ## feat: set 集合代数与 sort.floats
 
 - `std/core/set`: 新增 `from_arr/union/intersect/difference`；

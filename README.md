@@ -808,6 +808,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.105 泛型 `set<T>`：
+  - `std/core/set` 从仅字符串键升级为泛型 `map<T,int>` 封装；
+    `new/add/has/remove/len/is_empty/keys/clear/clone/from_arr/union/
+    intersect/difference` 都支持任意可比较键（如 int / str）；
+  - 新增 stage2 专属测试 `set_generic`（int 集合 + str 集合输出 1/1/1/2/1/1）；
+    v4 281 → **282**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,875,927 bytes）；compiler_strict 通过；check_static 671/671。
 - 2026-12-22 v4.104 集合代数与 float 排序：
   - `std/core/set` 新增 `from_arr/union/intersect/difference`；
   - `std/core/sort` 新增 `floats` 升序；

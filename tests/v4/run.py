@@ -3599,6 +3599,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("set_generic", """
+let io = import("std/core/io");
+let set = import("std/core/set");
+let main = lmb ()<int> {
+  let si = set.new();
+  io.say(set.add(si, 1));
+  io.say(set.add(si, 2));
+  io.say(set.has(si, 1));
+  io.say(set.len(si));
+  let ss = set.new();
+  io.say(set.add(ss, "a"));
+  io.say(set.has(ss, "a"));
+  0
+};
+export main;
+""", 0, want_out="1\n1\n1\n2\n1\n1\n", run_it=True)
+
         check("set_algebra_sort_floats", """
 let io = import("std/core/io");
 let array = import("std/core/array");

@@ -105,7 +105,7 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 
 ## 标准库 set（v4.100）
 
-- `std/core/set`：字符串集合（map<str,int> 封装），保留插入序；
+- `std/core/set`：泛型集合（map<T,int> 封装），保留插入序，支持 int/str 等键；
 - 接口：`new/add/has/remove/len/is_empty/keys/clear/clone/
   from_arr/union/intersect/difference`。
 

@@ -1,46 +1,46 @@
-;; std/core/set.mud — 字符串集合（map<str, int> 薄封装，插入序）。
+;; std/core/set.mud — 泛型集合（map<T, int> 薄封装，插入序）。
 let map = import("std/core/map");
 
-let new = lmb ()<map<str, int>> {
+let new = lmb ()<map<T, int>> {
   map.new()
 };
 
-let add = lmb (let s<map<str, int>>, let x<str>)<int> {
+let add = lmb (let s<map<T, int>>, let x<T>)<int> {
   map.put_if_absent(s, x, 1)
 };
 
-let has = lmb (let s<map<str, int>>, let x<str>)<int> {
+let has = lmb (let s<map<T, int>>, let x<T>)<int> {
   map.has(s, x)
 };
 
-let remove = lmb (let s<map<str, int>>, let x<str>)<int> {
+let remove = lmb (let s<map<T, int>>, let x<T>)<int> {
   if map.has(s, x) == 0 { 0 } else {
     map.remove(s, x);
     1
   }
 };
 
-let len = lmb (let s<map<str, int>>)<int> {
+let len = lmb (let s<map<T, int>>)<int> {
   map.len(s)
 };
 
-let is_empty = lmb (let s<map<str, int>>)<int> {
+let is_empty = lmb (let s<map<T, int>>)<int> {
   map.is_empty(s)
 };
 
-let keys = lmb (let s<map<str, int>>)<arr<str>> {
+let keys = lmb (let s<map<T, int>>)<arr<T>> {
   map.keys(s)
 };
 
-let clear = lmb (let s<map<str, int>>)<null> {
+let clear = lmb (let s<map<T, int>>)<null> {
   map.clear(s)
 };
 
-let clone = lmb (let s<map<str, int>>)<map<str, int>> {
+let clone = lmb (let s<map<T, int>>)<map<T, int>> {
   map.clone(s)
 };
 
-let from_arr = lmb (let xs<arr<str>>)<map<str, int>> {
+let from_arr = lmb (let xs<arr<T>>)<map<T, int>> {
   let s = new();
   for let x in xs {
     add(s, x)
@@ -48,7 +48,7 @@ let from_arr = lmb (let xs<arr<str>>)<map<str, int>> {
   s
 };
 
-let union = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> {
+let union = lmb (let a<map<T, int>>, let b<map<T, int>>)<map<T, int>> {
   let out = clone(a);
   for let k in b {
     map.put(out, k, 1)
@@ -56,7 +56,7 @@ let union = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> {
   out
 };
 
-let intersect = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> {
+let intersect = lmb (let a<map<T, int>>, let b<map<T, int>>)<map<T, int>> {
   let out = new();
   for let k in a {
     if has(b, k) == 1 { map.put(out, k, 1) }
@@ -64,7 +64,7 @@ let intersect = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> 
   out
 };
 
-let difference = lmb (let a<map<str, int>>, let b<map<str, int>>)<map<str, int>> {
+let difference = lmb (let a<map<T, int>>, let b<map<T, int>>)<map<T, int>> {
   let out = new();
   for let k in a {
     if has(b, k) == 0 { map.put(out, k, 1) }
