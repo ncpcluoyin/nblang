@@ -1,3 +1,12 @@
+## feat: Result / Option 互转
+
+- `stage2/std/core/result.mud`: 导入 option，新增 `to_option` /
+  `from_option`；
+- `tests/v4/run.py`: stage2 专属 `result_option`（run_it 输出 4/4）；
+  v4 258（stage1b 213）；
+- 无编译器源码改动；tests/v4 stage2 258 passed；tests/run 140；
+  check_static 654/654。
+
 ## feat: Result unwrap / expect / unwrap_err
 
 - `stage2/std/core/result.mud`: 绑定 `nb_panic` 并新增 `unwrap` / `expect` /

@@ -1,4 +1,5 @@
 let panic = c_bind_func("nb_panic", [value], none);
+let option = import("std/core/option");
 ;; Result<T, E>：泛型标签联合 Ok/Err 及其基础组合子。
 enum Result<T, E> {
   Ok = 0 { value: T },
@@ -69,6 +70,14 @@ let unwrap_err = lmb<T, E>(let r<Result<T, E>>)<E> {
   if r.k == 1 { r.error } else { panic("result: unwrap_err on ok")<E> }
 };
 
+let to_option = lmb<T, E>(let r<Result<T, E>>)<Option<T>> {
+  if r.k == 0 { option.some(r.value) } else { option.none() }
+};
+
+let from_option = lmb<T, E>(let o<Option<T>>, let error<E>)<Result<T, E>> {
+  if o.has == 0 { err<T, E>(error) } else { ok<T, E>(o.value) }
+};
+
 export ok, err, is_ok, is_err, unwrap, expect, unwrap_err,
        unwrap_or, unwrap_or_else, map, map_err, and_then,
-       or_else, or_with;
+       or_else, or_with, to_option, from_option;

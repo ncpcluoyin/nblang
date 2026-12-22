@@ -3707,6 +3707,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="v=5\n7\nok\n11\n", run_it=True)
 
+        check("result_option", """
+let io = import("std/core/io");
+let option = import("std/core/option");
+let result = import("std/core/result");
+let main = lmb ()<int> {
+  let a<Result<int, str>> = result.ok(4);
+  let o<Option<int>> = result.to_option(a);
+  io.say(option.unwrap_or(o, 0));
+  let b<Result<int, str>> = result.from_option(o, "none");
+  io.say(result.unwrap_or(b, 0));
+  0
+};
+export main;
+""", 0, want_out="4\n4\n", run_it=True)
+
         check("result_unwrap", """
 let io = import("std/core/io");
 let result = import("std/core/result");

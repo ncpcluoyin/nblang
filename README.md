@@ -807,6 +807,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.85 Result / Option 互转：
+  - `stage2/std/core/result.mud` 导入 `std/core/option`，新增
+    `to_option(Result<T,E>) -> Option<T>` 与
+    `from_option(Option<T>, E) -> Result<T,E>`；
+  - 新增 stage2 专属测试 `result_option`（run_it 输出 4/4）；
+    v4 257 → **258**（stage1b 213）；无编译器源码改动；tests/v4 stage2
+    258 passed；tests/run 140；check_static 654/654。
 - 2026-12-22 v4.84 Result `unwrap` / `expect` / `unwrap_err`：
   - `stage2/std/core/result.mud` 绑定 `panic = c_bind_func("nb_panic", ...)`
     并新增 `unwrap`（Err panic）、`expect`（Err panic 自定义消息）、
