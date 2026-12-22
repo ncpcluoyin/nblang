@@ -3630,6 +3630,20 @@ let main = lmb ()<int> { let u<UserId> = "s"<UserId>; 0 };
 export main;
 """, 1, want_err="invalid cast")
 
+        check("recursive_alias", """
+type Node = record[value: int, next: Node?];
+let sum = lmb (let n<Node>)<int> {
+  let nx<Node?> = n.next;
+  if nx is null { n.value } else { n.value + sum(nx) }
+};
+let main = lmb ()<int> {
+  let a<Node> = record[value: 1, next: record[value: 2, next: null]];
+  sum(a);
+  0
+};
+export main;
+""", 0)
+
         check("recursive_generic_alias", """
 type List<T> = record[value: T, next: List<T>?];
 let sum = lmb (let l<List<int>>)<int> {

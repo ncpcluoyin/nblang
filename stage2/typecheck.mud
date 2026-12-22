@@ -4491,13 +4491,10 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
         let un = vec.get(st.nodes, uid);
         un.a = ut;
         map.put(__newtype_cache, ps.name, uid)
-      } else if array.len(ps.params) > 0 {
+      } else {
         map.put(__galias_cache, ps.name,
                 record[ params: ps.params, body: ps.type,
                         bounds: ps.param_bounds ])
-      } else {
-        let at = __ann_type(st, ps.type);
-        map.put(__alias_cache, ps.name, at)
       }
     };
     pi = pi + 1

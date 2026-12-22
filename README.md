@@ -807,6 +807,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.77 递归非泛型类型别名：
+  - 非泛型别名也注册到 `__galias_cache`（params=[]），复用占位 K_REC
+    机制，支持 `type Node = record[value: int, next: Node?];` 这类递归
+    record 别名；此前非泛型别名在自身定义尚未登记时会退化成类型变量；
+  - 新增 stage2 专属测试 `recursive_alias`；v4 246 → **247**
+    （stage1b 213）；tests/run 140；bootstrap_new PASS（2,737,149 bytes）；
+    compiler_strict 通过；check_static 654/654。
 - 2026-12-22 v4.76 泛型类型声明约束（别名/枚举/newtype）：
   - 语法统一支持类型参数约束：
     `type NumPair<A, B: <int,float>> = record[a: A, b: B];`、

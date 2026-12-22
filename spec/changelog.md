@@ -1,3 +1,12 @@
+## fix: 非泛型递归类型别名
+
+- `stage2/typecheck.mud`: 所有非 newtype 的类型别名（含 params 为空）统一
+  登记到 `__galias_cache`，由泛型别名实例化路径处理；params 为空时复用占位
+  K_REC 机制，支持 `type Node = record[value: int, next: Node?]` 递归别名；
+- `tests/v4/run.py`: stage2 专属 `recursive_alias`；v4 247（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,737,149 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 654/654。
+
 ## feat: stage2 泛型类型声明约束
 
 - `stage2/ast.mud`: `Node.TypeAlias` / `Node.EnumDecl` 新增
