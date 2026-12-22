@@ -1,3 +1,13 @@
+## feat: Result 组合子
+
+- `stage2/std/core/result.mud`: 新增 `unwrap_or_else`、`map`、`map_err`、
+  `and_then`；map/map_err/and_then 使用 `ok<T,E>/err<T,E>` 构造返回 enum，
+  利用泛型枚举统一与函数类型参数；
+- `tests/v4/run.py`: stage2 专属 `result_combinators`（run_it 输出
+  v=5/7/ok/11）；v4 251（stage1b 213）；
+- 无编译器源码改动；tests/v4 stage2 251 passed；tests/run 140；
+  check_static 654/654。
+
 ## feat: std/core/result 泛型 Result 与泛型枚举统一
 
 - `stage2/std/core/result.mud`: 新增泛型标签联合 `Result<T,E>` 及

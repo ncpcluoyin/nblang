@@ -807,6 +807,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.80 Result 组合子：
+  - `stage2/std/core/result.mud` 追加 `unwrap_or_else`、`map`、`map_err`、
+    `and_then`，基于泛型枚举/泛型函数/函数类型参数实现；
+  - 新增 stage2 专属测试 `result_combinators`（run_it 输出 v=5/7/ok/11）；
+    v4 250 → **251**（stage1b 213）；
+  - 本轮无编译器源码改动；`tests/v4/run.py stage2/bin/nblc1.exe` 251 passed；
+    tests/run 140；check_static 654/654。
 - 2026-12-22 v4.79 标准库 `std/core/result`（泛型 Result<T,E>）：
   - 新增 `stage2/std/core/result.mud`：泛型 `enum Result<T,E> { Ok = 0 { value:T },
     Err = 1 { error:E } }` 与 `ok/err/is_ok/is_err/unwrap_or`；

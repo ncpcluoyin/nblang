@@ -24,4 +24,28 @@ let unwrap_or = lmb<T, E>(let r<Result<T, E>>, let default<T>)<T> {
   if r.k == 0 { r.value } else { default }
 };
 
-export ok, err, is_ok, is_err, unwrap_or;
+let unwrap_or_else = lmb<T, E>(let r<Result<T, E>>, let f<fn() -> T>)<T> {
+  if r.k == 0 { r.value } else { f() }
+};
+
+let map = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T) -> U>)<Result<U, E>> {
+  if r.k == 0 {
+    ok<U, E>(f(r.value))
+  } else {
+    err<U, E>(r.error)
+  }
+};
+
+let map_err = lmb<T, E, F>(let r<Result<T, E>>, let f<fn(E) -> F>)<Result<T, F>> {
+  if r.k == 0 {
+    ok<T, F>(r.value)
+  } else {
+    err<T, F>(f(r.error))
+  }
+};
+
+let and_then = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T) -> Result<U, E>>)<Result<U, E>> {
+  if r.k == 0 { f(r.value) } else { err<U, E>(r.error) }
+};
+
+export ok, err, is_ok, is_err, unwrap_or, unwrap_or_else, map, map_err, and_then;

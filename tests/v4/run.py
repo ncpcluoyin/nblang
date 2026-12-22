@@ -3645,6 +3645,25 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n0\n5\n9\n", run_it=True)
 
+        check("result_combinators", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let main = lmb ()<int> {
+  let a<Result<int, str>> = result.ok(5);
+  let b<Result<int, str>> = result.err("bad");
+  let c<Result<str, str>> = result.map(a, lmb (let x<int>)<str> { string.format("v={}", [x]) });
+  io.say(result.unwrap_or(c, "x"));
+  let d<Result<int, str>> = result.map_err(b, lmb (let e<str>)<str> { string.format("E:{}", [e]) });
+  io.say(result.unwrap_or(d, 7));
+  let e<Result<str, str>> = result.and_then(a, lmb (let x<int>)<Result<str, str>> { result.ok("ok") });
+  io.say(result.unwrap_or(e, "no"));
+  io.say(result.unwrap_or_else(b, lmb ()<int> { 11 }));
+  0
+};
+export main;
+""", 0, want_out="v=5\n7\nok\n11\n", run_it=True)
+
         check("export_type", """
 type Point = record[x: int, y: int];
 let make = lmb ()<Point> { record[x: 1, y: 2] };
