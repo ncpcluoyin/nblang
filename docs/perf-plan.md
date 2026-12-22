@@ -368,8 +368,9 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
 - [x] `stage2/std/core/map.mud`：`__hash_str` 本地长度、查找/插入/删除循环
   局部化字段、移除 `__hashed` 包装；`io.say/print` 有限类型集合参数使 `io`
   通过 `--strict-std`；
-- [x] `tests/bootstrap_new.py` 的 stage2 可执行文件构建默认启用 `-flto`
-  （链接期内联 runtime 跨编译单元调用，实测约 4%）。
+- [x] `tests/bootstrap_new.py` 的 stage2 可执行文件构建默认启用
+  `-O3 -flto`（链接期内联 runtime 跨编译单元调用，实测较 `-O2 -flto`
+  median 约 97%）。
 
 当前自编译基准（`tools/bench.py --reps 5 --release --baseline stage0/nblc.py
 --guardrail 25`）：stage2 编译器约为 stage0 的 min/median **22%**，

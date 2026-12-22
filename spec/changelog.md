@@ -1,3 +1,9 @@
+## perf: stage2 自举构建改用 -O3 -flto
+
+- `tests/bootstrap_new.py`: `build_c` 编译 flags 由 `-O2 -flto` 改为
+  `-O3 -flto`；bootstrap_new PASS（2553469 bytes）；tests/run 140、v4 191
+  通过；相对前一版 median 97%（min 99%）；
+
 ## test: 补字符串相等边界回归
 
 - `tests/v4/run.py`: 新增 `string_eq_edges`，覆盖空串、短串、16 字节边界、

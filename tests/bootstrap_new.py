@@ -36,7 +36,7 @@ def compile_source(compiler, source, include_dir, out_c):
 
 def build_c(c_file, out_exe, cc):
     runtime = sorted(glob.glob(os.path.join(ROOT, "runtime", "nbrt_*.c")))
-    cmd = [cc, "-std=c11", "-O2", "-flto", c_file] + runtime
+    cmd = [cc, "-std=c11", "-O3", "-flto", c_file] + runtime
     if os.name != "nt":
         cmd.append("-lm")
     cmd += ["-o", out_exe]
