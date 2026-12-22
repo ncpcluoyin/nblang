@@ -40,7 +40,7 @@
   自身模块错误已清零，但导入它们会传递检查 `option`/`vec`，仍被泛型类型参数
   阻塞；`map` 同样需泛型（`string.format` 已改为 runtime `nb_format_values`
   绑定，消除最后一个动态数组参数未解析）；
-- tests/run 140 项、tests/v4 211 项（stage1b 209 + stage2 专属 2：strict-std 干净模块与 nullable narrowing）、
+- tests/run 140 项、tests/v4 212 项（stage1b 210 + stage2 专属 2：strict-std 干净模块与 nullable narrowing）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；

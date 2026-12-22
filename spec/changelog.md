@@ -1,3 +1,9 @@
+## test: 补 match 标量运行期回归
+
+- `tests/v4/run.py`: 新增 `match_scalars_runtime`，覆盖 int/float/str/null
+  字面量模式与 `_` 通配运行期分支；两种编译器均通过；v4 总数
+  stage1b 210 / stage2 212；文档同步。
+
 ## test: 扩展 nullable_narrowing 覆盖 break 守卫
 
 - `tests/v4/run.py`: `nullable_narrowing` 新增 `break_get`，验证 while 内

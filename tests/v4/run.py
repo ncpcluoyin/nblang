@@ -1784,6 +1784,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="neg\nok\n", run_it=True)
 
+    check("match_scalars_runtime", """
+let io = import("std/core/io");
+let main = lmb ()<int> {
+  io.say(match 1 { 1 -> "int", _ -> "x" });
+  io.say(match 2.5 { 2.5 -> "flt", _ -> "x" });
+  io.say(match "a" { "a" -> "str", _ -> "x" });
+  io.say(match null { null -> "null", _ -> "x" });
+  io.say(match 3 { 1 -> "int", _ -> "wild" });
+  0
+};
+export main;
+""", 0, want_out="int\nflt\nstr\nnull\nwild\n", run_it=True)
+
     check("nested_annot", """
 let option = import("std/core/option");
 let vec = import("std/core/vec");
