@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.120 set 函数式辅助：
+  - `std/core/set` 新增 `filter(s, pred)` 返回满足谓词的新集合、
+    `for_each(s, f)` 遍历集合；
+  - 新增 stage2 专属测试 `set_functional`（输出 2/1/0）；
+    v4 295 → **296**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,921,718 bytes）；compiler_strict 通过；check_static 699/699。
 - 2026-12-22 v4.119 map 函数式辅助：
   - `std/core/map` 末尾追加 `map_values(m, f)`、`filter_keys(m, pred)`、
     `for_each(m, f)`（旧函数行号不变）；

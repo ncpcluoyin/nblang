@@ -3599,6 +3599,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("set_functional", """
+let io = import("std/core/io");
+let set = import("std/core/set");
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2, 3, 4];
+  let s = set.from_arr(a);
+  let e = set.filter(s, lmb (let x<int>)<int> { if x % 2 == 0 { 1 } else { 0 } });
+  io.say(set.len(e));
+  io.say(set.has(e, 2));
+  io.say(set.has(e, 3));
+  0
+};
+export main;
+""", 0, want_out="2\n1\n0\n", run_it=True)
+
         check("map_functional", """
 let io = import("std/core/io");
 let map = import("std/core/map");

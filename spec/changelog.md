@@ -1,3 +1,10 @@
+## feat: set filter/for_each
+
+- `std/core/set.mud` 新增 `filter`、`for_each`；
+- `tests/v4/run.py`: stage2 专属 `set_functional`；v4 296；
+- tests/run 140；bootstrap_new PASS（2,921,718 bytes）；compiler_strict 通过；
+  check_static 699/699。
+
 ## feat: map 函数式辅助
 
 - `std/core/map.mud` 末尾追加 `map_values/filter_keys/for_each` 并 export；
