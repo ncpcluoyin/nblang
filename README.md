@@ -808,6 +808,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.108 `std/core/map` 泛型键与 int 哈希：
+  - `map<K,T>` 键类型从固定 `str` 泛化为 `K`；
+  - `__hash_key`：int 键走乘法混合哈希，str 键保持 FNV-1a；其余键仍线性
+    比较慢路径；`__insert_pos`/`__find` 支持 int/str 进哈希槽；
+  - 新增 stage2 专属测试 `map_int_hash`（200 个 int 键增删查改输出
+    1/200/0/102）；v4 284 → **285**（stage1b 213）；tests/run 140；
+    bootstrap_new PASS（2,878,298 bytes）；compiler_strict 通过；
+    check_static 677/677。
 - 2026-12-22 v4.107 Result 补充组合子：
   - `std/core/result` 末尾追加 `to_array`、`contains`、`flatten`（旧函数
     行号不变）；

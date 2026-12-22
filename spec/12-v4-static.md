@@ -125,6 +125,11 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - 与既有 `ok/err/is_ok/is_err/unwrap/.../map/map_err/and_then/or_else/...`
   共同构成 Result 静态错误处理 API。
 
+## map 泛型键（v4.108）
+
+- `std/core/map` 键类型泛型化为 `K`；int 键走乘法哈希，str 键走 FNV-1a，
+  其余类型仍走线性比较慢路径；插入/重建/查找路径共用哈希槽逻辑。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如

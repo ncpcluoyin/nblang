@@ -85,7 +85,7 @@ let __hash_str = lmb (let s<str>)<int> {
 };
 
 ;; 空映射：三个定长数组 + size。keys/vals 先给 0 长度，第一次 put 再扩。
-let new = lmb ()<map<str,T>> {
+let new = lmb ()<map<K,T>> {
   record[ keys: array.filled(0, null), vals: array.filled(0, null),
           slots: __make_slots(__initial_slots), size: 0 ]
 };
@@ -93,14 +93,14 @@ let new = lmb ()<map<str,T>> {
 ;; 把 keys[pos] 放进它的哈希槽（调用前该键必须还没有位置）。
 ;; 非 str 键不进哈希表（慢路径按线性扫，见 __find）；这只会让表"装得比
 ;; size 松"，不影响 str 键的探测终止条件。
-let __insert_pos = lmb (let m<map<str,T>>, let pos<int>)<null> {
+let __insert_pos = lmb (let m<map<K,T>>, let pos<int>)<null> {
   let keys = m.keys;
   let slots = m.slots;
   let key = array.at(keys, pos);
-  if __is_str(key) == 0 { return null };
+  if __is_str(key) == 0 and __is_int(key) == 0 { return null };
   let cap = array.len(slots);
   let mask = cap - 1;
-  var i = __hash_str(key) & mask;
+  var i = __hash_key(key) & mask;
   while array.at(slots, i) >= 0 {
     i = (i + 1) & mask
   };
@@ -108,7 +108,7 @@ let __insert_pos = lmb (let m<map<str,T>>, let pos<int>)<null> {
 };
 
 ;; 槽扩容：容量翻倍、重建（只重排哈希，不动 keys 顺序）。
-let __grow_slots = lmb (let m<map<str,T>>)<null> {
+let __grow_slots = lmb (let m<map<K,T>>)<null> {
   let cap = array.len(m.slots) * 2;
   m.slots = __make_slots(cap);
   var pos = 0;
@@ -119,7 +119,7 @@ let __grow_slots = lmb (let m<map<str,T>>)<null> {
 };
 
 ;; 键/值数组扩容：容量翻倍（array.grow 语义是纯函数，前缀照抄、其余 null）。
-let __grow_keys = lmb (let m<map<str,T>>)<null> {
+let __grow_keys = lmb (let m<map<K,T>>)<null> {
   let cap = array.len(m.keys);
   let next = if cap == 0 { __initial_keys } else { cap * 2 };
   m.keys = array.grow(m.keys, next);
@@ -127,7 +127,7 @@ let __grow_keys = lmb (let m<map<str,T>>)<null> {
 };
 
 ;; 按当前 keys 重建 slots（remove 用；顺序不变，只修下标）。
-let __rebuild = lmb (let m<map<str,T>>)<null> {
+let __rebuild = lmb (let m<map<K,T>>)<null> {
   m.slots = __make_slots(array.len(m.slots));
   var pos = 0;
   while pos < m.size {
@@ -140,7 +140,7 @@ let __rebuild = lmb (let m<map<str,T>>)<null> {
 ;;   * str：哈希探测，遇到空槽即停（没有墓碑，见文件头）；
 ;;   * 其它：线性扫（规范不检查键类型，语义交给 ==）。
 ;; 线性比较（小表快路径 / 非 str 键的慢路径）。
-let __find_linear = lmb (let m<map<str,T>>, let k<str>)<int> {
+let __find_linear = lmb (let m<map<K,T>>, let k<K>)<int> {
   let keys = m.keys;
   let n = m.size;
   var pos = 0;
@@ -151,14 +151,14 @@ let __find_linear = lmb (let m<map<str,T>>, let k<str>)<int> {
   -1
 };
 
-let __find = lmb (let m<map<str,T>>, let k<str>)<int> {
+let __find = lmb (let m<map<K,T>>, let k<K>)<int> {
   if m.size <= __small { return __find_linear(m, k) };
-  if __is_str(k) == 0 { return __find_linear(m, k) };
+  if __is_str(k) == 0 and __is_int(k) == 0 { return __find_linear(m, k) };
   let slots = m.slots;
   let keys = m.keys;
   let cap = array.len(slots);
   let mask = cap - 1;
-  var i = __hash_str(k) & mask;
+  var i = __hash_key(k) & mask;
   var steps = 0;
   while steps < cap {
     let pos = array.at(slots, i);
@@ -171,19 +171,19 @@ let __find = lmb (let m<map<str,T>>, let k<str>)<int> {
 };
 
 ;; 取：不存在给 null（02 §3.2.2：与"存在但值是 null"不区分）。
-let get = lmb (let m<map<str,T>>, let k<str>)<T> {
+let get = lmb (let m<map<K,T>>, let k<K>)<T> {
   let pos = __find(m, k);
   if pos < 0 { return null };
   array.at(m.vals, pos)
 };
 
 ;; 放：键已存在只换值、位置不变；不存在则追加到插入序尾部（必要时先扩容）。
-let get_opt = lmb (let m<map<str,T>>, let k<str>)<Option<T>> {
+let get_opt = lmb (let m<map<K,T>>, let k<K>)<Option<T>> {
   let pos = __find(m, k);
   if pos < 0 { record[has: 0] } else { record[has: 1, value: array.at(m.vals, pos)] }
 };
 
-let put = lmb (let m<map<str,T>>, let k<str>, let v<T>)<null> {
+let put = lmb (let m<map<K,T>>, let k<K>, let v<T>)<null> {
   let pos = __find(m, k);
   if pos >= 0 {
     return array.set_at(m.vals, pos, v)
@@ -212,13 +212,13 @@ let put = lmb (let m<map<str,T>>, let k<str>, let v<T>)<null> {
 };
 
 ;; 有没有这个键：0/1（存在但值是 null 也要给 1，所以不能用 get）。
-let has = lmb (let m<map<str,T>>, let k<str>)<int> {
+let has = lmb (let m<map<K,T>>, let k<K>)<int> {
   if __find(m, k) >= 0 { 1 } else { 0 }
 };
 
 ;; 删：存在则删除且**其余键相对顺序不变**；不存在什么都不做。
 ;; 做法：keys/vals 从被删位置左移覆盖，size 减一，重建 slots。
-let remove = lmb (let m<map<str,T>>, let k<str>)<null> {
+let remove = lmb (let m<map<K,T>>, let k<K>)<null> {
   let pos = __find(m, k);
   if pos < 0 { return null };
   let keys = m.keys;
@@ -237,17 +237,17 @@ let remove = lmb (let m<map<str,T>>, let k<str>)<null> {
 };
 
 ;; 键数组：当前插入序的新数组（长度 = len；改它不影响 map 自己）。
-let keys = lmb (let m<map<str,T>>)<arr<str>> {
+let keys = lmb (let m<map<K,T>>)<arr<K>> {
   array.slice(m.keys, 0, m.size)
 };
 
 ;; 元素个数。
-let len = lmb (let m<map<str,T>>)<int> {
+let len = lmb (let m<map<K,T>>)<int> {
   m.size
 };
 
 ;; 删并返回被删值：不存在 none，存在 some(旧值)。
-let remove_opt = lmb (let m<map<str,T>>, let k<str>)<Option<T>> {
+let remove_opt = lmb (let m<map<K,T>>, let k<K>)<Option<T>> {
   let pos = __find(m, k);
   if pos < 0 { record[has: 0] } else {
     let keys = m.keys;
@@ -271,25 +271,25 @@ export new, put, put_if_absent, get, get_opt, get_or, has, remove, remove_opt, k
 
 let __is_str = c_bind_func("nb_is_str", [value], value);
 
-let get_or = lmb (let m<map<str,T>>, let k<str>, let d<T>)<T> {
+let get_or = lmb (let m<map<K,T>>, let k<K>, let d<T>)<T> {
   let pos = __find(m, k);
   if pos < 0 { d } else { array.at(m.vals, pos) }
 };
 
-let is_empty = lmb (let m<map<str,T>>)<int> {
+let is_empty = lmb (let m<map<K,T>>)<int> {
   if m.size == 0 { 1 } else { 0 }
 };
 
-let clear = lmb (let m<map<str,T>>)<null> {
+let clear = lmb (let m<map<K,T>>)<null> {
   m.size = 0;
   null
 };
 
-let values = lmb (let m<map<str,T>>)<arr<T>> {
+let values = lmb (let m<map<K,T>>)<arr<T>> {
   array.slice(m.vals, 0, m.size)
 };
 
-let extend = lmb (let m<map<str,T>>, let other<map<str,T>>)<null> {
+let extend = lmb (let m<map<K,T>>, let other<map<K,T>>)<null> {
   let ks = keys(other);
   var i = 0;
   while i < array.len(ks) {
@@ -301,7 +301,7 @@ let extend = lmb (let m<map<str,T>>, let other<map<str,T>>)<null> {
   null
 };
 
-let put_if_absent = lmb (let m<map<str,T>>, let k<str>, let v<T>)<int> {
+let put_if_absent = lmb (let m<map<K,T>>, let k<K>, let v<T>)<int> {
   let pos = __find(m, k);
   if pos < 0 {
     put(m, k, v);
@@ -311,7 +311,7 @@ let put_if_absent = lmb (let m<map<str,T>>, let k<str>, let v<T>)<int> {
   }
 };
 
-let clone = lmb (let m<map<str,T>>)<map<str,T>> {
+let clone = lmb (let m<map<K,T>>)<map<K,T>> {
   let out = new();
   let ks = keys(m);
   var i = 0;
@@ -322,4 +322,16 @@ let clone = lmb (let m<map<str,T>>)<map<str,T>> {
     i = i + 1
   };
   out
+};
+
+let __is_int = c_bind_func("nb_is_int", [value], value);
+
+let __hash_key = lmb (let k<K>)<int> {
+  if __is_int(k) == 1 {
+    let x<int> = k<int>;
+    let h = x * 2654435761;
+    h
+  } else {
+    __hash_str(k<str>)
+  }
 };

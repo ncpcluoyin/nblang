@@ -3599,6 +3599,32 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("map_int_hash", """
+let io = import("std/core/io");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m = map.new();
+  var i = 0;
+  while i < 200 {
+    map.put(m, i, i * 2);
+    i = i + 1
+  };
+  var ok = 1;
+  i = 0;
+  while i < 200 {
+    if map.get(m, i) != i * 2 { ok = 0 };
+    i = i + 1
+  };
+  io.say(ok);
+  io.say(map.len(m));
+  map.remove(m, 50);
+  io.say(map.has(m, 50));
+  io.say(map.get(m, 51));
+  0
+};
+export main;
+""", 0, want_out="1\n200\n0\n102\n", run_it=True)
+
         check("result_more", """
 let io = import("std/core/io");
 let array = import("std/core/array");

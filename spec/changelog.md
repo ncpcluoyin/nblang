@@ -1,3 +1,11 @@
+## feat: map 泛型键与 int 哈希
+
+- `std/core/map.mud`: 键类型 `K` 泛型化，新增 `__is_int`/`__hash_key`；
+  int 键参与哈希探测，str 保持 FNV-1a；
+- `tests/v4/run.py`: `map_int_hash`；v4 285；
+- bootstrap_new PASS fixpoint（2,878,298 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 677/677。
+
 ## feat: Result to_array/contains/flatten
 
 - `std/core/result.mud` 末尾追加 `to_array`、`contains`、`flatten` 并 export；
