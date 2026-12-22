@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.79 标准库 `std/core/result`（泛型 Result<T,E>）：
+  - 新增 `stage2/std/core/result.mud`：泛型 `enum Result<T,E> { Ok = 0 { value:T },
+    Err = 1 { error:E } }` 与 `ok/err/is_ok/is_err/unwrap_or`；
+    支持任意 `Result<int,str>` 等实例、隐式类型实参推断与显式 `<int,str>`；
+  - typecheck 修复泛型函数返回泛型枚举时的字段实例化：
+    `__subst_type` 支持 K_ENUM/K_REC（保留变体 tag），`__unify_d` 对
+    K_ENUM↔K_ENUM 按相同 tag 递归统一变体 record 字段，使未标注类型实参的
+    `result.ok(5)` 等调用能正确推断；
+  - `strict_std_stage2_clean` 增加 result 导入；新增 stage2 专属测试
+    `result_std`（实际运行输出 1/0/5/9）；v4 249 → **250**（stage1b 213）；
+    tests/run 140；bootstrap_new PASS（2,746,075 bytes）；compiler_strict
+    通过；check_static 654/654。
 - 2026-12-22 v4.78 导出名单允许类型声明：
   - `export Point, make;` 可包含顶层 `type`/`enum` 声明名；类型名通过
     export 校验但不进入运行时模块记录/代码导出字段（避免把类型当值导出）；

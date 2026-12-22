@@ -3630,6 +3630,21 @@ let main = lmb ()<int> { let u<UserId> = "s"<UserId>; 0 };
 export main;
 """, 1, want_err="invalid cast")
 
+        check("result_std", """
+let io = import("std/core/io");
+let result = import("std/core/result");
+let main = lmb ()<int> {
+  let a<Result<int, str>> = result.ok(5);
+  let b<Result<int, str>> = result.err("bad");
+  io.say(result.is_ok(a));
+  io.say(result.is_ok(b));
+  io.say(result.unwrap_or(a, 0));
+  io.say(result.unwrap_or(b, 9));
+  0
+};
+export main;
+""", 0, want_out="1\n0\n5\n9\n", run_it=True)
+
         check("export_type", """
 type Point = record[x: int, y: int];
 let make = lmb ()<Point> { record[x: 1, y: 2] };
@@ -3842,6 +3857,7 @@ export main;
                     'let vec = import("std/core/vec");\n'
                     'let map = import("std/core/map");\n'
                     'let option = import("std/core/option");\n'
+                    'let result = import("std/core/result");\n'
                     'let main = lmb ()<int> { 0 };\n'
                     'export main;\n')
         rc, out, err = run([nblc, os.path.basename(clean_src), "-I",

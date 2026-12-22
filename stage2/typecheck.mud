@@ -680,6 +680,21 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
   };
 
   if ka == K_ENUM and kb == K_ENUM {
+    var uia = 0;
+    while uia < array.len(na.xs) {
+      let ria = __resolve(st, array.at(na.xs, uia));
+      let rna = vec.get(st.nodes, ria);
+      var uib = 0;
+      while uib < array.len(nb.xs) {
+        let rib = __resolve(st, array.at(nb.xs, uib));
+        let rnb = vec.get(st.nodes, rib);
+        if rna.kind == K_REC and rnb.kind == K_REC and rna.a == rnb.a {
+          __unify_d(st, node, ria, rib, what, depth + 1)
+        };
+        uib = uib + 1
+      };
+      uia = uia + 1
+    };
     return __enum_union(st, na, nb)
   };
   if ka == K_ENUM and kb == K_REC {
@@ -3748,7 +3763,19 @@ let __subst_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
       vec.push(xs, __subst_type(st, array.at(n.xs, ri), from, to, depth + 1));
       ri = ri + 1
     };
-    return __rec(st, n.ys, vec.to_array(xs))
+    let rrid = __rec(st, n.ys, vec.to_array(xs));
+    let rrn = vec.get(st.nodes, rrid);
+    rrn.a = n.a;
+    return rrid
+  };
+  if n.kind == K_ENUM {
+    let exs<vec<int>> = vec.new();
+    var ei = 0;
+    while ei < array.len(n.xs) {
+      vec.push(exs, __subst_type(st, array.at(n.xs, ei), from, to, depth + 1));
+      ei = ei + 1
+    };
+    return __new_node(st, K_ENUM, 0, 0, vec.to_array(exs), n.ys)
   };
   r
 };

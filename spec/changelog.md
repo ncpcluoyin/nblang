@@ -1,3 +1,15 @@
+## feat: std/core/result 泛型 Result 与泛型枚举统一
+
+- `stage2/std/core/result.mud`: 新增泛型标签联合 `Result<T,E>` 及
+  `ok/err/is_ok/is_err/unwrap_or`；
+- `stage2/typecheck.mud`: `__subst_type` 支持 K_ENUM（及 K_REC 保留 tag）；
+  `__unify_d` 对 K_ENUM↔K_ENUM 按相同 tag 统一变体 record 字段，修复泛型
+  函数返回泛型枚举时未显式类型实参的推断 unresolved；
+- `tests/v4/run.py`: stage2 专属 `result_std`（run_it 输出 1/0/5/9）；
+  strict_std_stage2_clean 增加 result 导入；v4 250（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,746,075 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 654/654。
+
 ## feat: stage2 export 名单允许类型声明
 
 - `stage2/modules.mud`: scan_top_level 记录顶层 `type`/`enum` 名到
