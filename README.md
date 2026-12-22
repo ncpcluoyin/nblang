@@ -807,6 +807,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-21 v4.52 自举构建与容器回归补强：`tests/bootstrap_new.py` 的
+  stage2 构建改为 `-O3 -flto`；`vec.push` 跨块扩容直接重建块数组/按需分配新块；
+  map remove/remove_opt/clone/extend/values 与 Option 组合子（含注解静态
+  类型）回归补齐；v4 回归增至 191 项、tests/run 140、stage0 136+2skip、
+  bootstrap_new PASS，注解覆盖率 534/628（85.0%），自编译约 stage0 的 22%。
 - 2026-12-21 v4.51 runtime 热路径与回归：`nb_format_values` 单占位符/零拷贝
   快路径、`nb_vec_push` 快路径内联到 `nbrt.h`、map 哈希/查找循环局部化与
   `__hashed` 内联；`string`/`io`/`fs` 通过 `--strict-std`（剩余 vec/option

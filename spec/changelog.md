@@ -1,3 +1,8 @@
+## docs: README v4.52 修订记录
+
+- `README.md`: 新增 v4.52 修订记录，汇总 `vec.push` 扩容/新块、`-O3 -flto`、
+  map/string/Option 回归与当前测试/覆盖率状态。
+
 ## perf: stage2 自举构建改用 -O3 -flto
 
 - `tests/bootstrap_new.py`: `build_c` 编译 flags 由 `-O2 -flto` 改为
