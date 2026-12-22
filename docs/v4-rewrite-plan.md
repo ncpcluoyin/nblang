@@ -67,13 +67,17 @@
     集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **621/633 (98.1%)**，
-    仅剩 parser 11 项与 emit_c 1 项；对非设计性遗漏返回非零；
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **633/633 (100%)**；
+    对非设计性遗漏返回非零；
 - 已修复 lower 表达式语句丢弃有副作用原子表达式的问题（如裸 `to_int(x)`/
   cast 语句原先不生成求值导致 panic 丢失），stage1b/stage2 lower 同步并重新
   封存 seed；
+- stage2 parser/emit_c 全部函数已完成静态标注：record 兼容性/统一支持
+  前缀子类型（较短 record 形状与同前缀较长形状兼容），使 parser 表达式
+  链与语句函数以 `record[k:int]` 宽节点类型返回、具体节点前缀兼容；
+  异构 AST 字段访问通过动态 `nb_field`/`nb_set_field` helper 集中；
 - 距离重写的首要阻塞仍是：sum type/enum、显式用户泛型实例化/单态化，
-  以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余 12 项注解）；
+  以及 AST 统一节点表示（替代宽 record + 动态字段访问）；
   stage2 typecheck 已支持 `if r is null { return/break/continue ... }; r.a` 与
   `if r is null { ... } else { r.a }` 的可空引用流敏感类型收窄
   （stage1b 冻结，不再同步该特性）。

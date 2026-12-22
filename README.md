@@ -807,6 +807,16 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.58 stage2 parser/emit_c 全部静态标注（覆盖率 100%）：
+  - record 类型兼容/统一支持结构前缀子类型：较短 record 形状与共享同前缀
+    字段的较长 record 形状兼容，统一为较短形状；parser 表达式链/语句函数
+    用宽 `record[k:int]` 节点类型返回，具体 AST 节点通过前缀兼容赋值；
+  - `stage2/parser.mud` 剩余 11 个 `__parse_*` 函数与
+    `stage2/emit_c.mud::__emit_typed_export` 全部完成标注，异构 AST 字段
+    使用动态 `nb_field`/`nb_set_field` helper 访问；
+  - 注解覆盖率 621/633 → **633/633 (100%)**；bootstrap_new PASS
+    （2,578,882 bytes）；stage1b seed 重新封存 SAME:0；tests/run 140、
+    v4 216（stage1b 213 + stage2 专属 3）通过。
 - 2026-12-22 v4.57 stage2 std/core 全静态与隐式泛型类型变量：
   - parser 接受大写标识符作为泛型类型变量，stage2 typechecker 以模块级
     poly 类型变量（缓存）解析类型标注，typechecker 支持 Option 与运行时

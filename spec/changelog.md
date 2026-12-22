@@ -1,3 +1,20 @@
+## refactor: stage2 parser/emit_c 全静态标注，覆盖率达到 100%
+
+- `stage2/typecheck.mud` + `stage1b/typecheck.mud`: record 兼容/统一改为
+  前缀子类型 —— record 与同字段前缀的更长 record 兼容，统一结果为较短
+  形状（字段逐一按位置检查/统一）；用于允许具体 AST 节点赋给宽
+  `record[k:int]` 绑定与返回值；
+- `stage2/parser.mud`: 表达式/语句/模式链 11 个函数全部标注（`__parse_*`
+  返回 `record[k:int]` 或 `record[k:int]?`，`__parse_binary_level` 的
+  sub 参数为 `fn(ParserState) -> record[k:int]`）；一元负号折叠与 match
+  pattern 的异构字段改用动态 `nb_field`/`nb_set_field` helper；错误尾
+  分支补足返回值；
+- `stage2/emit_c.mud`: `__emit_typed_export` 全部参数标注（module/lowered
+  record 精确形状、`clen<str>`），AST 字段通过动态 `nb_field` 访问，
+  `is null`/`is not null` 用于动态引用字段；
+- `tools/check_static.py`: **633/633 (100%)**；bootstrap_new PASS（2,578,882
+  bytes）；stage1b seed 重新封存 SAME:0；tests/run 140、v4 216/213 通过。
+
 ## refactor: stage2 std/core 全静态化（隐式泛型类型变量）
 
 - `stage2/parser.mud` + `stage1b/parser.mud`: 类型语法接受大写泛型类型名

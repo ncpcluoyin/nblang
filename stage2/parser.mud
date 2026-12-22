@@ -39,6 +39,7 @@ let string      = import("std/core/string");
 let vec         = import("std/core/vec");
 let map         = import("std/core/map");
 let __field_dyn = c_bind_func("nb_field", [value, str], value);
+let __set_field_dyn = c_bind_func("nb_set_field", [value, str, value], none);
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 保留字与角色表
@@ -780,7 +781,7 @@ let __parse_optional_typeset = lmb (let st<record[tokens:arr<record[kind:int, fi
 
 ;; 6 个"同形"的左结合二元层共用一个循环：每层只差子层函数与运算符集合。
 ;; 这样加一个运算符只改一行；也避免把同一段 while 抄六遍抄出笔误。
-let __parse_binary_level = lmb (let st, let sub, let ops) {
+let __parse_binary_level = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let sub<fn(record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]) -> record[k:int]>, let ops<arr<str>>)<record[k:int]> {
   var left = sub(st);
   var looping = 1;
   while looping == 1 {
@@ -811,7 +812,7 @@ let __is_cmp_op = lmb (let text<str>)<int> {
   }
 };
 
-let __parse_or = lmb (let st) {
+let __parse_or = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   var left = __parse_and(st);
   while __at_keyword(st, "or") == 1 {
     let tok = __advance(st);
@@ -820,7 +821,7 @@ let __parse_or = lmb (let st) {
   left
 };
 
-let __parse_and = lmb (let st) {
+let __parse_and = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   var left = __parse_not(st);
   while __at_keyword(st, "and") == 1 {
     let tok = __advance(st);
@@ -829,7 +830,7 @@ let __parse_and = lmb (let st) {
   left
 };
 
-let __parse_not = lmb (let st) {
+let __parse_not = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   if __at_keyword(st, "not") == 1 {
     let tok = __advance(st);
     return __unary(tok, "not", __parse_not(st))
@@ -837,7 +838,7 @@ let __parse_not = lmb (let st) {
   __parse_comparison(st)
 };
 
-let __parse_comparison = lmb (let st) {
+let __parse_comparison = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   let left = __parse_bitor(st);
   var op = "";
   let tok = __peek(st, 0);
@@ -914,7 +915,7 @@ let __parse_expr = lmb (let st)<record[k:int]> {
 };
 
 ;; 一元 `-` / `~`。递归调用自己，所以 `--5` 也成立。
-let __parse_unary = lmb (let st) {
+let __parse_unary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   let tok = __peek(st, 0);
   if tok.kind == lexer.TK_OP and (tok.text == "-" or tok.text == "~") {
     let op = tok.text;
@@ -923,9 +924,9 @@ let __parse_unary = lmb (let st) {
     ;; 负号并入整数字面量（01 §7.1）：`-x` 里 x 是 Int 就折叠成 Int(-x)，
     ;; 这样 9223372036854775808 这种"绝对值超 INT_MAX"的写法能表示 INT_MIN。
     ;; 越界状态 big=2 不折（它的值已经不可靠，留给 _check_int_literals 报）。
-    if op == "-" and x.k == ast.K_INT and x.big != 2 {
-      x.big = 0;
-      return __int(tok, 0 - x.val, 0)
+    if op == "-" and x.k == ast.K_INT and __field_dyn(x, "big")<int> != 2 {
+      __set_field_dyn(x, "big", 0);
+      return __int(tok, 0 - __field_dyn(x, "val")<int>, 0)
     };
     return __unary(tok, op, x)
   };
@@ -935,7 +936,7 @@ let __parse_unary = lmb (let st) {
 ;; 后缀：调用 / 索引 / 成员，绑定最紧、左结合（00 §3）。
 ;; 这里逐次判 tok.text，不要求 kind —— stage0 也是这么写的，反正符号只在
 ;; 这几种 kind 上出现。
-let __parse_postfix = lmb (let st) {
+let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   var node = __parse_primary(st);
   var looping = 1;
   while looping == 1 {
@@ -981,7 +982,7 @@ let __parse_arguments = lmb (let st)<arr<record[k:int]>> {
 };
 
 ;; 主表达式。关键字分发全在这里；顺序与 stage0 的 _parse_primary 一致。
-let __parse_primary = lmb (let st) {
+let __parse_primary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   let tok = __peek(st, 0);
 
   if tok.kind == lexer.TK_INT {
@@ -1058,7 +1059,8 @@ let __parse_primary = lmb (let st) {
   if tok.text == "{" { return __parse_block(st) };
   if tok.text == "[" { return __parse_array_literal(st) };
 
-  __error(st, string.format("expected expression, got {}", [__describe(tok)]))
+  __error(st, string.format("expected expression, got {}", [__describe(tok)]));
+  __null(tok)
 };
 
 ;; ── if / while / for / match ──────────────────────────────────────────
@@ -1133,7 +1135,8 @@ let __parse_match = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
     if unreachable_after_wild == 1 {
       ;; `_` 之后的分支永远到不了：01 §4.3 规定只 warning、不报错。
       ;; stage0 只会警告紧随 `_` 的**一条**，这里保持一致。
-      diag.warning_at(st.file, pattern.line, pattern.col,
+      diag.warning_at(st.file, __field_dyn(pattern, "line")<int>,
+                      __field_dyn(pattern, "col")<int>,
                       "unreachable match arm after '_'");
       unreachable_after_wild = 0
     };
@@ -1145,7 +1148,7 @@ let __parse_match = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
     let body = __parse_expr(st);
     vec.push(arms, __arm(pattern, guard, body));
     ;; 只有"无守卫的 _" 才让后面的分支必然不可达；`_ if g` 的守卫可能为假。
-    if pattern.k == ast.K_WILD and guard is null { unreachable_after_wild = 1 };
+    if __field_dyn(pattern, "k")<int> == ast.K_WILD and guard is null { unreachable_after_wild = 1 };
     __eat_text(st, ",")            ;; 分支末尾逗号可选
   };
   __expect_text(st, "}");
@@ -1154,7 +1157,7 @@ let __parse_match = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
 };
 
 ;; 模式只有三种：字面量、null、`_`（01 §4.3）。模式不引入任何名字。
-let __parse_pattern = lmb (let st) {
+let __parse_pattern = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]> {
   let tok = __peek(st, 0);
   if tok.kind == lexer.TK_INT {
     let node = __int(__advance(st), tok.ival, tok.big);
@@ -1191,7 +1194,8 @@ let __parse_pattern = lmb (let st) {
   if tok.kind == lexer.TK_IDENT {
     __error_at(st, "match patterns are literals, null or '_'; a name cannot introduce a binding", tok)
   };
-  __error(st, string.format("invalid match pattern: {}", [__describe(tok)]))
+  __error(st, string.format("invalid match pattern: {}", [__describe(tok)]));
+  __wild(tok)
 };
 
 ;; `record[ name: expr, … ]`
@@ -1609,7 +1613,7 @@ let __parse_statements = lmb (let st, let open_tok)<arr<record[k:int]>> {
 
 ;; 一条语句。返回 null 表示"被消费掉但没有 AST 节点"（export/c_header/
 ;; c_link），调用方据此决定要不要收。
-let __parse_statement = lmb (let st, let top_level) {
+let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let top_level<int>)<record[k:int]?> {
   let tok = __peek(st, 0);
   var kw = 0;
   if tok.kind == lexer.TK_IDENT { kw = __kw_id(tok.text) };
@@ -2053,7 +2057,7 @@ let format_ast = lmb (let module_ast)<str> {
 
 export parse, format_ast;
 
-let __parse_if_els = lmb (let st) {
+let __parse_if_els = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<record[k:int]?> {
   if __at_keyword(st, "else") == 0 { return null };
   __advance(st);
   if __at_text(st, "{") == 1 { return __parse_block(st) };

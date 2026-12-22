@@ -40,6 +40,7 @@ let string = import("std/core/string");
 let array  = import("std/core/array");
 let vec    = import("std/core/vec");
 let map    = import("std/core/map");
+let __field_dyn = c_bind_func("nb_field", [value, str], value);
 
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 小工具：字符串判定与 C 字面量
@@ -340,92 +341,110 @@ let __typed_assigns = lmb (let call_args<vec<str>>)<str> {
   string.join(vec.to_array(out), " ")
 };
 
-let __emit_typed_export = lmb (let entry_info, let entry_mod, let lp, let init_fn,
-                             let inited_var, let name, let clen,
-                             let init_lines, let header_lines) {
+let __emit_typed_export = lmb (let entry_info<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, let entry_mod<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>,
+                             let lp<str>, let init_fn<str>,
+                             let inited_var<str>, let name<str>, let clen<str>,
+                             let init_lines<vec<str>>, let header_lines<vec<str>>)<null> {
   ;; 单类型 int/float 标注的导出 lambda：生成裸 C 标量 ABI 包装。
   var lam = null;
-  var si = 0;
-  let stmts = entry_info.ast.statements;
+  var si<int> = 0;
+  let stmts<arr<record[k:int]>> = entry_info.ast.statements;
   while si < array.len(stmts) {
     let st = array.at(stmts, si);
-    if (st.k == ast.K_LET or st.k == ast.K_VAR) {
-      if st.name == name and st.value.k == ast.K_LAMBDA {
-        lam = st.value
+    let stk = __field_dyn(st, "k")<int>;
+    if stk == ast.K_LET or stk == ast.K_VAR {
+      let sname = __field_dyn(st, "name")<str>;
+      let svalue = __field_dyn(st, "value");
+      if sname == name and __field_dyn(svalue, "k")<int> == ast.K_LAMBDA {
+        lam = svalue
       }
     };
     si = si + 1
   };
-  if lam is not null and lam.ret_types is not null
-     and array.len(lam.ret_types) == 1 {
-    let rty = array.at(lam.ret_types, 0);
-    var ok_typed = 0;
-    if rty.nullable == 0 and (rty.name == "int" or rty.name == "float"
-                              or rty.name == "str" or rty.name == "handle") {
-      ok_typed = 1
-    };
-    let ptypes = vec.new();
-    var pi = 0;
-    while pi < array.len(lam.params) {
-      let p = array.at(lam.params, pi);
-      if p.types is null or array.len(p.types) != 1 {
-        ok_typed = 0
-      } else {
-        let pt = array.at(p.types, 0);
-        if pt.nullable != 0 or (pt.name != "int" and pt.name != "float"
-                                and pt.name != "str" and pt.name != "handle") {
+  if lam is not null and __field_dyn(lam, "ret_types") is not null {
+    let rets<arr<record[k:int]>> = __field_dyn(lam, "ret_types")<arr<record[k:int]>>;
+    if array.len(rets) == 1 {
+      let rty = array.at(rets, 0);
+      let rname = __field_dyn(rty, "name")<str>;
+      let rnull = __field_dyn(rty, "nullable")<int>;
+      var ok_typed<int> = 0;
+      if rnull == 0 and (rname == "int" or rname == "float"
+                         or rname == "str" or rname == "handle") {
+        ok_typed = 1
+      };
+      let ptypes<vec<str>> = vec.new();
+      let params<arr<record[k:int]>> = __field_dyn(lam, "params")<arr<record[k:int]>>;
+      var pi<int> = 0;
+      while pi < array.len(params) {
+        let p = array.at(params, pi);
+        let ptypes_v = __field_dyn(p, "types");
+        if ptypes_v is null {
           ok_typed = 0
         } else {
-          vec.push(ptypes, pt.name)
-        }
-      };
-      pi = pi + 1
-    };
-    if ok_typed == 1 {
-      var c_ret = "int64_t";
-      if rty.name == "float" { c_ret = "double" }
-      else if rty.name == "str" { c_ret = "char *" }
-      else if rty.name == "handle" { c_ret = "void *" };
-      let decl_args = vec.new();
-      let call_args = vec.new();
-      pi = 0;
-      while pi < vec.len(ptypes) {
-        let pn = vec.get(ptypes, pi);
-        if pn == "int" {
-          vec.push(decl_args, string.format("int64_t a{}", [pi]));
-          vec.push(call_args, string.format("nb_int(a{})", [pi]))
-        } else if pn == "float" {
-          vec.push(decl_args, string.format("double a{}", [pi]));
-          vec.push(call_args, string.format("nb_float(a{})", [pi]))
-        } else if pn == "str" {
-          vec.push(decl_args, string.format("const char *a{}", [pi]));
-          vec.push(call_args, string.format("nb_scalar_str(a{})", [pi]))
-        } else {
-          vec.push(decl_args, string.format("void *a{}", [pi]));
-          vec.push(call_args, string.format("nb_handle_or_null(a{})", [pi]))
+          let pts<arr<record[k:int]>> = ptypes_v<arr<record[k:int]>>;
+          if array.len(pts) != 1 {
+            ok_typed = 0
+          } else {
+            let pt = array.at(pts, 0);
+            let pt_name = __field_dyn(pt, "name")<str>;
+            let pt_null = __field_dyn(pt, "nullable")<int>;
+            if pt_null != 0 or (pt_name != "int" and pt_name != "float"
+                                and pt_name != "str" and pt_name != "handle") {
+              ok_typed = 0
+            } else {
+              vec.push(ptypes, pt_name)
+            }
+          }
         };
         pi = pi + 1
       };
-      let decl_s = string.join(vec.to_array(decl_args), ", ");
-      var unbox_s = "nbx_unbox_i";
-      if rty.name == "float" { unbox_s = "nbx_unbox_f" }
-      else if rty.name == "str" { unbox_s = "nb_str_to_cstr" }
-      else if rty.name == "handle" { unbox_s = "nbx_typed_handle" };
-      vec.push(init_lines, string.format(
-        "{} {}_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!{}) {}(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
-        [c_ret, lp, name, decl_s,
-         string.format("{}", [vec.len(ptypes)]),
-         inited_var, init_fn,
-         __typed_assigns(call_args),
-         entry_mod.mangled, __c_string(name), clen,
-         string.format("{}", [vec.len(ptypes)]), unbox_s]));
-      if rty.name == "str" {
-        vec.push(header_lines, "/* the returned string must be freed by the caller */")
-      };
-      vec.push(header_lines,
-               string.format("{} {}_typed_{}({});", [c_ret, lp, name, decl_s]))
+      if ok_typed == 1 {
+        var c_ret<str> = "int64_t";
+        if rname == "float" { c_ret = "double" }
+        else if rname == "str" { c_ret = "char *" }
+        else if rname == "handle" { c_ret = "void *" };
+        let decl_args<vec<str>> = vec.new();
+        let call_args<vec<str>> = vec.new();
+        pi = 0;
+        while pi < vec.len(ptypes) {
+          let pn = vec.get(ptypes, pi);
+          if pn == "int" {
+            vec.push(decl_args, string.format("int64_t a{}", [pi]));
+            vec.push(call_args, string.format("nb_int(a{})", [pi]))
+          } else if pn == "float" {
+            vec.push(decl_args, string.format("double a{}", [pi]));
+            vec.push(call_args, string.format("nb_float(a{})", [pi]))
+          } else if pn == "str" {
+            vec.push(decl_args, string.format("const char *a{}", [pi]));
+            vec.push(call_args, string.format("nb_scalar_str(a{})", [pi]))
+          } else {
+            vec.push(decl_args, string.format("void *a{}", [pi]));
+            vec.push(call_args, string.format("nb_handle_or_null(a{})", [pi]))
+          };
+          pi = pi + 1
+        };
+        let decl_s = string.join(vec.to_array(decl_args), ", ");
+        var unbox_s<str> = "nbx_unbox_i";
+        if rname == "float" { unbox_s = "nbx_unbox_f" }
+        else if rname == "str" { unbox_s = "nb_str_to_cstr" }
+        else if rname == "handle" { unbox_s = "nbx_typed_handle" };
+        vec.push(init_lines, string.format(
+          "{} {}_typed_{}({}) {{ NbVal av[{}]; NbVal r; if (!{}) {}(); {} r = nb_call(nb_field(nb_mod_{}, {}, {}), av, {}); return {}(r); }}",
+          [c_ret, lp, name, decl_s,
+           string.format("{}", [vec.len(ptypes)]),
+           inited_var, init_fn,
+           __typed_assigns(call_args),
+           entry_mod.mangled, __c_string(name), clen,
+           string.format("{}", [vec.len(ptypes)]), unbox_s]));
+        if rname == "str" {
+          vec.push(header_lines, "/* the returned string must be freed by the caller */")
+        };
+        vec.push(header_lines,
+                 string.format("{} {}_typed_{}({});", [c_ret, lp, name, decl_s]))
+      }
     }
   };
+  null
 };
 
 let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<record[k:int]>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>>, let lowered<arr<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]>>, let search_paths<arr<str>>, let lib_mode<int>)<record[text:str, links:arr<str>, header:str]> {

@@ -428,28 +428,31 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   } else if ka == "rec" {
     let names_a = na.ys;
     let names_b = nb.ys;
-    if array.len(names_a) != array.len(names_b) {
-      __bump_mismatch(st);
-      __poison(st, oa);
-      __poison(st, ob);
-      return T_UNKNOWN
-    };
     let types_a = na.xs;
     let types_b = nb.xs;
+    var short_names = names_a;
+    var short_types = types_a;
+    var long_types = types_b;
+    if array.len(names_b) < array.len(names_a) {
+      short_names = names_b;
+      short_types = types_b;
+      long_types = types_a
+    };
     let out = vec.new();
     var i = 0;
-    while i < array.len(names_a) {
-      if array.at(names_a, i) != array.at(names_b, i) {
+    while i < array.len(short_names) {
+      if array.at(short_names, i) != array.at(names_a, i)
+         or array.at(short_names, i) != array.at(names_b, i) {
         __bump_mismatch(st);
         __poison(st, oa);
         __poison(st, ob);
         return T_UNKNOWN
       };
-      vec.push(out, __unify_d(st, node, array.at(types_a, i), array.at(types_b, i),
-                            string.format("{}.{}", [what, array.at(names_a, i)]), depth + 1));
+      vec.push(out, __unify_d(st, node, array.at(short_types, i), array.at(long_types, i),
+                            string.format("{}.{}", [what, array.at(short_names, i)]), depth + 1));
       i = i + 1
     };
-    __rec(st, names_a, vec.to_array(out))
+    __rec(st, short_names, vec.to_array(out))
   } else {
     ra
   }
@@ -972,9 +975,12 @@ let __compat = lmb (let st, let a, let b, let depth) {
     return 1
   };
   if ka == "rec" {
-    if array.len(na.xs) != array.len(nb.xs) { return 0 };
+    let la = array.len(na.xs);
+    let lb = array.len(nb.xs);
+    var ln = la;
+    if lb < ln { ln = lb };
     var i = 0;
-    while i < array.len(na.xs) {
+    while i < ln {
       if array.at(na.ys, i) != array.at(nb.ys, i) { return 0 };
       if __compat(st, array.at(na.xs, i), array.at(nb.xs, i), depth + 1) == 0 {
         return 0
