@@ -1,3 +1,10 @@
+## test: 补 float->int 越界/NaN cast panic 回归
+
+- `tests/v4/run.py`: 新增 `panic_cast_float_range`（1e300<int>）与
+  `panic_cast_nan`（0.0/0.0<int>），校验运行期
+  `cast: float out of int range` 与退出码；两种编译器均通过；v4 总数
+  stage1b 202 / stage2 203；文档同步。
+
 ## test: 补可空 record 返回/参数回归
 
 - `tests/v4/run.py`: 新增 `nullable_record_return`，覆盖 `<record[a:int]?>`

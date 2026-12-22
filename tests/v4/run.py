@@ -347,6 +347,25 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="fill must be one byte", run_it=True)
 
+    check("panic_cast_float_range", """
+let main = lmb ()<int> {
+  let x<float> = 1.0e300;
+  let y<int> = x<int>;
+  y
+};
+export main;
+""", 2, want_err="cast: float out of int range", run_it=True)
+
+    check("panic_cast_nan", """
+let main = lmb ()<int> {
+  let z<float> = 0.0;
+  let x<float> = z / z;
+  let y<int> = x<int>;
+  y
+};
+export main;
+""", 2, want_err="cast: float out of int range", run_it=True)
+
     check("panic_option_unwrap", """
 let option = import("std/core/option");
 let main = lmb ()<int> {
