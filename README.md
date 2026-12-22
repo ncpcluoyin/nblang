@@ -807,6 +807,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.84 Result `unwrap` / `expect` / `unwrap_err`：
+  - `stage2/std/core/result.mud` 绑定 `panic = c_bind_func("nb_panic", ...)`
+    并新增 `unwrap`（Err panic）、`expect`（Err panic 自定义消息）、
+    `unwrap_err`（Ok panic）；失败分支用 `panic(...)<T>` cast 保证返回类型；
+  - 新增 stage2 专属测试 `result_unwrap`（run_it 输出 3/3/e）；
+    v4 256 → **257**（stage1b 213）；无编译器源码改动；tests/v4 stage2
+    257 passed；tests/run 140；check_static 654/654。
 - 2026-12-22 v4.83 命名类型集约束（concept）：
   - 语法：`type Numeric = <int, float>;`；随后可在显式泛型和泛型类型声明中
     使用 `T: Numeric`（替代重复写 `<int,float>`）；

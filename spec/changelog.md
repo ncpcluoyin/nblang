@@ -1,3 +1,12 @@
+## feat: Result unwrap / expect / unwrap_err
+
+- `stage2/std/core/result.mud`: 绑定 `nb_panic` 并新增 `unwrap` / `expect` /
+  `unwrap_err`；
+- `tests/v4/run.py`: stage2 专属 `result_unwrap`（run_it 输出 3/3/e）；
+  v4 257（stage1b 213）；
+- 无编译器源码改动；tests/v4 stage2 257 passed；tests/run 140；
+  check_static 654/654。
+
 ## feat: stage2 命名类型集约束（concept）
 
 - `stage2/parser.mud`: `type Name = <T1, ...>;` 解析为 `__typeset` 类型节点；

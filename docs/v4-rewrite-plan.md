@@ -41,7 +41,7 @@
   `vec`/`map`/`option` 通过隐式泛型类型变量（大写类型名映射为模块级 poly
   类型变量，擦除到既有运行时 NbVal 表示）与 Option 运行时 record 兼容/
   `.has`/`.value` 静态访问改写为全静态标注，不再依赖动态回退；
-- tests/run 140 项、tests/v4 256 项（stage1b 213 + stage2 专属 43：strict-std 干净模块、nullable narrowing、收窄作用域回归、enum 正反各测试、compiler_strict 全编译器严格检查、默认 strict 正反测试、显式泛型与约束正反测试、显式调用类型实参正反测试、类型别名与泛型类型别名/泛型枚举/递归泛型枚举与递归泛型别名/newtype 与泛型 newtype/泛型类型参数约束/递归非泛型别名测试、类型导出正反测试、泛型 Result 标准库/组合子测试、newtype 运算正反测试、Result or 组合子测试、命名类型集约束正反测试；stage2 全 std/core strict 通过）；stage2 编译器默认严格检查（含 std 模块，strict=2），`--loose` 为隐藏宽松兼容开关；
+- tests/run 140 项、tests/v4 257 项（stage1b 213 + stage2 专属 44：strict-std 干净模块、nullable narrowing、收窄作用域回归、enum 正反各测试、compiler_strict 全编译器严格检查、默认 strict 正反测试、显式泛型与约束正反测试、显式调用类型实参正反测试、类型别名与泛型类型别名/泛型枚举/递归泛型枚举与递归泛型别名/newtype 与泛型 newtype/泛型类型参数约束/递归非泛型别名测试、类型导出正反测试、泛型 Result 标准库/组合子测试、newtype 运算正反测试、Result or 组合子测试、命名类型集约束正反测试、Result unwrap/expect 测试；stage2 全 std/core strict 通过）；stage2 编译器默认严格检查（含 std 模块，strict=2），`--loose` 为隐藏宽松兼容开关；
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；

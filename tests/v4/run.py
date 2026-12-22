@@ -3707,6 +3707,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="v=5\n7\nok\n11\n", run_it=True)
 
+        check("result_unwrap", """
+let io = import("std/core/io");
+let result = import("std/core/result");
+let main = lmb ()<int> {
+  let a<Result<int, str>> = result.ok(3);
+  let b<Result<int, str>> = result.err("e");
+  io.say(result.unwrap(a));
+  io.say(result.expect(a, "no"));
+  io.say(result.unwrap_err(b));
+  0
+};
+export main;
+""", 0, want_out="3\n3\ne\n", run_it=True)
+
         check("result_or", """
 let io = import("std/core/io");
 let result = import("std/core/result");

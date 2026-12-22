@@ -1,3 +1,4 @@
+let panic = c_bind_func("nb_panic", [value], none);
 ;; Result<T, E>：泛型标签联合 Ok/Err 及其基础组合子。
 enum Result<T, E> {
   Ok = 0 { value: T },
@@ -56,5 +57,18 @@ let or_with = lmb<T, E>(let r<Result<T, E>>, let other<Result<T, E>>)<Result<T, 
   if r.k == 0 { r } else { other }
 };
 
-export ok, err, is_ok, is_err, unwrap_or, unwrap_or_else, map, map_err, and_then,
+let unwrap = lmb<T, E>(let r<Result<T, E>>)<T> {
+  if r.k == 0 { r.value } else { panic("result: unwrap on err")<T> }
+};
+
+let expect = lmb<T, E>(let r<Result<T, E>>, let msg<str>)<T> {
+  if r.k == 0 { r.value } else { panic(msg)<T> }
+};
+
+let unwrap_err = lmb<T, E>(let r<Result<T, E>>)<E> {
+  if r.k == 1 { r.error } else { panic("result: unwrap_err on ok")<E> }
+};
+
+export ok, err, is_ok, is_err, unwrap, expect, unwrap_err,
+       unwrap_or, unwrap_or_else, map, map_err, and_then,
        or_else, or_with;
