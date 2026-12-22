@@ -3541,6 +3541,25 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("explicit_generic_bounds", """
+let add = lmb<T: <int,float>>(let a<T>, let b<T>)<T> { a + b };
+let main = lmb ()<int> {
+  let x<int> = add(1, 2);
+  let y<float> = add(1.5, 2.5);
+  0
+};
+export main;
+""", 0)
+
+        check("bad_explicit_generic_bound_arg", """
+let add = lmb<T: <int,float>>(let a<T>, let b<T>)<T> { a + b };
+let main = lmb ()<int> {
+  add("a", "b");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

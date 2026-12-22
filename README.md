@@ -807,6 +807,18 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.67 显式泛型约束类型集：
+  - 语法：`lmb<T: <int,float>>(let a<T>, let b<T>)<T> { ... }`；约束写在
+    显式泛型参数后，类型集使用已有 `<T1,T2,...>` 语法（嵌套 `>>` 由解析器
+    拆分）；AST `Node.Lambda` 新增 `generic_bounds: arr<arr<NodeType>>`；
+  - `stage2/typecheck.mud`：`__bound_mask` 将约束类型集映射为 kind 掩码，
+    在 `__make_sig` 创建显式泛型变量时写入其 mask；调用点实例化复制该
+    mask，约束失配（如 `add("a","b")` 用于 `<int,float>`）报 type mismatch；
+  - `stage2/parser.mud` `-ast` 格式化保留泛型约束输出；
+  - 新增 stage2 专属 v4 测试 `explicit_generic_bounds` /
+    `bad_explicit_generic_bound_arg`；v4 225 → **227**（stage1b 213）；
+    tests/run 140；bootstrap_new PASS（2,666,471 bytes）；compiler_strict
+    通过；check_static 650/650。
 - 2026-12-22 v4.66 stage2 默认严格覆盖 std：
   - `stage2/nblc.mud` 默认 `strict = 2`（含 `std/` 模块），`--strict` 同样
     置 2；`--loose` 置 0；默认严格检查现在覆盖入口模块、所有非 std 模块和

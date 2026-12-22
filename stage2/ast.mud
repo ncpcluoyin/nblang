@@ -113,7 +113,7 @@ enum Node {
   Import = 23 { line: int, col: int, module: str },
   Index = 24 { line: int, col: int, recv: Node, index: Node },
   Int = 25 { line: int, col: int, val: int, big: int },
-  Lambda = 26 { line: int, col: int, params: arr<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]>, body: record[k:int, line:int, col:int, body:arr<Node>], has_lmb: int, ret_types: arr<NodeType>?, generics: arr<str> },
+  Lambda = 26 { line: int, col: int, params: arr<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]>, body: record[k:int, line:int, col:int, body:arr<Node>], has_lmb: int, ret_types: arr<NodeType>?, generics: arr<str>, generic_bounds: arr<arr<NodeType>> },
   Let = 27 { line: int, col: int, name: str, value: Node, types: arr<NodeType>? },
   Logical = 28 { line: int, col: int, op: str, l: Node, r: Node },
   Match = 29 { line: int, col: int, subject: Node, arms: arr<record[k:int, pattern:Node, guard:Node?, body:Node]> },
