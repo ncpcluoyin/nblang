@@ -3245,6 +3245,10 @@ let get = lmb (let r<record[a:int]?>)<int> {
 let pick = lmb (let r<record[a:int]?>)<int> {
   if r is null { 0 } else { r.a }
 };
+let pick2 = lmb (let r<record[a:int]?>)<int> {
+  if r is not null { return r.a };
+  -1
+};
 let main = lmb ()<int> {
   let ok<record[a:int]?> = record[a: 5];
   let no<record[a:int]?> = null;
@@ -3252,10 +3256,12 @@ let main = lmb ()<int> {
   io.say(get(no));
   io.say(pick(ok));
   io.say(pick(no));
+  io.say(pick2(ok));
+  io.say(pick2(no));
   0
 };
 export main;
-""", 0, want_out="5\n-1\n5\n0\n", run_it=True)
+""", 0, want_out="5\n-1\n5\n0\n5\n-1\n", run_it=True)
 
         clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
         with open(clean_src, "w", encoding="utf-8") as f:

@@ -1,3 +1,9 @@
+## test: 扩展 nullable_narrowing 覆盖 is not null + return
+
+- `tests/v4/run.py`: `nullable_narrowing` 增加 `pick2`，验证
+  `if r is not null { return r.a }; -1` 的 then 分支收窄；stage2 通过，
+  总数不变（stage1b 205 / stage2 207）。
+
 ## test: 防止可空收窄过度生效回归
 
 - `tests/v4/run.py`: 新增 `bad_nullable_no_narrow`，验证无提前 return 的
