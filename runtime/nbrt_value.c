@@ -755,7 +755,16 @@ NbVal nb_type_of(NbVal v) {
 /* match：类型 + 值，先比 tag 再比内容（01 §4.3）。 */
 /* match INT：先比 tag 再比 int。 */
 int64_t nb_match_int(NbVal v, int64_t lit) {
-    return (v.tag == NB_TAG_INT && v.u.i == lit) ? 1 : 0;
+    if (v.tag == NB_TAG_INT) return v.u.i == lit ? 1 : 0;
+    if (v.tag == NB_TAG_REC) {
+        NbRec *r = (NbRec *)v.u.p;
+        if (r != NULL && r->shape != NULL && r->shape->n > 0
+            && r->vals != NULL && r->shape->names != NULL
+            && r->shape->names[0] != NULL && r->shape->klens[0] == 1
+            && r->shape->names[0][0] == 'k' && r->vals[0].tag == NB_TAG_INT)
+            return r->vals[0].u.i == lit ? 1 : 0;
+    }
+    return 0;
 }
 
 /* match FLOAT：IEEE 相等；-0.0 命中 0.0，NaN 永不命中。 */

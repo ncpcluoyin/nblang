@@ -4256,26 +4256,63 @@ let __match = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
   if array.len(arms) == 0 { return T_NULL };
   var acc = T_UNKNOWN;
   var first = 1;
+  var enum_wild = 0;
+  let enum_cov<vec<int>> = vec.new();
+  let enum_sn = vec.get(st.nodes, __resolve(st, subj));
   var i = 0;
   while i < array.len(arms) {
     let arm = array.at(arms, i);
-    let pk = arm.pattern.k;
+    let pat = arm.pattern;
+    let pk = pat.k;
+    var tag_val = 0;
+    if pk == ast.K_INT {
+      let pn = pat;
+      if pn.k == ast.K_INT { tag_val = pn.val }
+    };
     if st.strict > 0 and (sk != K_UNKNOWN and sk != K_VAR) {
-      var pat_k = -1;
-      if pk == ast.K_INT { pat_k = K_INT }
-      else if pk == ast.K_FLOAT { pat_k = K_FLOAT }
-      else if pk == ast.K_STR { pat_k = K_STR }
-      else if pk == ast.K_NULL { pat_k = K_NULL };
-      if pat_k >= 0 {
-        var ok = 0;
-        if pat_k == sk { ok = 1 }
-        else if (pat_k == K_INT or pat_k == K_FLOAT) and
-                (sk == K_INT or sk == K_FLOAT) { ok = 1 }
-        else if pat_k == K_NULL and (sk == K_NULLABLE or sk == K_NULL) { ok = 1 }
-        else if pat_k == K_STR and sk == K_NULLABLE { ok = 1 };
-        if ok == 0 {
-          __hard(st, arm.pattern, string.format("type mismatch: match pattern ({}) for ({})",
-                                                [__tk_name(pat_k), __tk_name(sk)]))
+      if sk == K_ENUM {
+        if pk == ast.K_WILD {
+          enum_wild = 1
+        } else if pk == ast.K_INT {
+          var found_et = 0;
+          var ei = 0;
+          while ei < array.len(enum_sn.xs) {
+            let vrid = __resolve(st, array.at(enum_sn.xs, ei));
+            let vrn = vec.get(st.nodes, vrid);
+            if vrn.kind == K_REC and vrn.a == tag_val { found_et = 1 };
+            ei = ei + 1
+          };
+          if found_et == 0 {
+            __hard(st, arm.pattern, string.format("type mismatch: match pattern tag {} not in enum", [tag_val]))
+          } else {
+            var dup_cov = 0;
+            var ci2 = 0;
+            while ci2 < vec.len(enum_cov) {
+              if vec.get(enum_cov, ci2) == tag_val { dup_cov = 1 };
+              ci2 = ci2 + 1
+            };
+            if dup_cov == 0 { vec.push(enum_cov, tag_val) }
+          }
+        } else {
+          __hard(st, arm.pattern, "type mismatch: enum match pattern must be int tag or _")
+        }
+      } else {
+        var pat_k = -1;
+        if pk == ast.K_INT { pat_k = K_INT }
+        else if pk == ast.K_FLOAT { pat_k = K_FLOAT }
+        else if pk == ast.K_STR { pat_k = K_STR }
+        else if pk == ast.K_NULL { pat_k = K_NULL };
+        if pat_k >= 0 {
+          var ok = 0;
+          if pat_k == sk { ok = 1 }
+          else if (pat_k == K_INT or pat_k == K_FLOAT) and
+                  (sk == K_INT or sk == K_FLOAT) { ok = 1 }
+          else if pat_k == K_NULL and (sk == K_NULLABLE or sk == K_NULL) { ok = 1 }
+          else if pat_k == K_STR and sk == K_NULLABLE { ok = 1 };
+          if ok == 0 {
+            __hard(st, arm.pattern, string.format("type mismatch: match pattern ({}) for ({})",
+                                                  [__tk_name(pat_k), __tk_name(sk)]))
+          }
         }
       }
     };
@@ -4286,6 +4323,25 @@ let __match = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
     let bt = __expr(st, ctx, arm.body);
     if first == 1 { acc = bt; first = 0 } else { acc = __join(st, acc, bt) };
     i = i + 1
+  };
+  if st.strict > 0 and sk == K_ENUM and enum_wild == 0 {
+    var ei2 = 0;
+    while ei2 < array.len(enum_sn.xs) {
+      let vrid = __resolve(st, array.at(enum_sn.xs, ei2));
+      let vrn = vec.get(st.nodes, vrid);
+      if vrn.kind == K_REC {
+        var seen_t = 0;
+        var ci3 = 0;
+        while ci3 < vec.len(enum_cov) {
+          if vec.get(enum_cov, ci3) == vrn.a { seen_t = 1 };
+          ci3 = ci3 + 1
+        };
+        if seen_t == 0 {
+          __hard(st, node, string.format("type mismatch: non-exhaustive enum match (missing tag {})", [vrn.a]))
+        }
+      };
+      ei2 = ei2 + 1
+    }
   };
   acc
 };

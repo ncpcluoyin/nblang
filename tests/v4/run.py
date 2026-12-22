@@ -3560,6 +3560,28 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("enum_match", """
+let io = import("std/core/io");
+enum Color { Red = 0 { }, Blue = 1 { } }
+let main = lmb ()<int> {
+  let c<Color> = record[k: 1];
+  io.say(match c { 0 -> 10, 1 -> 20 });
+  io.say(match c { 0 -> 10, _ -> 30 });
+  0
+};
+export main;
+""", 0, want_out="20\n30\n", run_it=True)
+
+        check("bad_enum_match_exhaustive", """
+enum Color { Red = 0 { }, Blue = 1 { } }
+let main = lmb ()<int> {
+  let c<Color> = record[k: 1];
+  match c { 0 -> 10 };
+  0
+};
+export main;
+""", 1, want_err="non-exhaustive enum match")
+
         check("concept_type_set", """
 type Numeric = <int, float>;
 let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };

@@ -807,6 +807,17 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.87 枚举 `match` 标签匹配与穷尽性检查：
+  - `match e { 0 -> ..., 1 -> ..., _ -> ... }` 中整数字面量模式匹配枚举变体
+    标签（隐式字段 `k`）；typecheck 校验 tag 属于枚举并在无 `_` 时检查所有
+    变体均已覆盖，缺失报 `non-exhaustive enum match (missing tag N)`；非法
+    模式报错；
+  - 运行时 `nb_match_int` 兼容枚举 record 的首字段 `k`（`nbrt_value.c`），
+    lower 无需改动；
+  - 新增 stage2 专属测试 `enum_match`（run_it 输出 20/30）与
+    `bad_enum_match_exhaustive`；v4 259 → **261**（stage1b 213）；
+    tests/run 140；bootstrap_new PASS（2,771,175 bytes）；compiler_strict
+    通过；check_static 654/654。
 - 2026-12-22 v4.86 Result `map_or` / `map_or_else`：
   - `stage2/std/core/result.mud` 新增 `map_or(r, default, f)` 与
     `map_or_else(r, on_err, f)`；

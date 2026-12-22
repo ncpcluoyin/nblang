@@ -77,6 +77,13 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
   名义类型；不同 newtype 或与底层混用报错；
 - 运行时表示与底层一致（擦除为 NbVal）。
 
+## 枚举 match 标签匹配与穷尽性（stage2，v4.87）
+
+- 对枚举值写 `match e { 0 -> ..., 1 -> ..., _ -> ... }`：整数字面量按枚举
+  变体 tag（隐式 `k` 字段）匹配；`_` 覆盖剩余；
+- strict 模式下校验 tag 属于枚举，且无 `_` 时必须覆盖所有变体，否则报
+  `non-exhaustive enum match (missing tag N)`；非 int/`_` 模式报错。
+
 ## 泛型枚举声明（stage2，v4.71）
 
 - 语法：`enum Maybe<T> { None = 0 { }, Some = 1 { value: T } }`；使用时写

@@ -1,3 +1,15 @@
+## feat: 枚举 match 标签匹配与穷尽性检查
+
+- `stage2/typecheck.mud`: K_ENUM subject 的 match 接受 int 字面量作为变体
+  tag 模式与 `_` 通配；校验 tag 存在，无 `_` 时检查全部变体覆盖，缺失/非法
+  模式报 hard error；
+- `runtime/nbrt_value.c`: `nb_match_int` 对 record 首字段 `k` 为 int 的枚举
+  值按 k 比较；普通 int 行为不变；
+- `tests/v4/run.py`: stage2 专属 `enum_match`（run_it 输出 20/30）/
+  `bad_enum_match_exhaustive`；v4 261（stage1b 213）；
+- bootstrap_new PASS fixpoint（2,771,175 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 654/654。
+
 ## feat: Result map_or / map_or_else
 
 - `stage2/std/core/result.mud`: 新增 `map_or` / `map_or_else`；
