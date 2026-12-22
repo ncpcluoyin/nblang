@@ -3560,6 +3560,19 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("generic_scalar_specialize", """
+let io = import("std/core/io");
+let add = lmb<T: <int,float>>(let a<T>, let b<T>)<T> { a + b };
+let id = lmb<T: <int,float>>(let x<T>)<T> { x };
+let main = lmb ()<int> {
+  io.say(add(2, 3));
+  io.say(add(2.5, 3.5));
+  io.say(id<int>(7));
+  0
+};
+export main;
+""", 0, want_out="5\n6\n7\n", run_it=True)
+
         check("set_module", """
 let io = import("std/core/io");
 let set = import("std/core/set");

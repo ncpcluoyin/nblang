@@ -808,6 +808,15 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.101 有限标量约束显式泛型的特化（单态化第一步）：
+  - `stage2/lower.mud` `__lower_lambda` 识别显式泛型参数上的具体标量
+    类型集约束（如 `lmb<T: <int,float>>`），把约束展开为特化域并复用现有
+    `__spec_make` 生成专用函数（参数去装箱 int/float）；直接调用按实参静态
+    类型分派到专用版本，无法静态判定时回退通用擦除版本；
+  - 新增 stage2 专属测试 `generic_scalar_specialize`（add<int>/add<float>/
+    id<int> 输出 5/6/7）；
+  - v4 277 → **278**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,859,139 bytes）；compiler_strict 通过；check_static **671/671**。
 - 2026-12-22 v4.100 标准库 `std/core/set`：
   - 字符串集合薄封装（map<str,int>，保留插入序）：`new/add/has/remove/
     len/is_empty/keys/clear/clone`；

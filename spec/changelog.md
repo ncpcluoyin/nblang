@@ -1,3 +1,12 @@
+## feat: 有限标量约束显式泛型特化
+
+- `stage2/lower.mud`: `__lower_lambda` 从 `generics`/`generic_bounds` 提取
+  具体标量类型集（int/float/str），构造参数特化域并复用 `__spec_make`；
+  直接调用经 `__spec_target` 分派到专用函数；
+- `tests/v4/run.py`: stage2 专属 `generic_scalar_specialize`；v4 278；
+- bootstrap_new PASS fixpoint（2,859,139 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 671/671。
+
 ## feat: 标准库 std/core/set
 
 - 新增 `stage2/std/core/set.mud`：字符串集合（map<str,int> 封装）；

@@ -2984,6 +2984,28 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
   var multi = 0;
   let akey = string.format("{}:{}:{}", [st.module_name, node.line, node.col]);
   let auto = map.get(st.auto_types, akey);
+  ;; 显式泛型参数若带有限具体标量类型集约束（如 T: <int,float>），
+  ;; 为每个具体类型生成专用版本（复用 auto_types 的 lower 特化机制）。
+  let gdomain<map<str,arr<str>>> = map.new();
+  if array.len(node.generics) > 0 {
+    var gi = 0;
+    while gi < array.len(node.generics) and gi < array.len(node.generic_bounds) {
+      let gname = array.at(node.generics, gi);
+      let bs = array.at(node.generic_bounds, gi);
+      let names<vec<str>> = vec.new();
+      var ok = 1;
+      var bi = 0;
+      while bi < array.len(bs) {
+        let bn = __type_name_of(array.at(bs, bi));
+        if bn == "" { ok = 0 } else { vec.push(names, bn) };
+        bi = bi + 1
+      };
+      if ok == 1 and vec.len(names) > 0 {
+        map.put(gdomain, gname, vec.to_array(names))
+      };
+      gi = gi + 1
+    }
+  };
   var i = 0;
   while i < array.len(node.params) {
     let p = array.at(node.params, i);
@@ -3010,8 +3032,26 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
       let pts = pts_v;
       var j = 0;
       while j < array.len(pts) {
-        let nm = __type_name_of(array.at(pts, j));
-        if nm == "" { can_spec = 0 } else { vec.push(dom, nm) };
+        let pt = array.at(pts, j);
+        let nm = __type_name_of(pt);
+        if nm != "" {
+          vec.push(dom, nm)
+        } else if pt.nullable == 0 and array.len(pt.args) == 0
+                  and array.len(pt.fields) == 0 and map.has(gdomain, pt.name) == 1 {
+          let gd = map.get(gdomain, pt.name);
+          if gd is not null {
+            let gda = gd;
+            var qi = 0;
+            while qi < array.len(gda) {
+              vec.push(dom, array.at(gda, qi));
+              qi = qi + 1
+            }
+          } else {
+            can_spec = 0
+          }
+        } else {
+          can_spec = 0
+        };
         j = j + 1
       };
       if vec.len(dom) > 1 { multi = 1 }

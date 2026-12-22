@@ -108,6 +108,13 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - `std/core/set`：字符串集合（map<str,int> 封装），保留插入序；
 - 接口：`new/add/has/remove/len/is_empty/keys/clear/clone`。
 
+## 显式泛型有限标量特化（v4.101）
+
+- `lmb<T: <int,float>>(...)` 等具体标量类型集约束在 lower 展开为特化域，
+  生成去装箱参数的专用函数；直接调用按实参静态类型分派，无法判定回退
+  通用版本；
+- 这是单态化第一步，仍保留 NbVal ABI 与通用回退路径。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如
