@@ -768,6 +768,48 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="{} 7\na{b}c8\n{9}\na {x} b\npre{mid}post tail\n", run_it=True)
 
+    check("map_churn_reinsert", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let map = import("std/core/map");
+let main = lmb ()<int> {
+  let m = map.new();
+  var i = 0;
+  while i < 120 {
+    map.put(m, string.format("k{}", [i]), i);
+    i = i + 1
+  };
+  i = 0;
+  while i < 120 {
+    if i % 2 == 0 { map.remove(m, string.format("k{}", [i])) };
+    i = i + 1
+  };
+  var ok = 0;
+  i = 0;
+  while i < 120 {
+    let k = string.format("k{}", [i]);
+    if i % 2 == 0 {
+      if map.has(m, k) == 0 { ok = ok + 1 }
+    } else {
+      if map.get(m, k) == i { ok = ok + 1 }
+    };
+    i = i + 1
+  };
+  i = 0;
+  while i < 120 {
+    if i % 2 == 0 { map.put(m, string.format("k{}", [i]), i * 10) };
+    i = i + 1
+  };
+  io.say(ok);
+  io.say(map.len(m));
+  io.say(map.get(m, "k0"));
+  io.say(map.get(m, "k118"));
+  io.say(map.get(m, "k119"));
+  0
+};
+export main;
+""", 0, want_out="120\n120\n0\n1180\n119\n", run_it=True)
+
     check("format_err_short", """
 let string = import("std/core/string");
 let main = lmb ()<int> {

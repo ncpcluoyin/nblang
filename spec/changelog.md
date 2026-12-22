@@ -1,3 +1,9 @@
+## test: 补 map 删除后重插回归
+
+- `tests/v4/run.py`: 新增 `map_churn_reinsert`，120 键插入、删除全部偶数键、
+  校验奇数键与已删键、重插偶数键并检查长度/值；两种编译器均通过；v4
+  回归总数 192→193；文档同步。
+
 ## test: 补 format 花括号转义混合回归
 
 - `tests/v4/run.py`: 新增 `format_braces_mix`，覆盖 `{{`/`}}` 与占位符
