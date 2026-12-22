@@ -1,3 +1,11 @@
+## test: 补 parse_int 非法/溢出 panic 回归与可空收窄缺口记录
+
+- `tests/v4/run.py`: 新增 `panic_parse_int_invalid`、
+  `panic_parse_int_overflow`，校验运行期错误文本与退出码；两种编译器均
+  通过；v4 总数 stage1b 204 / stage2 205；
+- `docs/v4-rewrite-plan.md`: 记录可空引用尚无 `is null` 流敏感类型收窄的
+  当前缺口；README/changelog 同步。
+
 ## test: 补 float->int 越界/NaN cast panic 回归
 
 - `tests/v4/run.py`: 新增 `panic_cast_float_range`（1e300<int>）与

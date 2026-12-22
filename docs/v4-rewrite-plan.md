@@ -40,7 +40,7 @@
   自身模块错误已清零，但导入它们会传递检查 `option`/`vec`，仍被泛型类型参数
   阻塞；`map` 同样需泛型（`string.format` 已改为 runtime `nb_format_values`
   绑定，消除最后一个动态数组参数未解析）；
-- tests/run 140 项、tests/v4 203 项（stage1b 202 + stage2 专属 strict-std 检查 1）、
+- tests/run 140 项、tests/v4 205 项（stage1b 204 + stage2 专属 strict-std 检查 1）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
@@ -71,7 +71,9 @@
   - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **535/629 (85.1%)**，
     对非设计性遗漏返回非零；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
-  以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）。
+  以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）；另外可空引用
+  在 `if r is null { ... }` 之后尚未做流敏感类型收窄，字段访问仍需显式
+  保证非空。
 
 ## 不做的事
 

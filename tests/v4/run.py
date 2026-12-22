@@ -366,6 +366,24 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="cast: float out of int range", run_it=True)
 
+    check("panic_parse_int_invalid", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.parse_int(" 12x ");
+  0
+};
+export main;
+""", 2, want_err="parse_int: invalid integer", run_it=True)
+
+    check("panic_parse_int_overflow", """
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  string.parse_int("9223372036854775808");
+  0
+};
+export main;
+""", 2, want_err="parse_int: overflow", run_it=True)
+
     check("panic_option_unwrap", """
 let option = import("std/core/option");
 let main = lmb ()<int> {
