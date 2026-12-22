@@ -1,3 +1,25 @@
+## feat: stage2 显式泛型参数第一版
+
+- `stage2/ast.mud`: `Node.Lambda` 新增 `generics: arr<str>` 字段；
+- `stage2/parser.mud`: 支持 `lmb<T, U>(...)` 显式泛型参数列表（必须在
+  参数列表之前），`__looks_like_generic_params` / `__parse_generic_params`；
+  函数体解析/格式化保持无泛型时 `lmb (` 原输出；`generics` 传入 `__lambda`；
+- `stage2/typecheck.mud`:
+  - 新增 `__tparam_cache` / `__tparam_active` / `__fn_generics` 全局映射；
+  - 按 lambda 位置作用域为显式泛型参数创建独立 poly 类型变量，
+    `__ann_type_base` 优先解析活动中的泛型作用域，避免模块级隐式缓存碰撞；
+  - `__make_sig` 注册显式泛型签名映射；`__lambda` 在函数体检查期间压入作用域；
+  - `__call` 对显式泛型函数做调用点实例化：`__subst_type` 递归替换
+    参数/返回类型中的泛型变量为新鲜变量，并复制泛型变量上的 mask 约束，
+    从而拒绝 `id("s")` 绑定到 `int`、`plus("s")` 等约束失配；
+  - lambda 约束由函数体操作推导到类型变量 mask，调用点检查该约束；
+- `stage2/lower.mud`: lambda 记录注解同步 `generics` 字段（运行时仍擦除）；
+- `tests/v4/run.py`: stage2 专属 `explicit_generics`、
+  `bad_explicit_generic_arg`、`bad_explicit_generic_op`；v4 225
+  （stage1b 213 + stage2 12）；
+- bootstrap_new PASS fixpoint（2,654,989 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 649/649。
+
 ## feat: stage2 默认严格静态检查与 --loose 回退
 
 - `stage2/nblc.mud`: 默认 `strict = 1`，非 std 模块默认执行严格模块检查；

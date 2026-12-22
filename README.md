@@ -807,6 +807,21 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.65 显式泛型参数第一版（stage2）：
+  - 语法：`lmb<T, U>(let x<T>, let y<U>)<T> { ... }`；`<T,...>`
+    只能出现在 `lmb` 后、参数列表前，AST `Lambda` 新增 `generics: arr<str>`；
+    `-ast` 无泛型时保持 `lmb (` 原格式；
+  - `stage2/typecheck.mud`：新增 `__tparam_cache` / `__tparam_active` /
+    `__fn_generics`，显式泛型参数按 lambda 位置作用域创建独立 poly 类型变量，
+    `__ann_type_base` 优先解析当前泛型作用域；泛型体检查会把操作约束记录到
+    类型变量 mask；`__call` 对显式泛型函数按调用点新鲜实例化参数/返回类型
+    （`__subst_type`），并复制泛型变量上的 mask 约束，避免 `id("s")` 赋给
+    `int` 或 `plus("s")` 漏检；
+  - 新增 v4 测试 `explicit_generics`、`bad_explicit_generic_arg`、
+    `bad_explicit_generic_op`（stage2 专属）；v4 222 → **225**
+    （stage1b 213 + stage2 专属 12）；tests/run 140；
+    bootstrap_new PASS（2,654,989 bytes）；compiler_strict 通过；
+    check_static 649/649。
 - 2026-12-22 v4.64 stage2 默认严格静态检查：
   - `stage2/nblc.mud` 默认 `strict = 1`（非 std 模块默认严格检查），
     增加隐藏 `--loose` 开关供 legacy/显式宽松模式使用；`--strict` /

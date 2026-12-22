@@ -3508,6 +3508,39 @@ let main = lmb () { if "s" { 1 } else { 0 } };
 export main;
 """, 1, want_err="type mismatch")
 
+        check("explicit_generics", """
+let id = lmb<T>(let x<T>)<T> { x };
+let first = lmb<T,U>(let x<T>, let y<U>)<T> { x };
+let main = lmb ()<int> {
+  let a<int> = id(1);
+  let b<str> = id("s");
+  let c<float> = id(2.5);
+  let d<str> = first("a", 1);
+  let e<int> = first(2, "b");
+  let f<float> = id(3.5);
+  0
+};
+export main;
+""", 0)
+
+        check("bad_explicit_generic_arg", """
+let id = lmb<T>(let x<T>)<T> { x };
+let main = lmb ()<int> {
+  let c<int> = id("s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+        check("bad_explicit_generic_op", """
+let plus = lmb<T>(let x<T>)<T> { x + 1 };
+let main = lmb ()<int> {
+  plus("s");
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

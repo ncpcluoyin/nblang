@@ -263,10 +263,10 @@ let __type_simple = lmb (let name<str>)<NodeType> {
 let __param = lmb (let mode<str>,  let name<str>,  let line<int>,  let col<int>,  let types<arr<NodeType>?>)<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]> {
   record[ mode: mode, name: name, line: line, col: col, types: types ]
 };
-let __lambda = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let params<arr<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]>>,  let body<record[k:int, line:int, col:int, body:arr<Node>]>,  let has_lmb<int>,  let ret_types<arr<NodeType>?>)<Node> {
+let __lambda = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let params<arr<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]>>,  let body<record[k:int, line:int, col:int, body:arr<Node>]>,  let has_lmb<int>,  let ret_types<arr<NodeType>?>,  let generics<arr<str>>)<Node> {
   record[ k: ast.K_LAMBDA, line: tok.line, col: tok.col,
           params: params, body: body, has_lmb: has_lmb,
-          ret_types: ret_types ]
+          ret_types: ret_types, generics: generics ]
 };
 ;; v4 显式类型转换节点：value<Type>。
 let __cast = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let value<Node>,  let target<NodeType>)<Node> {
@@ -1298,12 +1298,54 @@ let __parse_lambda_params = lmb (let st<record[tokens:arr<record[kind:int, file_
   params
 };
 
+;; `lmb<T, U>(...)` 显式泛型参数列表：单字母大写标识符，逗号分隔。
+let __looks_like_generic_params = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
+  let c = __scan_cursor(st.tokens, st.pos);
+  if __scan_expect(c, "<") == 0 { return 0 };
+  if __cur_kind(c) != lexer.TK_IDENT { return 0 };
+  var nm = __cur_text(c);
+  if string.byte_at(nm, 0) < 65 or string.byte_at(nm, 0) > 90 { return 0 };
+  __cur_advance(c);
+  while __cur_text(c) == "," {
+    __cur_advance(c);
+    if __cur_kind(c) != lexer.TK_IDENT { return 0 };
+    nm = __cur_text(c);
+    if string.byte_at(nm, 0) < 65 or string.byte_at(nm, 0) > 90 { return 0 };
+    __cur_advance(c)
+  };
+  if __scan_expect(c, ">") == 0 { return 0 };
+  1
+};
+
+let __parse_generic_params = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<arr<str>> {
+  __expect_text_as(st, "<", "'<' before generic parameters");
+  let names<vec<str>> = vec.new();
+  let seen = map.new();
+  var done = 0;
+  while done == 0 {
+    let tok = __expect_name(st, "a type parameter name");
+    if string.byte_at(tok.text, 0) < 65 or string.byte_at(tok.text, 0) > 90 {
+      __error_at(st, string.format("generic parameter '{}' must be an uppercase identifier", [tok.text]), tok)
+    };
+    if map.has(seen, tok.text) == 1 {
+      __error_at(st, string.format("duplicate generic parameter: {}", [tok.text]), tok)
+    };
+    map.put(seen, tok.text, 1);
+    vec.push(names, tok.text);
+    if __eat_text(st, ",") is null { done = 1 }
+  };
+  __expect_gt(st);
+  vec.to_array(names)
+};
+
 ;; `lmb (let p, var q) { ... }<T>`：()、{}、<> 三段允许任意顺序，
 ;; 每段最多一次；<> 是返回类型集合（可省略）。
 let __parse_lambda = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   let tok = __advance(st);
   var params<vec<record[mode:str, name:str, line:int, col:int, types:arr<NodeType>?]>> = vec.new();
   var ret_types<arr<NodeType>?> = null;
+  var generics<arr<str>> = [];
+  var saw_g = 0;
   var saw_p = 0;
   var saw_b = 0;
   var saw_t = 0;
@@ -1315,6 +1357,9 @@ let __parse_lambda = lmb (let st<record[tokens:arr<record[kind:int, file_id:int,
     if saw_p == 0 and t.text == "(" {
       params = __parse_lambda_params(st);
       saw_p = 1
+    } else if saw_p == 0 and saw_g == 0 and t.text == "<" and __looks_like_generic_params(st) == 1 {
+      generics = __parse_generic_params(st);
+      saw_g = 1
     } else if saw_b == 0 and t.text == "{" {
       body_start = st.pos;
       st.pos = __skip_block_tokens(st);
@@ -1356,7 +1401,7 @@ let __parse_lambda = lmb (let st<record[tokens:arr<record[kind:int, file_id:int,
   st.import_ok = saved_import;
   st.lambda_depth = st.lambda_depth - 1;
   __pop_scope(st);
-  __lambda(tok, vec.to_array(params), body, has_lmb, ret_types)
+  __lambda(tok, vec.to_array(params), body, has_lmb, ret_types, generics)
 };
 
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -1999,8 +2044,14 @@ let __fmt = lmb (let node<Node>)<str> {
                          [__fmt(node.subject), __fmt_arms(node.arms)])
   };
   if node.k == ast.K_LAMBDA {
-    return string.format("lmb ({}) {}{}",
-                         [__fmt_params(node.params), __fmt(node.body),
+    if array.len(node.generics) == 0 {
+      return string.format("lmb ({}) {}{}",
+                           [__fmt_params(node.params), __fmt(node.body),
+                            __fmt_types(node.ret_types)])
+    };
+    return string.format("lmb<{}>({}) {}{}",
+                         [string.join(node.generics, ", "),
+                          __fmt_params(node.params), __fmt(node.body),
                           __fmt_types(node.ret_types)])
   };
   if node.k == ast.K_RECORD {
