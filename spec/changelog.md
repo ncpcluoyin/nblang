@@ -1,3 +1,9 @@
+## docs: 更新整数化后的 profiling 结果
+
+- `docs/perf-plan.md` §9: 更新 typecheck Node.kind 整数化后的 winsample
+  热点（233 samples，nb_eq 18.8%→7.3%，nbx_rec_at 10.3% 为首）；记录
+  vec.get/set 改 runtime 直绑因 c_bind 导出 glue 开销更大而回退的实验。
+
 ## refactor: stage2 typecheck 类型节点 kind 整数化
 
 - `stage2/typecheck.mud`: Node.kind 由字符串改为整数编码

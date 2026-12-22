@@ -376,11 +376,17 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
 --guardrail 25`）：stage2 编译器约为 stage0 的 min/median **22%**，
 guardrail PASS；生成物体积与 golden 随 runtime 改动同步重新封存。
 
-最近一次 winsample 剖析（`--runs 2 --top 12`，277 samples）热点：
-`nb_eq` 18.8%、`nbx_rec_at` 13.4%、`nb_format_values` 4.7%、
-`nbx_rec_put_u` 4.3%、`nbx_field_index` 4.0%、`nb_field_c` 4.0%、
-`nb_at` 4.0%、`nbx_vec_push_slow` 4.0%、`nb_vec_push` 3.6%。
+typecheck 类型节点 `Node.kind` 整数化之后的最新 winsample 剖析
+（`--runs 2 --top 12`，233 samples）热点：`nbx_rec_at` 10.3%、
+`nb_eq` 7.3%（整数化的字符串 kind 比较占比明显下降，之前为 18.8%）、
+`nb_field_c` 6.0%、`fn_74` 6.0%、`fn_153` 5.2%、`nbx_vec_push_slow`
+4.7%、`nb_format_values` 3.9%、`nbx_rec_put_u` 3.0%、`nb_vec_push` 2.6%、
+`fn_523` 2.2%、`nb_arr_new_u` 2.2%、`nb_vec_to_arr` 1.7%。
 已尝试并回退的负收益实验：
 - 把 `nb_eq` 跨类型/引用/浮点分支提取到 `nbx_eq_slow`（median 慢约 2–5%）；
 - 把 `nbx_field_c_lookup` 从 cold/noinline 改为 `NBX_LEAF` 强制内联（median 慢约 1%）；
-- 给 `nbx_vec_push_slow` 增加容量缓存（跨编译单元协调复杂且收益为噪声，回退）。
+- 给 `nbx_vec_push_slow` 增加容量缓存（跨编译单元协调复杂且收益为噪声，回退）；
+- 把 `vec.get` / `vec.set` 改为 runtime `nb_vec_get` / `nb_vec_set` 并在
+  `stage2/std/core/vec.mud` 直绑：由于 `vec.get` 是导出的 c_bind 值，调用仍经
+  `nb_c_std_S_core_S_vec_g7` glue，剖析中 glue+`nb_vec_get` 合计约 19%，
+  相对原来的 nblang 直接 lambda（fn_74+fn_153 约 11%）更差，已回退。
