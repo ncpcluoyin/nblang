@@ -1,3 +1,11 @@
+## feat: nullable narrowing 覆盖 break/continue 终止分支
+
+- `stage2/typecheck.mud`: 无 else 的 `if r is null` 分支末尾为
+  `return` / `break` / `continue` 时同样在后续语句收窄；
+- `tests/v4/run.py`: `nullable_narrowing` 新增 `continue_get`（while 内
+  `if r is null { continue }; return r.a`）；bootstrap_new PASS
+  （2,554,218 bytes）；v4 总数不变（stage1b 208? wait counts check）.
+
 ## test: 扩展 nullable_narrowing 覆盖 else-if 与字段赋值
 
 - `tests/v4/run.py`: `nullable_narrowing` 增加 `pick3`（else-if 中字段访问）

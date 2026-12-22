@@ -3173,11 +3173,12 @@ let __if = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<in
   __set_var_type(ctx, narrow_name, narrow_old);
   if node.els is null {
     var returns = 0;
-    if node.then.k == ast.K_RETURN { returns = 1 }
+    if node.then.k == ast.K_RETURN or node.then.k == ast.K_BREAK or node.then.k == ast.K_CONTINUE { returns = 1 }
     else if node.then.k == ast.K_BLOCK {
       let tb = node.then.body;
       if array.len(tb) > 0 {
-        if array.at(tb, array.len(tb) - 1).k == ast.K_RETURN { returns = 1 }
+        let lk = array.at(tb, array.len(tb) - 1).k;
+        if lk == ast.K_RETURN or lk == ast.K_BREAK or lk == ast.K_CONTINUE { returns = 1 }
       }
     };
     if returns == 1 {

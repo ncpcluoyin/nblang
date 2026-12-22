@@ -72,7 +72,7 @@
     对非设计性遗漏返回非零；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
   以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）；
-  stage2 typecheck 已支持 `if r is null { return ... }; r.a` 与
+  stage2 typecheck 已支持 `if r is null { return/break/continue ... }; r.a` 与
   `if r is null { ... } else { r.a }` 的可空引用流敏感类型收窄
   （stage1b 冻结，不再同步该特性）。
 
