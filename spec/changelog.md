@@ -1,3 +1,9 @@
+## docs: 补充 vec 读取直绑/内联负收益记录
+
+- `docs/perf-plan.md` §9: 记录 vec.get/set 私有 c_bind + 导出 lambda 包装
+  并内联到 nbrt.h 的实验（median 慢 1–2%），已回退；运行时恢复
+  2,539,833 bytes fixpoint 状态。
+
 ## docs: 更新整数化后的 profiling 结果
 
 - `docs/perf-plan.md` §9: 更新 typecheck Node.kind 整数化后的 winsample

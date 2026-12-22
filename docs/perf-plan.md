@@ -389,4 +389,6 @@ typecheck 类型节点 `Node.kind` 整数化之后的最新 winsample 剖析
 - 把 `vec.get` / `vec.set` 改为 runtime `nb_vec_get` / `nb_vec_set` 并在
   `stage2/std/core/vec.mud` 直绑：由于 `vec.get` 是导出的 c_bind 值，调用仍经
   `nb_c_std_S_core_S_vec_g7` glue，剖析中 glue+`nb_vec_get` 合计约 19%，
-  相对原来的 nblang 直接 lambda（fn_74+fn_153 约 11%）更差，已回退。
+  相对原来的 nblang 直接 lambda（fn_74+fn_153 约 11%）更差，已回退；
+- 随后改为私有 c_bind + 导出 lambda 包装（让调用方仍直接调 fn，fast path
+  内联进 `nbrt.h`，慢路径 `nbx_vec_get_slow`）：median 仍慢约 1–2%，已回退。
