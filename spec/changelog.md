@@ -1,3 +1,25 @@
+## refactor: stage2 std/core 全静态化（隐式泛型类型变量）
+
+- `stage2/parser.mud` + `stage1b/parser.mud`: 类型语法接受大写泛型类型名
+  （T/K/V/U...），lookahead `__scan_type` 同步；
+- `stage2/typecheck.mud`: 新增模块级隐式泛型变量缓存（未知大写类型名 ->
+  poly 类型变量）；`__unify_d` 将 poly 变体视作刚性泛型不绑定（兼容普通
+  var/具体类型绑定）；`__join` 支持 Option 与运行时 record 形状及 var 分支；
+  `__field` 支持 Option `.has/.value`；`__compat`/`__unify_d` 支持 Option 与
+  `record[has]` / `record[has,value]` 兼容；checks 跳过 poly 类型未解析；
+- `stage1b/typecheck.mud`: 同步上述最小泛型变量缓存、Option compat/field/
+  join 支持，保证 stage1b 可自举 stage2 全静态 std；
+- `stage2/std/core/option.mud`: 20 个函数全部标注 Option<T>/fn(...)/T/U；
+- `stage2/std/core/vec.mud`: 40 个函数全部标注 vec<T>/arr<T>/Option<T>/T；
+- `stage2/std/core/map.mud`: 22 个函数全部标注 map<str,T>/arr/...；
+- stage2 `--strict-std` 下 std/core 全部 10 个模块通过；`stage1b/std` 保持
+  冻结旧动态实现（legacy tests/run 兼容）；
+- `tests/v4/run.py`: strict_std_vec 对不同编译器分别断言 stage2 rc0 /
+  stage1b 仍 unresolved，stage2-only strict clean 覆盖全部 std 模块；
+- 注解覆盖率 536/630 → 621/633（98.1%，仅剩 parser 11 + emit_c 1）；
+  bootstrap_new PASS（2,575,378 bytes）；stage1b seed SAME:0；tests/run 140、
+  v4 216/213、stage0 136+2skip 通过。
+
 ## fix: 表达式语句保留有副作用原子表达式的求值
 
 - `stage1b/lower.mud` / `stage2/lower.mud`: 新增 `__needs_eval`，在

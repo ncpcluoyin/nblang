@@ -24,6 +24,9 @@ let array  = import("std/core/array");
 let vec    = import("std/core/vec");
 let map    = import("std/core/map");
 
+;; 隐式泛型类型变量缓存（键：模块名:类型名）
+let __tvar_cache = map.new();
+
 ;; 常量类型 id
 let T_INT = 0;
 let T_FLOAT = 1;
@@ -304,7 +307,12 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   if kb == "unknown" { return ra };
 
   if ka == "var" {
+    if na.poly == 1 {
+      if kb == "var" and nb.poly == 0 { nb.a = ra };
+      return ra
+    };
     if kb == "var" {
+      if nb.poly == 1 { na.a = rb; return rb };
       var m = na.b;
       if m == 0 { m = nb.b; } else { if nb.b != 0 { m = m & nb.b } };
       if m == 0 {
@@ -328,6 +336,7 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
   };
 
   if kb == "var" {
+    if nb.poly == 1 { return rb };
     if __mask_ok(nb.b, ka) == 0 {
       __bump_mismatch(st);
       return T_UNKNOWN
@@ -340,6 +349,26 @@ let __unify_d = lmb (let st, let node, let a, let b, let what, let depth) {
     return ra
   };
 
+  if ka == "option" and kb == "rec" {
+    let ok = __option_rec(st, nb);
+    if ok == 1 { return ra };
+    if ok == 2 {
+      let e = __unify_d(st, node, na.a, array.at(nb.xs, 1), what, depth + 1);
+      return __option(st, e)
+    };
+    __bump_mismatch(st);
+    return T_UNKNOWN
+  };
+  if ka == "rec" and kb == "option" {
+    let ok = __option_rec(st, na);
+    if ok == 1 { return rb };
+    if ok == 2 {
+      let e = __unify_d(st, node, nb.a, array.at(na.xs, 1), what, depth + 1);
+      return __option(st, e)
+    };
+    __bump_mismatch(st);
+    return T_UNKNOWN
+  };
   if ka != kb {
     if ka == "nullable" and kb == "null" { return ra };
     if kb == "nullable" and ka == "null" { return rb };
@@ -434,6 +463,22 @@ let __join = lmb (let st, let a, let b) {
   let na = vec.get(st.nodes, ra);
   let nb = vec.get(st.nodes, rb);
   if na.kind == "unknown" or nb.kind == "unknown" { return T_UNKNOWN };
+  if na.kind == "var" { return ra };
+  if nb.kind == "var" { return rb };
+  if na.kind == "option" and nb.kind == "rec" and __option_rec(st, nb) > 0 { return ra };
+  if nb.kind == "option" and na.kind == "rec" and __option_rec(st, na) > 0 { return rb };
+  if na.kind == "rec" and nb.kind == "rec" {
+    let oa = __option_rec(st, na);
+    let ob = __option_rec(st, nb);
+    if oa > 0 and ob > 0 {
+      if oa == 2 and ob == 2 {
+        return __option(st, __join(st, array.at(na.xs, 1), array.at(nb.xs, 1)))
+      };
+      if oa == 2 { return __option(st, array.at(na.xs, 1)) };
+      if ob == 2 { return __option(st, array.at(nb.xs, 1)) };
+      return ra
+    }
+  };
   if na.kind != nb.kind { return T_UNKNOWN };
   if na.kind == "arr" {
     let e = __join(st, na.a, nb.a);
@@ -846,13 +891,29 @@ let __ann_type_base = lmb (let st, let ty) {
     let types = [__arr(st, kt), __arr(st, vt), __arr(st, T_INT), T_INT];
     return __rec(st, names, types)
   };
-  T_UNKNOWN
+  let gkey = string.format("{}:{}", [st.mod_name, ty.name]);
+  let gfound = map.get(__tvar_cache, gkey);
+  if gfound != null { return gfound };
+  let gid = __poly_var(st);
+  map.put(__tvar_cache, gkey, gid);
+  gid
 };
 
 let __ann_type = lmb (let st, let ty) {
   let base = __ann_type_base(st, ty);
   if ty.nullable == 1 { return __nullable(st, base) };
   base
+};
+
+let __option_rec = lmb (let st, let n) {
+  if n.kind != "rec" { return 0 };
+  if array.len(n.ys) == 2 and array.at(n.ys, 0) == "has" and array.at(n.ys, 1) == "value" {
+    if __kind(st, array.at(n.xs, 0)) == "int" { return 2 }
+  };
+  if array.len(n.ys) == 1 and array.at(n.ys, 0) == "has" {
+    if __kind(st, array.at(n.xs, 0)) == "int" { return 1 }
+  };
+  0
 };
 
 let __compat = lmb (let st, let a, let b, let depth) {
@@ -877,6 +938,18 @@ let __compat = lmb (let st, let a, let b, let depth) {
   };
   if ka == "nullable" and kb == "nullable" {
     return __compat(st, na.a, nb.a, depth + 1)
+  };
+  if ka == "option" and kb == "rec" {
+    let ok = __option_rec(st, nb);
+    if ok == 1 { return 1 };
+    if ok == 2 { return __compat(st, na.a, array.at(nb.xs, 1), depth + 1) };
+    return 0
+  };
+  if ka == "rec" and kb == "option" {
+    let ok = __option_rec(st, na);
+    if ok == 1 { return 1 };
+    if ok == 2 { return __compat(st, nb.a, array.at(na.xs, 1), depth + 1) };
+    return 0
   };
   if ka != kb { return 0 };
   if ka == "arr" {
@@ -1220,6 +1293,15 @@ let __field = lmb (let st, let ctx, let node) {
   let recv = __expr(st, ctx, node.recv);
   let r = __resolve(st, recv);
   let n = vec.get(st.nodes, r);
+  if n.kind == "option" {
+    if node.name == "has" { return T_INT };
+    if node.name == "value" { return n.a };
+    if st.strict > 0 {
+      __hard(st, node, string.format("type mismatch: Option has no field '{}'", [node.name]))
+    };
+    __bump_mismatch(st);
+    return T_UNKNOWN
+  };
   if n.kind == "rec" {
     let names = n.ys;
     var i = 0;
@@ -3590,8 +3672,11 @@ let analyze = lmb (let order, let strict_all) {
     let ck = array.at(checks, ci);
     let kk = __kind(st, ck.tid);
     var bad = 0;
-    if kk == "unknown" or kk == "var" {
+    if kk == "unknown" {
       bad = 1
+    } else if kk == "var" {
+      let cn = vec.get(st.nodes, __resolve(st, ck.tid));
+      if cn.poly == 0 { bad = 1 }
     } else if ck.allowed is not null {
       var okk = 0;
       var aj = 0;

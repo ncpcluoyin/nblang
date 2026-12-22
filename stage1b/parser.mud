@@ -565,6 +565,8 @@ let __scan_type = lmb (let c) {
       }
     };
     if __scan_expect(c, "]") == 0 { return 0 }
+  } else if string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90 {
+    ;; 泛型类型变量 T/K/V/U...
   } else {
     return 0
   };
@@ -678,6 +680,9 @@ let __parse_type = lmb (let st) {
       }
     };
     fields = vec.to_array(fs)
+  } else if string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90 {
+    args = [];
+    fields = []
   } else {
     __error_at(st, string.format("expected a type, got '{}'", [name]), tok)
   };

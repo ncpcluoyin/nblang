@@ -36,11 +36,12 @@
 
 - v4 静态 API 已较完整：`Option`、`vec<T>`、`map<K,V>`、string/array 容器
   与查找/排序/裁剪/格式化、`fs` 文件读写删、`type` 标签谓词均可用；
-- `--strict-std` 可达模块图中 `gc/array/record/type` 通过；`string`/`io`/`fs`
-  自身模块错误已清零，但导入它们会传递检查 `option`/`vec`，仍被泛型类型参数
-  阻塞；`map` 同样需泛型（`string.format` 已改为 runtime `nb_format_values`
-  绑定，消除最后一个动态数组参数未解析）；
-- tests/run 140 项、tests/v4 216 项（stage1b 213 + stage2 专属 3：strict-std 干净模块、nullable narrowing、收窄作用域回归）、
+- `--strict-std` 下 `std/core` **全部 10 个模块**在 stage2 编译器下通过
+  （`array/fs/gc/io/map/option/record/string/type/vec`）；
+  `vec`/`map`/`option` 通过隐式泛型类型变量（大写类型名映射为模块级 poly
+  类型变量，擦除到既有运行时 NbVal 表示）与 Option 运行时 record 兼容/
+  `.has`/`.value` 静态访问改写为全静态标注，不再依赖动态回退；
+- tests/run 140 项、tests/v4 216 项（stage1b 213 + stage2 专属 3：strict-std 干净模块、nullable narrowing、收窄作用域回归；stage2 全 std/core strict 通过）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
@@ -60,21 +61,19 @@
     helper `__emit_typed_export`，`generate_c` 的 Module/Mod/返回 record 类型
     完整标注；lower 的 init 记录与 Fn 记录字段形状统一，去掉 wrapper；
   - 剩余未注解仅剩 `parser`（11 项：异构 AST 节点构造器与表达式/语句解析
-    链），受异构 AST 节点/递归字段阻塞；parser AST 构造函数的子节点若用
-    `record[k:str]` 近似，会与异构子节点精确 record 形状冲突（严格调用检查），
-    表达式解析链返回 `record[k:str]` 也会与具体节点形状冲突，需统一节点
-    表示或显式动态边界后才能继续；
+    链）与 `emit_c.__emit_typed_export`（1 项）；parser 受异构 AST 节点/递归
+    字段阻塞，需统一节点表示继续；
   - `std/core/fs`、`string`、`io` 已无未标注函数（`to_string` 使用有限类型
     集合 `<int,float,str,null>` 参数，`read_byte` 返回 `<int,null>`）；`vec` / `map` / `option` 剩余函数依赖
     泛型类型参数；
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
-  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **536/630 (85.1%)**，
-    对非设计性遗漏返回非零；
+  - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **621/633 (98.1%)**，
+    仅剩 parser 11 项与 emit_c 1 项；对非设计性遗漏返回非零；
 - 已修复 lower 表达式语句丢弃有副作用原子表达式的问题（如裸 `to_int(x)`/
   cast 语句原先不生成求值导致 panic 丢失），stage1b/stage2 lower 同步并重新
   封存 seed；
-- 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
-  以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）；
+- 距离重写的首要阻塞仍是：sum type/enum、显式用户泛型实例化/单态化，
+  以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余 12 项注解）；
   stage2 typecheck 已支持 `if r is null { return/break/continue ... }; r.a` 与
   `if r is null { ... } else { r.a }` 的可空引用流敏感类型收窄
   （stage1b 冻结，不再同步该特性）。

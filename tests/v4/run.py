@@ -1681,15 +1681,30 @@ export main;
 
     strict_std_vec = os.path.join(BUILD, "strict_std_vec.mud")
     with open(strict_std_vec, "w", encoding="utf-8") as f:
-        f.write("let vec = import(\"std/core/vec\");\n"
+        f.write("let io = import(\"std/core/io\");\n"
+                "let fs = import(\"std/core/fs\");\n"
+                "let string = import(\"std/core/string\");\n"
+                "let gc = import(\"std/core/gc\");\n"
+                "let array = import(\"std/core/array\");\n"
+                "let rec = import(\"std/core/record\");\n"
+                "let typ = import(\"std/core/type\");\n"
+                "let vec = import(\"std/core/vec\");\n"
+                "let map = import(\"std/core/map\");\n"
+                "let option = import(\"std/core/option\");\n"
                 "let main = lmb ()<int> { 0 };\n"
                 "export main;\n")
     rc, out, err = run([nblc, "--strict-std", strict_std_vec, "-I",
                         stage_root, "-c"])
-    if rc != 1 or "std/core/vec" not in err or "unresolved" not in err:
-        fails.append("v4/strict_std_vec: rc=%d err=%r" % (rc, err))
+    if "/stage2/" in os.path.abspath(nblc).replace("\\", "/"):
+        if rc != 0:
+            fails.append("v4/strict_std_vec: rc=%d err=%r" % (rc, err))
+        else:
+            print("PASS v4/strict_std_vec")
     else:
-        print("PASS v4/strict_std_vec")
+        if rc != 1 or "std/core/vec" not in err or "unresolved" not in err:
+            fails.append("v4/strict_std_vec: rc=%d err=%r" % (rc, err))
+        else:
+            print("PASS v4/strict_std_vec")
 
     check("match_ops", """
 let main = lmb ()<int> {
@@ -3435,10 +3450,16 @@ export main;
 
         clean_src = os.path.join(BUILD, "strict_std_stage2_clean.mud")
         with open(clean_src, "w", encoding="utf-8") as f:
-            f.write('let gc = import("std/core/gc");\n'
+            f.write('let io = import("std/core/io");\n'
+                    'let fs = import("std/core/fs");\n'
+                    'let string = import("std/core/string");\n'
+                    'let gc = import("std/core/gc");\n'
                     'let array = import("std/core/array");\n'
                     'let rec = import("std/core/record");\n'
                     'let typ = import("std/core/type");\n'
+                    'let vec = import("std/core/vec");\n'
+                    'let map = import("std/core/map");\n'
+                    'let option = import("std/core/option");\n'
                     'let main = lmb ()<int> { 0 };\n'
                     'export main;\n')
         rc, out, err = run([nblc, os.path.basename(clean_src), "-I",

@@ -14,7 +14,8 @@
 内建静态值类型 `Option<T>`（与引用可空 `T?` 区分）：
 
 - 运行时表示：`some(x) -> record[has: 1, value: x]`，`none() ->
-  record[has: 0]`，由 `std/core/option` 提供动态实现；
+  record[has: 0]`；std/core/option 已改为泛型静态标注实现，typechecker 对
+  Option 与这两种运行时 record 形状做兼容，并支持 `.has/.value` 静态字段访问；
 - 静态签名（typechecker 特判 `std/core/option`）：
   - `some(T) -> Option<T>`，`none() -> Option<var>`
   - `is_some(Option<T>) -> int`，`is_none(Option<T>) -> int`

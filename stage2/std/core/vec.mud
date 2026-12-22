@@ -26,17 +26,18 @@ let __set_at  = c_bind_func("nb_set_at",  [value, value, value], none);
 let __len     = c_bind_func("nb_len",     [value], value);
 let __filled  = c_bind_func("nb_filled",  [value, value], value);
 let __grow    = c_bind_func("nb_arr_grow", [value, value], value);
+let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
 ;; 块大小固定 32（02 §3.2.1）。
 let __block = 32;
 
 ;; 空向量：blocks 是高水位块数组，size 是逻辑元素数。
-let new = lmb () {
+let new = lmb ()<vec<T>> {
   record[ blocks: [], size: 0 ]
 };
 
 ;; 追加一块（高水位 +1）；新块用 32 个 null 填满。
-let __grow_blocks = lmb (let v) {
+let __grow_blocks = lmb (let v<vec<T>>)<null> {
   let n = __len(v.blocks);
   let bigger = __grow(v.blocks, n + 1);
   __set_at(bigger, n, __filled(__block, null));
@@ -47,30 +48,30 @@ let __grow_blocks = lmb (let v) {
 let push = c_bind_func("nb_vec_push", [value, value], none);
 
 ;; 弹出最后一个元素；空向量 panic `vec: pop from empty`（02 §3.2.1）。
-let pop = lmb (let v) {
+let pop = lmb (let v<vec<T>>)<T> {
   if v.size == 0 { panic("vec: pop from empty") };
   v.size = v.size - 1;
   __at(__at(v.blocks, v.size >> 5), v.size & 31)
 };
 
 ;; 读：自己查 [0, size)。不能指望 array.at：块内越界处是 null，会静默返回。
-let get = lmb (let v, let i) {
+let get = lmb (let v<vec<T>>, let i<int>)<T> {
   if i < 0 or i >= v.size { panic("vec: index out of range") };
   __at(__at(v.blocks, i >> 5), i & 31)
 };
 
 ;; 写：同样只允许 [0, size)。
-let set = lmb (let v, let i, let x) {
+let set = lmb (let v<vec<T>>, let i<int>, let x<T>)<null> {
   if i < 0 or i >= v.size { panic("vec: index out of range") };
   __set_at(__at(v.blocks, i >> 5), i & 31, x)
 };
 
-let len = lmb (let v) {
+let len = lmb (let v<vec<T>>)<int> {
   v.size
 };
 
 ;; 保证后续 n 次 push 不分配；容量已经够时什么都不做（02 §3.2.1）。
-let reserve = lmb (let v, let n) {
+let reserve = lmb (let v<vec<T>>, let n<int>)<null> {
   let need = (v.size + n + (__block - 1)) >> 5;
   var have = __len(v.blocks);
   if have < need {
@@ -85,19 +86,19 @@ let reserve = lmb (let v, let n) {
 };
 
 ;; 截到 size 的新数组：string.join(vec.to_array(v), "") 靠它。
-let to_array = lmb (let v) {
+let to_array = lmb (let v<vec<T>>)<arr<T>> {
   __to_arr(v.blocks, v.size)
 };
 
 ;; 读但不 panic：越界返回 none()，否则 some(元素)。
-let get_opt = lmb (let v, let i) {
+let get_opt = lmb (let v<vec<T>>, let i<int>)<Option<T>> {
   if i < 0 or i >= v.size { record[has: 0] } else {
     record[has: 1, value: __at(__at(v.blocks, i >> 5), i & 31)]
   }
 };
 
 ;; 弹出但不 panic：空向量返回 none()，否则返回 some(尾元素)。
-let pop_opt = lmb (let v) {
+let pop_opt = lmb (let v<vec<T>>)<Option<T>> {
   if v.size == 0 { record[has: 0] } else {
     v.size = v.size - 1;
     record[has: 1, value: __at(__at(v.blocks, v.size >> 5), v.size & 31)]
@@ -106,38 +107,36 @@ let pop_opt = lmb (let v) {
 
 export new, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, product, find_opt, find_last_opt, slice, clone, concat, swap, contains, unique, index_of, last_index_of, count;
 
-let __to_arr = c_bind_func("nb_vec_to_arr", [value, value], value);
 
-
-let get_or = lmb (let v, let i, let d) {
+let get_or = lmb (let v<vec<T>>, let i<int>, let d<T>)<T> {
   if i < 0 or i >= v.size { d } else {
     __at(__at(v.blocks, i >> 5), i & 31)
   }
 };
 
-let first_opt = lmb (let v) {
+let first_opt = lmb (let v<vec<T>>)<Option<T>> {
   if v.size == 0 { record[has: 0] } else {
     record[has: 1, value: __at(__at(v.blocks, 0), 0)]
   }
 };
 
-let last_opt = lmb (let v) {
+let last_opt = lmb (let v<vec<T>>)<Option<T>> {
   if v.size == 0 { record[has: 0] } else {
     let s = v.size - 1;
     record[has: 1, value: __at(__at(v.blocks, s >> 5), s & 31)]
   }
 };
 
-let is_empty = lmb (let v) {
+let is_empty = lmb (let v<vec<T>>)<int> {
   if v.size == 0 { 1 } else { 0 }
 };
 
-let clear = lmb (let v) {
+let clear = lmb (let v<vec<T>>)<null> {
   v.size = 0;
   null
 };
 
-let extend = lmb (let v, let xs) {
+let extend = lmb (let v<vec<T>>, let xs<arr<T>>)<null> {
   let n = __len(xs);
   var i = 0;
   while i < n {
@@ -147,7 +146,7 @@ let extend = lmb (let v, let xs) {
   null
 };
 
-let reverse = lmb (let v) {
+let reverse = lmb (let v<vec<T>>)<null> {
   let n = v.size;
   var i = 0;
   var j = n - 1;
@@ -166,7 +165,7 @@ let reverse = lmb (let v) {
   null
 };
 
-let contains = lmb (let v, let x) {
+let contains = lmb (let v<vec<T>>, let x<T>)<int> {
   let n = v.size;
   var i = 0;
   while i < n {
@@ -177,7 +176,7 @@ let contains = lmb (let v, let x) {
   0
 };
 
-let index_of = lmb (let v, let x) {
+let index_of = lmb (let v<vec<T>>, let x<T>)<int> {
   let n = v.size;
   var i = 0;
   while i < n {
@@ -188,7 +187,7 @@ let index_of = lmb (let v, let x) {
   -1
 };
 
-let count = lmb (let v, let x) {
+let count = lmb (let v<vec<T>>, let x<T>)<int> {
   let n = v.size;
   var i = 0;
   var c = 0;
@@ -200,7 +199,7 @@ let count = lmb (let v, let x) {
   c
 };
 
-let remove_at = lmb (let v, let i) {
+let remove_at = lmb (let v<vec<T>>, let i<int>)<T> {
   if i < 0 or i >= v.size { panic("vec: index out of range") };
   let old = get(v, i);
   var j = i;
@@ -212,7 +211,7 @@ let remove_at = lmb (let v, let i) {
   old
 };
 
-let swap = lmb (let v, let i, let j) {
+let swap = lmb (let v<vec<T>>, let i<int>, let j<int>)<null> {
   let n = v.size;
   if i < 0 or i >= n or j < 0 or j >= n { panic("vec: index out of range") };
   let a = get(v, i);
@@ -222,7 +221,7 @@ let swap = lmb (let v, let i, let j) {
   null
 };
 
-let last_index_of = lmb (let v, let x) {
+let last_index_of = lmb (let v<vec<T>>, let x<T>)<int> {
   var i = v.size - 1;
   while i >= 0 {
     let bi = __at(v.blocks, i >> 5);
@@ -232,7 +231,7 @@ let last_index_of = lmb (let v, let x) {
   -1
 };
 
-let insert_at = lmb (let v, let i, let x) {
+let insert_at = lmb (let v<vec<T>>, let i<int>, let x<T>)<null> {
   if i < 0 or i > v.size { panic("vec: index out of range") };
   push(v, x);
   var j = v.size - 1;
@@ -244,7 +243,7 @@ let insert_at = lmb (let v, let i, let x) {
   null
 };
 
-let sort = lmb (let v) {
+let sort = lmb (let v<vec<T>>)<null> {
   let n = v.size;
   var i = 1;
   while i < n {
@@ -262,7 +261,7 @@ let sort = lmb (let v) {
   null
 };
 
-let fill = lmb (let v, let x) {
+let fill = lmb (let v<vec<T>>, let x<T>)<null> {
   let n = v.size;
   var i = 0;
   while i < n {
@@ -272,14 +271,14 @@ let fill = lmb (let v, let x) {
   null
 };
 
-let resize = lmb (let v, let n, let x) {
+let resize = lmb (let v<vec<T>>, let n<int>, let x<T>)<null> {
   if n < 0 { panic("vec: negative size") };
   while v.size > n { pop(v) };
   while v.size < n { push(v, x) };
   null
 };
 
-let sorted = lmb (let v) {
+let sorted = lmb (let v<vec<T>>)<vec<T>> {
   let out = new();
   let n = v.size;
   var i = 0;
@@ -291,17 +290,17 @@ let sorted = lmb (let v) {
   out
 };
 
-let first = lmb (let v) {
+let first = lmb (let v<vec<T>>)<T> {
   if v.size == 0 { panic("vec: empty") };
   get(v, 0)
 };
 
-let last = lmb (let v) {
+let last = lmb (let v<vec<T>>)<T> {
   if v.size == 0 { panic("vec: empty") };
   get(v, v.size - 1)
 };
 
-let min = lmb (let v) {
+let min = lmb (let v<vec<T>>)<T> {
   if v.size == 0 { panic("vec: empty") };
   var m = get(v, 0);
   var i = 1;
@@ -313,7 +312,7 @@ let min = lmb (let v) {
   m
 };
 
-let max = lmb (let v) {
+let max = lmb (let v<vec<T>>)<T> {
   if v.size == 0 { panic("vec: empty") };
   var m = get(v, 0);
   var i = 1;
@@ -325,7 +324,7 @@ let max = lmb (let v) {
   m
 };
 
-let slice = lmb (let v, let from, let to) {
+let slice = lmb (let v<vec<T>>, let from<int>, let to<int>)<vec<T>> {
   let n = v.size;
   if from < 0 or to < from or to > n { panic("vec: slice out of range") };
   let out = new();
@@ -337,7 +336,7 @@ let slice = lmb (let v, let from, let to) {
   out
 };
 
-let sum = lmb (let v) {
+let sum = lmb (let v<vec<T>>)<T> {
   if v.size == 0 { return 0 };
   var total = get(v, 0);
   var i = 1;
@@ -348,7 +347,7 @@ let sum = lmb (let v) {
   total
 };
 
-let clone = lmb (let v) {
+let clone = lmb (let v<vec<T>>)<vec<T>> {
   let out = new();
   let n = v.size;
   var i = 0;
@@ -359,7 +358,7 @@ let clone = lmb (let v) {
   out
 };
 
-let concat = lmb (let v, let other) {
+let concat = lmb (let v<vec<T>>, let other<vec<T>>)<vec<T>> {
   let out = clone(v);
   let n = other.size;
   var i = 0;
@@ -370,7 +369,7 @@ let concat = lmb (let v, let other) {
   out
 };
 
-let find_opt = lmb (let v, let x) {
+let find_opt = lmb (let v<vec<T>>, let x<T>)<Option<T>> {
   let n = v.size;
   var i = 0;
   while i < n {
@@ -381,7 +380,7 @@ let find_opt = lmb (let v, let x) {
   record[has: 0]
 };
 
-let find_last_opt = lmb (let v, let x) {
+let find_last_opt = lmb (let v<vec<T>>, let x<T>)<Option<T>> {
   var i = v.size - 1;
   while i >= 0 {
     let cur = get(v, i);
@@ -391,7 +390,7 @@ let find_last_opt = lmb (let v, let x) {
   record[has: 0]
 };
 
-let product = lmb (let v) {
+let product = lmb (let v<vec<T>>)<T> {
   if v.size == 0 { return 1 };
   var total = get(v, 0);
   var i = 1;
@@ -402,7 +401,7 @@ let product = lmb (let v) {
   total
 };
 
-let unique = lmb (let v) {
+let unique = lmb (let v<vec<T>>)<vec<T>> {
   let out = new();
   let n = v.size;
   var i = 0;

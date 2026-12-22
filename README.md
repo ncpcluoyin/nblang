@@ -807,6 +807,20 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.57 stage2 std/core 全静态与隐式泛型类型变量：
+  - parser 接受大写标识符作为泛型类型变量，stage2 typechecker 以模块级
+    poly 类型变量（缓存）解析类型标注，typechecker 支持 Option 与运行时
+    record 形状兼容、Option `.has/.value` 字段静态访问，以及分支 join 对
+    Option/record 和 var 的处理；
+  - `stage2/std/core/option.mud`、`vec.mud`、`map.mud` 全部函数改为静态
+    泛型标注（Vec<T>/Map<str,T>/Option<T>/fn(...) 标注）；std/core 全部
+    10 个模块在 stage2 `--strict-std` 下通过；
+  - `stage1b/parser.mud` / `stage1b/typecheck.mud` 同步最小泛型解析与
+    Option 兼容支持以自举 stage2，stage1b std 保持冻结旧动态实现以兼容
+    冻结回归；
+  - 注解覆盖率 536/630 → **621/633 (98.1%)**（仅剩 parser 11 与 emit_c 1）；
+    bootstrap_new PASS（2,575,378 bytes）；stage1b seed 重新封存 SAME:0；
+    tests/run 140、v4 216（stage1b 213 + stage2 3）、stage0 136+2skip 通过。
 - 2026-12-21 v4.56 修复表达式语句丢弃有副作用原子表达式：`stage1b/lower.mud`
   与 `stage2/lower.mud` 增加 `__needs_eval`，表达式语句位置的非纯原子
   （`nbx_to_int_i`/`nbx_cast_*`/`nbx_sget` 等）也生成 `(void)` 求值，保留
