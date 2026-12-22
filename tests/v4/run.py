@@ -3621,6 +3621,25 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="a\nb\n10\n20\n", run_it=True)
 
+        check("gc_large_objects", """
+let io = import("std/core/io");
+let gc = import("std/core/gc");
+let array = import("std/core/array");
+let main = lmb ()<int> {
+  gc.limit(262144);
+  var i = 0;
+  while i < 40 {
+    let a<arr<int>> = array.filled(4096, i);
+    i = i + 1
+  };
+  io.say(gc.on());
+  io.say(gc.count() > 0);
+  io.say(gc.live() < 4194304);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n1\n", run_it=True)
+
         check("gc_cycle_reclaim", """
 let io = import("std/core/io");
 let gc = import("std/core/gc");

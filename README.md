@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.99 GC 大对象回收回归：
+  - 新增 stage2 专属测试 `gc_large_objects`：小阈值下反复分配 4096 元素
+    数组（items BLOB > 8192 走直接 free 路径），断言默认开启/发生回收/
+    live 上界；v4 275 → **276**（stage1b 213）；tests/run 140；
+    bootstrap_new PASS（2,850,347 bytes）；compiler_strict 通过；
+    check_static 659/659。
 - 2026-12-22 v4.98 `string.compare` 与 `sort.strs`：
   - `std/core/string` 末尾追加 `compare(a,b)`（-1/0/1 字节字典序，旧函数
     行号不变）；

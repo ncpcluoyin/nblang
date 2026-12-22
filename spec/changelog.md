@@ -1,3 +1,9 @@
+## test: GC 大对象回收回归
+
+- `tests/v4/run.py`: stage2 专属 `gc_large_objects`；v4 276（stage1b 213）；
+- bootstrap_new PASS（2,850,347 bytes）；tests/run 140；compiler_strict 通过；
+  check_static 659/659。
+
 ## feat: string.compare 与 sort.strs
 
 - `std/core/string.mud` 末尾追加 `compare(a,b)`（保持旧行号），加入 export；
