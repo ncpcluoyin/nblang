@@ -808,6 +808,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.111 命名类型集约束的泛型特化（单态化第四步）：
+  - `stage2/lower.mud` 收集本模块 `type Name = <int,float,...>;` 命名类型集
+    到 `__concept_dom`；显式泛型约束 `T: Numeric` 展开为具体标量特化域，
+    复用 `__spec_make` 生成去装箱专用函数；
+  - 新增 stage2 专属测试 `generic_concept_specialize`
+    （`add<T: Numeric>` 的 int/float 调用输出 9/4）；
+    v4 287 → **288**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,898,234 bytes）；compiler_strict 通过；check_static 685/685。
 - 2026-12-22 v4.110 `std/core/vec` 函数式辅助：
   - 末尾追加 `map_vec/filter_vec/reduce_vec/for_each_vec`（旧函数行号不变）；
   - 新增 stage2 专属测试 `vec_functional`（输出 9/2/2/6）；

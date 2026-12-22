@@ -60,6 +60,9 @@ let vec    = import("std/core/vec");
 let map    = import("std/core/map");
 let lexer  = import("lexer");
 
+;; 命名类型集（type Numeric = <int,float>;）→ 可特化的具体标量域。
+let __concept_dom<map<str,arr<str>>> = map.new();
+
 ;; 私有再绑定（02 §3.0）：c_float 要的是"纯 %.17g"，string.mud 内部虽然绑了
 ;; 同一个 runtime 符号，但按 02 的"唯一导出"它没有 export。这里做一次不导出
 ;; 的再绑定，符号仍是 nb_to_string_float，行为就是 snprintf("%.17g")。
@@ -987,6 +990,34 @@ let __index_bindings = lmb (let stmts<arr<Node>>)<map<str,int>> {
 ;;   4. 模块记录：exports 逐个 nb_rec_key/nb_rec_put，再赋给 nb_mod_*；
 ;;   5. finish() 删未使用标签，拼出 module record。
 let __lower_module = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>,  let stmts<arr<Node>>)<record[name:str, mangled:str, file_id:int, init:record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int], fns:arr<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, glue:arr<str>, globals:arr<str>, global_names:arr<str>]> {
+  ;; 先收集本模块命名类型集，供泛型有限标量约束特化使用。
+  var csi = 0;
+  while csi < array.len(stmts) {
+    let cs = array.at(stmts, csi);
+    if cs.k == ast.K_TYPE_ALIAS {
+      let cta = cs;
+      let cty = cta.type;
+      if cty.name == "__typeset" {
+        let cnames<vec<str>> = vec.new();
+        var cok = 1;
+        var cai = 0;
+        while cai < array.len(cty.args) {
+          let can = array.at(cty.args, cai);
+          let cnm = can.name;
+          if can.nullable == 0 and (cnm == "int" or cnm == "float" or cnm == "str") {
+            vec.push(cnames, cnm)
+          } else {
+            cok = 0
+          };
+          cai = cai + 1
+        };
+        if cok == 1 and vec.len(cnames) > 0 {
+          map.put(__concept_dom, cta.name, vec.to_array(cnames))
+        }
+      }
+    };
+    csi = csi + 1
+  };
   st.glue_indices = __index_bindings(stmts);
 
   let frame = __frame_new();
@@ -3000,8 +3031,25 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
       var ok = 1;
       var bi = 0;
       while bi < array.len(bs) {
-        let bn = __type_name_of(array.at(bs, bi));
-        if bn == "" { ok = 0 } else { vec.push(names, bn) };
+        let bty = array.at(bs, bi);
+        let bn = __type_name_of(bty);
+        if bn != "" {
+          vec.push(names, bn)
+        } else if map.has(__concept_dom, bty.name) == 1 {
+          let cdm = map.get(__concept_dom, bty.name);
+          if cdm is not null {
+            let cda = cdm;
+            var cqi = 0;
+            while cqi < array.len(cda) {
+              vec.push(names, array.at(cda, cqi));
+              cqi = cqi + 1
+            }
+          } else {
+            ok = 0
+          }
+        } else {
+          ok = 0
+        };
         bi = bi + 1
       };
       if ok == 1 and vec.len(names) > 0 {

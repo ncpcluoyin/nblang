@@ -1,3 +1,11 @@
+## feat: 命名类型集约束的泛型特化
+
+- `stage2/lower.mud`: 收集模块内 `__typeset` 命名类型集到 `__concept_dom`；
+  泛型约束为命名 concept 时展开为具体标量域并特化；
+- `tests/v4/run.py`: `generic_concept_specialize`；v4 288；
+- bootstrap_new PASS fixpoint（2,898,234 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 685/685。
+
 ## feat: vec 函数式辅助
 
 - `std/core/vec.mud` 末尾追加 `map_vec/filter_vec/reduce_vec/for_each_vec`；

@@ -3599,6 +3599,18 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("generic_concept_specialize", """
+let io = import("std/core/io");
+type Numeric = <int, float>;
+let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
+let main = lmb ()<int> {
+  io.say(add(4, 5));
+  io.say(add(1.5, 2.5));
+  0
+};
+export main;
+""", 0, want_out="9\n4\n", run_it=True)
+
         check("vec_functional", """
 let io = import("std/core/io");
 let vec = import("std/core/vec");
