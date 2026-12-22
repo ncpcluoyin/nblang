@@ -1,3 +1,9 @@
+## test: 加强 gc_stress 覆盖 map/vec/format 新路径
+
+- `tests/v4/run.py`: gc_stress 循环扩展为 8 轮，加入双占位符 format、
+  map 删除重插、vec 跨块增长(40)/set/pop/get 与 option 包装；两种编译器
+  NB_GC=stress 通过；v4 总数不变（stage1b 199 / stage2 200）。
+
 ## docs: 补充 vec 读取直绑/内联负收益记录
 
 - `docs/perf-plan.md` §9: 记录 vec.get/set 私有 c_bind + 导出 lambda 包装
