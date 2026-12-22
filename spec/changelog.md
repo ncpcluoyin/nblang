@@ -1,3 +1,11 @@
+## feat: Result map_or / map_or_else
+
+- `stage2/std/core/result.mud`: 新增 `map_or` / `map_or_else`；
+- `tests/v4/run.py`: stage2 专属 `result_map_or`（run_it 输出 6/7/9）；
+  v4 259（stage1b 213）；
+- 无编译器源码改动；tests/v4 stage2 259 passed；tests/run 140；
+  check_static 654/654。
+
 ## feat: Result / Option 互转
 
 - `stage2/std/core/result.mud`: 导入 option，新增 `to_option` /

@@ -78,6 +78,14 @@ let from_option = lmb<T, E>(let o<Option<T>>, let error<E>)<Result<T, E>> {
   if o.has == 0 { err<T, E>(error) } else { ok<T, E>(o.value) }
 };
 
+let map_or = lmb<T, E, U>(let r<Result<T, E>>, let default<U>, let f<fn(T) -> U>)<U> {
+  if r.k == 0 { f(r.value) } else { default }
+};
+
+let map_or_else = lmb<T, E, U>(let r<Result<T, E>>, let on_err<fn(E) -> U>, let f<fn(T) -> U>)<U> {
+  if r.k == 0 { f(r.value) } else { on_err(r.error) }
+};
+
 export ok, err, is_ok, is_err, unwrap, expect, unwrap_err,
        unwrap_or, unwrap_or_else, map, map_err, and_then,
-       or_else, or_with, to_option, from_option;
+       or_else, or_with, map_or, map_or_else, to_option, from_option;

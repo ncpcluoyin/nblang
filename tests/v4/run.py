@@ -3707,6 +3707,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="v=5\n7\nok\n11\n", run_it=True)
 
+        check("result_map_or", """
+let io = import("std/core/io");
+let result = import("std/core/result");
+let main = lmb ()<int> {
+  let a<Result<int, str>> = result.ok(2);
+  let b<Result<int, str>> = result.err("bad");
+  io.say(result.map_or(a, 0, lmb (let x<int>)<int> { x * 3 }));
+  io.say(result.map_or(b, 7, lmb (let x<int>)<int> { x * 3 }));
+  io.say(result.map_or_else(b, lmb (let e<str>)<int> { 9 }, lmb (let x<int>)<int> { x * 3 }));
+  0
+};
+export main;
+""", 0, want_out="6\n7\n9\n", run_it=True)
+
         check("result_option", """
 let io = import("std/core/io");
 let option = import("std/core/option");
