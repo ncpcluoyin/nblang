@@ -1,3 +1,11 @@
+## feat: stage2 默认严格检查覆盖 std
+
+- `stage2/nblc.mud`: 默认 `strict = 2`，对所有模块（含 `std/`）默认做严格类型
+  检查；`--strict` 也置 2，`--loose` 置 0；`-h` 输出不变；
+- 验证：bootstrap_new PASS fixpoint（2,654,989 bytes）；tests/run 140、
+  tests/v4 stage2 225（stage1b 213）；compiler_strict / strict_std_stage2_clean
+  通过；check_static 649/649。
+
 ## feat: stage2 显式泛型参数第一版
 
 - `stage2/ast.mud`: `Node.Lambda` 新增 `generics: arr<str>` 字段；

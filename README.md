@@ -807,6 +807,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.66 stage2 默认严格覆盖 std：
+  - `stage2/nblc.mud` 默认 `strict = 2`（含 `std/` 模块），`--strict` 同样
+    置 2；`--loose` 置 0；默认严格检查现在覆盖入口模块、所有非 std 模块和
+    `std/core` 全部模块；
+  - 验证：bootstrap_new PASS fixpoint（2,654,989 bytes）；tests/run 140、
+    tests/v4 stage2 225（stage1b 213）；compiler_strict 与
+    strict_std_stage2_clean 通过；check_static 649/649。
 - 2026-12-22 v4.65 显式泛型参数第一版（stage2）：
   - 语法：`lmb<T, U>(let x<T>, let y<U>)<T> { ... }`；`<T,...>`
     只能出现在 `lmb` 后、参数列表前，AST `Lambda` 新增 `generics: arr<str>`；
