@@ -1,3 +1,8 @@
+## docs: 记录最新 profiling 热点与回退实验
+
+- `docs/perf-plan.md` §9: 补充 277-sample winsample 热点分布，并记录
+  `nb_eq` 慢路径拆分、`nbx_field_c_lookup` 强制内联等负收益回退实验。
+
 ## test: 补 map 删除后重插回归
 
 - `tests/v4/run.py`: 新增 `map_churn_reinsert`，120 键插入、删除全部偶数键、

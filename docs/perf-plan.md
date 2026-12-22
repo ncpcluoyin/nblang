@@ -375,3 +375,12 @@ NaN-boxing 之后 `NbVal` 是 8 字节：参数/返回值直接进寄存器，�
 当前自编译基准（`tools/bench.py --reps 5 --release --baseline stage0/nblc.py
 --guardrail 25`）：stage2 编译器约为 stage0 的 min/median **22%**，
 guardrail PASS；生成物体积与 golden 随 runtime 改动同步重新封存。
+
+最近一次 winsample 剖析（`--runs 2 --top 12`，277 samples）热点：
+`nb_eq` 18.8%、`nbx_rec_at` 13.4%、`nb_format_values` 4.7%、
+`nbx_rec_put_u` 4.3%、`nbx_field_index` 4.0%、`nb_field_c` 4.0%、
+`nb_at` 4.0%、`nbx_vec_push_slow` 4.0%、`nb_vec_push` 3.6%。
+已尝试并回退的负收益实验：
+- 把 `nb_eq` 跨类型/引用/浮点分支提取到 `nbx_eq_slow`（median 慢约 2–5%）；
+- 把 `nbx_field_c_lookup` 从 cold/noinline 改为 `NBX_LEAF` 强制内联（median 慢约 1%）；
+- 给 `nbx_vec_push_slow` 增加容量缓存（跨编译单元协调复杂且收益为噪声，回退）。
