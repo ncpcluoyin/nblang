@@ -254,6 +254,17 @@ let __c_of  = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> { va
 let __ir_of = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<str> { value.ir };
 let __is_temp = lmb (let value<record[kind:str, c:str, ir:str, ty:int]>)<int> { value.kind == "temp" };
 
+let __needs_eval = lmb (let c<str>)<int> {
+  if string.starts_with(c, "nb_str_ref(") == 1 { return 0 };
+  if c == "nb_null()" { return 0 };
+  if string.contains(c, "nbx_") == 1 { return 1 };
+  if string.count(c, "nb_") > 1 { return 1 };
+  if string.starts_with(c, "nb_int(") == 1 { return 0 };
+  if string.starts_with(c, "nb_float(") == 1 { return 0 };
+  if string.contains(c, "nb_") == 1 { return 1 };
+  0
+};
+
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 名字表：Entry（槽位登记项）与 Frame（一个词法块）
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -1254,7 +1265,7 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
     let value = __lower_expr(st, ctx, stmt.expr);
     ;; 语句位置的表达式值被丢弃：Temp 要写一行 (void) 消掉 -Wunused。
     ;; 原子（Sym/字面量/Import）没有临时变量，什么都不用写（stage0 同）。
-    if __is_temp(value) == 1 {
+    if __is_temp(value) == 1 or __needs_eval(value.c) == 1 {
       __emit(ctx, string.format("(void){};", [value.c]),
              string.format("drop {}", [value.ir]))
     };

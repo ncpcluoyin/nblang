@@ -807,6 +807,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-21 v4.56 修复表达式语句丢弃有副作用原子表达式：`stage1b/lower.mud`
+  与 `stage2/lower.mud` 增加 `__needs_eval`，表达式语句位置的非纯原子
+  （`nbx_to_int_i`/`nbx_cast_*`/`nbx_sget` 等）也生成 `(void)` 求值，保留
+  panic/副作用；新增 `panic_to_int_range` 运行期回归；stage1b seed 重新封存
+  SAME:0；bootstrap_new PASS（2,557,855 bytes）；v4 216 项
+  （stage1b 213 + stage2 专属 3），tests/run 140 通过。
 - 2026-12-21 v4.55 stage2 可空引用收窄：`stage2/typecheck.mud` 新增
   `__set_var_type`，在 `if r is null` / `is not null` 分支及提前 return/break/continue 后
   对可空局部变量做流敏感收窄，支持 `if r is null { return -1 }; r.a` 与

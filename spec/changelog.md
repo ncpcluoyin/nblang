@@ -1,3 +1,15 @@
+## fix: 表达式语句保留有副作用原子表达式的求值
+
+- `stage1b/lower.mud` / `stage2/lower.mud`: 新增 `__needs_eval`，在
+  ExprStmt 位置对非纯原子（含 `nbx_` 调用、嵌套 `nb_` 的装箱表达式等）
+  也 emit `(void)c;` 与 `drop ir`，不再直接丢弃 `to_int(x)` / cast / 解包
+  等可能 panic 的原子表达式；纯字面量构造仍不生成冗余求值；
+- `tests/v4/run.py`: 新增 `panic_to_int_range`（裸表达式语句
+  `typ.to_int(1.0e300);`），修复前 rc=0，修复后触发
+  `to_int: float out of int range`；v4 总数 stage1b 213 / stage2 216；
+- stage1b seed 重新封存 SAME:0；bootstrap_new PASS（2,557,855 bytes）；
+  tests/run 140、v4 通过；README v4.56 与计划文档同步。
+
 ## fix: 可空收窄改为写入当前作用域阴影子
 
 - `stage2/typecheck.mud`: 原先 `__set_var_type` 直接修改找到的外层作用域，

@@ -40,7 +40,7 @@
   自身模块错误已清零，但导入它们会传递检查 `option`/`vec`，仍被泛型类型参数
   阻塞；`map` 同样需泛型（`string.format` 已改为 runtime `nb_format_values`
   绑定，消除最后一个动态数组参数未解析）；
-- tests/run 140 项、tests/v4 215 项（stage1b 212 + stage2 专属 3：strict-std 干净模块、nullable narrowing、收窄作用域回归）、
+- tests/run 140 项、tests/v4 216 项（stage1b 213 + stage2 专属 3：strict-std 干净模块、nullable narrowing、收窄作用域回归）、
   stage0 基线 136 passed + 2 skipped；genesis seed 自编译 SAME:0（emit_c 完成后已复核）；
 - stage2 静态化进展：
   - `diag` / `lexer` / `typecheck` 全部函数已补齐参数/返回注解；
@@ -70,6 +70,9 @@
   - stage2 编译器编译 stage1b 源码耗时相对 stage1b 约 min/median 97–99%；
   - `tools/check_static.py` 统计当前 stage2 注解覆盖率 **536/630 (85.1%)**，
     对非设计性遗漏返回非零；
+- 已修复 lower 表达式语句丢弃有副作用原子表达式的问题（如裸 `to_int(x)`/
+  cast 语句原先不生成求值导致 panic 丢失），stage1b/stage2 lower 同步并重新
+  封存 seed；
 - 距离重写的首要阻塞仍是：泛型类型参数、sum type/enum、std 全量 strict，
   以及 AST 统一节点表示（解锁 parser/lower/emit_c 剩余注解）；
   stage2 typecheck 已支持 `if r is null { return/break/continue ... }; r.a` 与

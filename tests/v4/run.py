@@ -347,6 +347,15 @@ let main = lmb ()<int> {
 export main;
 """, 2, want_err="fill must be one byte", run_it=True)
 
+    check("panic_to_int_range", """
+let typ = import("std/core/type");
+let main = lmb ()<int> {
+  typ.to_int(1.0e300);
+  0
+};
+export main;
+""", 2, want_err="to_int: float out of int range", run_it=True)
+
     check("panic_cast_float_range", """
 let main = lmb ()<int> {
   let x<float> = 1.0e300;
