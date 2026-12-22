@@ -3599,6 +3599,26 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n6\n7\n", run_it=True)
 
+        check("array_functional", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let string = import("std/core/string");
+let main = lmb ()<int> {
+  let a<arr<int>> = [1, 2, 3, 4];
+  let b<arr<int>> = array.map_arr(a, lmb (let x<int>)<int> { x * 2 });
+  io.say(array.at(b, 3));
+  let c<arr<int>> = array.filter(a, lmb (let x<int>)<int> { if x % 2 == 0 { 1 } else { 0 } });
+  io.say(array.len(c));
+  io.say(array.at(c, 1));
+  let sum = array.reduce(a, 0, lmb (let acc<int>, let x<int>)<int> { acc + x });
+  io.say(sum);
+  let strs<arr<str>> = array.map_arr(a, lmb (let x<int>)<str> { string.format("{}", [x]) });
+  io.say(array.at(strs, 2));
+  0
+};
+export main;
+""", 0, want_out="8\n2\n4\n10\n3\n", run_it=True)
+
         check("map_int_hash", """
 let io = import("std/core/io");
 let map = import("std/core/map");

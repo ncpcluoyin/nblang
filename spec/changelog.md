@@ -1,3 +1,10 @@
+## feat: array 函数式辅助
+
+- `std/core/array.mud` 末尾追加 `map_arr/filter/reduce/for_each` 并 export；
+- `tests/v4/run.py`: stage2 专属 `array_functional`；v4 286；
+- bootstrap_new PASS fixpoint（2,884,920 bytes）；tests/run 140；
+  compiler_strict 通过；check_static 681/681。
+
 ## feat: map 泛型键与 int 哈希
 
 - `std/core/map.mud`: 键类型 `K` 泛型化，新增 `__is_int`/`__hash_key`；

@@ -19,7 +19,7 @@ let grow   = c_bind_func("nb_arr_grow", [value, value], value);
 ;; 读但不 panic：越界返回 none()，否则 some(元素)。
 let at_opt = c_bind_func("nb_at_opt", [value, value], value);
 
-export filled, len, at, at_opt, get_or, first, last, min, max, sum, product, first_opt, last_opt, find_opt, find_last_opt, is_empty, reverse, reversed, unique, sort, sorted, swap, fill, index_of, last_index_of, contains, count, copy, concat, set_at, slice, grow;
+export filled, len, at, at_opt, get_or, first, last, min, max, sum, product, first_opt, last_opt, find_opt, find_last_opt, is_empty, reverse, reversed, unique, sort, sorted, swap, fill, index_of, last_index_of, contains, count, copy, concat, set_at, slice, grow, map_arr, filter, reduce, for_each;
 
 let get_or = c_bind_func("nb_array_get_or", [value, value, value], value);
 
@@ -63,3 +63,61 @@ let reversed = c_bind_func("nb_array_reversed", [value], value);
 let product = c_bind_func("nb_array_product", [value], value);
 
 let unique = c_bind_func("nb_array_unique", [value], value);
+
+;; map_arr：对每个元素应用 f，返回新数组。
+let map_arr = lmb (let xs<arr<T>>, let f<fn(T) -> U>)<arr<U>> {
+  let n = len(xs);
+  if n == 0 { return [] };
+  let out<arr<U>> = filled(n, f(at(xs, 0)));
+  var i = 1;
+  while i < n {
+    set_at(out, i, f(at(xs, i)));
+    i = i + 1
+  };
+  out
+};
+
+;; filter：保留 pred 为真的元素，返回新数组。
+let filter = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<arr<T>> {
+  let n = len(xs);
+  var count_ok = 0;
+  var i = 0;
+  while i < n {
+    if pred(at(xs, i)) != 0 { count_ok = count_ok + 1 };
+    i = i + 1
+  };
+  let out<arr<T>> = slice(xs, 0, count_ok);
+  var k = 0;
+  i = 0;
+  while i < n {
+    if pred(at(xs, i)) != 0 {
+      set_at(out, k, at(xs, i));
+      k = k + 1
+    };
+    i = i + 1
+  };
+  out
+};
+
+;; reduce：从左到右累积。
+let reduce = lmb (let xs<arr<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
+  var acc<U> = init;
+  let n = len(xs);
+  var i = 0;
+  while i < n {
+    acc = f(acc, at(xs, i));
+    i = i + 1
+  };
+  acc
+};
+
+;; for_each：依次调用 f，返回 null。
+let for_each = lmb (let xs<arr<T>>, let f<fn(T) -> null>)<null> {
+  let n = len(xs);
+  var i = 0;
+  while i < n {
+    f(at(xs, i));
+    i = i + 1
+  };
+  null
+};

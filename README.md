@@ -808,6 +808,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.109 `std/core/array` 函数式辅助：
+  - 末尾追加 `map_arr(xs, f)`、`filter(xs, pred)`、`reduce(xs, init, f)`、
+    `for_each(xs, f)`（旧函数行号不变）；
+  - 新增 stage2 专属测试 `array_functional`（输出 8/2/4/10/3）；
+    v4 285 → **286**（stage1b 213）；tests/run 140；bootstrap_new PASS
+    （2,884,920 bytes）；compiler_strict 通过；check_static 681/681。
 - 2026-12-22 v4.108 `std/core/map` 泛型键与 int 哈希：
   - `map<K,T>` 键类型从固定 `str` 泛化为 `K`；
   - `__hash_key`：int 键走乘法混合哈希，str 键保持 FNV-1a；其余键仍线性

@@ -130,6 +130,11 @@ lower / typecheck / modules / emit_c 的动态字段访问与反射遍历（`nb_
 - `std/core/map` 键类型泛型化为 `K`；int 键走乘法哈希，str 键走 FNV-1a，
   其余类型仍走线性比较慢路径；插入/重建/查找路径共用哈希槽逻辑。
 
+## array 函数式辅助（v4.109）
+
+- `std/core/array` 新增 `map_arr/filter/reduce/for_each`，支持泛型 T/U 与
+  函数值参数（`fn(T)->U`、`fn(U,T)->U` 等）。
+
 ## 类型导出（stage2，v4.78）
 
 - `export` 名单允许包含顶层 `type`/`enum` 声明名，例如
