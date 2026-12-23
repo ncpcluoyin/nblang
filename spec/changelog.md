@@ -1,3 +1,8 @@
+## generics: specialize function values in returned literal record/array
+
+- return statement with record/array literal propagates function return structure to generic function values;
+- regression generic_return_literal_callback; v4 332, tests/run 140, check_static 708, bootstrap fixpoint.
+
 ## generics: specialize function values in assigned literal record/array
 
 - assignment to typed variable with record/array literal propagates target structure to generic function values;
