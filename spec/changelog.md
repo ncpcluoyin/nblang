@@ -1,3 +1,9 @@
+## generics: infer type arguments (including expected return type) and specialize
+
+- call records retain generic argument type-variable ids until after constraint solving;
+- concrete inferred type arguments drive monomorphization/dispatch even without explicit type args;
+- regression generic_inferred_return_typearg; v4 306, tests/run 140, bootstrap fixpoint.
+
 ## generics: substitute type parameters in local annotations and static casts
 
 - lower scalar-annotation helpers and static cast type naming resolve generic type params;

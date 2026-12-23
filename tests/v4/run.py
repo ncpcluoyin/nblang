@@ -4749,6 +4749,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="5\n3.5\n", run_it=True)
 
+        check("generic_inferred_return_typearg", """
+let io = import("std/core/io");
+let make = lmb<T>()<T> { 1.5<T> };
+let main = lmb ()<int> {
+  let a<int> = make();
+  let b<float> = make();
+  io.say(a);
+  io.say(b);
+  0
+};
+export main;
+""", 0, want_out="1\n1.5\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

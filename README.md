@@ -814,6 +814,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.143 泛型单态化：推断类型参数（含返回类型推断）：
+  - 调用记录保存泛型实参类型变量 id，分析结束时按求解结果规范化；
+  - 即使调用未写显式类型参数，也能从实参/期望返回类型推断出具体类型参数，
+    生成对应单态函数并按类型参数表分派；
+  - 支持 `lmb<T>()<T>` 通过期望类型推断 `T` 自动特化；
+  - 新增 `generic_inferred_return_typearg`；v4 306、tests/run 140、
+    bootstrap fixpoint 2,969,027 bytes 通过；
 - 2026-12-22 v4.142 泛型单态化：局部类型标注/转换加入类型参数替换：
   - lower 的 `__ann_scalar_ty`、`__simple_expr_ty`、`__type_name_of` 统一
     查询当前实例的 `__lt_params` 映射；
