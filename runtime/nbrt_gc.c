@@ -37,7 +37,11 @@ static NbxGcHdr **nbx_gc_sort_tmp;
 static size_t nbx_gc_sort_tmp_cap;
 
 #define NBX_GC_FREE_CLASSES 512
+#define NBX_GC_FREE_MAX_BYTES ((size_t)16 * 1024 * 1024)
 static NbxGcHdr *nbx_gc_free[NBX_GC_FREE_CLASSES];
+static size_t nbx_gc_free_bytes;
+static uintptr_t nbx_gc_lo;
+static uintptr_t nbx_gc_hi;
 
 static int nbx_gc_free_class(size_t n) {
     size_t c = n / 16;
@@ -49,31 +53,31 @@ static NbxGcHdr **nbx_gc_stack;
 static size_t nbx_gc_stack_n;
 static size_t nbx_gc_stack_cap;
 
+static uint32_t gc_sort_cnt[65536];
+static uint32_t gc_sort_pos[65536];
+
 static void gc_radix_sort(NbxGcHdr **a, NbxGcHdr **tmp, size_t n) {
     NbxGcHdr **src = a;
-    NbxGcHdr **dst;
+    NbxGcHdr **dst = tmp;
     size_t pass;
     if (n < 2) return;
-    dst = tmp;
-    for (pass = 0; pass < sizeof(uintptr_t); pass++) {
-        size_t cnt[256];
-        size_t pos[256];
+    for (pass = 0; pass < sizeof(uintptr_t) / 2; pass++) {
         size_t i;
         size_t acc = 0;
         int b;
-        for (b = 0; b < 256; b++) cnt[b] = 0;
+        memset(gc_sort_cnt, 0, sizeof(gc_sort_cnt));
         for (i = 0; i < n; i++) {
             uintptr_t key = (uintptr_t)(src[i] + 1);
-            cnt[(key >> (pass * 8)) & 0xffu]++;
+            gc_sort_cnt[(key >> (pass * 16)) & 0xffffu]++;
         }
-        for (b = 0; b < 256; b++) {
-            pos[b] = acc;
-            acc += cnt[b];
+        for (b = 0; b < 65536; b++) {
+            gc_sort_pos[b] = (uint32_t)acc;
+            acc += gc_sort_cnt[b];
         }
         for (i = 0; i < n; i++) {
             uintptr_t key = (uintptr_t)(src[i] + 1);
-            unsigned idx = (unsigned)((key >> (pass * 8)) & 0xffu);
-            dst[pos[idx]++] = src[i];
+            unsigned idx = (unsigned)((key >> (pass * 16)) & 0xffffu);
+            dst[gc_sort_pos[idx]++] = src[i];
         }
         {
             NbxGcHdr **sw = src;
@@ -100,6 +104,7 @@ static void gc_push(NbxGcHdr *h) {
 static void gc_mark_ptr(uintptr_t w) {
     size_t lo = 0, hi = nbx_gc_sorted_n;
     if (w == 0 || nbx_gc_sorted_n == 0) return;
+    if (w < nbx_gc_lo || w >= nbx_gc_hi) return;
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2;
         uintptr_t a = (uintptr_t)(nbx_gc_sorted[mid] + 1);
@@ -278,6 +283,7 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
         if (cls >= 0 && nbx_gc_free[cls] != NULL) {
             h = nbx_gc_free[cls];
             nbx_gc_free[cls] = h->next;
+            nbx_gc_free_bytes -= h->size;
         } else {
             h = (NbxGcHdr *)malloc(sizeof(NbxGcHdr) + n);
             if (h == NULL) nbx_oom();
@@ -298,6 +304,13 @@ void *nbx_gc_alloc(size_t n) {
     return nbx_gc_alloc_kind(NBX_GC_BLOB, n);
 }
 
+static void gc_mark_child(NbxGcHdr *owner, uintptr_t p) {
+    uintptr_t a = (uintptr_t)(owner + 1);
+    if (p == 0) return;
+    if (p >= a && p < a + owner->size) return;
+    gc_mark_ptr(p);
+}
+
 int64_t nb_gc_collect(void) {
     NbxGcHdr *h;
     size_t n = 0, i;
@@ -305,8 +318,17 @@ int64_t nb_gc_collect(void) {
     if (!nbx_gc_on || nbx_gc_in_gc) return 0;
     if (nbx_stack_base == NULL) return 0;
     nbx_gc_in_gc = 1;
+    nbx_gc_lo = (uintptr_t)-1;
+    nbx_gc_hi = 0;
     h = nbx_gc_list;
-    while (h != NULL) { n++; h = h->next; }
+    while (h != NULL) {
+        uintptr_t a = (uintptr_t)(h + 1);
+        uintptr_t e = a + h->size;
+        if (a < nbx_gc_lo) nbx_gc_lo = a;
+        if (e > nbx_gc_hi) nbx_gc_hi = e;
+        n++;
+        h = h->next;
+    }
     if (n > nbx_gc_sorted_cap) {
         size_t nc = nbx_gc_sorted_cap ? nbx_gc_sorted_cap : 256;
         while (nc < n) nc *= 2;
@@ -336,11 +358,11 @@ int64_t nb_gc_collect(void) {
         void *data = (void *)(cur + 1);
         if (cur->kind == NBX_GC_STR) {
             NbStr *st = (NbStr *)data;
-            gc_mark_ptr((uintptr_t)st->bytes);
+            gc_mark_child(cur, (uintptr_t)st->bytes);
         } else if (cur->kind == NBX_GC_ARR) {
             NbArr *a = (NbArr *)data;
             int64_t j;
-            gc_mark_ptr((uintptr_t)a->items);
+            gc_mark_child(cur, (uintptr_t)a->items);
             if (a->items != NULL) {
                 j = 0;
                 while (j < a->len) { gc_mark_val(a->items[j]); j++; }
@@ -348,8 +370,8 @@ int64_t nb_gc_collect(void) {
         } else if (cur->kind == NBX_GC_REC) {
             NbRec *r = (NbRec *)data;
             int64_t j;
-            gc_mark_ptr((uintptr_t)r->shape);
-            gc_mark_ptr((uintptr_t)r->vals);
+            gc_mark_child(cur, (uintptr_t)r->shape);
+            gc_mark_child(cur, (uintptr_t)r->vals);
             if (r->shape != NULL && r->vals != NULL) {
                 j = 0;
                 while (j < r->shape->n) { gc_mark_val(r->vals[j]); j++; }
@@ -357,18 +379,18 @@ int64_t nb_gc_collect(void) {
         } else if (cur->kind == NBX_GC_SCOPE) {
             NScope *sc = (NScope *)data;
             int64_t j;
-            gc_mark_ptr((uintptr_t)sc->parent);
-            gc_mark_ptr((uintptr_t)sc->slots);
+            gc_mark_child(cur, (uintptr_t)sc->parent);
+            gc_mark_child(cur, (uintptr_t)sc->slots);
             if (sc->slots != NULL) {
                 j = 0;
                 while (j < sc->n) { gc_mark_val(sc->slots[j]); j++; }
             }
         } else if (cur->kind == NBX_GC_CLOSURE) {
             NbClosure *cl = (NbClosure *)data;
-            gc_mark_ptr((uintptr_t)cl->env);
+            gc_mark_child(cur, (uintptr_t)cl->env);
         } else if (cur->kind == NBX_GC_HANDLE) {
             NbHandle *hd = (NbHandle *)data;
-            gc_mark_ptr((uintptr_t)hd->p);
+            gc_mark_child(cur, (uintptr_t)hd->p);
         } else if (cur->kind == NBX_GC_SHAPE) {
             NbShape *sh = (NbShape *)data;
             int64_t j;
@@ -393,9 +415,10 @@ int64_t nb_gc_collect(void) {
                 cur->magic = 0;
                 {
                     int cls = nbx_gc_free_class(cur->size);
-                    if (cls >= 0) {
+                    if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
                         cur->next = nbx_gc_free[cls];
                         nbx_gc_free[cls] = cur;
+                        nbx_gc_free_bytes += cur->size;
                     } else {
                         free(cur);
                     }

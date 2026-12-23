@@ -814,6 +814,16 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.132 GC/运行时性能与内存优化第二批：
+  - 运行时 `NbStr`/`NbArr`/`NbRec` 的 payload 与对象合并为单次 GC 分配，
+    消除数百万次小 BLOB 分配与 32B 对象头开销；
+  - GC 标记对对象自身范围内 payload 跳过重复查找；标记前做地址区间快速拒绝；
+  - GC 64 位地址基数排序改 16 位 4 趟；free list 总量上限 16MB（超出直接 free）；
+  - `typecheck.analyze` 结束后清空模块级类型缓存；
+  - stage2 自编译默认 GC：峰值 RSS 约 488MB → 323MB，时间约 7.0s → 3.2s；
+    `NB_GC=0` 对比约 819MB / 0.46s；
+  - `tests/bootstrap_new.py` PASS（2,929,722 bytes）；v4 302；
+    tests/run 140；check_static 703/703；
 - 2026-12-22 v4.131 编译器中间数据提前释放（GC 内存/时间优化第一批）：
   - `run_frontend` 在 parse 后清空 module.tokens；`tc.mud` 同步；
   - `lower.lower` 每完成一个非入口模块即清空其 AST，保留入口 AST 供 typed export；

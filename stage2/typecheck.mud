@@ -4799,7 +4799,7 @@ let __summary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
     };
     i = i + 1
   };
-  record[
+  let result = record[
     node_count: vec.len(st.nodes), concrete_nodes: concrete,
     full_nodes: full, fn_all: fn_all, fn_full: fn_full,
     errors: vec.len(st.errors), exprs: st.stats.exprs, binds: st.stats.binds,
@@ -4810,7 +4810,21 @@ let __summary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
     auto_types: st.auto_types,
     error_lines: vec.to_array(st.errors),
     field_types: st.fmap
-  ]
+  ];
+  ;; 分析结束后释放模块级缓存，避免 lower/emit 阶段仍长期占用 AST/类型结构。
+  map.clear(__alias_cache);
+  map.clear(__galias_cache);
+  map.clear(__galias_inst);
+  map.clear(__newtype_cache);
+  map.clear(__concept_mask);
+  map.clear(__gnew_cache);
+  map.clear(__gnew_inst);
+  map.clear(__genum_cache);
+  map.clear(__genum_inst);
+  map.clear(__const_cache);
+  map.clear(__tparam_cache);
+  map.clear(__fn_generics);
+  result
 };
 
 ;; 对外入口：order 是 modules.resolve 的模块数组（依赖在前）。

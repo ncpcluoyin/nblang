@@ -1,3 +1,13 @@
+## perf: combine GC payloads and optimize mark/sort
+
+- runtime: inline string/array/record payload with object allocation;
+- GC: fast address range reject, self-payload skip, 16-bit 4-pass radix sort,
+  16MB free-list cache cap;
+- typecheck: clear module-level caches after analyze;
+- stage2 self-compile default GC: RSS 488MB -> 323MB, time 7.0s -> 3.2s;
+- bootstrap_new fixpoint (2,929,722 bytes), v4 302, tests/run 140,
+  check_static 703/703.
+
 ## perf: release compiler tokens/AST/IR early
 
 - stage2/nblc.mud: clear tokens after parse; clear lower IR before generate_c;

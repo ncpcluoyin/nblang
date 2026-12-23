@@ -28,6 +28,25 @@ void nbx_want_tag(NbVal v, const char *want, const char *who) {
                  who != NULL ? who : "value", want, nbx_tag_name(v.tag));
 }
 
+static NbStr *nbx_str_alloc(int64_t len) {
+    NbStr *s;
+    if (len < 0) nb_panic_msg("str: negative length");
+    if ((uint64_t)len > (uint64_t)SIZE_MAX - sizeof(NbStr) - 1) nbx_oom();
+    s = (NbStr *)nbx_arena_alloc_kind(NBX_GC_STR,
+            sizeof(NbStr) + (size_t)len + 1);
+    s->bytes = (char *)(s + 1);
+    s->len = len;
+    s->bytes[len] = '\0';
+    return s;
+}
+
+static NbVal nbx_str_wrap(NbStr *s) {
+    NbVal v;
+    v.tag = NB_TAG_STR;
+    v.u.p = s;
+    return v;
+}
+
 /* 语言 str：**借用**传入字节（codegen 传静态字面量），不拷贝。 */
 NbVal nb_str(const char *bytes, int64_t len) {
     NbStr *s;
@@ -45,13 +64,12 @@ NbVal nb_str(const char *bytes, int64_t len) {
 
 /* 把一段字节拷进 arena 再造成 str（用于栈上缓冲/外部内存）。 */
 NbVal nbx_str_copy(const char *bytes, int64_t len) {
-    char *buf;
-
+    NbStr *s;
     if (len < 0) nb_panic_msg("str: negative length");
     if (len > 0 && bytes == NULL) nb_panic_msg("str: null data");
-    buf = (char *)nbx_alloc_mul(len > 0 ? len : 1, 1);
-    if (len > 0) memcpy(buf, bytes, (size_t)len);
-    return nb_str(buf, len);
+    s = nbx_str_alloc(len);
+    if (len > 0) memcpy(s->bytes, bytes, (size_t)len);
+    return nbx_str_wrap(s);
 }
 
 /* 把一段字节拷进 arena 并补 NUL（路径/环境变量/FFI str 用）。 */
@@ -131,8 +149,6 @@ static NbVal nbx_join_count(NbVal arr, int64_t count, NbVal sepv) {
     int64_t seplen;
     int64_t total = 0;
     int64_t i;
-    char *buf;
-    char *p;
 
     seps = nbx_str_arg(sepv, "join");
     sep = seps->bytes;
@@ -152,20 +168,22 @@ static NbVal nbx_join_count(NbVal arr, int64_t count, NbVal sepv) {
         }
     }
 
-    buf = (char *)nbx_alloc_mul(total > 0 ? total : 1, 1);
-    p = buf;
-    for (i = 0; i < count; i++) {
-        NbStr *s = (NbStr *)a->items[i].u.p;
-        if (s->len > 0) {
-            memcpy(p, s->bytes, (size_t)s->len);
-            p += s->len;
+    {
+        NbStr *outs = nbx_str_alloc(total);
+        char *p = outs->bytes;
+        for (i = 0; i < count; i++) {
+            NbStr *s = (NbStr *)a->items[i].u.p;
+            if (s->len > 0) {
+                memcpy(p, s->bytes, (size_t)s->len);
+                p += s->len;
+            }
+            if (i + 1 < count && seplen > 0) {
+                memcpy(p, sep, (size_t)seplen);
+                p += seplen;
+            }
         }
-        if (i + 1 < count && seplen > 0) {
-            memcpy(p, sep, (size_t)seplen);
-            p += seplen;
-        }
+        return nbx_str_wrap(outs);
     }
-    return nb_str(buf, total);
 }
 
 NbVal nb_join(NbVal arr, NbVal sepv) {
@@ -264,12 +282,15 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
             char *q;
             if (as->len > INT64_MAX - n) nbx_oom();
             cap = pre + as->len + suf;
-            dst = (char *)nbx_alloc_mul(cap > 0 ? cap : 1, 1);
-            q = dst;
-            if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
-            if (as->len > 0) { memcpy(q, as->bytes, (size_t)as->len); q += as->len; }
-            if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
-            return nb_str(dst, cap);
+            {
+                NbStr *rs = nbx_str_alloc(cap);
+                dst = rs->bytes;
+                q = dst;
+                if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
+                if (as->len > 0) { memcpy(q, as->bytes, (size_t)as->len); q += as->len; }
+                if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
+                return nbx_str_wrap(rs);
+            }
         }
         if (fb != NULL && rb == fb + 1 && argc == 2
             && args->items[0].tag == NB_TAG_STR
@@ -292,14 +313,17 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
                 if (a0->len > INT64_MAX - n || a1->len > INT64_MAX - n - a0->len)
                     nbx_oom();
                 tot = pre + a0->len + mid + a1->len + suf;
-                dst = (char *)nbx_alloc_mul(tot > 0 ? tot : 1, 1);
-                q = dst;
-                if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
-                if (a0->len > 0) { memcpy(q, a0->bytes, (size_t)a0->len); q += a0->len; }
-                if (mid > 0) { memcpy(q, fb + 2, (size_t)mid); q += mid; }
-                if (a1->len > 0) { memcpy(q, a1->bytes, (size_t)a1->len); q += a1->len; }
-                if (suf > 0) memcpy(q, f2 + 2, (size_t)suf);
-                return nb_str(dst, tot);
+                {
+                    NbStr *rs = nbx_str_alloc(tot);
+                    dst = rs->bytes;
+                    q = dst;
+                    if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
+                    if (a0->len > 0) { memcpy(q, a0->bytes, (size_t)a0->len); q += a0->len; }
+                    if (mid > 0) { memcpy(q, fb + 2, (size_t)mid); q += mid; }
+                    if (a1->len > 0) { memcpy(q, a1->bytes, (size_t)a1->len); q += a1->len; }
+                    if (suf > 0) memcpy(q, f2 + 2, (size_t)suf);
+                    return nbx_str_wrap(rs);
+                }
             }
         }
     }
@@ -311,7 +335,9 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
         if (s->len > INT64_MAX - cap) nbx_oom();
         cap += s->len;
     }
-    buf = (char *)nbx_alloc_mul(cap > 0 ? cap : 1, 1);
+    {
+    NbStr *rs = nbx_str_alloc(cap);
+    buf = rs->bytes;
     p = buf;
     for (i = 0; i < n;) {
         unsigned char c = (unsigned char)tpl->bytes[i];
@@ -344,7 +370,10 @@ NbVal nb_format_fast(NbVal tplv, NbVal argsv, NbVal argc_v) {
         }
     }
     if (ai != argc) return nb_null();
-    return nb_str(buf, (int64_t)(p - buf));
+    rs->len = (int64_t)(p - buf);
+    rs->bytes[rs->len] = '\0';
+    return nbx_str_wrap(rs);
+    }
 }
 
 NbVal nb_character(NbVal nv) {
@@ -352,9 +381,12 @@ NbVal nb_character(NbVal nv) {
     int64_t n = nbx_int_arg(nv, "character");
 
     if (n < 0 || n > 255) nb_panic_msg("character: want int in 0..255");
-    buf = (char *)nbx_arena_alloc(1);
-    buf[0] = (char)(unsigned char)n;
-    return nb_str(buf, 1);
+    {
+        NbStr *rs = nbx_str_alloc(1);
+        buf = rs->bytes;
+        buf[0] = (char)(unsigned char)n;
+        return nbx_str_wrap(rs);
+    }
 }
 
 /* from_bytes：把 arr 里 [from, to) 的字节拷进一个新 str（02 §3 字符串表，
@@ -378,14 +410,17 @@ NbVal nb_from_bytes(NbVal arr, NbVal fromv, NbVal tov) {
     a = (NbArr *)arr.u.p;
     if (from < 0 || to < from || to > a->len)
         nb_panic_msg("from_bytes: out of range");
-    buf = (char *)nbx_alloc_mul(to - from > 0 ? to - from : 1, 1);
-    for (i = from; i < to; i++) {
-        NbVal b = a->items[i];
-        if (b.tag != NB_TAG_INT || b.u.i < 0 || b.u.i > 255)
-            nb_panic_msg("from_bytes: byte out of range");
-        buf[i - from] = (char)(unsigned char)b.u.i;
+    {
+        NbStr *rs = nbx_str_alloc(to - from);
+        buf = rs->bytes;
+        for (i = from; i < to; i++) {
+            NbVal b = a->items[i];
+            if (b.tag != NB_TAG_INT || b.u.i < 0 || b.u.i > 255)
+                nb_panic_msg("from_bytes: byte out of range");
+            buf[i - from] = (char)(unsigned char)b.u.i;
+        }
+        return nbx_str_wrap(rs);
     }
-    return nb_str(buf, to - from);
 }
 
 /* parse_float：首尾 trim ASCII 空白后交给 strtod，必须整串消费；
@@ -605,21 +640,24 @@ NbVal nb_format_values(NbVal tplv, NbVal argsv) {
                 }
                 if (alen > INT64_MAX - n) nbx_oom();
                 tot = pre + alen + suf;
-                dst = (char *)nbx_alloc_mul(tot + 1, 1);
-                q = dst;
-                if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
-                if (v.tag == NB_TAG_STR) {
-                    NbStr *sv = (NbStr *)v.u.p;
-                    if (sv->len > 0) { memcpy(q, sv->bytes, (size_t)sv->len); q += sv->len; }
-                } else if (v.tag == NB_TAG_NULL) {
-                    memcpy(q, "null", 4); q += 4;
-                } else if (v.tag == NB_TAG_INT) {
-                    q = nbx_int_write(q, v.u.i);
-                } else {
-                    if (alen > 0) { memcpy(q, ftmp, (size_t)alen); q += alen; }
+                {
+                    NbStr *rs = nbx_str_alloc(tot);
+                    dst = rs->bytes;
+                    q = dst;
+                    if (pre > 0) { memcpy(q, tpl->bytes, (size_t)pre); q += pre; }
+                    if (v.tag == NB_TAG_STR) {
+                        NbStr *sv = (NbStr *)v.u.p;
+                        if (sv->len > 0) { memcpy(q, sv->bytes, (size_t)sv->len); q += sv->len; }
+                    } else if (v.tag == NB_TAG_NULL) {
+                        memcpy(q, "null", 4); q += 4;
+                    } else if (v.tag == NB_TAG_INT) {
+                        q = nbx_int_write(q, v.u.i);
+                    } else {
+                        if (alen > 0) { memcpy(q, ftmp, (size_t)alen); q += alen; }
+                    }
+                    if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
+                    return nbx_str_wrap(rs);
                 }
-                if (suf > 0) memcpy(q, tpl->bytes + pre + 2, (size_t)suf);
-                return nb_str(dst, tot);
             }
         }
     }
@@ -663,7 +701,9 @@ NbVal nb_format_values(NbVal tplv, NbVal argsv) {
         }
     }
     if (ai != argc) nb_panic_msg("format: too many arguments");
-    out = (char *)nbx_alloc_mul(total + 1, 1);
+    {
+    NbStr *rs = nbx_str_alloc(total);
+    out = rs->bytes;
     p = out;
     ai = 0;
     for (i = 0; i < n;) {
@@ -702,7 +742,10 @@ NbVal nb_format_values(NbVal tplv, NbVal argsv) {
         }
     }
     *p = '\0';
-    return nb_str(out, (int64_t)(p - out));
+    rs->len = (int64_t)(p - out);
+    rs->bytes[rs->len] = '\0';
+    return nbx_str_wrap(rs);
+    }
 }
 
 /* to_float：int -> double，float 原样；其它类型 panic。 */

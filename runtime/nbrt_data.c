@@ -86,10 +86,11 @@ NbVal nb_rec_new_shape(const NbShape *shape) {
     if (shape == NULL) nb_panic_msg("record: null shape");
     if (shape->n < 0)
         nb_panic_fmt("record: negative field count: %lld", (long long)shape->n);
-    r = (NbRec *)nbx_arena_alloc_kind(NBX_GC_REC, sizeof(NbRec));
+    if (shape->n > (int64_t)((SIZE_MAX - sizeof(NbRec)) / sizeof(NbVal))) nbx_oom();
+    r = (NbRec *)nbx_arena_alloc_kind(NBX_GC_REC,
+            sizeof(NbRec) + (size_t)shape->n * sizeof(NbVal));
     r->shape = shape;
-    r->vals = NULL;
-    if (shape->n > 0) r->vals = (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal));
+    r->vals = shape->n > 0 ? (NbVal *)(r + 1) : NULL;
     nbx_fill_vals(r->vals, shape->n, nb_null());
     v.tag = NB_TAG_REC;
     v.u.p = r;
@@ -103,10 +104,11 @@ NbVal nb_rec_new_shape_u(const NbShape *shape) {
     if (shape == NULL) nb_panic_msg("record: null shape");
     if (shape->n < 0)
         nb_panic_fmt("record: negative field count: %lld", (long long)shape->n);
-    r = (NbRec *)nbx_arena_alloc_kind(NBX_GC_REC, sizeof(NbRec));
+    if (shape->n > (int64_t)((SIZE_MAX - sizeof(NbRec)) / sizeof(NbVal))) nbx_oom();
+    r = (NbRec *)nbx_arena_alloc_kind(NBX_GC_REC,
+            sizeof(NbRec) + (size_t)shape->n * sizeof(NbVal));
     r->shape = shape;
-    r->vals = NULL;
-    if (shape->n > 0) r->vals = (NbVal *)nbx_alloc_mul(shape->n, sizeof(NbVal));
+    r->vals = shape->n > 0 ? (NbVal *)(r + 1) : NULL;
     v.tag = NB_TAG_REC;
     v.u.p = r;
     return v;
@@ -177,10 +179,11 @@ NBX_LEAF NbArr *nbx_arr_alloc(int64_t n) {
     NbArr *a;
 
     if (n < 0) nb_panic_fmt("array: negative size: %lld", (long long)n);
-    a = (NbArr *)nbx_arena_alloc_kind(NBX_GC_ARR, sizeof(NbArr));
+    if (n > (int64_t)((SIZE_MAX - sizeof(NbArr)) / sizeof(NbVal))) nbx_oom();
+    a = (NbArr *)nbx_arena_alloc_kind(NBX_GC_ARR,
+            sizeof(NbArr) + (size_t)n * sizeof(NbVal));
     a->len = n;
-    a->items = NULL;
-    if (n > 0) a->items = (NbVal *)nbx_alloc_mul(n, sizeof(NbVal));
+    a->items = n > 0 ? (NbVal *)(a + 1) : NULL;
     return a;
 }
 
@@ -557,12 +560,9 @@ void nbx_vec_push_slow(NbVal v, NbVal x) {
     if (NBX_UNLIKELY(bi >= blocks->len)) {
         int64_t old_len = blocks->len;
         int64_t new_len = bi + 1;
-        NbArr *ba = (NbArr *)nbx_arena_alloc_kind(NBX_GC_ARR, sizeof(NbArr));
+        NbArr *ba = nbx_arr_alloc(new_len);
         NbVal bigger;
         int64_t k;
-        ba->len = new_len;
-        ba->items = NULL;
-        ba->items = (NbVal *)nbx_alloc_mul(new_len, sizeof(NbVal));
         if (old_len > 0)
             memcpy(ba->items, blocks->items, (size_t)old_len * sizeof(NbVal));
         for (k = old_len; k <= bi; k++) {
