@@ -5016,6 +5016,22 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n1\n", run_it=True)
 
+        check("generic_call_literal_callbacks", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let make = lmb<T>()<T> { 1.5<T> };
+let call_rec = lmb (let r<record[f: fn()->int]>)<int> { r.f() };
+let call_arr = lmb (let xs<arr<fn()->int>>)<int> { array.at(xs, 0)() };
+let main = lmb ()<int> {
+  let a<int> = call_rec(record[f: make]);
+  let b<int> = call_arr([make]);
+  io.say(a);
+  io.say(b);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

@@ -3913,7 +3913,7 @@ let __check_required = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   null
 };
 
-let __record_gv = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let val_node<T>, let expected_tid<int>, let actual_tid<int>)<null> {
+let __record_gv = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let val_node<Node>, let expected_tid<int>, let actual_tid<int>)<null> {
   let av = __resolve(st, expected_tid);
   let an = vec.get(st.nodes, av);
   let vtr = __resolve(st, actual_tid);
@@ -3959,6 +3959,60 @@ let __record_gv = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
                                    caller: gv_caller ])
       }
     }
+  };
+  null
+};
+
+let __prop_lit_gv = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let val_node<Node>, let expected_tid<int>, let actual_tid<int>)<null> {
+  if val_node.k == ast.K_RECORD {
+    let atr = __resolve(st, expected_tid);
+    let atn = vec.get(st.nodes, atr);
+    let vtr = __resolve(st, actual_tid);
+    let vtn = vec.get(st.nodes, vtr);
+    if atn.kind == K_REC and vtn.kind == K_REC {
+      var sfi = 0;
+      while sfi < array.len(val_node.fields) {
+        let fld = array.at(val_node.fields, sfi);
+        let fv = fld.value;
+        if fv.k == ast.K_SYM or fv.k == ast.K_FIELD {
+          var ex_i = -1;
+          var ex_j = 0;
+          while ex_j < array.len(atn.ys) and ex_i < 0 {
+            if array.at(atn.ys, ex_j) == fld.name { ex_i = ex_j };
+            ex_j = ex_j + 1
+          };
+          var ac_i = -1;
+          var ac_j = 0;
+          while ac_j < array.len(vtn.ys) and ac_i < 0 {
+            if array.at(vtn.ys, ac_j) == fld.name { ac_i = ac_j };
+            ac_j = ac_j + 1
+          };
+          if ex_i >= 0 and ac_i >= 0 {
+            __record_gv(st, fv, array.at(atn.xs, ex_i), array.at(vtn.xs, ac_i))
+          }
+        };
+        sfi = sfi + 1
+      }
+    }
+  } else if val_node.k == ast.K_ARRAY {
+    let atr = __resolve(st, expected_tid);
+    let atn = vec.get(st.nodes, atr);
+    let vtr = __resolve(st, actual_tid);
+    let vtn = vec.get(st.nodes, vtr);
+    if atn.kind == K_ARR and vtn.kind == K_ARR {
+      var sei = 0;
+      while sei < array.len(val_node.elements) {
+        let el = array.at(val_node.elements, sei);
+        if el.k == ast.K_SYM or el.k == ast.K_FIELD {
+          __record_gv(st, el, atn.a, vtn.a)
+        } else if el.k == ast.K_RECORD or el.k == ast.K_ARRAY {
+          __prop_lit_gv(st, el, atn.a, vtn.a)
+        };
+        sei = sei + 1
+      }
+    }
+  } else if val_node.k == ast.K_SYM or val_node.k == ast.K_FIELD {
+    __record_gv(st, val_node, expected_tid, actual_tid)
   };
   null
 };
@@ -4167,6 +4221,14 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
       }
     };
     gv_i = gv_i + 1
+  };
+  var gl_i = 0;
+  while gl_i < array.len(node.args) and gl_i < array.len(ps) {
+    let gl_node = array.at(node.args, gl_i);
+    if gl_node.k == ast.K_RECORD or gl_node.k == ast.K_ARRAY {
+      __prop_lit_gv(st, gl_node, array.at(ps, gl_i), vec.get(args, gl_i))
+    };
+    gl_i = gl_i + 1
   };
   var auto_cand = 0;
   if map.has(st.fn_pos, string.format("{}", [r])) == 1 {

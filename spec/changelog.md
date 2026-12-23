@@ -1,3 +1,8 @@
+## generics: specialize generic function values in literal call arguments
+
+- call arguments that are record/array literals propagate expected field/element fn types to generic function values;
+- shared __prop_lit_gv helper; regression generic_call_literal_callbacks; v4 329, tests/run 140, check_static 708, bootstrap fixpoint.
+
 ## generics: specialize generic function values in record/array literals
 
 - typed record/array literal fields/elements instantiate generic function symbols against expected fn types;
