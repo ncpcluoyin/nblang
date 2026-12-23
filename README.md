@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.156 泛型函数别名传播特化表：
+  - lower 的 `let f = generic_fn` / `let f = mod.generic_fn` 别名传播复制
+    `fn_specs`，调用别名时仍能选中具体单态版本；
+  - 支持链式别名 `let g = f`；
+  - 新增 `generic_function_alias`；v4 318、tests/run 140、check_static 707、
+    bootstrap fixpoint 3,029,266 bytes 通过；
 - 2026-12-22 v4.155 未标注参数的显式泛型函数单态特化：
   - 显式泛型函数（即使参数未写类型标注）统一登记为 `g:` 泛型调用点；
   - 显式/推断类型实参驱动单态展开，`lmb<T>(let x){ x<T> }` 可按 `cast<float>(3)`

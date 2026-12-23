@@ -4869,6 +4869,19 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="3.5\n3\n", run_it=True)
 
+        check("generic_function_alias", """
+let io = import("std/core/io");
+let cast = lmb<T>(let x) { x<T> };
+let main = lmb ()<int> {
+  let f = cast;
+  let g = f;
+  let b<float> = g<float>(3);
+  io.say(b + 0.5);
+  0
+};
+export main;
+""", 0, want_out="3.5\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

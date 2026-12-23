@@ -1,3 +1,8 @@
+## generics: propagate specialization tables through function aliases
+
+- let aliases of local/module generic functions copy fn_specs; chained aliases work;
+- regression generic_function_alias; v4 318, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: specialize explicit-generic functions with unannotated parameters
 
 - generic calls with unannotated params register under g: keys and specialize by type args;

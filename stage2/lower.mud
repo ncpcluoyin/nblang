@@ -1274,6 +1274,9 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
                 entry.fn_id = vf.entry.fn_id
               } else if vf.entry.fn_ref != null {
                 entry.fn_ref = vf.entry.fn_ref
+              };
+              if map.len(vf.entry.fn_specs) > 0 {
+                entry.fn_specs = vf.entry.fn_specs
               }
             }
           } else if lv.k == ast.K_FIELD {
@@ -1284,6 +1287,13 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
                 let fref = map.get(ftable, lv.name);
                 if fref != null {
                   entry.fn_ref = fref
+                };
+                let stable = map.get(st.export_specs, slot.module);
+                if stable is not null {
+                  let fspecs = map.get(stable, lv.name);
+                  if fspecs is not null {
+                    entry.fn_specs = fspecs
+                  }
                 }
               }
             }
