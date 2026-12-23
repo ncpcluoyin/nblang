@@ -4734,6 +4734,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n1.5\n", run_it=True)
 
+        check("generic_local_type_substitution", """
+let io = import("std/core/io");
+let calc = lmb<T>(let x<T>, let y<T>)<T> {
+  let a<T> = x;
+  let b<T> = a + y;
+  b
+};
+let main = lmb ()<int> {
+  io.say(calc(2, 3));
+  io.say(calc(1.5, 2.0));
+  0
+};
+export main;
+""", 0, want_out="5\n3.5\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

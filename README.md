@@ -814,6 +814,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.142 泛型单态化：局部类型标注/转换加入类型参数替换：
+  - lower 的 `__ann_scalar_ty`、`__simple_expr_ty`、`__type_name_of` 统一
+    查询当前实例的 `__lt_params` 映射；
+  - 泛型函数体内的 `let x<T>` 局部变量按具体标量类型去装箱，`expr<T>`
+    静态类型也按实例解析，标量特化更完整；
+  - 新增 `generic_local_type_substitution`；v4 305、tests/run 140、
+    bootstrap fixpoint 2,963,988 bytes 通过；
 - 2026-12-22 v4.141 显式类型参数驱动的泛型单态化与类型替换：
   - 调用点记录显式类型参数 `f<T>()` 的规范化类型名，按被调泛型函数聚合；
   - 即使类型参数不出现在实参中（`lmb<T>()<T>`），也按显式类型参数生成

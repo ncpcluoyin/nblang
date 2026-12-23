@@ -1,3 +1,9 @@
+## generics: substitute type parameters in local annotations and static casts
+
+- lower scalar-annotation helpers and static cast type naming resolve generic type params;
+- generic function local bindings unbox per concrete scalar instantiation;
+- regression generic_local_type_substitution; v4 305, tests/run 140, bootstrap fixpoint.
+
 ## generics: explicit type-argument specialization and type substitution
 
 - explicit type arguments are recorded per call site and per generic callee;

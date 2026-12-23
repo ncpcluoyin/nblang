@@ -2654,8 +2654,11 @@ let __ann_scalar_ty = lmb (let types<arr<NodeType>?>)<int> {
   if array.len(types) != 1 { return 0 };
   let t = array.at(types, 0);
   if t.nullable == 1 { return 0 };
-  if t.name == "int" { return 1 };
-  if t.name == "float" { return 2 };
+  var nm = t.name;
+  let m = map.get(__lt_params, nm);
+  if m != null { let ms = m; nm = ms };
+  if nm == "int" { return 1 };
+  if nm == "float" { return 2 };
   0
 };
 
@@ -2663,8 +2666,11 @@ let __simple_expr_ty = lmb (let st<record[module_name:str, module_file_id:int, m
   if node.k == ast.K_INT { return 1 };
   if node.k == ast.K_FLOAT { return 2 };
   if node.k == ast.K_CAST {
-    if node.type.name == "int" { return 1 };
-    if node.type.name == "float" { return 2 };
+    var cn = node.type.name;
+    let cm = map.get(__lt_params, cn);
+    if cm != null { let cms = cm; cn = cms };
+    if cn == "int" { return 1 };
+    if cn == "float" { return 2 };
     return 0
   };
   if node.k == ast.K_SYM {
@@ -3007,6 +3013,12 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
 
 let __type_name_of = lmb (let ty<NodeType>)<str> {
   if ty.nullable == 1 { return "" };
+  let m = map.get(__lt_params, ty.name);
+  if m != null {
+    let ms = m;
+    if ms == "int" or ms == "float" or ms == "str" { return ms };
+    return ""
+  };
   if ty.name == "int" or ty.name == "float" or ty.name == "str" {
     return ty.name
   };
