@@ -48,12 +48,19 @@ static NbVal nbx_str_wrap(NbStr *s) {
 }
 
 /* 语言 str：**借用**传入字节（codegen 传静态字面量），不拷贝。 */
+static NbStr nbx_empty_str = {NULL, 0};
+
 NbVal nb_str(const char *bytes, int64_t len) {
     NbStr *s;
     NbVal v;
 
     if (len < 0) nb_panic_msg("str: negative length");
     if (len > 0 && bytes == NULL) nb_panic_msg("str: null data");
+    if (len == 0) {
+        v.tag = NB_TAG_STR;
+        v.u.p = &nbx_empty_str;
+        return v;
+    }
     s = (NbStr *)nbx_arena_alloc_kind(NBX_GC_STR, sizeof(NbStr));
     s->bytes = (char *)bytes;
     s->len = len;

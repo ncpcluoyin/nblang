@@ -1,3 +1,8 @@
+## perf: shared static empty string
+
+- nb_str(..., 0) returns shared immutable empty string;
+- self-compile default GC ~1.42s / 313MB; v4 302 passed.
+
 ## perf: shared static empty array
 
 - nb_arr_new(0)/nb_arr_new_u(0) return a shared immutable empty array;
