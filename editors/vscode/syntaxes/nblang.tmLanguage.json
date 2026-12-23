@@ -26,6 +26,15 @@
       "include": "#type-annotation-cast"
     },
     {
+      "include": "#type-decl"
+    },
+    {
+      "include": "#lmb-generic"
+    },
+    {
+      "include": "#type-set-decl"
+    },
+    {
       "include": "#declarations"
     },
     {
@@ -200,6 +209,17 @@
     "declarations": {
       "patterns": [
         {
+          "match": "\\b(type|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.nblang"
+            },
+            "2": {
+              "name": "entity.name.type.nblang"
+            }
+          }
+        },
+        {
           "match": "\\b(let)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {
@@ -232,13 +252,17 @@
         {
           "match": "\\b(record|import|export)\\b",
           "name": "keyword.declaration.nblang"
+        },
+        {
+          "match": "\\b(new)\\b",
+          "name": "keyword.other.new.nblang"
         }
       ]
     },
     "keywords": {
       "patterns": [
         {
-          "match": "\\b(if|else|while|for|in|match|break|continue|return)\\b",
+          "match": "\\b(if|else|while|for|in|match|break|continue|return|defer)\\b",
           "name": "keyword.control.nblang"
         }
       ]
@@ -309,7 +333,7 @@
     "operators": {
       "patterns": [
         {
-          "match": "->|<<|>>|<=|>=|==|!=|[+\\-*/%&|^~<>=!]",
+          "match": "->|\\|>|<<|>>|<=|>=|==|!=|[+\\-*/%&|^~<>=!]",
           "name": "keyword.operator.nblang"
         }
       ]
@@ -325,7 +349,11 @@
     "types": {
       "patterns": [
         {
-          "match": "\\b(int|float|str|handle|arr|vec|Option|map|fn)\\b",
+          "match": "\\b(int|float|str|handle|arr|vec|Option|Result|map|fn)\\b",
+          "name": "support.type.nblang"
+        },
+        {
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
           "name": "support.type.nblang"
         }
       ]
@@ -343,6 +371,10 @@
         },
         {
           "include": "#declarations"
+        },
+        {
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
+          "name": "support.type.nblang"
         },
         {
           "include": "#property"
@@ -428,7 +460,7 @@
       ]
     },
     "type-annotation-cast": {
-      "begin": "(?<=[A-Za-z0-9_)])(<)(?=(?:int|float|str|handle|arr|vec|Option|map|fn|record)\\b[^<>\\n]*>)",
+      "begin": "(?<=[A-Za-z0-9_)])(<)(?=\\s*(?:int|float|str|handle|arr|vec|Option|Result|map|fn|record|[A-Z][A-Za-z0-9_]*)\\b)",
       "beginCaptures": {
         "1": {
           "name": "punctuation.definition.type.begin.nblang"
@@ -443,6 +475,65 @@
       "patterns": [
         {
           "include": "#type-content"
+        }
+      ]
+    },
+    "lmb-generic": {
+      "begin": "\\b(lmb)\\s*(<)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.declaration.function.nblang"
+        },
+        "2": {
+          "name": "punctuation.definition.type.begin.nblang"
+        }
+      },
+      "end": ">",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.type.end.nblang"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#type-content"
+        }
+      ]
+    },
+    "type-set-decl": {
+      "begin": "(=)\\s*(<)(?=\\s*(?:int|float|str|handle|arr|vec|Option|Result|map|fn|record|[A-Z][A-Za-z0-9_]*)\\b)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.operator.nblang"
+        },
+        "2": {
+          "name": "punctuation.definition.type.begin.nblang"
+        }
+      },
+      "end": ">",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.type.end.nblang"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#type-content"
+        }
+      ]
+    },
+    "type-decl": {
+      "patterns": [
+        {
+          "match": "\\b(type|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.nblang"
+            },
+            "2": {
+              "name": "entity.name.type.nblang"
+            }
+          }
         }
       ]
     }

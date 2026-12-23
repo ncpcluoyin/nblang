@@ -1,8 +1,8 @@
 {
   "name": "nblang",
   "displayName": "nblang",
-  "description": "nblang (.mud) v4 语法高亮：关键字、类型标注、运算符、字符串、数字、FFI 角色与记录字段。",
-  "version": "0.2.1",
+  "description": "nblang (.mud) v4 语法高亮：关键字、泛型/类型标注、类型集合、newtype、enum、defer、运算符、字符串、数字、FFI 角色与记录字段。",
+  "version": "0.2.2",
   "publisher": "nblang",
   "private": true,
   "engines": {

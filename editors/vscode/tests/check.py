@@ -44,10 +44,10 @@ SAMPLES = [os.path.join(EXT_DIR, "samples", "demo.mud"),
 def find_v4_nblc():
     """优先用能解析 v4 新语法的 stage1b 编译器，退化到 stage2 或 stage0。"""
     candidates = [
-        (os.path.join(ROOT, "stage1b", "bin", "nblc.exe"), ["-I", os.path.join(ROOT, "stage1b")]),
-        (os.path.join(ROOT, "stage1b", "bin", "nblc"), ["-I", os.path.join(ROOT, "stage1b")]),
         (os.path.join(ROOT, "stage2", "bin", "nblc1.exe"), ["-I", os.path.join(ROOT, "stage2")]),
         (os.path.join(ROOT, "stage2", "bin", "nblc1"), ["-I", os.path.join(ROOT, "stage2")]),
+        (os.path.join(ROOT, "stage1b", "bin", "nblc.exe"), ["-I", os.path.join(ROOT, "stage1b")]),
+        (os.path.join(ROOT, "stage1b", "bin", "nblc"), ["-I", os.path.join(ROOT, "stage1b")]),
     ]
     for path, extra in candidates:
         if os.path.isfile(path):
@@ -346,16 +346,42 @@ def check_tokenization(grammar):
             ("v<vec<int>>", 10, "punctuation.definition.type.end.nblang"),
             ("3.5<int>", 3, "punctuation.definition.type.begin.nblang"),
             ("3.5<int>", 7, "punctuation.definition.type.end.nblang"),
+            ("type Numeric", 0, "keyword.declaration.nblang"),
+            ("type Numeric", 5, "entity.name.type.nblang"),
+            ("enum MaybeInt", 0, "keyword.declaration.nblang"),
+            ("enum MaybeInt", 5, "entity.name.type.nblang"),
+            ("lmb<T:Numeric>", 0, "keyword.declaration.function.nblang"),
+            ("lmb<T:Numeric>", 3, "punctuation.definition.type.begin.nblang"),
+            ("lmb<T:Numeric>", 4, "support.type.nblang"),
+            ("lmb<T:Numeric>", 6, "support.type.nblang"),
+            ("lmb<T:Numeric>", 13, "punctuation.definition.type.end.nblang"),
+            ("<int, float>", 1, "support.type.nblang"),
+            ("<int, float>", 0, "punctuation.definition.type.begin.nblang"),
+            ("<int, float>", 11, "punctuation.definition.type.end.nblang"),
+            ("defer io.say", 0, "keyword.control.nblang"),
+            ("Result<int, str>", 0, "support.type.nblang"),
+            ("Result<int, str>", 7, "support.type.nblang"),
         ],
     }
 
+    extra_texts = {
+        "newtype_snippet": "type UserId = new int;\n",
+    }
+    expected["newtype_snippet"] = [
+        ("type UserId", 0, "keyword.declaration.nblang"),
+        ("type UserId", 5, "entity.name.type.nblang"),
+        ("new int", 0, "keyword.other.new.nblang"),
+    ]
     for filename, checks in expected.items():
-        path = os.path.join(EXT_DIR, "samples", filename)
-        if not os.path.isfile(path):
-            fail("找不到示例: %s" % path)
-            continue
-        with open(path, "r", encoding="utf-8") as f:
-            text = f.read()
+        if filename in extra_texts:
+            text = extra_texts[filename]
+        else:
+            path = os.path.join(EXT_DIR, "samples", filename)
+            if not os.path.isfile(path):
+                fail("找不到示例: %s" % path)
+                continue
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
         scopes = {}
         scan_text(text, 0, rules, scopes)
         for needle, delta, want in checks:
