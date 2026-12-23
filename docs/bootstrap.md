@@ -46,6 +46,10 @@ python3 bootstrap.py                         # stage1b seed -> stage2 -> 自举�
 python3 bootstrap.py --from stage1b/bin/nblc  # 指定 stage1b 引导编译器
 python3 bootstrap.py --no-bench               # 跳过性能对比
 
+# 编译普通程序时 build.py 默认使用 stage2/bin/nblc1（可用 --nblc 覆盖）
+python3 build.py examples/hello.mud --run
+python3 build.py examples/hello.mud --nblc stage1b/bin/nblc --run
+
 # 验证脚本（放在 tests/ 下）
 python3 tests/bootstrap_new.py                 # stage2 fixpoint/自举回归
 python3 tests/v4/run.py stage2/bin/nblc1.exe

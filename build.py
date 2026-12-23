@@ -14,7 +14,8 @@ nblc 与 runtime 是两个编译单元：nblc 在编译期只读 runtime/nbrt.h�
 
 用法示例：
 
-    python build.py examples/hello.mud              # 生成 build/hello(.exe)
+    python build.py examples/hello.mud              # 默认 stage2 编译器，生成 build/hello(.exe)
+    python build.py examples/hello.mud --nblc stage1b/bin/nblc   # 指定旧编译器
     python build.py examples/fib.mud -o build/fib   # 指定产物路径
     python build.py examples/wc.mud --run -- README.md
     python build.py examples/hello.mud --keep-c     # 保留生成的 C 源码
@@ -30,12 +31,20 @@ import shutil
 import subprocess
 import sys
 
-# 仓库根目录（本文件所在目录）与 stage0 的位置。
+# 仓库根目录（本文件所在目录）与默认编译器位置。
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import split_c  # noqa: E402
 STAGE0 = os.path.join(ROOT, "stage0")
-NBLC = os.path.join(STAGE0, "nblc.py")
+DEFAULT_STAGE = "stage2"
+DEFAULT_NBLC_CANDIDATES = (
+    os.path.join(ROOT, DEFAULT_STAGE, "bin",
+                 "nblc1.exe" if os.name == "nt" else "nblc1"),
+    os.path.join(ROOT, DEFAULT_STAGE, "bin",
+                 "nblc.exe" if os.name == "nt" else "nblc"),
+)
+NBLC = next((p for p in DEFAULT_NBLC_CANDIDATES if os.path.isfile(p)),
+            DEFAULT_NBLC_CANDIDATES[0])
 BUILD_DIR = os.path.join(ROOT, "build")
 
 def stage_root_for(compiler_path):
@@ -44,7 +53,7 @@ def stage_root_for(compiler_path):
     for name in ("stage2", "stage1b", "stage1a", "stage0"):
         if ("/" + name + "/") in p:
             return os.path.join(ROOT, name)
-    return os.path.join(ROOT, "stage1b")
+    return os.path.join(ROOT, DEFAULT_STAGE)
 
 STD_DIR = stage_root_for(NBLC)
 # runtime 的物理划分（02 §3 v3.33）：多个 .c 编译成 build/libnbrt.a，
@@ -67,9 +76,8 @@ def build_arg_parser():
                     help="write the executable to PATH "
                          "(default: build/<source stem>)")
     ap.add_argument("--nblc", metavar="PATH", default=NBLC,
-                    help="compiler to use (default: stage0/nblc.py). "
-                         "--release requires a compiler that supports it, "
-                         "i.e. the stage1 build")
+                    help="compiler to use (default: stage2/bin/nblc). "
+                         "Pass stage0/nblc.py for legacy stage0 compilation")
     ap.add_argument("--cc", default=os.environ.get("CC", "gcc"),
                     help="C compiler to use (default: $CC or gcc)")
     ap.add_argument("--cflags", default="-std=c11 -O2",
@@ -205,11 +213,13 @@ def main(argv=None):
 
     # 1. nblc：.mud -> .c（只产文本，不碰 cc）。-I 仓库根目录 => 找到 std/。
     nblc = opts.nblc
+    # 显式传 --nblc 的 stage1a/stage0 路径时保持兼容；默认走 stage2。
     if nblc.endswith(".py"):
         nblc_cmd = [sys.executable, nblc]
     else:
         nblc_cmd = [nblc]
-    if opts.release and os.path.abspath(nblc) == os.path.abspath(NBLC):
+    if opts.release and nblc.endswith(".py"):
+        # stage0 Python 编译器冻结在 v3.36，不支持 --release。
         sys.stderr.write(
             "build.py: --release needs a compiler that supports it; stage0 "
             "is frozen without it. Build stage1 first and pass it with "
