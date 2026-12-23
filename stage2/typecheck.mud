@@ -40,6 +40,7 @@ let __genum_inst<map<str,int>> = map.new();
 let __tparam_cache<map<str,map<str,int>>> = map.new();
 let __tparam_active<vec<map<str,int>>> = vec.new();
 var __fn_generics<map<str,arr<int>>> = map.new();
+let __hard_seen<map<str,int>> = map.new();
 var __cur_gen_stack<vec<str>> = vec.new();
 let __gen_names<map<str,arr<str>>> = map.new();
 
@@ -507,14 +508,22 @@ let __err_node = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
 
 let __hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let msg<str>)<null> {
   if vec.len(st.hard) < 100 {
-    vec.push(st.hard, string.format("{}:{}:{}: {}",
-                                    [st.mod_name, node.line, node.col, msg]))
+    let hline = string.format("{}:{}:{}: {}",
+                              [st.mod_name, node.line, node.col, msg]);
+    if map.has(__hard_seen, hline) == 0 {
+      map.put(__hard_seen, hline, 1);
+      vec.push(st.hard, hline)
+    }
   }
 };
 
 let __hard_plain = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let msg<str>)<null> {
   if vec.len(st.hard) < 100 {
-    vec.push(st.hard, string.format("{}:1:1: {}", [st.mod_name, msg]))
+    let hline = string.format("{}:1:1: {}", [st.mod_name, msg]);
+    if map.has(__hard_seen, hline) == 0 {
+      map.put(__hard_seen, hline, 1);
+      vec.push(st.hard, hline)
+    }
   }
 };
 
@@ -5044,6 +5053,7 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
   map.clear(__tparam_cache);
   map.clear(__fn_generics);
   map.clear(__gen_names);
+  map.clear(__hard_seen);
   __cur_gen_stack = vec.new();
   var i = 0;
   while i < array.len(order) {

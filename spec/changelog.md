@@ -1,3 +1,8 @@
+## typecheck: deduplicate hard diagnostics
+
+- hard/plain errors keyed by final diagnostic line in a per-analyze seen set;
+- v4 316, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: validate outer generic bounds when instantiating generic type declarations
 
 - generic type declaration bounds check actual generic type-var declared masks as subsets;

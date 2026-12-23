@@ -814,6 +814,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.154 静态错误去重：
+  - `__hard` / `__hard_plain` 按最终诊断行去重，避免同一泛型约束错误在重复
+    类型解析中打印多次；
+  - v4 316、tests/run 140、check_static 707、bootstrap fixpoint 3,026,865 bytes 通过；
 - 2026-12-22 v4.153 泛型类型声明约束传播检查：
   - 实例化泛型别名/枚举/newtype 时，若类型实参是带声明约束的外层泛型变量，
     检查其约束域是否是对应类型参数约束的子集；
