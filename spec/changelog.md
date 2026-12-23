@@ -1,3 +1,8 @@
+## generics: recursively validate function-type bounds at call sites
+
+- bound compatibility check descends through fn parameter/return types;
+- regression bad_generic_fn_bound; v4 313, tests/run 140, bootstrap fixpoint.
+
 ## generics: propagate and validate bounds at generic call sites
 
 - calls check actual/outer generic bound masks against callee declared bounds, recursively through containers/records;
