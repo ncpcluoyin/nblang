@@ -4383,7 +4383,9 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
       if array.len(bbody) > 0 {
         var tailn = array.at(bbody, array.len(bbody) - 1);
         if tailn.k == ast.K_EXPR_STMT { tailn = tailn.expr };
-        if tailn.k == ast.K_SYM or tailn.k == ast.K_FIELD {
+        if tailn.k == ast.K_RECORD or tailn.k == ast.K_ARRAY {
+          __prop_lit_gv(st, tailn, rt, body_t)
+        } else if tailn.k == ast.K_SYM or tailn.k == ast.K_FIELD {
           let av = __resolve(st, rt);
           let an = vec.get(st.nodes, av);
           let vtr = __resolve(st, body_t);

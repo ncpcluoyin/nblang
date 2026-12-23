@@ -1,3 +1,8 @@
+## generics: specialize function values in record/array literal returns
+
+- lambda tail record/array literal propagates expected return container struct to generic function values;
+- regression generic_tail_literal_callback; v4 330, tests/run 140, check_static 708, bootstrap fixpoint.
+
 ## generics: specialize generic function values in literal call arguments
 
 - call arguments that are record/array literals propagate expected field/element fn types to generic function values;
