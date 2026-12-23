@@ -1,3 +1,8 @@
+## generics: specialize generic function values assigned to typed record fields
+
+- record field assignment instantiates generic function against field fn type;
+- regression generic_field_assign_callback; v4 327, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: specialize generic function values in return statements
 
 - typed return of generic function symbol/field instantiates against current function return type;

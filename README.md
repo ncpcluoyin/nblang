@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.165 记录字段赋值泛型函数值特化：
+  - `r.f = make` 且字段类型为具体函数类型时，按字段类型实例化泛型函数并记录
+    值位置特化请求；
+  - 新增 `generic_field_assign_callback`；v4 327、tests/run 140、check_static 707、
+    bootstrap fixpoint 3,107,953 bytes 通过；
 - 2026-12-22 v4.164 `return` 语句泛型函数值特化：
   - `return make;` 且当前函数返回类型为具体函数类型时，按返回类型实例化
     泛型函数并记录值位置特化请求；
