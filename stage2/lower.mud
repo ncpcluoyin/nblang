@@ -1199,7 +1199,7 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
                string.format("stack_rec_new {} {}", [entry.local,
                                                      entry.stack_n]));
         sfi = 0;
-        while sfi < array.len(vals) {
+        while sfi < vec.len(vals) {
           __emit(ctx,
                  string.format("{}_r.vals[{}] = {};",
                                [entry.local, sfi, __c_of(vec.get(vals, sfi))]),

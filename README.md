@@ -814,6 +814,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.166 记录/数组字面量中的泛型函数值特化：
+  - 带类型标注的 record/array 字面量，字段/元素为泛型函数符号时按标注字段/
+    元素函数类型实例化并记录值位置特化请求；
+  - 顺带修复单字段非逃逸 record 栈分配路径的 `array.len(vals)`→`vec.len(vals)`
+    循环上界错误；
+  - 新增 `generic_literal_callbacks`；v4 328、tests/run 140、check_static 707、
+    bootstrap fixpoint 3,125,990 bytes 通过；
 - 2026-12-22 v4.165 记录字段赋值泛型函数值特化：
   - `r.f = make` 且字段类型为具体函数类型时，按字段类型实例化泛型函数并记录
     值位置特化请求；

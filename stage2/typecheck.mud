@@ -3913,6 +3913,56 @@ let __check_required = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   null
 };
 
+let __record_gv = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let val_node<T>, let expected_tid<int>, let actual_tid<int>)<null> {
+  let av = __resolve(st, expected_tid);
+  let an = vec.get(st.nodes, av);
+  let vtr = __resolve(st, actual_tid);
+  let vtn = vec.get(st.nodes, vtr);
+  let gv_key = string.format("{}", [vtr]);
+  if an.kind == K_FN and vtn.kind == K_FN and map.has(__fn_generics, gv_key) == 1 {
+    let gv_old = map.get(__fn_generics, gv_key);
+    let gv_newv<vec<int>> = vec.new();
+    var gvi = 0;
+    while gvi < array.len(gv_old) {
+      let gvo = vec.get(st.nodes, __resolve(st, array.at(gv_old, gvi)));
+      let gvnv = __var(st);
+      let gvnvn = vec.get(st.nodes, gvnv);
+      gvnvn.b = gvo.b;
+      gvnvn.strict = gvo.strict;
+      vec.push(gv_newv, gvnv);
+      gvi = gvi + 1
+    };
+    let gv_newids = vec.to_array(gv_newv);
+    let gv_subp<vec<int>> = vec.new();
+    gvi = 0;
+    while gvi < array.len(vtn.xs) {
+      vec.push(gv_subp, __subst_type(st, array.at(vtn.xs, gvi), gv_old, gv_newids, 0));
+      gvi = gvi + 1
+    };
+    let gv_subr = __subst_type(st, vtn.a, gv_old, gv_newids, 0);
+    let gv_inst = __fn(st, vec.to_array(gv_subp), gv_subr, 0);
+    __unify_hard(st, val_node, gv_inst, expected_tid, "generic function value");
+    if map.has(st.fn_pos, gv_key) == 1 {
+      let gv_fp_v = map.get(st.fn_pos, gv_key);
+      if gv_fp_v is not null {
+        let gv_fp = gv_fp_v;
+        var gv_caller = "";
+        if vec.len(__cur_gen_stack) > 0 {
+          gv_caller = vec.get(__cur_gen_stack, vec.len(__cur_gen_stack) - 1)
+        };
+        vec.push(st.calls, record[ key: gv_fp.key, n: 0,
+                                   args: [],
+                                   mod: st.mod_name,
+                                   line: val_node.line,
+                                   col: val_node.col,
+                                   gids: gv_newids,
+                                   caller: gv_caller ])
+      }
+    }
+  };
+  null
+};
+
 let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>, type_args:arr<NodeType>]>)<int> {
   let cal0 = node.callee;
   if cal0.k == ast.K_FIELD and cal0.recv.k == ast.K_SYM {
@@ -4706,7 +4756,46 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
       } else if tid >= 0 {
         let at = __ann_type(st, array.at(stypes, 0));
         let sv = s.value;
-        if sv.k == ast.K_SYM or sv.k == ast.K_FIELD {
+        if sv.k == ast.K_RECORD or sv.k == ast.K_ARRAY {
+          let atr = __resolve(st, at);
+          let atn = vec.get(st.nodes, atr);
+          let vtr0 = __resolve(st, vt);
+          let vtn0 = vec.get(st.nodes, vtr0);
+          if sv.k == ast.K_RECORD and atn.kind == K_REC and vtn0.kind == K_REC {
+            var sfi = 0;
+            while sfi < array.len(sv.fields) {
+              let fld = array.at(sv.fields, sfi);
+              let fv = fld.value;
+              if fv.k == ast.K_SYM or fv.k == ast.K_FIELD {
+                var ex_i = -1;
+                var ex_j = 0;
+                while ex_j < array.len(atn.ys) and ex_i < 0 {
+                  if array.at(atn.ys, ex_j) == fld.name { ex_i = ex_j };
+                  ex_j = ex_j + 1
+                };
+                var ac_i = -1;
+                var ac_j = 0;
+                while ac_j < array.len(vtn0.ys) and ac_i < 0 {
+                  if array.at(vtn0.ys, ac_j) == fld.name { ac_i = ac_j };
+                  ac_j = ac_j + 1
+                };
+                if ex_i >= 0 and ac_i >= 0 {
+                  __record_gv(st, fv, array.at(atn.xs, ex_i), array.at(vtn0.xs, ac_i))
+                }
+              };
+              sfi = sfi + 1
+            }
+          } else if sv.k == ast.K_ARRAY and atn.kind == K_ARR and vtn0.kind == K_ARR {
+            var sei = 0;
+            while sei < array.len(sv.elements) {
+              let el = array.at(sv.elements, sei);
+              if el.k == ast.K_SYM or el.k == ast.K_FIELD {
+                __record_gv(st, el, atn.a, vtn0.a)
+              };
+              sei = sei + 1
+            }
+          }
+        } else if sv.k == ast.K_SYM or sv.k == ast.K_FIELD {
           let av = __resolve(st, at);
           let an = vec.get(st.nodes, av);
           let vtr = __resolve(st, vt);

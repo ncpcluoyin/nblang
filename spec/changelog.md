@@ -1,3 +1,9 @@
+## generics: specialize generic function values in record/array literals
+
+- typed record/array literal fields/elements instantiate generic function symbols against expected fn types;
+- fix stack_rec field loop bound to vec.len;
+- regression generic_literal_callbacks; v4 328, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: specialize generic function values assigned to typed record fields
 
 - record field assignment instantiates generic function against field fn type;

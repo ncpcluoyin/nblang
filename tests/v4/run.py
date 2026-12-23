@@ -5000,6 +5000,22 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n", run_it=True)
 
+        check("generic_literal_callbacks", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+let make = lmb<T>()<T> { 1.5<T> };
+let main = lmb ()<int> {
+  let r<record[f: fn()->int]> = record[f: make];
+  let a<int> = r.f();
+  let xs<arr<fn()->int>> = [make, make];
+  let b<int> = array.at(xs, 1)();
+  io.say(a);
+  io.say(b);
+  0
+};
+export main;
+""", 0, want_out="1\n1\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'
