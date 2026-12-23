@@ -1,3 +1,8 @@
+## generics: specialize generic function values in return statements
+
+- typed return of generic function symbol/field instantiates against current function return type;
+- regression generic_return_stmt_callback; v4 326, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: specialize generic function values in assignments
 
 - assignment to typed fn variable instantiates generic function symbol/field against target type;
