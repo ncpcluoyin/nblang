@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.161 带函数类型标注的泛型函数值绑定：
+  - `let f<fn()->int> = make;` 按绑定标注实例化泛型函数，记录值位置特化请求；
+  - lower 对已按值特化的绑定跳过基础函数直调别名传播，保留重绑定闭包变量，
+    调用时执行具体单态版本；
+  - 新增 `generic_typed_callback_binding`；v4 323、tests/run 140、
+    check_static 707、bootstrap fixpoint 3,067,003 bytes 通过；
 - 2026-12-22 v4.160 跨模块泛型函数作为回调值：
   - 类型检查器的泛型函数值实例化识别 `mod.generic_fn` 字段实参；
   - lower 对模块导出字段 `m.f` 按调用点特化表生成重绑定闭包；

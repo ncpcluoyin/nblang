@@ -1,3 +1,9 @@
+## generics: typed local bindings specialize generic function values
+
+- let/var fn-typed bindings instantiate generic function symbols/fields and record value specialization;
+- lower skips direct base alias propagation for value-specialized bindings;
+- regression generic_typed_callback_binding; v4 323, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: cross-module generic function callbacks
 
 - module field generic function values specialize against expected fn types and rebind closures;

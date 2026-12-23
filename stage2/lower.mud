@@ -1267,32 +1267,35 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
       if stmt.k == ast.K_LET {
         if entry.fn_id < 0 and entry.fn_ref == null {
           let lv = stmt.value;
-          if lv.k == ast.K_SYM {
-            let vf = __lookup(ctx, lv.name);
-            if vf.found == 1 {
-              if vf.entry.fn_id >= 0 {
-                entry.fn_id = vf.entry.fn_id
-              } else if vf.entry.fn_ref != null {
-                entry.fn_ref = vf.entry.fn_ref
-              };
-              if map.len(vf.entry.fn_specs) > 0 {
-                entry.fn_specs = vf.entry.fn_specs
-              }
-            }
-          } else if lv.k == ast.K_FIELD {
-            let slot = __module_of(st, ctx, lv.recv);
-            if slot.found == 1 {
-              let ftable = map.get(st.export_fn, slot.module);
-              if ftable is not null {
-                let fref = map.get(ftable, lv.name);
-                if fref != null {
-                  entry.fn_ref = fref
+          let vspec_rows = map.get(st.auto_types, string.format("t:{}:{}:{}", [st.module_name, lv.line, lv.col]));
+          if vspec_rows is null {
+            if lv.k == ast.K_SYM {
+              let vf = __lookup(ctx, lv.name);
+              if vf.found == 1 {
+                if vf.entry.fn_id >= 0 {
+                  entry.fn_id = vf.entry.fn_id
+                } else if vf.entry.fn_ref != null {
+                  entry.fn_ref = vf.entry.fn_ref
                 };
-                let stable = map.get(st.export_specs, slot.module);
-                if stable is not null {
-                  let fspecs = map.get(stable, lv.name);
-                  if fspecs is not null {
-                    entry.fn_specs = fspecs
+                if map.len(vf.entry.fn_specs) > 0 {
+                  entry.fn_specs = vf.entry.fn_specs
+                }
+              }
+            } else if lv.k == ast.K_FIELD {
+              let slot = __module_of(st, ctx, lv.recv);
+              if slot.found == 1 {
+                let ftable = map.get(st.export_fn, slot.module);
+                if ftable is not null {
+                  let fref = map.get(ftable, lv.name);
+                  if fref != null {
+                    entry.fn_ref = fref
+                  };
+                  let stable = map.get(st.export_specs, slot.module);
+                  if stable is not null {
+                    let fspecs = map.get(stable, lv.name);
+                    if fspecs is not null {
+                      entry.fn_specs = fspecs
+                    }
                   }
                 }
               }

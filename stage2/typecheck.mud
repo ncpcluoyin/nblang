@@ -4652,6 +4652,55 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         __hard(st, s, string.format("local binding '{}' needs one type, not a type set", [s.name]))
       } else if tid >= 0 {
         let at = __ann_type(st, array.at(stypes, 0));
+        let sv = s.value;
+        if sv.k == ast.K_SYM or sv.k == ast.K_FIELD {
+          let av = __resolve(st, at);
+          let an = vec.get(st.nodes, av);
+          let vtr = __resolve(st, vt);
+          let vtn = vec.get(st.nodes, vtr);
+          let gv_key = string.format("{}", [vtr]);
+          if an.kind == K_FN and vtn.kind == K_FN and map.has(__fn_generics, gv_key) == 1 {
+            let gv_old = map.get(__fn_generics, gv_key);
+            let gv_newv<vec<int>> = vec.new();
+            var gvi = 0;
+            while gvi < array.len(gv_old) {
+              let gvo = vec.get(st.nodes, __resolve(st, array.at(gv_old, gvi)));
+              let gvnv = __var(st);
+              let gvnvn = vec.get(st.nodes, gvnv);
+              gvnvn.b = gvo.b;
+              gvnvn.strict = gvo.strict;
+              vec.push(gv_newv, gvnv);
+              gvi = gvi + 1
+            };
+            let gv_newids = vec.to_array(gv_newv);
+            let gv_subp<vec<int>> = vec.new();
+            gvi = 0;
+            while gvi < array.len(vtn.xs) {
+              vec.push(gv_subp, __subst_type(st, array.at(vtn.xs, gvi), gv_old, gv_newids, 0));
+              gvi = gvi + 1
+            };
+            let gv_subr = __subst_type(st, vtn.a, gv_old, gv_newids, 0);
+            let gv_inst = __fn(st, vec.to_array(gv_subp), gv_subr, 0);
+            __unify_hard(st, sv, gv_inst, at, "generic function value");
+            if map.has(st.fn_pos, gv_key) == 1 {
+              let gv_fp_v = map.get(st.fn_pos, gv_key);
+              if gv_fp_v is not null {
+                let gv_fp = gv_fp_v;
+                var gv_caller = "";
+                if vec.len(__cur_gen_stack) > 0 {
+                  gv_caller = vec.get(__cur_gen_stack, vec.len(__cur_gen_stack) - 1)
+                };
+                vec.push(st.calls, record[ key: gv_fp.key, n: 0,
+                                           args: [],
+                                           mod: st.mod_name,
+                                           line: sv.line,
+                                           col: sv.col,
+                                           gids: gv_newids,
+                                           caller: gv_caller ])
+              }
+            }
+          }
+        };
         __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]));
         __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
         __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), [])
