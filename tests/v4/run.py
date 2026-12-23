@@ -4701,6 +4701,26 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
+        check("generic_composite_specialize", """
+let io = import("std/core/io");
+let array = import("std/core/array");
+type Box<T> = record[value: T];
+let first = lmb<T>(let xs<arr<T>>)<T> { array.at(xs, 0) };
+let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
+let main = lmb ()<int> {
+  let a<arr<int>> = [7, 8];
+  io.say(first(a));
+  let s<arr<str>> = ["x", "y"];
+  io.say(first(s));
+  let b<Box<int>> = record[value: 42];
+  io.say(getv(b));
+  let c<Box<str>> = record[value: "ok"];
+  io.say(getv(c));
+  0
+};
+export main;
+""", 0, want_out="7\nx\n42\nok\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

@@ -814,6 +814,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.140 泛型单态化：复合类型自动展开：
+  - 类型检查器为每次泛型调用记录规范化实参类型（`arr<T>`、`record{...}`、
+    `option<T>`、函数类型、enum/newtype 等），存为调用点类型表；
+  - 泛型定义处放宽显式泛型函数注册条件，按调用点具体复合类型生成单态版本；
+  - lower 优先使用调用点类型表选择特化函数，`lmb<T>(Box<T>)`、
+    `lmb<T>(arr<T>)` 等框架自动展开为具体 C 函数；
+  - 新增 `generic_composite_specialize` 回归；v4 303、tests/run 140、
+    check_static 704、bootstrap fixpoint 2,942,739 bytes 通过；
 - 2026-12-22 v4.139 空字符串共享静态对象：
   - `nb_str(..., 0)` 返回共享只读空字符串，减少空串对象分配；
   - stage2 自编译默认 GC：耗时约 1.51s → 1.42s，峰值 RSS 约 311–313MB；

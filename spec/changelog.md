@@ -1,3 +1,10 @@
+## generics: composite-type monomorphization at call sites
+
+- typechecker records canonical observed argument types for every generic call site;
+- explicit generic declarations register for specialization even with composite parameter types;
+- lower picks specialized functions using call-site type keys (arrays, records, options, functions, enums, newtypes);
+- regression generic_composite_specialize; v4 303, tests/run 140, bootstrap fixpoint.
+
 ## perf: shared static empty string
 
 - nb_str(..., 0) returns shared immutable empty string;
