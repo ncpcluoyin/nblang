@@ -129,7 +129,6 @@ static void gc_hash_remove(NbxGcHdr *h) {
     nbx_gc_hash[j] = NULL;
 }
 
-static void gc_hash_build(void) {}
 
 static void gc_mark_ptr(uintptr_t w) {
     NbxGcHdr *h;
@@ -364,7 +363,6 @@ int64_t nb_gc_collect(void) {
     nbx_gc_in_gc = 1;
     (void)n;
     (void)i;
-    gc_hash_build();
     nbx_gc_stack_n = 0;
     gc_scan_stack();
     gc_scan_globals();
