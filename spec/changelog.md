@@ -1,3 +1,8 @@
+## generics: local method aliases participate in UFCS sugar
+
+- parser UFCS pre-scan includes nested let/var names; local generic method aliases dispatch via UFCS;
+- regression generic_local_method_alias; v4 319, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: propagate specialization tables through function aliases
 
 - let aliases of local/module generic functions copy fn_specs; chained aliases work;

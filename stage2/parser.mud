@@ -2299,7 +2299,7 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
       if depth > 0 { depth = depth - 1 };
       i = i + 1
     } else {
-      if depth == 0 and tok.kind == lexer.TK_IDENT
+      if tok.kind == lexer.TK_IDENT
          and (tok.text == "let" or tok.text == "var")
          and i + 1 < n and array.at(tokens, i + 1).kind == lexer.TK_IDENT {
         let nm = array.at(tokens, i + 1).text;

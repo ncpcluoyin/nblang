@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.157 局部泛型方法别名的 UFCS 脱糖：
+  - 解析器扫描 `let`/`var` 名称不再局限于顶层，局部方法别名也能触发
+    `x.g(args)` → `g(x, args)`；
+  - 与函数别名特化表传播配合，局部保存的泛型方法别名可正常单态分派；
+  - 新增 `generic_local_method_alias`；v4 319、tests/run 140、check_static 707、
+    bootstrap fixpoint 3,029,107 bytes 通过；
 - 2026-12-22 v4.156 泛型函数别名传播特化表：
   - lower 的 `let f = generic_fn` / `let f = mod.generic_fn` 别名传播复制
     `fn_specs`，调用别名时仍能选中具体单态版本；
