@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.138 空数组共享静态对象：
+  - `nb_arr_new(0)` / `nb_arr_new_u(0)` 返回共享只读空数组，减少编译器
+    大量空数组（AST 字段/空参数/空列表）分配；
+  - stage2 自编译默认 GC：耗时约 1.66s → 1.51s，峰值 RSS 约 346MB → 311MB；
+    bootstrap_new PASS（2,929,722 bytes）；v4 302；tests/run 140；
 - 2026-12-22 v4.137 GC 哈希表增量维护：
   - 对象分配时插入哈希表、sweep 时后移删除（backward-shift），不再每次
     collection 全量重建哈希表；表在负载过高时按需 rehash；

@@ -1,3 +1,9 @@
+## perf: shared static empty array
+
+- nb_arr_new(0)/nb_arr_new_u(0) return a shared immutable empty array;
+- self-compile default GC: 1.66s -> 1.51s, RSS ~311MB;
+- bootstrap_new fixpoint, v4 302, tests/run 140.
+
 ## perf: incremental GC pointer hash table
 
 - hash table maintained on allocation and backward-shift deletion in sweep;

@@ -200,15 +200,20 @@ static NbVal nbx_arr_wrap(NbArr *a) {
     return v;
 }
 
+/* 空数组共享的静态对象（不可写元素，长度 0）。 */
+static NbArr nbx_empty_arr = {0, NULL};
+
 /* 新建数组：元素全 null。 */
 NbVal nb_arr_new(int64_t n) {
-    NbArr *a = nbx_arr_alloc(n);
-
+    NbArr *a;
+    if (n == 0) return nbx_arr_wrap(&nbx_empty_arr);
+    a = nbx_arr_alloc(n);
     nbx_fill_vals(a->items, n, nb_null());
     return nbx_arr_wrap(a);
 }
 
 NbVal nb_arr_new_u(int64_t n) {
+    if (n == 0) return nbx_arr_wrap(&nbx_empty_arr);
     return nbx_arr_wrap(nbx_arr_alloc(n));
 }
 
