@@ -63,6 +63,9 @@ let lexer  = import("lexer");
 ;; 命名类型集（type Numeric = <int,float>;）→ 可特化的具体标量域。
 let __concept_dom<map<str,arr<str>>> = map.new();
 
+;; 当前正在生成的泛型单态实例：类型参数名 -> 具体类型名（如 T -> float）。
+var __lt_params<map<str,str>> = map.new();
+
 ;; 私有再绑定（02 §3.0）：c_float 要的是"纯 %.17g"，string.mud 内部虽然绑了
 ;; 同一个 runtime 符号，但按 02 的"唯一导出"它没有 export。这里做一次不导出
 ;; 的再绑定，符号仍是 nb_to_string_float，行为就是 snprintf("%.17g")。
@@ -1736,7 +1739,9 @@ let __lower_typed = lmb (let st<record[module_name:str, module_file_id:int, modu
                                 __box_value(right))
   };
   if node.k == ast.K_CAST {
-    let target = node.type.name;
+    var target = node.type.name;
+    let tpv = map.get(__lt_params, target);
+    if tpv != null { let tps = tpv; target = tps };
     let x = __lower_typed(st, ctx, node.value);
     if target == "int" {
       if x.ty == 1 { return x };
@@ -2002,7 +2007,6 @@ let __spec_pick = lmb (let st<record[module_name:str, module_file_id:int, module
       vec.push(rparts, array.at(row, 0));
       ri = ri + 1
     };
-    if array.len(rparts) != array.len(args) { return null };
     let rkey = string.join(vec.to_array(rparts), ",");
     return map.get(specs, rkey)
   };
@@ -2019,7 +2023,10 @@ let __spec_pick = lmb (let st<record[module_name:str, module_file_id:int, module
 };
 
 let __spec_target = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>,  let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>,  let callee<Node>,  let args<arr<Node>>,  let line<int>,  let col<int>)<str?> {
-  let rows = map.get(st.auto_types, string.format("c:{}:{}:{}", [st.module_name, line, col]));
+  let trows = map.get(st.auto_types, string.format("t:{}:{}:{}", [st.module_name, line, col]));
+  let crows = map.get(st.auto_types, string.format("c:{}:{}:{}", [st.module_name, line, col]));
+  var rows = trows;
+  if rows is null { rows = crows };
   if callee.k == ast.K_SYM {
     let found = __lookup(ctx, callee.name);
     if found.found == 0 { return null };
@@ -3139,6 +3146,66 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
     let specs = map.new();
     let forced = vec.new();
     __spec_make(st, ctx, node, vec.to_array(domains), 0, forced, specs);
+    if array.len(node.generics) > 0 {
+      let fkey = string.format("g:{}:{}:{}", [st.module_name, node.line, node.col]);
+      let tprefix = string.format("tg:{}:", [fkey]);
+      let akeys = map.keys(st.auto_types);
+      var tki = 0;
+      while tki < array.len(akeys) {
+        let ak = array.at(akeys, tki);
+        if string.find(ak, tprefix, 0) == 0 {
+          let rows_v = map.get(st.auto_types, ak);
+          if rows_v is not null {
+            let rrows = rows_v;
+            let targs<vec<str>> = vec.new();
+            var tri2 = 0;
+            while tri2 < array.len(rrows) {
+              let row = array.at(rrows, tri2);
+              if array.len(row) > 0 { vec.push(targs, array.at(row, 0)) };
+              tri2 = tri2 + 1
+            };
+            if vec.len(targs) == array.len(node.generics) {
+              let tkey = string.join(vec.to_array(targs), ",");
+              if map.has(specs, tkey) == 0 {
+                let tmap<map<str,str>> = map.new();
+                var tgi2 = 0;
+                while tgi2 < vec.len(targs) {
+                  map.put(tmap, array.at(node.generics, tgi2), vec.get(targs, tgi2));
+                  tgi2 = tgi2 + 1
+                };
+                let forced2<vec<str>> = vec.new();
+                var tp_i = 0;
+                while tp_i < array.len(node.params) {
+                  let pp = array.at(node.params, tp_i);
+                  var fnm = "";
+                  let ppts_v = pp.types;
+                  if ppts_v is not null {
+                    let ppts = ppts_v;
+                    if array.len(ppts) == 1 {
+                      let ppt = array.at(ppts, 0);
+                      if map.has(tmap, ppt.name) == 1 {
+                        let mv = map.get(tmap, ppt.name);
+                        if mv != null { let mvs = mv; fnm = mvs }
+                      } else {
+                        fnm = __type_name_of(ppt)
+                      }
+                    }
+                  };
+                  vec.push(forced2, fnm);
+                  tp_i = tp_i + 1
+                };
+                let oldmap = __lt_params;
+                __lt_params = tmap;
+                let made2 = __lower_lambda_one(st, ctx, node, vec.to_array(forced2), 0);
+                __lt_params = oldmap;
+                map.put(specs, tkey, string.format("fn_{}", [made2.id]))
+              }
+            }
+          }
+        };
+        tki = tki + 1
+      }
+    };
     let base_val = __lower_lambda_one(st, ctx, node, [], 1);
     st.last_specs = specs;
     return base_val.value

@@ -1,3 +1,10 @@
+## generics: explicit type-argument specialization and type substitution
+
+- explicit type arguments are recorded per call site and per generic callee;
+- zero-argument / return-only generic functions now specialize by explicit type arguments;
+- lower tracks generic type-parameter substitution for casts in specialized bodies;
+- regression generic_explicit_typearg_specialize; v4 304, tests/run 140, bootstrap fixpoint.
+
 ## generics: composite-type monomorphization at call sites
 
 - typechecker records canonical observed argument types for every generic call site;

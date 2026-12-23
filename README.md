@@ -814,6 +814,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.141 显式类型参数驱动的泛型单态化与类型替换：
+  - 调用点记录显式类型参数 `f<T>()` 的规范化类型名，按被调泛型函数聚合；
+  - 即使类型参数不出现在实参中（`lmb<T>()<T>`），也按显式类型参数生成
+    独立单态函数；
+  - lower 增加类型参数替换表，将泛型体内的 `expr<T>` 转换按具体类型
+    （int/float 等）生成；
+  - 新增 `generic_explicit_typearg_specialize`；v4 304、tests/run 140、
+    bootstrap fixpoint 2,960,955 bytes 通过；
 - 2026-12-22 v4.140 泛型单态化：复合类型自动展开：
   - 类型检查器为每次泛型调用记录规范化实参类型（`arr<T>`、`record{...}`、
     `option<T>`、函数类型、enum/newtype 等），存为调用点类型表；

@@ -3907,6 +3907,31 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
           gi = gi + 1
         };
         let new_ids = vec.to_array(newv);
+        var tn_ok = 1;
+        let tparts<vec<str>> = vec.new();
+        var tni = 0;
+        while tni < array.len(new_ids) {
+          let tnm = __type_name(st, array.at(new_ids, tni), 0);
+          if tnm == "" { tn_ok = 0 } else { vec.push(tparts, tnm) };
+          tni = tni + 1
+        };
+        if tn_ok == 1 and vec.len(tparts) > 0 {
+          let trows<vec<arr<str>>> = vec.new();
+          var tri = 0;
+          while tri < vec.len(tparts) {
+            let one<arr<str>> = [vec.get(tparts, tri)];
+            vec.push(trows, one);
+            tri = tri + 1
+          };
+          map.put(st.auto_types, string.format("t:{}:{}:{}", [st.mod_name, node.line, node.col]), vec.to_array(trows));
+          if map.has(st.fn_pos, gk) == 1 {
+            let fpv = map.get(st.fn_pos, gk);
+            if fpv is not null {
+              let fpr = fpv;
+              map.put(st.auto_types, string.format("tg:{}:{}:{}:{}", [fpr.key, st.mod_name, node.line, node.col]), vec.to_array(trows))
+            }
+          }
+        };
         let psv<vec<int>> = vec.new();
         gi = 0;
         while gi < array.len(ps) {
