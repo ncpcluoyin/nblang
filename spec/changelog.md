@@ -1,3 +1,8 @@
+## generics: specialize explicit-generic functions with unannotated parameters
+
+- generic calls with unannotated params register under g: keys and specialize by type args;
+- regression generic_unannotated_param_explicit; v4 317, tests/run 140, bootstrap fixpoint.
+
 ## typecheck: deduplicate hard diagnostics
 
 - hard/plain errors keyed by final diagnostic line in a per-analyze seen set;

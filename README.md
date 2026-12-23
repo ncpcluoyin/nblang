@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.155 未标注参数的显式泛型函数单态特化：
+  - 显式泛型函数（即使参数未写类型标注）统一登记为 `g:` 泛型调用点；
+  - 显式/推断类型实参驱动单态展开，`lmb<T>(let x){ x<T> }` 可按 `cast<float>(3)`
+    生成 float 版本并正确转换；
+  - 新增 `generic_unannotated_param_explicit`；v4 317、tests/run 140、
+    check_static 707、bootstrap fixpoint 3,027,780 bytes 通过；
 - 2026-12-22 v4.154 静态错误去重：
   - `__hard` / `__hard_plain` 按最终诊断行去重，避免同一泛型约束错误在重复
     类型解析中打印多次；

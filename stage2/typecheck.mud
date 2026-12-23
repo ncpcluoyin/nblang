@@ -1833,18 +1833,9 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
     nd.strict = 1;
     nd.allowed = vec.to_array(allowed_list);
     if gen_count > 0 and map.has(st.fn_pos, string.format("{}", [id])) == 0 {
-      var ok_gen = 1;
-      var pi = 0;
-      while pi < array.len(node.params) {
-        let p = array.at(node.params, pi);
-        if p.types is null { ok_gen = 0 };
-        pi = pi + 1
-      };
-      if ok_gen == 1 {
-        let pkey = string.format("g:{}:{}:{}", [st.mod_name, node.line, node.col]);
-        map.put(st.fn_pos, string.format("{}", [id]),
-                record[ key: pkey, n: array.len(node.params) ])
-      }
+      let pkey = string.format("g:{}:{}:{}", [st.mod_name, node.line, node.col]);
+      map.put(st.fn_pos, string.format("{}", [id]),
+              record[ key: pkey, n: array.len(node.params) ])
     }
   } else if node.ret_types is null {
     let all_plain<vec<str>> = vec.new();
@@ -1854,11 +1845,16 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
       if array.at(node.params, pi2).types is not null { okp = 0 };
       pi2 = pi2 + 1
     };
-    if okp == 1 {
+    if okp == 1 and gen_count == 0 {
       let pkey = string.format("{}:{}:{}", [st.mod_name, node.line, node.col]);
       map.put(st.fn_pos, string.format("{}", [id]),
               record[ key: pkey, n: array.len(node.params) ])
     }
+  };
+  if gen_count > 0 and map.has(st.fn_pos, string.format("{}", [id])) == 0 {
+    let gkey = string.format("g:{}:{}:{}", [st.mod_name, node.line, node.col]);
+    map.put(st.fn_pos, string.format("{}", [id]),
+            record[ key: gkey, n: array.len(node.params) ])
   };
   id
 };

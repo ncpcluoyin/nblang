@@ -4856,6 +4856,19 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="violates generic bound")
 
+        check("generic_unannotated_param_explicit", """
+let io = import("std/core/io");
+let cast = lmb<T>(let x) { x<T> };
+let main = lmb ()<int> {
+  let b<float> = cast<float>(3);
+  let c<int> = cast<int>(3.5);
+  io.say(b + 0.5);
+  io.say(c);
+  0
+};
+export main;
+""", 0, want_out="3.5\n3\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'
