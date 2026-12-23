@@ -69,28 +69,67 @@ static size_t gc_ptr_hash(uintptr_t key) {
     return (size_t)key;
 }
 
-static void gc_hash_build(void) {
-    size_t cap = 1024;
-    NbxGcHdr *h;
-    size_t mask;
-    while (cap < nbx_gc_live_count * 2) cap *= 2;
-    if (cap > nbx_gc_hash_cap) {
-        NbxGcHdr **nh = (NbxGcHdr **)realloc(nbx_gc_hash, cap * sizeof(*nh));
-        if (nh == NULL) nbx_oom();
-        nbx_gc_hash = nh;
-        nbx_gc_hash_cap = cap;
+static void gc_hash_rehash(size_t new_cap) {
+    NbxGcHdr **old = nbx_gc_hash;
+    size_t old_cap = nbx_gc_hash_cap;
+    size_t i;
+    NbxGcHdr **nh = (NbxGcHdr **)calloc(new_cap, sizeof(*nh));
+    if (nh == NULL) nbx_oom();
+    nbx_gc_hash = nh;
+    nbx_gc_hash_cap = new_cap;
+    for (i = 0; i < old_cap; i++) {
+        NbxGcHdr *h = old[i];
+        if (h != NULL) {
+            size_t p = gc_ptr_hash((uintptr_t)(h + 1)) & (new_cap - 1);
+            while (nbx_gc_hash[p] != NULL) p = (p + 1) & (new_cap - 1);
+            nbx_gc_hash[p] = h;
+        }
     }
-    memset(nbx_gc_hash, 0, nbx_gc_hash_cap * sizeof(*nbx_gc_hash));
-    mask = nbx_gc_hash_cap - 1;
-    h = nbx_gc_list;
-    while (h != NULL) {
-        uintptr_t key = (uintptr_t)(h + 1);
-        size_t p = gc_ptr_hash(key) & mask;
-        while (nbx_gc_hash[p] != NULL) p = (p + 1) & mask;
-        nbx_gc_hash[p] = h;
-        h = h->next;
-    }
+    free(old);
 }
+
+static void gc_hash_insert(NbxGcHdr *h) {
+    size_t cap = nbx_gc_hash_cap ? nbx_gc_hash_cap : 1024;
+    size_t mask;
+    size_t p;
+    if (nbx_gc_hash_cap == 0) {
+        nbx_gc_hash = (NbxGcHdr **)calloc(cap, sizeof(*nbx_gc_hash));
+        if (nbx_gc_hash == NULL) nbx_oom();
+        nbx_gc_hash_cap = cap;
+    } else if ((nbx_gc_live_count + 1) * 2 >= nbx_gc_hash_cap) {
+        gc_hash_rehash(nbx_gc_hash_cap * 2);
+    }
+    mask = nbx_gc_hash_cap - 1;
+    p = gc_ptr_hash((uintptr_t)(h + 1)) & mask;
+    while (nbx_gc_hash[p] != NULL) p = (p + 1) & mask;
+    nbx_gc_hash[p] = h;
+}
+
+static void gc_hash_remove(NbxGcHdr *h) {
+    size_t mask;
+    size_t i;
+    size_t j;
+    size_t k;
+    if (nbx_gc_hash_cap == 0) return;
+    mask = nbx_gc_hash_cap - 1;
+    i = gc_ptr_hash((uintptr_t)(h + 1)) & mask;
+    while (nbx_gc_hash[i] != NULL && nbx_gc_hash[i] != h)
+        i = (i + 1) & mask;
+    if (nbx_gc_hash[i] == NULL) return;
+    j = i;
+    k = (i + 1) & mask;
+    while (nbx_gc_hash[k] != NULL) {
+        size_t home = gc_ptr_hash((uintptr_t)(nbx_gc_hash[k] + 1)) & mask;
+        if (((j - home) & mask) < ((k - home) & mask)) {
+            nbx_gc_hash[j] = nbx_gc_hash[k];
+            j = k;
+        }
+        k = (k + 1) & mask;
+    }
+    nbx_gc_hash[j] = NULL;
+}
+
+static void gc_hash_build(void) {}
 
 static void gc_mark_ptr(uintptr_t w) {
     NbxGcHdr *h;
@@ -295,6 +334,7 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
     nbx_gc_since += n;
     nbx_gc_live += n;
     nbx_gc_live_count++;
+    gc_hash_insert(h);
     {
         uintptr_t a = (uintptr_t)(h + 1);
         uintptr_t e = a + n;
@@ -388,6 +428,7 @@ int64_t nb_gc_collect(void) {
             NbxGcHdr *cur = *pp;
             if (!cur->mark) {
                 *pp = cur->next;
+                gc_hash_remove(cur);
                 nbx_gc_live -= cur->size;
                 if (nbx_gc_live_count > 0) nbx_gc_live_count--;
                 {

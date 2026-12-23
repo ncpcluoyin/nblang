@@ -1,3 +1,9 @@
+## perf: incremental GC pointer hash table
+
+- hash table maintained on allocation and backward-shift deletion in sweep;
+- removes per-collection hash rebuild; self-compile ~1.66s / 346MB;
+- v4 302 passed.
+
 ## perf: shrink GC header to 24 bytes
 
 - NbxGcHdr 32B -> 24B (uint8_t mark/kind, drop magic/pad);

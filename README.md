@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.137 GC 哈希表增量维护：
+  - 对象分配时插入哈希表、sweep 时后移删除（backward-shift），不再每次
+    collection 全量重建哈希表；表在负载过高时按需 rehash；
+  - stage2 自编译默认 GC：约 1.7s / 346MB（小幅改善）；
+    v4 302 通过；
 - 2026-12-22 v4.136 GC 对象头压缩：
   - `NbxGcHdr` 从 32B 压缩到 24B（移除未使用的 magic/pad，mark/kind 改
     uint8_t），降低每次分配的对象头开销；
