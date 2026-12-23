@@ -1608,7 +1608,36 @@ let __lower_expr_box = lmb (let st<record[module_name:str, module_file_id:int, m
       }
     };
     if at >= 0 {
-      return __atom(string.format("nbx_rec_at({}, {})", [__c_of(recv), at]),
+      let base_c = string.format("nbx_rec_at({}, {})", [__c_of(recv), at]);
+      let vrows = map.get(st.auto_types, string.format("t:{}:{}:{}", [st.module_name, node.line, node.col]));
+      if vrows is not null and slot.found == 1 {
+        let stable = map.get(st.export_specs, slot.module);
+        if stable is not null {
+          let fspecs = map.get(stable, node.name);
+          if fspecs is not null {
+            let vr = vrows;
+            let vparts<vec<str>> = vec.new();
+            var vri = 0;
+            while vri < array.len(vr) {
+              let row = array.at(vr, vri);
+              if array.len(row) > 0 { vec.push(vparts, array.at(row, 0)) };
+              vri = vri + 1
+            };
+            let vkey = string.join(vec.to_array(vparts), ",");
+            let spec = map.get(fspecs, vkey);
+            if spec != null {
+              let specname = spec;
+              let ctmp = __new_temp(ctx);
+              __emit(ctx,
+                     string.format("{} = nb_closure_new((void *){}, ((NbClosure *)(({}).u.p))->env, -1);",
+                                   [ctmp, specname, base_c]),
+                     string.format("{} = closure_rebind {}", [ctmp, specname]));
+              return __temp_value(ctmp)
+            }
+          }
+        }
+      };
+      return __atom(base_c,
                     string.format("rec_at {} {}", [__ir_of(recv), at]))
     };
     ;; v3.53（T3）：类型推断给出接收者是具体 rec shape 时，字段下标编译期确定。

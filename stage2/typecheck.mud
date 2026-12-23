@@ -4067,7 +4067,7 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   var gv_i = 0;
   while gv_i < array.len(node.args) and gv_i < array.len(ps) {
     let gv_node = array.at(node.args, gv_i);
-    if gv_node.k == ast.K_SYM {
+    if gv_node.k == ast.K_SYM or gv_node.k == ast.K_FIELD {
       let gv_tid = __resolve(st, vec.get(args, gv_i));
       let gv_tn = vec.get(st.nodes, gv_tid);
       let gv_key = string.format("{}", [gv_tid]);

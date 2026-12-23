@@ -1,3 +1,8 @@
+## generics: cross-module generic function callbacks
+
+- module field generic function values specialize against expected fn types and rebind closures;
+- regression generic_module_callback; v4 322, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: generic callbacks through generic higher-order functions
 
 - specialized generic-value instance type replaces raw generic symbol type during call arg unification;

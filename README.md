@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.160 跨模块泛型函数作为回调值：
+  - 类型检查器的泛型函数值实例化识别 `mod.generic_fn` 字段实参；
+  - lower 对模块导出字段 `m.f` 按调用点特化表生成重绑定闭包；
+  - 新增 `generic_module_callback`；v4 322、tests/run 140、check_static 707、
+    bootstrap fixpoint 3,056,262 bytes 通过；
 - 2026-12-22 v4.159 泛型回调传给泛型高阶函数：
   - 泛型函数实参实例化后写回实参类型表，避免后续形参统一把外层泛型变量
     绑定回未实例化的符号多态类型；

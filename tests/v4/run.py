@@ -4919,6 +4919,20 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n", run_it=True)
 
+        with open(os.path.join(BUILD, "callback_mod.mud"), "w", encoding="utf-8") as mf:
+            mf.write("let make = lmb<T>()<T> { 1.5<T> };\nexport make;\n")
+        check("generic_module_callback", """
+let io = import("std/core/io");
+let m = import("callback_mod");
+let call = lmb (let f<fn()->int>)<int> { f() };
+let main = lmb ()<int> {
+  let a<int> = call(m.make);
+  io.say(a);
+  0
+};
+export main;
+""", 0, want_out="1\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'
