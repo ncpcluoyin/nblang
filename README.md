@@ -808,6 +808,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.127 更新 `spec/guide.md` 到 v4 静态现状：
+  - 重写上手指南：stage2 默认 strict、类型标注/类型集/泛型单态化边界、
+    `Option/Result/?`、enum tag 收窄与穷尽 match、新糖（UFCS/pipe/defer）、
+    map/set/sort/array/vec 新辅助、GC 默认开启与逃生口、已知边界；
 - 2026-12-22 v4.126 `set.to_array`：
   - `std/core/set` 新增 `to_array(s)`（等价 keys(s)，返回 arr<T>）；
   - 新增 stage2 专属测试 `set_to_array`（输出 2/y）；

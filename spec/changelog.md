@@ -1,3 +1,9 @@
+## docs: guide 更新到 v4 静态现状
+
+- 重写 `spec/guide.md`：type annotations, finite type sets, generics,
+  newtype/enum/match, Option/Result/?, UFCS/pipe/defer, std helpers,
+  GC default-on/escape, strict diagnostics, known limits。
+
 ## feat: set.to_array
 
 - `std/core/set.mud` 新增 `to_array` 并 export；v4 302；
