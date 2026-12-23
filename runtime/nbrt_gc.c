@@ -7,13 +7,10 @@
 typedef struct NbxGcHdr {
     struct NbxGcHdr *next;
     size_t size;
-    uint32_t mark;
-    uint32_t magic;
-    int32_t kind;
-    uint32_t pad;
+    uint8_t mark;
+    uint8_t kind;
 } NbxGcHdr;
 
-#define NBX_GC_MAGIC 0x47434844u
 #define NBX_GC_DEFAULT_LIMIT ((size_t)64 * 1024 * 1024)
 
 int nbx_gc_on = 1;
@@ -261,7 +258,7 @@ void nb_gc_add_globals(NbVal *const *roots, int64_t n) {
 
 void *nbx_gc_alloc_kind(int kind, size_t n) {
     NbxGcHdr *h;
-    if (n > SIZE_MAX - 16) nbx_oom();
+    if (n > SIZE_MAX - sizeof(NbxGcHdr)) nbx_oom();
     n = (n + 15) & ~(size_t)15;
     if (n == 0) n = 16;
     if (nbx_gc_in_gc == 0) {
@@ -293,8 +290,7 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
     h->next = nbx_gc_list;
     h->size = n;
     h->mark = 0;
-    h->magic = NBX_GC_MAGIC;
-    h->kind = kind;
+    h->kind = (uint8_t)kind;
     nbx_gc_list = h;
     nbx_gc_since += n;
     nbx_gc_live += n;
@@ -394,7 +390,6 @@ int64_t nb_gc_collect(void) {
                 *pp = cur->next;
                 nbx_gc_live -= cur->size;
                 if (nbx_gc_live_count > 0) nbx_gc_live_count--;
-                cur->magic = 0;
                 {
                     int cls = nbx_gc_free_class(cur->size);
                     if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {

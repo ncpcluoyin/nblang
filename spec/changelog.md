@@ -1,3 +1,9 @@
+## perf: shrink GC header to 24 bytes
+
+- NbxGcHdr 32B -> 24B (uint8_t mark/kind, drop magic/pad);
+- self-compile default GC: 1.8s -> 1.7s, RSS ~346MB;
+- bootstrap_new fixpoint, v4 302, tests/run 140.
+
 ## perf: adaptive default GC threshold
 
 - default trigger = max(64MB, live/2); explicit NB_GC=n / gc.limit(n) fixed;

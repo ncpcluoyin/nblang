@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.136 GC 对象头压缩：
+  - `NbxGcHdr` 从 32B 压缩到 24B（移除未使用的 magic/pad，mark/kind 改
+    uint8_t），降低每次分配的对象头开销；
+  - stage2 自编译默认 GC：耗时约 1.8s → 1.7s，峰值 RSS 约 374MB → 346MB；
+    bootstrap_new PASS（2,929,722 bytes）；v4 302；tests/run 140；
+    check_static 703/703；
 - 2026-12-22 v4.135 GC 默认自适应阈值：
   - 默认回收阈值改为 `max(64MB, live/2)`；显式 `NB_GC=n` / `gc.limit(n)`
     仍是固定阈值，GC 回归用例不变；
