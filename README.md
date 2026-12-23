@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.145 泛型约束定义处完整检查：
+  - 显式泛型参数记录声明约束域；若函数体操作要求的类型集合不能覆盖整个
+    声明约束（例如 `T: <int,str>` 中使用 `+` 只能覆盖 int），在定义处报
+    `generic bound allows ...` 错误，不再静默收窄约束；
+  - 新增 `bad_generic_bound_op`；v4 308、tests/run 140、check_static 705、
+    bootstrap fixpoint 2,977,256 bytes 通过；
 - 2026-12-22 v4.144 泛型单态化：符号类型参数与传递/递归分派：
   - 泛型类型参数变量记录名字，类型检查规范名支持符号形式（如 `rec{value:T}`）；
   - lower 在特化实例内按当前类型参数映射替换调用点的类型模板，使泛型方法体内的

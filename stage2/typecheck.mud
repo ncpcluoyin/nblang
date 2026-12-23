@@ -537,7 +537,12 @@ let __constrain = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
     if n.b == 0 {
       n.b = mask
     } else {
-      n.b = n.b & mask;
+      let narrowed = n.b & mask;
+      if n.strict != 0 and narrowed != n.b {
+        __hard(st, node, string.format("type mismatch: {} requires {} but generic bound allows {}",
+                                       [what, __mask_name(mask), __mask_name(n.b)]))
+      };
+      n.b = narrowed;
       if n.b == 0 {
         __bump_mismatch(st);
         n.b = 0
@@ -576,6 +581,7 @@ let __mask_name = lmb (let mask<int>)<str> {
   if mask == B_ARR { return "arr" };
   if mask == B_FN { return "function" };
   if mask == B_OPTION { return "Option" };
+  if mask == (B_INT | B_STR) { return "int or str" };
   if mask == (B_STR | B_ARR) { return "str or arr" };
   if mask == (B_STR | B_ARR | B_REC) { return "str, arr or rec" };
   if mask == (B_ARR | B_STR) { return "str or arr" };
@@ -1729,7 +1735,8 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
             bi = bi + 1
           };
           let gvn = vec.get(st.nodes, gv);
-          gvn.b = bm
+          gvn.b = bm;
+          gvn.strict = bm
         };
         map.put(tp_map, array.at(node.generics, gi0), gv);
         gi0 = gi0 + 1

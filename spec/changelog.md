@@ -1,3 +1,8 @@
+## generics: check operations cover declared bounds at definition
+
+- bounded generic type vars distinguish declared bound; body operation constraints must cover full bound;
+- invalid narrowing rejected at generic definition; regression bad_generic_bound_op; v4 308, bootstrap fixpoint.
+
 ## generics: symbolic type parameters for transitive and recursive specialization
 
 - generic type variables carry their source names for symbolic canonical type names;
