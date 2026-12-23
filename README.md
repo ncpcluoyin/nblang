@@ -814,6 +814,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.159 泛型回调传给泛型高阶函数：
+  - 泛型函数实参实例化后写回实参类型表，避免后续形参统一把外层泛型变量
+    绑定回未实例化的符号多态类型；
+  - `lmb<U>(f<fn()->U>){ f() }` 调用 `call(make)` 时能正确推断并生成
+    `make<int>` 特化闭包；
+  - 新增 `generic_function_value_generic_callback`；v4 321、tests/run 140、
+    check_static 707、bootstrap fixpoint 3,049,680 bytes 通过；
 - 2026-12-22 v4.158 泛型函数作为高阶回调值时的单态化：
   - 类型检查器在泛型函数符号作为实参、形参为具体函数类型时，按期望函数
     类型实例化泛型参数并记录值位置特化请求；

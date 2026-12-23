@@ -1,3 +1,8 @@
+## generics: generic callbacks through generic higher-order functions
+
+- specialized generic-value instance type replaces raw generic symbol type during call arg unification;
+- regression generic_function_value_generic_callback; v4 321, tests/run 140, bootstrap fixpoint.
+
 ## generics: specialize generic function values passed as callbacks
 
 - typechecker instantiates generic function symbol args against expected fn types;

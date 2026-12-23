@@ -4096,6 +4096,7 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         let gv_subr = __subst_type(st, gv_tn.a, gv_old, gv_newids, 0);
         let gv_inst = __fn(st, vec.to_array(gv_subp), gv_subr, 0);
         __unify_hard(st, gv_node, gv_inst, gv_pt, "generic function value");
+        vec.set(args, gv_i, gv_inst);
         if map.has(st.fn_pos, gv_key) == 1 {
           let gv_fp_v = map.get(st.fn_pos, gv_key);
           if gv_fp_v is not null {

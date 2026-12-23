@@ -4907,6 +4907,18 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n", run_it=True)
 
+        check("generic_function_value_generic_callback", """
+let io = import("std/core/io");
+let make = lmb<T>()<T> { 1.5<T> };
+let call = lmb<U>(let f<fn()->U>)<U> { f() };
+let main = lmb ()<int> {
+  let a<int> = call(make);
+  io.say(a);
+  0
+};
+export main;
+""", 0, want_out="1\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'
