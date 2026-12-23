@@ -1,3 +1,8 @@
+## generics: validate outer generic bounds when instantiating generic type declarations
+
+- generic type declaration bounds check actual generic type-var declared masks as subsets;
+- regression bad_generic_type_bound_propagation; v4 316, tests/run 140, bootstrap fixpoint.
+
 ## generics: unify specialization keys on type arguments
 
 - explicit generic functions with observed type args generate only type-arg-keyed specs;

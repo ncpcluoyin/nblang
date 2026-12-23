@@ -1685,10 +1685,18 @@ let __check_type_bounds = lmb (let st<record[nodes:vec<record[kind:int, a:int, b
         bm = bm | __bound_mask(array.at(bnd, k));
         k = k + 1
       };
-      let ak = __kind(st, vec.get(args, bi));
+      let arg_tid = vec.get(args, bi);
+      let ak = __kind(st, arg_tid);
       if ak != K_UNKNOWN and ak != K_VAR and __mask_ok(bm, ak) == 0 {
         __hard_plain(st, string.format("type mismatch: type argument {} violates generic bound", [bi]));
         ok = 0
+      } else if ak == K_VAR {
+        let anid = __resolve(st, arg_tid);
+        let ann = vec.get(st.nodes, anid);
+        if ann.strict != 0 and (ann.strict & bm) != ann.strict {
+          __hard_plain(st, string.format("type mismatch: type argument {} violates generic bound", [bi]));
+          ok = 0
+        }
       }
     };
     bi = bi + 1

@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.153 泛型类型声明约束传播检查：
+  - 实例化泛型别名/枚举/newtype 时，若类型实参是带声明约束的外层泛型变量，
+    检查其约束域是否是对应类型参数约束的子集；
+  - 拒绝将 `<int,float,str>` 的 `T` 用于要求 `<int,float>` 的 `Box<T>`；
+  - 新增 `bad_generic_type_bound_propagation`；v4 316、tests/run 140、
+    check_static 707、bootstrap fixpoint 3,025,330 bytes 通过；
 - 2026-12-22 v4.152 泛型特化键统一为类型参数：
   - 显式泛型函数有类型参数观测时，只按类型参数组合生成单态函数，不再同时
     生成按实参类型组合的重复版本；无类型参数观测时才回退实参域特化；

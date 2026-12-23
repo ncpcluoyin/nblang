@@ -4849,6 +4849,13 @@ let main = lmb ()<int> { let x = mk(); 0 };
 export main;
 """, 1, want_err="cannot infer generic type argument")
 
+        check("bad_generic_type_bound_propagation", """
+type Box<T: <int, float>> = record[value: T];
+let f = lmb<T: <int, float, str>>(let x<Box<T>>)<Box<T>> { x };
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="violates generic bound")
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'
