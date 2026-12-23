@@ -1,3 +1,8 @@
+## generics: specialize function values in assigned literal record/array
+
+- assignment to typed variable with record/array literal propagates target structure to generic function values;
+- regression generic_assign_literal_callback; v4 331, tests/run 140, check_static 708, bootstrap fixpoint.
+
 ## generics: specialize function values in record/array literal returns
 
 - lambda tail record/array literal propagates expected return container struct to generic function values;

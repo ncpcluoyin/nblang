@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.169 赋值右值为记录/数组字面量的泛型函数值特化：
+  - `r = record[f: make]` 等赋值按目标变量类型调用 `__prop_lit_gv` 实例化
+    字面量中的泛型函数；
+  - 新增 `generic_assign_literal_callback`；v4 331、tests/run 140、
+    check_static 708、bootstrap fixpoint 3,140,622 bytes 通过；
 - 2026-12-22 v4.168 尾表达式返回记录/数组字面量的泛型函数值特化：
   - 函数返回类型标注为 record/array 且尾表达式对应字面量时，调用
     `__prop_lit_gv` 按返回结构实例化字段/元素中的泛型函数；

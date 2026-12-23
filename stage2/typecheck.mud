@@ -4925,7 +4925,9 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         __err_node(st, target, string.format("unbound symbol: {}", [target.name]))
       } else {
         let sv = s.value;
-        if sv.k == ast.K_SYM or sv.k == ast.K_FIELD {
+        if sv.k == ast.K_RECORD or sv.k == ast.K_ARRAY {
+          __prop_lit_gv(st, sv, tid, vt)
+        } else if sv.k == ast.K_SYM or sv.k == ast.K_FIELD {
           let av = __resolve(st, tid);
           let an = vec.get(st.nodes, av);
           let vtr = __resolve(st, vt);
