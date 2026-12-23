@@ -1,3 +1,9 @@
+## generics: symbolic type parameters for transitive and recursive specialization
+
+- generic type variables carry their source names for symbolic canonical type names;
+- specialized bodies substitute current type-parameter mappings when dispatching nested generic calls;
+- regression generic_transitive_specialize; v4 307, tests/run 140, check_static 705, bootstrap fixpoint.
+
 ## generics: infer type arguments (including expected return type) and specialize
 
 - call records retain generic argument type-variable ids until after constraint solving;

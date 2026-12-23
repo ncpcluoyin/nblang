@@ -4762,6 +4762,25 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="1\n1.5\n", run_it=True)
 
+        check("generic_transitive_specialize", """
+let io = import("std/core/io");
+type Box<T> = record[value: T];
+let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
+let wrap = lmb<T>(let b<Box<T>>)<T> { getv(b) };
+let down = lmb<T>(let b<Box<T>>, let n<int>)<T> {
+  if n <= 0 { wrap(b) } else { down(b, n - 1) }
+};
+let main = lmb ()<int> {
+  let bi<Box<int>> = record[value: 42];
+  let bs<Box<str>> = record[value: "ok"];
+  io.say(wrap(bi));
+  io.say(wrap(bs));
+  io.say(down(bi, 2));
+  0
+};
+export main;
+""", 0, want_out="42\nok\n42\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

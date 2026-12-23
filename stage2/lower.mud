@@ -66,6 +66,41 @@ let __concept_dom<map<str,arr<str>>> = map.new();
 ;; 当前正在生成的泛型单态实例：类型参数名 -> 具体类型名（如 T -> float）。
 var __lt_params<map<str,str>> = map.new();
 
+;; 把类型模板里的泛型参数名替换为当前实例的具体类型名（不使用 std 的
+;; string.replace，避免编译器自举时依赖其较新的实现细节）。
+let __lt_subst = lmb (let s<str>)<str> {
+  if map.len(__lt_params) == 0 { return s };
+  var res = s;
+  let keys = map.keys(__lt_params);
+  var ki = 0;
+  while ki < array.len(keys) {
+    let k = array.at(keys, ki);
+    let kv = map.get(__lt_params, k);
+    if kv != null {
+      let kvs = kv;
+      if kvs != k {
+        let klen = array.len(string.bytes(k));
+        if klen > 0 {
+          var go = 1;
+          while go == 1 {
+            let idx = string.find(res, k, 0);
+            if idx < 0 or string.find(kvs, k, 0) >= 0 {
+              go = 0
+            } else {
+              let left = string.slice(res, 0, idx);
+              let rlen = array.len(string.bytes(res));
+              let right = string.slice(res, idx + klen, rlen);
+              res = string.join([left, kvs, right], "")
+            }
+          }
+        }
+      }
+    };
+    ki = ki + 1
+  };
+  res
+};
+
 ;; 私有再绑定（02 §3.0）：c_float 要的是"纯 %.17g"，string.mud 内部虽然绑了
 ;; 同一个 runtime 符号，但按 02 的"唯一导出"它没有 export。这里做一次不导出
 ;; 的再绑定，符号仍是 nb_to_string_float，行为就是 snprintf("%.17g")。
@@ -2004,7 +2039,8 @@ let __spec_pick = lmb (let st<record[module_name:str, module_file_id:int, module
     while ri < array.len(rrows) {
       let row = array.at(rrows, ri);
       if array.len(row) == 0 { return null };
-      vec.push(rparts, array.at(row, 0));
+      let rname = __lt_subst(array.at(row, 0));
+      vec.push(rparts, rname);
       ri = ri + 1
     };
     let rkey = string.join(vec.to_array(rparts), ",");

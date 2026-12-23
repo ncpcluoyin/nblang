@@ -1718,6 +1718,8 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
       var gi0 = 0;
       while gi0 < gen_count {
         let gv = __poly_var(st);
+        let gv0n = vec.get(st.nodes, gv);
+        gv0n.ys = [array.at(node.generics, gi0)];
         let bnd = array.at(node.generic_bounds, gi0);
         if array.len(bnd) > 0 {
           var bm = 0;
@@ -4844,6 +4846,10 @@ let __type_name = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
     let e = __type_name(st, n.a, depth + 1);
     if e == "" { return "" };
     return string.format("new<#{}:{}>", [r, e])
+  };
+  if n.kind == K_VAR {
+    if n.poly == 1 and array.len(n.ys) > 0 { return array.at(n.ys, 0) };
+    return ""
   };
   ""
 };

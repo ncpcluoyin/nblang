@@ -814,6 +814,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.144 泛型单态化：符号类型参数与传递/递归分派：
+  - 泛型类型参数变量记录名字，类型检查规范名支持符号形式（如 `rec{value:T}`）；
+  - lower 在特化实例内按当前类型参数映射替换调用点的类型模板，使泛型方法体内的
+    嵌套泛型调用和递归调用能分派到已生成的具体单态版本；
+  - 新增本地类型模板替换辅助（不依赖 std string.replace）；
+  - 新增 `generic_transitive_specialize`；v4 307、tests/run 140、
+    check_static 705、bootstrap fixpoint 2,975,526 bytes 通过；
 - 2026-12-22 v4.143 泛型单态化：推断类型参数（含返回类型推断）：
   - 调用记录保存泛型实参类型变量 id，分析结束时按求解结果规范化；
   - 即使调用未写显式类型参数，也能从实参/期望返回类型推断出具体类型参数，
