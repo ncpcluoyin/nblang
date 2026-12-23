@@ -1,3 +1,8 @@
+## generics: specialize generic function values in assignments
+
+- assignment to typed fn variable instantiates generic function symbol/field against target type;
+- regression generic_assign_callback; v4 325, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: specialize generic function values returned as tail expressions
 
 - typed lambda tail expression of generic function symbol/field specializes against return fn type;
