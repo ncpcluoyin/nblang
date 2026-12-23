@@ -4062,6 +4062,61 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
       bci = bci + 1
     }
   };
+  ;; 泛型函数作为值传递：若实参是泛型函数符号、形参是具体函数类型，
+  ;; 按函数类型实例化泛型类型参数并记录值位置的特化请求。
+  var gv_i = 0;
+  while gv_i < array.len(node.args) and gv_i < array.len(ps) {
+    let gv_node = array.at(node.args, gv_i);
+    if gv_node.k == ast.K_SYM {
+      let gv_tid = __resolve(st, vec.get(args, gv_i));
+      let gv_tn = vec.get(st.nodes, gv_tid);
+      let gv_key = string.format("{}", [gv_tid]);
+      let gv_pt = __resolve(st, array.at(ps, gv_i));
+      let gv_pn = vec.get(st.nodes, gv_pt);
+      if gv_tn.kind == K_FN and gv_pn.kind == K_FN and map.has(__fn_generics, gv_key) == 1 {
+        let gv_old = map.get(__fn_generics, gv_key);
+        let gv_newv<vec<int>> = vec.new();
+        var gvi = 0;
+        while gvi < array.len(gv_old) {
+          let gvo = vec.get(st.nodes, __resolve(st, array.at(gv_old, gvi)));
+          let gvnv = __var(st);
+          let gvnvn = vec.get(st.nodes, gvnv);
+          gvnvn.b = gvo.b;
+          gvnvn.strict = gvo.strict;
+          vec.push(gv_newv, gvnv);
+          gvi = gvi + 1
+        };
+        let gv_newids = vec.to_array(gv_newv);
+        let gv_subp<vec<int>> = vec.new();
+        gvi = 0;
+        while gvi < array.len(gv_tn.xs) {
+          vec.push(gv_subp, __subst_type(st, array.at(gv_tn.xs, gvi), gv_old, gv_newids, 0));
+          gvi = gvi + 1
+        };
+        let gv_subr = __subst_type(st, gv_tn.a, gv_old, gv_newids, 0);
+        let gv_inst = __fn(st, vec.to_array(gv_subp), gv_subr, 0);
+        __unify_hard(st, gv_node, gv_inst, gv_pt, "generic function value");
+        if map.has(st.fn_pos, gv_key) == 1 {
+          let gv_fp_v = map.get(st.fn_pos, gv_key);
+          if gv_fp_v is not null {
+            let gv_fp = gv_fp_v;
+            var gv_caller = "";
+            if vec.len(__cur_gen_stack) > 0 {
+              gv_caller = vec.get(__cur_gen_stack, vec.len(__cur_gen_stack) - 1)
+            };
+            vec.push(st.calls, record[ key: gv_fp.key, n: 0,
+                                       args: [],
+                                       mod: st.mod_name,
+                                       line: gv_node.line,
+                                       col: gv_node.col,
+                                       gids: gv_newids,
+                                       caller: gv_caller ])
+          }
+        }
+      }
+    };
+    gv_i = gv_i + 1
+  };
   var auto_cand = 0;
   if map.has(st.fn_pos, string.format("{}", [r])) == 1 {
     let fp = map.get(st.fn_pos, string.format("{}", [r]));

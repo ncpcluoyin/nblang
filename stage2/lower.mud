@@ -1521,6 +1521,29 @@ let __lower_expr_box = lmb (let st<record[module_name:str, module_file_id:int, m
   };
   if node.k == ast.K_SYM {
     let found = __resolve_symbol(st, ctx, node);
+    let vrows = map.get(st.auto_types, string.format("t:{}:{}:{}", [st.module_name, node.line, node.col]));
+    if vrows is not null and map.len(found.entry.fn_specs) > 0 {
+      let vr = vrows;
+      let vparts<vec<str>> = vec.new();
+      var vri = 0;
+      while vri < array.len(vr) {
+        let row = array.at(vr, vri);
+        if array.len(row) > 0 { vec.push(vparts, array.at(row, 0)) };
+        vri = vri + 1
+      };
+      let vkey = string.join(vec.to_array(vparts), ",");
+      let spec = map.get(found.entry.fn_specs, vkey);
+      if spec != null {
+        let specname = spec;
+        let baseval = __load_entry(st, ctx, found.entry, found.depth);
+        let ctmp = __new_temp(ctx);
+        __emit(ctx,
+               string.format("{} = nb_closure_new((void *){}, ((NbClosure *)(({}).u.p))->env, -1);",
+                             [ctmp, specname, __c_of(baseval)]),
+               string.format("{} = closure_rebind {}", [ctmp, specname]));
+        return __temp_value(ctmp)
+      }
+    };
     return __load_entry(st, ctx, found.entry, found.depth)
   };
   if node.k == ast.K_UNARY {
@@ -1703,6 +1726,29 @@ let __lower_typed = lmb (let st<record[module_name:str, module_file_id:int, modu
       return __atom_t(c,
                       string.format("slot_get {} {}", [found.depth, entry.idx]),
                       entry.unbox)
+    };
+    let vrows = map.get(st.auto_types, string.format("t:{}:{}:{}", [st.module_name, node.line, node.col]));
+    if vrows is not null and map.len(entry.fn_specs) > 0 {
+      let vr = vrows;
+      let vparts<vec<str>> = vec.new();
+      var vri = 0;
+      while vri < array.len(vr) {
+        let row = array.at(vr, vri);
+        if array.len(row) > 0 { vec.push(vparts, array.at(row, 0)) };
+        vri = vri + 1
+      };
+      let vkey = string.join(vec.to_array(vparts), ",");
+      let spec = map.get(entry.fn_specs, vkey);
+      if spec != null {
+        let specname = spec;
+        let baseval = __load_entry(st, ctx, entry, found.depth);
+        let ctmp = __new_temp(ctx);
+        __emit(ctx,
+               string.format("{} = nb_closure_new((void *){}, ((NbClosure *)(({}).u.p))->env, -1);",
+                             [ctmp, specname, __c_of(baseval)]),
+               string.format("{} = closure_rebind {}", [ctmp, specname]));
+        return __box_value(__temp_value(ctmp))
+      }
     };
     return __box_value(__load_entry(st, ctx, entry, found.depth))
   };

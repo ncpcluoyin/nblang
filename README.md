@@ -814,6 +814,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.158 泛型函数作为高阶回调值时的单态化：
+  - 类型检查器在泛型函数符号作为实参、形参为具体函数类型时，按期望函数
+    类型实例化泛型参数并记录值位置特化请求；
+  - lower 在值表达式处按特化函数生成新闭包（复用基础闭包的 env），支持
+    `call(make)` 等泛型函数作为回调传递；
+  - 新增 `generic_function_value_specialize`；v4 320、tests/run 140、
+    check_static 707、bootstrap fixpoint 3,049,516 bytes 通过；
 - 2026-12-22 v4.157 局部泛型方法别名的 UFCS 脱糖：
   - 解析器扫描 `let`/`var` 名称不再局限于顶层，局部方法别名也能触发
     `x.g(args)` → `g(x, args)`；

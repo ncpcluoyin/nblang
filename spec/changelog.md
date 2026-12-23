@@ -1,3 +1,9 @@
+## generics: specialize generic function values passed as callbacks
+
+- typechecker instantiates generic function symbol args against expected fn types;
+- lower rebinds closure to the specialized function with original captured env;
+- regression generic_function_value_specialize; v4 320, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: local method aliases participate in UFCS sugar
 
 - parser UFCS pre-scan includes nested let/var names; local generic method aliases dispatch via UFCS;
