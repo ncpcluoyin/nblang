@@ -411,7 +411,9 @@ NbVal nb_slice(NbVal v, NbVal from, NbVal to) {
         NbStr *s = (NbStr *)v.u.p;
         if (a < 0 || b < a || b > s->len) nb_panic_msg("slice: out of range");
         if (b == a) return nb_str(NULL, 0);
-        return nb_str(s->bytes != NULL ? s->bytes + a : NULL, b - a);
+        /* 拷贝而不是借用源字符串字节：切片结果可独立存活，GC 无需追踪
+         * 指向其他对象内部的字符串指针。 */
+        return nbx_str_copy(s->bytes != NULL ? s->bytes + a : NULL, b - a);
     }
     if (v.tag == NB_TAG_ARR) {
         NbArr *src = (NbArr *)v.u.p;

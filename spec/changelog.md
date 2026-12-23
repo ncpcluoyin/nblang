@@ -1,3 +1,10 @@
+## perf: exact pointer hash for GC marking
+
+- string slice copies bytes (no cross-object interior pointers);
+- GC mark uses open-addressing hash keyed by payload address instead of sorting;
+- self-compile default GC: time 3.2s -> 2.8s, RSS ~339MB;
+- bootstrap_new fixpoint, v4 302, tests/run 140, check_static 703/703.
+
 ## perf: combine GC payloads and optimize mark/sort
 
 - runtime: inline string/array/record payload with object allocation;

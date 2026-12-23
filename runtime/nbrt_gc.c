@@ -30,11 +30,11 @@ static NbVal **nbx_gc_roots;
 static int64_t nbx_gc_root_count;
 static int64_t nbx_gc_root_cap;
 
-static NbxGcHdr **nbx_gc_sorted;
-static size_t nbx_gc_sorted_n;
-static size_t nbx_gc_sorted_cap;
-static NbxGcHdr **nbx_gc_sort_tmp;
-static size_t nbx_gc_sort_tmp_cap;
+static NbxGcHdr **nbx_gc_objs;
+static size_t nbx_gc_objs_n;
+static size_t nbx_gc_objs_cap;
+static NbxGcHdr **nbx_gc_hash;
+static size_t nbx_gc_hash_cap;
 
 #define NBX_GC_FREE_CLASSES 512
 #define NBX_GC_FREE_MAX_BYTES ((size_t)16 * 1024 * 1024)
@@ -53,41 +53,6 @@ static NbxGcHdr **nbx_gc_stack;
 static size_t nbx_gc_stack_n;
 static size_t nbx_gc_stack_cap;
 
-static uint32_t gc_sort_cnt[65536];
-static uint32_t gc_sort_pos[65536];
-
-static void gc_radix_sort(NbxGcHdr **a, NbxGcHdr **tmp, size_t n) {
-    NbxGcHdr **src = a;
-    NbxGcHdr **dst = tmp;
-    size_t pass;
-    if (n < 2) return;
-    for (pass = 0; pass < sizeof(uintptr_t) / 2; pass++) {
-        size_t i;
-        size_t acc = 0;
-        int b;
-        memset(gc_sort_cnt, 0, sizeof(gc_sort_cnt));
-        for (i = 0; i < n; i++) {
-            uintptr_t key = (uintptr_t)(src[i] + 1);
-            gc_sort_cnt[(key >> (pass * 16)) & 0xffffu]++;
-        }
-        for (b = 0; b < 65536; b++) {
-            gc_sort_pos[b] = (uint32_t)acc;
-            acc += gc_sort_cnt[b];
-        }
-        for (i = 0; i < n; i++) {
-            uintptr_t key = (uintptr_t)(src[i] + 1);
-            unsigned idx = (unsigned)((key >> (pass * 16)) & 0xffffu);
-            dst[gc_sort_pos[idx]++] = src[i];
-        }
-        {
-            NbxGcHdr **sw = src;
-            src = dst;
-            dst = sw;
-        }
-    }
-    if (src != a) memcpy(a, src, n * sizeof(*a));
-}
-
 static void gc_push(NbxGcHdr *h) {
     if (h == NULL || h->mark) return;
     h->mark = 1;
@@ -101,21 +66,48 @@ static void gc_push(NbxGcHdr *h) {
     nbx_gc_stack[nbx_gc_stack_n++] = h;
 }
 
-static void gc_mark_ptr(uintptr_t w) {
-    size_t lo = 0, hi = nbx_gc_sorted_n;
-    if (w == 0 || nbx_gc_sorted_n == 0) return;
-    if (w < nbx_gc_lo || w >= nbx_gc_hi) return;
-    while (lo < hi) {
-        size_t mid = lo + (hi - lo) / 2;
-        uintptr_t a = (uintptr_t)(nbx_gc_sorted[mid] + 1);
-        if (a <= w) lo = mid + 1;
-        else hi = mid;
+static size_t gc_ptr_hash(uintptr_t key) {
+    key ^= key >> 33;
+    key *= (uintptr_t)0xff51afd7ed558ccdULL;
+    key ^= key >> 33;
+    return (size_t)key;
+}
+
+static void gc_hash_build(size_t n) {
+    size_t cap = 1024;
+    size_t i;
+    while (cap < n * 2) cap *= 2;
+    if (cap > nbx_gc_hash_cap) {
+        NbxGcHdr **nh = (NbxGcHdr **)realloc(nbx_gc_hash, cap * sizeof(*nh));
+        if (nh == NULL) nbx_oom();
+        nbx_gc_hash = nh;
+        nbx_gc_hash_cap = cap;
     }
-    if (lo == 0) return;
-    {
-        NbxGcHdr *h = nbx_gc_sorted[lo - 1];
-        uintptr_t a = (uintptr_t)(h + 1);
-        if (w >= a && w < a + h->size) gc_push(h);
+    memset(nbx_gc_hash, 0, nbx_gc_hash_cap * sizeof(*nbx_gc_hash));
+    for (i = 0; i < n; i++) {
+        NbxGcHdr *h = nbx_gc_objs[i];
+        uintptr_t key = (uintptr_t)(h + 1);
+        size_t mask = nbx_gc_hash_cap - 1;
+        size_t p = gc_ptr_hash(key) & mask;
+        while (nbx_gc_hash[p] != NULL) p = (p + 1) & mask;
+        nbx_gc_hash[p] = h;
+    }
+}
+
+static void gc_mark_ptr(uintptr_t w) {
+    NbxGcHdr *h;
+    size_t mask;
+    size_t p;
+    if (w == 0 || nbx_gc_objs_n == 0) return;
+    if (w < nbx_gc_lo || w >= nbx_gc_hi) return;
+    mask = nbx_gc_hash_cap - 1;
+    p = gc_ptr_hash(w) & mask;
+    while ((h = nbx_gc_hash[p]) != NULL) {
+        if ((uintptr_t)(h + 1) == w) {
+            gc_push(h);
+            return;
+        }
+        p = (p + 1) & mask;
     }
 }
 
@@ -329,25 +321,18 @@ int64_t nb_gc_collect(void) {
         n++;
         h = h->next;
     }
-    if (n > nbx_gc_sorted_cap) {
-        size_t nc = nbx_gc_sorted_cap ? nbx_gc_sorted_cap : 256;
+    if (n > nbx_gc_objs_cap) {
+        size_t nc = nbx_gc_objs_cap ? nbx_gc_objs_cap : 256;
         while (nc < n) nc *= 2;
-        nbx_gc_sorted = (NbxGcHdr **)realloc(nbx_gc_sorted, nc * sizeof(*nbx_gc_sorted));
-        if (nbx_gc_sorted == NULL) nbx_oom();
-        nbx_gc_sorted_cap = nc;
-    };
-    if (n > nbx_gc_sort_tmp_cap) {
-        size_t nc = nbx_gc_sort_tmp_cap ? nbx_gc_sort_tmp_cap : 256;
-        while (nc < n) nc *= 2;
-        nbx_gc_sort_tmp = (NbxGcHdr **)realloc(nbx_gc_sort_tmp, nc * sizeof(*nbx_gc_sort_tmp));
-        if (nbx_gc_sort_tmp == NULL) nbx_oom();
-        nbx_gc_sort_tmp_cap = nc;
-    };
-    nbx_gc_sorted_n = n;
+        nbx_gc_objs = (NbxGcHdr **)realloc(nbx_gc_objs, nc * sizeof(*nbx_gc_objs));
+        if (nbx_gc_objs == NULL) nbx_oom();
+        nbx_gc_objs_cap = nc;
+    }
+    nbx_gc_objs_n = n;
     i = 0;
     h = nbx_gc_list;
-    while (h != NULL) { nbx_gc_sorted[i++] = h; h = h->next; }
-    gc_radix_sort(nbx_gc_sorted, nbx_gc_sort_tmp, n);
+    while (h != NULL) { nbx_gc_objs[i++] = h; h = h->next; }
+    gc_hash_build(n);
     nbx_gc_stack_n = 0;
     gc_scan_stack();
     gc_scan_globals();
@@ -430,7 +415,7 @@ int64_t nb_gc_collect(void) {
             }
         }
     }
-    nbx_gc_sorted_n = 0;
+    nbx_gc_objs_n = 0;
     nbx_gc_since = 0;
     nbx_gc_count++;
     nbx_gc_in_gc = 0;

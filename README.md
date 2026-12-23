@@ -814,6 +814,13 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.133 GC 精确哈希标记（去掉地址排序）：
+  - 字符串 slice 改为拷贝字节，消除跨对象内部指针；
+  - GC 标记用对象 payload 起始地址的开放寻址哈希表（O(1)），不再每次
+    collection 对全部对象做地址基数排序；
+  - stage2 自编译默认 GC：峰值 RSS 约 323MB → 339MB，时间约 3.2s → 2.8s；
+    `tests/bootstrap_new.py` PASS（2,929,722 bytes）；v4 302；tests/run 140；
+    check_static 703/703；
 - 2026-12-22 v4.132 GC/运行时性能与内存优化第二批：
   - 运行时 `NbStr`/`NbArr`/`NbRec` 的 payload 与对象合并为单次 GC 分配，
     消除数百万次小 BLOB 分配与 32B 对象头开销；
