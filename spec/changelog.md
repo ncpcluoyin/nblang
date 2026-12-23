@@ -1,3 +1,10 @@
+## perf: maintain GC live count/range incrementally
+
+- GC tracks live object count and payload address range during allocation/sweep;
+- hash table built directly from GC list, avoiding pre-scan/object-array fill;
+- self-compile default GC: 2.8s -> 2.3s, RSS ~326MB;
+- bootstrap_new fixpoint, v4 302, tests/run 140, check_static 703/703.
+
 ## perf: exact pointer hash for GC marking
 
 - string slice copies bytes (no cross-object interior pointers);

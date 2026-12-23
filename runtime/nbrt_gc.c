@@ -30,17 +30,15 @@ static NbVal **nbx_gc_roots;
 static int64_t nbx_gc_root_count;
 static int64_t nbx_gc_root_cap;
 
-static NbxGcHdr **nbx_gc_objs;
-static size_t nbx_gc_objs_n;
-static size_t nbx_gc_objs_cap;
 static NbxGcHdr **nbx_gc_hash;
 static size_t nbx_gc_hash_cap;
+static size_t nbx_gc_live_count;
 
 #define NBX_GC_FREE_CLASSES 512
 #define NBX_GC_FREE_MAX_BYTES ((size_t)16 * 1024 * 1024)
 static NbxGcHdr *nbx_gc_free[NBX_GC_FREE_CLASSES];
 static size_t nbx_gc_free_bytes;
-static uintptr_t nbx_gc_lo;
+static uintptr_t nbx_gc_lo = (uintptr_t)-1;
 static uintptr_t nbx_gc_hi;
 
 static int nbx_gc_free_class(size_t n) {
@@ -73,10 +71,11 @@ static size_t gc_ptr_hash(uintptr_t key) {
     return (size_t)key;
 }
 
-static void gc_hash_build(size_t n) {
+static void gc_hash_build(void) {
     size_t cap = 1024;
-    size_t i;
-    while (cap < n * 2) cap *= 2;
+    NbxGcHdr *h;
+    size_t mask;
+    while (cap < nbx_gc_live_count * 2) cap *= 2;
     if (cap > nbx_gc_hash_cap) {
         NbxGcHdr **nh = (NbxGcHdr **)realloc(nbx_gc_hash, cap * sizeof(*nh));
         if (nh == NULL) nbx_oom();
@@ -84,13 +83,14 @@ static void gc_hash_build(size_t n) {
         nbx_gc_hash_cap = cap;
     }
     memset(nbx_gc_hash, 0, nbx_gc_hash_cap * sizeof(*nbx_gc_hash));
-    for (i = 0; i < n; i++) {
-        NbxGcHdr *h = nbx_gc_objs[i];
+    mask = nbx_gc_hash_cap - 1;
+    h = nbx_gc_list;
+    while (h != NULL) {
         uintptr_t key = (uintptr_t)(h + 1);
-        size_t mask = nbx_gc_hash_cap - 1;
         size_t p = gc_ptr_hash(key) & mask;
         while (nbx_gc_hash[p] != NULL) p = (p + 1) & mask;
         nbx_gc_hash[p] = h;
+        h = h->next;
     }
 }
 
@@ -98,7 +98,7 @@ static void gc_mark_ptr(uintptr_t w) {
     NbxGcHdr *h;
     size_t mask;
     size_t p;
-    if (w == 0 || nbx_gc_objs_n == 0) return;
+    if (w == 0 || nbx_gc_live_count == 0) return;
     if (w < nbx_gc_lo || w >= nbx_gc_hi) return;
     mask = nbx_gc_hash_cap - 1;
     p = gc_ptr_hash(w) & mask;
@@ -289,6 +289,13 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
     nbx_gc_list = h;
     nbx_gc_since += n;
     nbx_gc_live += n;
+    nbx_gc_live_count++;
+    {
+        uintptr_t a = (uintptr_t)(h + 1);
+        uintptr_t e = a + n;
+        if (a < nbx_gc_lo) nbx_gc_lo = a;
+        if (e > nbx_gc_hi) nbx_gc_hi = e;
+    }
     return (void *)(h + 1);
 }
 
@@ -310,29 +317,9 @@ int64_t nb_gc_collect(void) {
     if (!nbx_gc_on || nbx_gc_in_gc) return 0;
     if (nbx_stack_base == NULL) return 0;
     nbx_gc_in_gc = 1;
-    nbx_gc_lo = (uintptr_t)-1;
-    nbx_gc_hi = 0;
-    h = nbx_gc_list;
-    while (h != NULL) {
-        uintptr_t a = (uintptr_t)(h + 1);
-        uintptr_t e = a + h->size;
-        if (a < nbx_gc_lo) nbx_gc_lo = a;
-        if (e > nbx_gc_hi) nbx_gc_hi = e;
-        n++;
-        h = h->next;
-    }
-    if (n > nbx_gc_objs_cap) {
-        size_t nc = nbx_gc_objs_cap ? nbx_gc_objs_cap : 256;
-        while (nc < n) nc *= 2;
-        nbx_gc_objs = (NbxGcHdr **)realloc(nbx_gc_objs, nc * sizeof(*nbx_gc_objs));
-        if (nbx_gc_objs == NULL) nbx_oom();
-        nbx_gc_objs_cap = nc;
-    }
-    nbx_gc_objs_n = n;
-    i = 0;
-    h = nbx_gc_list;
-    while (h != NULL) { nbx_gc_objs[i++] = h; h = h->next; }
-    gc_hash_build(n);
+    (void)n;
+    (void)i;
+    gc_hash_build();
     nbx_gc_stack_n = 0;
     gc_scan_stack();
     gc_scan_globals();
@@ -397,6 +384,7 @@ int64_t nb_gc_collect(void) {
             if (!cur->mark) {
                 *pp = cur->next;
                 nbx_gc_live -= cur->size;
+                if (nbx_gc_live_count > 0) nbx_gc_live_count--;
                 cur->magic = 0;
                 {
                     int cls = nbx_gc_free_class(cur->size);
@@ -415,7 +403,6 @@ int64_t nb_gc_collect(void) {
             }
         }
     }
-    nbx_gc_objs_n = 0;
     nbx_gc_since = 0;
     nbx_gc_count++;
     nbx_gc_in_gc = 0;
