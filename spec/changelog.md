@@ -1,6 +1,6 @@
 ## build: build.py 默认切到 stage2
 
-- `--nblc` 默认优先 `stage2/bin/nblc1(.exe)`，回退 `stage2/bin/nblc(.exe)`；
+- `--nblc` 默认优先 `build/bootstrap/nblc(.exe)`，回退 `stage2/bin/nblc1(.exe)`、`stage2/bin/nblc(.exe)`；
 - 显式 `--nblc stage0/nblc.py` / `stage1b/bin/nblc` 兼容保留；
 - 更新 `docs/bootstrap.md` 与 README。
 

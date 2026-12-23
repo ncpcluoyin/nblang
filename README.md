@@ -809,9 +809,9 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 ### 修订记录
 
 - 2026-12-22 v4.129 `build.py` 默认编译器切到 stage2：
-  - 默认 `--nblc` 优先查找 `stage2/bin/nblc1(.exe)`，找不到再回退
-    `stage2/bin/nblc(.exe)`；显式 `--nblc stage0/nblc.py`、`stage1b/bin/nblc`
-    仍保持兼容；
+  - 默认 `--nblc` 优先查找 `build/bootstrap/nblc(.exe)`，找不到再依次回退
+    `stage2/bin/nblc1(.exe)`、`stage2/bin/nblc(.exe)`；显式
+    `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
 - 2026-12-22 v4.128 更新 `bootstrap.py` 到 stage2 主线：
