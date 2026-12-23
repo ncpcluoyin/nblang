@@ -3192,8 +3192,7 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
   };
   if can_spec == 1 and (multi == 1 or array.len(node.generics) > 0) {
     let specs = map.new();
-    let forced = vec.new();
-    __spec_make(st, ctx, node, vec.to_array(domains), 0, forced, specs);
+    var ts_count = 0;
     if array.len(node.generics) > 0 {
       let fkey = string.format("g:{}:{}:{}", [st.module_name, node.line, node.col]);
       let tprefix = string.format("tg:{}:", [fkey]);
@@ -3246,13 +3245,18 @@ let __lower_lambda = lmb (let st<record[module_name:str, module_file_id:int, mod
                 __lt_params = tmap;
                 let made2 = __lower_lambda_one(st, ctx, node, vec.to_array(forced2), 0);
                 __lt_params = oldmap;
-                map.put(specs, tkey, string.format("fn_{}", [made2.id]))
+                map.put(specs, tkey, string.format("fn_{}", [made2.id]));
+                ts_count = ts_count + 1
               }
             }
           }
         };
         tki = tki + 1
       }
+    };
+    if ts_count == 0 or array.len(node.generics) == 0 {
+      let forced = vec.new();
+      __spec_make(st, ctx, node, vec.to_array(domains), 0, forced, specs)
     };
     let base_val = __lower_lambda_one(st, ctx, node, [], 1);
     st.last_specs = specs;

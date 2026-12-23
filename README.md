@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.152 泛型特化键统一为类型参数：
+  - 显式泛型函数有类型参数观测时，只按类型参数组合生成单态函数，不再同时
+    生成按实参类型组合的重复版本；无类型参数观测时才回退实参域特化；
+  - 特化表键与调用点类型参数/符号模板替换保持一致；
+  - v4 315、tests/run 140、check_static 707、bootstrap fixpoint 3,023,627 bytes 通过；
 - 2026-12-22 v4.151 泛型类型实参无法推断诊断：
   - 求解结束后，若泛型调用点仍有非泛型未知类型变量，在调用点报告
     `type mismatch: cannot infer generic type argument`；

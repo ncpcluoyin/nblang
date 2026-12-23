@@ -1,3 +1,9 @@
+## generics: unify specialization keys on type arguments
+
+- explicit generic functions with observed type args generate only type-arg-keyed specs;
+- parameter-domain fallback retained when no type-arg observation exists;
+- v4 315, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: diagnose fail-to-infer generic type args at call site
 
 - unresolved generic call type variables report at the call location;
