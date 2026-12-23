@@ -5200,6 +5200,9 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
     };
     pass_count = pass_count + 1
   };
+  if pass_changed == 1 {
+    __hard_plain(st, "type mismatch: generic instantiation does not converge")
+  };
   let checks = vec.to_array(st.checks);
   var ci = 0;
   while ci < array.len(checks) {

@@ -4803,6 +4803,12 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="3\n", run_it=True)
 
+        check("bad_generic_nonconverge", """
+let grow = lmb<T>(let x<T>)<int> { grow([x]) };
+let main = lmb ()<int> { grow(1); 0 };
+export main;
+""", 1, want_err="does not converge")
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

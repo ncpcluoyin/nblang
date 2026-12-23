@@ -1,3 +1,8 @@
+## generics: diagnose non-converging instantiation
+
+- instantiation closure reports non-convergence at fixed-point limit instead of truncating silently;
+- regression bad_generic_nonconverge; v4 310, tests/run 140, bootstrap fixpoint.
+
 ## generics: instantiation closure propagates concrete type args into generic bodies
 
 - call records track enclosing generic function; concrete outer instances substitute nested call templates;

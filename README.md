@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.147 泛型实例不收敛诊断：
+  - 实例传播闭包在迭代上限后仍有新实例时，报
+    `type mismatch: generic instantiation does not converge`，不再静默截断；
+  - 覆盖多态递归无限展开（如 `grow<T>(x<T>){ grow([x]) }`）；
+  - 新增 `bad_generic_nonconverge`；v4 310、tests/run 140、check_static 706、
+    bootstrap fixpoint 3,004,497 bytes 通过；
 - 2026-12-22 v4.146 泛型实例传播闭包：
   - 类型检查器记录每个调用点所属的外层泛型函数；从非泛型调用点得到
     外层具体实例后，迭代替换泛型方法体内嵌套调用的符号类型参数，为被调
