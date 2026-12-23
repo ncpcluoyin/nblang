@@ -1,3 +1,8 @@
+## generics: specialize generic function values returned as tail expressions
+
+- typed lambda tail expression of generic function symbol/field specializes against return fn type;
+- regression generic_tail_callback_return; v4 324, tests/run 140, check_static 707, bootstrap fixpoint.
+
 ## generics: typed local bindings specialize generic function values
 
 - let/var fn-typed bindings instantiate generic function symbols/fields and record value specialization;

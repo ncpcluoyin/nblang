@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.162 函数尾表达式返回泛型函数值的单态化：
+  - 函数返回类型标注为具体函数类型且尾表达式是泛型函数符号/模块字段时，
+    按返回标注实例化并记录值位置特化请求（解包 `K_EXPR_STMT` 尾表达式）；
+  - 新增 `generic_tail_callback_return`；v4 324、tests/run 140、
+    check_static 707、bootstrap fixpoint 3,077,504 bytes 通过；
 - 2026-12-22 v4.161 带函数类型标注的泛型函数值绑定：
   - `let f<fn()->int> = make;` 按绑定标注实例化泛型函数，记录值位置特化请求；
   - lower 对已按值特化的绑定跳过基础函数直调别名传播，保留重绑定闭包变量，
