@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.150 枚举/Result 嵌套约束递归传播检查：
+  - `__check_required` 对 `enum` 类型按变体/记录字段递归检查泛型约束；
+  - 拒绝 `<int,float,str>` 的 `Result<T,str>` 传给要求 `<int,float>` 的泛型函数；
+  - 新增 `bad_generic_enum_bound_call`；v4 314、tests/run 140、check_static 707、
+    bootstrap fixpoint 3,018,849 bytes 通过；
 - 2026-12-22 v4.149 函数类型约束递归传播检查：
   - `__check_required` 支持 `fn(T)->U` 参数/返回类型递归约束检查；
   - 拒绝 `<int,float,str>` 类型参数的函数值传给仅接受 `<int,float>` 的泛型

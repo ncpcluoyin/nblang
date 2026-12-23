@@ -3869,6 +3869,12 @@ let __check_required = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
       __check_required(st, node, array.at(np.xs, fpi), array.at(na.xs, fpi), depth + 1);
       fpi = fpi + 1
     }
+  } else if np.kind == K_ENUM and na.kind == K_ENUM {
+    var eni = 0;
+    while eni < array.len(np.xs) and eni < array.len(na.xs) {
+      __check_required(st, node, array.at(np.xs, eni), array.at(na.xs, eni), depth + 1);
+      eni = eni + 1
+    }
   } else if np.kind == K_ARR and na.kind == K_ARR {
     __check_required(st, node, np.a, na.a, depth + 1)
   } else if np.kind == K_OPTION and na.kind == K_OPTION {

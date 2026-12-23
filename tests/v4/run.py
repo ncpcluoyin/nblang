@@ -4835,6 +4835,14 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="type argument violates generic bound")
 
+        check("bad_generic_enum_bound_call", """
+let result = import("std/core/result");
+let use = lmb<T: <int, float>>(let x<Result<T, str>>)<T> { result.unwrap(x) };
+let outer = lmb<T: <int, float, str>>(let x<Result<T, str>>)<T> { use(x) };
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="type argument violates generic bound")
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

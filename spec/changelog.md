@@ -1,3 +1,8 @@
+## generics: recursively validate enum/Result bounds at call sites
+
+- bound compatibility check descends through enum variant record fields (e.g. Result<T,E>);
+- regression bad_generic_enum_bound_call; v4 314, tests/run 140, bootstrap fixpoint.
+
 ## generics: recursively validate function-type bounds at call sites
 
 - bound compatibility check descends through fn parameter/return types;
