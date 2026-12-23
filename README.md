@@ -808,6 +808,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
 
 ### 修订记录
 
+- 2026-12-22 v4.128 更新 `bootstrap.py` 到 stage2 主线：
+  - 默认从 `stage1b/seed/nblc.c` 重建 stage1b 引导编译器，再用 stage1b 编译
+    `stage2/nblc.mud`，产出自举版 `build/bootstrap/nblc`；
+  - 自举链为 `stage1b seed -> stage2 B0 -> stage2 B1 -> stage2 B2`，
+    B2 与 B1 的 C 产物保持一致作为构建稳定性确认；
+  - `bootstrap.py` 只做构建与产物生成，回归/fixpoint/形状验证继续放在
+    `tests/`（`tests/bootstrap_new.py` 等）；
+  - 同步更新 `docs/bootstrap.md` 的当前 v4 自举链说明；
 - 2026-12-22 v4.127 更新 `spec/guide.md` 到 v4 静态现状：
   - 重写上手指南：stage2 默认 strict、类型标注/类型集/泛型单态化边界、
     `Option/Result/?`、enum tag 收窄与穷尽 match、新糖（UFCS/pipe/defer）、

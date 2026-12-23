@@ -14,42 +14,49 @@
 关键区分：**标准库和 runtime 不是自举瓶颈**。它们是"被编译的源码"，任何编译器
 都能编；只有**编译器自己**（`stage1/*.mud`）的源码受链子约束。
 
-## 2. 链子
+## 2. 当前 v4 自举链
+
+当前主线是 stage2（v4 新语法编译器），stage0/stage1b 只作为历史锚点与引导：
 
 ```
-                     ┌──────────────────────────────────────────┐
-  v3.36-genesis  ──► │ stage0 (Python, 冻结)                     │
-  (git tag)          │   python stage0/nblc.py stage1/nblc.mud   │
-                     └──────────────────┬───────────────────────┘
-                                        │  只用于「重建锚点」
-                                        ▼
-                     ┌──────────────────────────────────────────┐
-                     │ old nblc（上一版自举产物，可执行文件或 C） │
-                     └──────────────────┬───────────────────────┘
-                                        │  old nblc(X) = mainline
-                                        ▼
-                     ┌──────────────────────────────────────────┐
-                     │ mainline（stage1 源码 X 编出来的编译器）   │
-                     └──────────────────┬───────────────────────┘
-                                        │  mainline(X) = mainline'
-                                        ▼
-                              fixpoint: mainline' == mainline
+stage1b/seed/nblc.c  ──cc(+ runtime)──►  stage1b/bin/nblc（引导编译器）
+                                                │
+                                                │ 编译 stage2/nblc.mud
+                                                ▼
+                                           stage2 B0
+                                                │
+                                                │ 编译 stage2/nblc.mud
+                                                ▼
+                                           stage2 B1
+                                                │
+                                                │ 编译 stage2/nblc.mud
+                                                ▼
+                                           stage2 B2（fixpoint 自检）
 ```
 
-命令（`X` = `stage1/nblc.mud`）：
+- `bootstrap.py` 只负责构建链：默认从 `stage1b/seed/nblc.c` 重建引导编译器，
+  再编译 `stage2/nblc.mud`，产出 `build/bootstrap/nblc`；
+- fixpoint、形状对比、回归测试与静态检查统一放在 `tests/` 下；
+- 旧 stage0 → stage1 链只在历史文档/旧回归中保留，不再是日常主线。
+
+命令：
 
 ```sh
-# 1) 锚点：只用 stage0 重建一次（通常一个 tag 只需要做一次）
-python bootstrap.py -o build/old/nblc            # stage0 -> stage1 -> stage1
+python3 bootstrap.py                         # stage1b seed -> stage2 -> 自举产物
+python3 bootstrap.py --from stage1b/bin/nblc  # 指定 stage1b 引导编译器
+python3 bootstrap.py --no-bench               # 跳过性能对比
 
-# 2) N-1 自举：用上一版编译器编 mainline，并验 fixpoint
-python bootstrap.py --from build/old/nblc -o build/mainline/nblc
+# 验证脚本（放在 tests/ 下）
+python3 tests/bootstrap_new.py                 # stage2 fixpoint/自举回归
+python3 tests/v4/run.py stage2/bin/nblc1.exe
+python3 tests/run.py --nblc stage2/bin/nblc1.exe
+```
 
-# 3) 形状对拍：old 与 mainline 对全部语料逐字节相同
-python stage1/tests/compare.py \
-    --ref build/old/nblc --build-with build/old/nblc
+旧 stage0 → stage1 自举（历史链）：
 
-# 4) 行为回归：整套用例直接跑在 mainline 上（不需要 stage0）
+```sh
+python bootstrap.py --from stage0/nblc.py -o build/old/nblc
+python stage1/tests/compare.py --ref build/old/nblc --build-with build/old/nblc
 python tests/run.py --nblc build/mainline/nblc
 ```
 

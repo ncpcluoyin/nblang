@@ -1,3 +1,11 @@
+## build: bootstrap.py 切换到 stage2 主线
+
+- 默认从 `stage1b/seed/nblc.c` 重建引导编译器，编译 `stage2/nblc.mud` 并产出
+  `build/bootstrap/nblc`；
+- 自举链 `stage1b seed -> stage2 B0 -> B1 -> B2`，B1/B2 C 文本一致；
+- 验证/回归继续由 `tests/bootstrap_new.py` 等 tests 脚本负责；
+- 更新 `docs/bootstrap.md`。
+
 ## docs: guide 更新到 v4 静态现状
 
 - 重写 `spec/guide.md`：type annotations, finite type sets, generics,
