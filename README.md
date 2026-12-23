@@ -814,6 +814,10 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.130 修正基准脚本 GC 默认：
+  - `tools/bench.py`、`tests/perf.py` 不再通过 `env.setdefault("NB_GC","0")`
+    强制关闭 GC；子进程默认继承运行时默认（GC 开启）；
+  - 需要对比关闭 GC 时必须显式 `NB_GC=0`；
 - 2026-12-22 v4.128 更新 `bootstrap.py` 到 stage2 主线：
   - 默认从 `stage1b/seed/nblc.c` 重建 stage1b 引导编译器，再用 stage1b 编译
     `stage2/nblc.mud`，产出自举版 `build/bootstrap/nblc`；

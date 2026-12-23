@@ -67,7 +67,7 @@ def measure_strings(results, exe, repeats):
     """跑 repeats 次，每个键取最短（最稳定的一侧）。"""
     best = {}
     env = os.environ.copy()
-    env.setdefault("NB_GC", "0")  # benchmark escape for default-on GC
+    # 默认遵循运行时 GC 默认开启；需要对比 GC=0 请显式设置 NB_GC=0。
     for _ in range(repeats):
         proc = subprocess.run([exe], cwd=TESTS, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -105,7 +105,7 @@ def check_bootstrap(results, repeats):
     print("\nbootstrap: 自举版编译 stage1（占位符 27，target 0.7 s / alarm 1.4 s）")
     script = os.path.join(ROOT, "bootstrap.py")
     env = os.environ.copy()
-    env.setdefault("NB_GC", "0")  # benchmark escape for default-on GC
+    # 默认遵循运行时 GC 默认开启；需要对比 GC=0 请显式设置 NB_GC=0。
     proc = subprocess.run([sys.executable, script, "--bench-repeats",
                            str(repeats)], cwd=ROOT,
                           env=env,

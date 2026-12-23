@@ -46,7 +46,7 @@ def argv_for(path, out_c, release):
 def one(argv):
     t = time.perf_counter()
     env = os.environ.copy()
-    env.setdefault("NB_GC", "0")  # benchmark escape: GC 默认开启不影响编译器基线
+    # 遵循运行时的默认 GC 设置（默认开启）；需要关闭请显式 NB_GC=0。
     proc = subprocess.run(argv, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL, env=env)
     return time.perf_counter() - t, proc.returncode
