@@ -1,3 +1,9 @@
+## perf: adaptive default GC threshold
+
+- default trigger = max(64MB, live/2); explicit NB_GC=n / gc.limit(n) fixed;
+- self-compile default GC: 2.3s -> 1.8s, RSS ~374MB;
+- bootstrap_new fixpoint, v4 302, tests/run 140, check_static unchanged.
+
 ## perf: maintain GC live count/range incrementally
 
 - GC tracks live object count and payload address range during allocation/sweep;

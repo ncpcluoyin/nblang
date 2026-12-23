@@ -21,6 +21,7 @@ void *nbx_stack_base;
 static NbxGcHdr *nbx_gc_list;
 static size_t nbx_gc_since;
 static size_t nbx_gc_limit = NBX_GC_DEFAULT_LIMIT;
+static int nbx_gc_limit_fixed;
 static size_t nbx_gc_live;
 static int64_t nbx_gc_count;
 static int nbx_gc_in_gc;
@@ -191,7 +192,7 @@ void nbx_gc_init_env(void) {
     }
     if (*s >= '0' && *s <= '9') {
         size_t lim = gc_env_limit(s);
-        if (lim > 0) nbx_gc_limit = lim;
+        if (lim > 0) { nbx_gc_limit = lim; nbx_gc_limit_fixed = 1; }
     }
 }
 
@@ -209,6 +210,7 @@ void nb_gc_limit(int64_t bytes) {
         return;
     }
     nbx_gc_limit = (size_t)bytes;
+    nbx_gc_limit_fixed = 1;
 }
 
 int64_t nb_gc_on(void) {
@@ -267,7 +269,14 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
         nb_gc_collect();
 #else
         if (nbx_gc_stress) nb_gc_collect();
-        else if (nbx_gc_since >= nbx_gc_limit) nb_gc_collect();
+        else {
+            size_t trig = nbx_gc_limit;
+            if (!nbx_gc_limit_fixed) {
+                size_t dyn = nbx_gc_live / 2;
+                if (dyn > trig) trig = dyn;
+            }
+            if (nbx_gc_since >= trig) nb_gc_collect();
+        }
 #endif
     }
     {

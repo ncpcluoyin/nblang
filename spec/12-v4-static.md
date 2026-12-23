@@ -293,7 +293,8 @@ GC 需要生成代码在 `main` 中调用 `nb_gc_set_stack_base(&argc)` 并注�
 - `runtime/nbrt_gc.c`：对象表与排序临时缓冲按需扩容复用、空闲块复用、基数
   排序、`NB_GC=stress`；**v4.93 起默认启用**（`nbx_gc_on=1`，`NB_GC=0/off`
   关闭，`NB_GC=<bytes>` 设阈值）；保守非移动 stop-the-world mark-sweep，
-  默认阈值 64MB，生成程序启动时注册栈基址与全局根；
+  默认阈值 64MB 并自适应放宽到 `max(64MB, live/2)`（显式 `NB_GC=n` /
+`gc.limit(n)` 为固定阈值），生成程序启动时注册栈基址与全局根；
 - `tools/prof.py`：链入 `nbrt_gc` 对象，支持 POSIX 采样剖析。
 
 ## 字符串便利 API（v4）

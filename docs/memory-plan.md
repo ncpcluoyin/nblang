@@ -38,7 +38,8 @@ nbx_arena_alloc ────┤    纯 bump
 ```
 
 - **激活/关闭**：
-  - 默认开启（`nbx_gc_on=1`）；`NB_GC=64M` 可设阈值；
+  - 默认开启（`nbx_gc_on=1`）；默认自适应阈值 `max(64MB, live/2)`；
+    `NB_GC=64M` / `gc.limit(n)` 可设固定阈值；
   - 程序内也可 `gc.limit(0)` 关闭 GC、`gc.enable()`/`gc.limit(-1)` 重新开启；
   - `NB_GC=0` / `off`：关闭 GC，走 arena（必须显式设置；排障/对比逃生口；
     `tools/bench.py` 与 `tests/perf.py` 的子进程默认使用该逃生口）；

@@ -585,7 +585,8 @@ v4 默认启用 GC（不需要手动 `arena` 管理）：
 - 保守、非移动、stop-the-world mark-sweep；
 - 根：C 栈（从 `nb_gc_set_stack_base(&argc)` 起扫）、注册的全局根
   （`nb_gc_add_globals`）、运行时内部根；堆对象由分配记录表跟踪；
-- 默认阈值 64MB，`NB_GC=<bytes>` 可覆盖（如 `NB_GC=8M`）；
+- 默认基础阈值 64MB，默认自适应放宽到 `max(64MB, live/2)`；显式
+  `NB_GC=<bytes>` / `gc.limit(n)` 使用固定阈值（如 `NB_GC=8M`）；
   `NB_GC=stress` 每次分配都触发收集用于压力测试；
 - 逃生命令/程序内开关：`NB_GC=0` / `off`、`gc.limit(0)`、`gc.disable()`；
   `gc.enable()` 或 `gc.limit(-1)` 重新开启；
