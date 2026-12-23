@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.148 泛型调用的约束传播检查：
+  - 被调泛型参数要求声明约束时，检查调用方实参/外层泛型约束是否为其子集
+    （含 arr/Option/record 字段解构递归检查）；
+  - 拒绝 `<int,float,str>` 类型参数直接传给仅接受 `<int,float>` 的泛型函数；
+  - 新增 `generic_call_bound_propagation`、`bad_generic_call_bound`；v4 312、
+    tests/run 140、check_static 707、bootstrap fixpoint 3,015,539 bytes 通过；
 - 2026-12-22 v4.147 泛型实例不收敛诊断：
   - 实例传播闭包在迭代上限后仍有新实例时，报
     `type mismatch: generic instantiation does not converge`，不再静默截断；

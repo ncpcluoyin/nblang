@@ -4809,6 +4809,25 @@ let main = lmb ()<int> { grow(1); 0 };
 export main;
 """, 1, want_err="does not converge")
 
+        check("generic_call_bound_propagation", """
+let io = import("std/core/io");
+let wide = lmb<T: <int, float, str>>(let x<T>)<T> { x };
+let narrow = lmb<T: <int, float>>(let x<T>)<T> { wide(x) };
+let main = lmb ()<int> {
+  io.say(narrow(7));
+  io.say(narrow(2.5));
+  0
+};
+export main;
+""", 0, want_out="7\n2.5\n", run_it=True)
+
+        check("bad_generic_call_bound", """
+let num = lmb<T: <int, float>>(let x<T>)<T> { x };
+let anyt = lmb<T: <int, float, str>>(let x<T>)<T> { num(x) };
+let main = lmb ()<int> { let a<int> = anyt(1); 0 };
+export main;
+""", 1, want_err="type argument violates generic bound")
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

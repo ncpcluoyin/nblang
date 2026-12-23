@@ -1,3 +1,8 @@
+## generics: propagate and validate bounds at generic call sites
+
+- calls check actual/outer generic bound masks against callee declared bounds, recursively through containers/records;
+- regressions generic_call_bound_propagation, bad_generic_call_bound; v4 312, check_static 707.
+
 ## generics: diagnose non-converging instantiation
 
 - instantiation closure reports non-convergence at fixed-point limit instead of truncating silently;
