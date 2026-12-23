@@ -4843,6 +4843,12 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="type argument violates generic bound")
 
+        check("bad_generic_infer_ambiguous", """
+let mk = lmb<T>()<T> { 0<T> };
+let main = lmb ()<int> { let x = mk(); 0 };
+export main;
+""", 1, want_err="cannot infer generic type argument")
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

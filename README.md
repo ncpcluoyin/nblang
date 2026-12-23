@@ -814,6 +814,11 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.151 泛型类型实参无法推断诊断：
+  - 求解结束后，若泛型调用点仍有非泛型未知类型变量，在调用点报告
+    `type mismatch: cannot infer generic type argument`；
+  - 新增 `bad_generic_infer_ambiguous`；v4 315、tests/run 140、check_static 707、
+    bootstrap fixpoint 3,022,869 bytes 通过；
 - 2026-12-22 v4.150 枚举/Result 嵌套约束递归传播检查：
   - `__check_required` 对 `enum` 类型按变体/记录字段递归检查泛型约束；
   - 拒绝 `<int,float,str>` 的 `Result<T,str>` 传给要求 `<int,float>` 的泛型函数；

@@ -1,3 +1,8 @@
+## generics: diagnose fail-to-infer generic type args at call site
+
+- unresolved generic call type variables report at the call location;
+- regression bad_generic_infer_ambiguous; v4 315, tests/run 140, bootstrap fixpoint.
+
 ## generics: recursively validate enum/Result bounds at call sites
 
 - bound compatibility check descends through enum variant record fields (e.g. Result<T,E>);

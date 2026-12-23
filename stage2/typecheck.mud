@@ -5160,6 +5160,29 @@ let analyze = lmb (let order<arr<record[name:str, display:str, path:str, file_id
     };
     oi = oi + 1
   };
+  ;; 泛型实参无法推断：调用结束后仍有非泛型未知类型变量时，在调用点报错。
+  let amb_calls = vec.to_array(st.calls);
+  var ambi = 0;
+  while ambi < array.len(amb_calls) {
+    let acr = array.at(amb_calls, ambi);
+    if array.len(acr.gids) > 0 {
+      var bad_inf = 0;
+      var agi = 0;
+      while agi < array.len(acr.gids) {
+        let agid = __resolve(st, array.at(acr.gids, agi));
+        let agn = vec.get(st.nodes, agid);
+        if agn.kind == K_UNKNOWN or (agn.kind == K_VAR and agn.poly == 0) {
+          bad_inf = 1
+        };
+        agi = agi + 1
+      };
+      if bad_inf == 1 and vec.len(st.hard) < 100 {
+        vec.push(st.hard, string.format("{}:{}:{}: type mismatch: cannot infer generic type argument",
+                                        [acr.mod, acr.line, acr.col]))
+      }
+    };
+    ambi = ambi + 1
+  };
   ;; 泛型实例传播闭包：从非泛型调用点得到外层具体实例，再把泛型方法体内
   ;; 嵌套调用的符号类型参数替换成具体类型，补充被调泛型函数的 tg 实例。
   let inst_seen<map<str,int>> = map.new();
