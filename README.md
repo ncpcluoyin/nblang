@@ -814,6 +814,12 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.131 编译器中间数据提前释放（GC 内存/时间优化第一批）：
+  - `run_frontend` 在 parse 后清空 module.tokens；`tc.mud` 同步；
+  - `lower.lower` 每完成一个非入口模块即清空其 AST，保留入口 AST 供 typed export；
+  - `run_compile` / `run_compile_lib` 在 `generate_c` 前清空 lower 的 IR 字符串；
+  - 自编译峰值 RSS 约 488MB → 442MB，默认 GC 时间约 7.0s → 6.8s；
+    bootstrap_new PASS（2,928,415 bytes）；check_static 703/703；
 - 2026-12-22 v4.130 修正基准脚本 GC 默认：
   - `tools/bench.py`、`tests/perf.py` 不再通过 `env.setdefault("NB_GC","0")`
     强制关闭 GC；子进程默认继承运行时默认（GC 开启）；

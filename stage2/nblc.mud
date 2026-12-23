@@ -352,7 +352,9 @@ let run_frontend = lmb (let source<str>, let includes<arr<str>>, let need_main<i
   var i = 0;
   while i < array.len(order) {
     let m = array.at(order, i);
-    m.ast = parser.parse(m.tokens, m.display);
+    let toks = m.tokens;
+    m.ast = parser.parse(toks, m.display);
+    m.tokens = [];
     diag.debug(string.format("parse: {} -> {} top-level statements",
                              [m.display, array.len(m.ast.statements)]));
     i = i + 1
@@ -454,6 +456,18 @@ let run_compile = lmb (let source<str>, let includes<arr<str>>, let output<str>,
   diag.debug(string.format("lower: {} module(s), release={}",
                            [array.len(front.order), release]));
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
+  var di = 0;
+  while di < array.len(lowered) {
+    let lm = array.at(lowered, di);
+    lm.init.ir = [];
+    var fi = 0;
+    while fi < array.len(lm.fns) {
+      let lf = array.at(lm.fns, fi);
+      lf.ir = [];
+      fi = fi + 1
+    };
+    di = di + 1
+  };
   let emitted = emit_c.generate_c(front.order, lowered, search_paths, 0);
   write_c(emitted.text, output, emitted.links);
   diag.summary()
@@ -463,6 +477,18 @@ let run_compile_lib = lmb (let source<str>, let includes<arr<str>>, let output<s
   let search_paths = modules.build_search_path(source, includes);
   let front = run_frontend(source, includes, 0, strict);
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
+  var di = 0;
+  while di < array.len(lowered) {
+    let lm = array.at(lowered, di);
+    lm.init.ir = [];
+    var fi = 0;
+    while fi < array.len(lm.fns) {
+      let lf = array.at(lm.fns, fi);
+      lf.ir = [];
+      fi = fi + 1
+    };
+    di = di + 1
+  };
   let emitted = emit_c.generate_c(front.order, lowered, search_paths, 1);
   if output == "" {
     diag.usage_error("--lib requires -o PATH")

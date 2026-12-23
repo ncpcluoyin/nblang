@@ -3865,6 +3865,11 @@ let lower = lmb (let order<arr<record[name:str, display:str, path:str, file_id:i
                        release, export_index, export_direct, field_types,
                        export_fn, export_sym, export_specs, auto_types);
     let module = __lower_module(st, info.ast.statements);
+    ;; 入口模块是 resolve 后序的最后一项；只有 emit 的 typed export 还需要
+    ;; 入口 AST。其余模块 lower 完即可释放 AST，显著降低存活对象与 GC 成本。
+    if i + 1 < array.len(order) {
+      info.ast = record[file: info.ast.file, statements: []]
+    };
     next_fn = st.next_fn;
     vec.push(result, module);
     i = i + 1

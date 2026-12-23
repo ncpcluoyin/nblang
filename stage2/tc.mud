@@ -49,6 +49,7 @@ let main = lmb ()<null> {
   while k < array.len(order) {
     let m = array.at(order, k);
     m.ast = parser.parse(m.tokens, m.display);
+    m.tokens = [];
     k = k + 1
   };
   modules.validate(graph, order, entry);

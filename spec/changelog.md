@@ -1,3 +1,10 @@
+## perf: release compiler tokens/AST/IR early
+
+- stage2/nblc.mud: clear tokens after parse; clear lower IR before generate_c;
+- stage2/lower.mud: clear non-entry AST after per-module lowering;
+- stage2/tc.mud: clear tokens after parse;
+- self-compile peak RSS 488MB -> 442MB; bootstrap fixpoint preserved.
+
 ## build: build.py 默认切到 stage2
 
 - `--nblc` 默认优先 `build/bootstrap/nblc(.exe)`，回退 `stage2/bin/nblc1(.exe)`、`stage2/bin/nblc(.exe)`；
