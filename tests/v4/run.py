@@ -4791,6 +4791,18 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="generic bound allows")
 
+        check("generic_spec_closure", """
+let io = import("std/core/io");
+let conv = lmb<T>(let x<int>)<T> { x<T> };
+let via = lmb<T>(let x<int>)<T> { conv(x) };
+let main = lmb ()<int> {
+  let a<float> = via(3);
+  io.say(a);
+  0
+};
+export main;
+""", 0, want_out="3\n", run_it=True)
+
         loose_src = os.path.join(BUILD, "default_strict_loose.mud")
         with open(loose_src, "w", encoding="utf-8") as f:
             f.write('let main = lmb () { if "s" { 1 } else { 0 } };\n'

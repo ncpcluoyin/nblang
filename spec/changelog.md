@@ -1,3 +1,9 @@
+## generics: instantiation closure propagates concrete type args into generic bodies
+
+- call records track enclosing generic function; concrete outer instances substitute nested call templates;
+- fixed-point propagation emits concrete specialization requests for nested generic callees;
+- regression generic_spec_closure; v4 309, tests/run 140, check_static 706, bootstrap fixpoint.
+
 ## generics: check operations cover declared bounds at definition
 
 - bounded generic type vars distinguish declared bound; body operation constraints must cover full bound;

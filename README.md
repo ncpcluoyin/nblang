@@ -814,6 +814,14 @@ S1（[`stage1/`](stage1/)）与 stage0 共用同一套规范，产物逐字节�
     `--nblc stage0/nblc.py`、`stage1b/bin/nblc` 仍保持兼容；
   - `--release` 只对 Python stage0 保持拒绝，stage2/stage1b 正常透传；
   - 同步文档说明。
+- 2026-12-22 v4.146 泛型实例传播闭包：
+  - 类型检查器记录每个调用点所属的外层泛型函数；从非泛型调用点得到
+    外层具体实例后，迭代替换泛型方法体内嵌套调用的符号类型参数，为被调
+    泛型函数补充具体 `tg` 实例；
+  - 例 `via<T>(x<int>){ conv(x) }` 经 `via<float>` 自动触发生成 `conv<float>`，
+    嵌套泛型调用真实分派到具体单态版本；
+  - 新增 `generic_spec_closure`；v4 309、tests/run 140、check_static 706、
+    bootstrap fixpoint 3,004,084 bytes 通过；
 - 2026-12-22 v4.145 泛型约束定义处完整检查：
   - 显式泛型参数记录声明约束域；若函数体操作要求的类型集合不能覆盖整个
     声明约束（例如 `T: <int,str>` 中使用 `+` 只能覆盖 int），在定义处报
