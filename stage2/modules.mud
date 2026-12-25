@@ -623,7 +623,7 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
           __scan_c(index)
         } else if text == "let" or text == "var" {
           __scan_binding(index)
-        } else if text == "type" or text == "enum" {
+        } else if text == "enum" {
           if index + 1 < total and array.at(tokens, index + 1).kind == lexer.TK_IDENT {
             let tn = array.at(tokens, index + 1).text;
             if __vec_contains(type_names, tn) == 0 { vec.push(type_names, tn) }

@@ -64,6 +64,7 @@ let lexer  = import("lexer");
 let __concept_dom<map<str,arr<str>>> = map.new();
 let __raw_sigs<map<str,arr<int>>> = map.new();
 let __raw_ret<map<str,int>> = map.new();
+let __impl_fns<map<str,str>> = map.new();
 var __cur_ret_unbox<int> = 0;
 
 ;; 当前正在生成的泛型单态实例：类型参数名 -> 具体类型名（如 T -> float）。
@@ -1122,7 +1123,12 @@ let __lower_module = lmb (let st<record[module_name:str, module_file_id:int, mod
     let name = array.at(exports, i);
     let found = __lookup(ctx, name);
     if found.found == 0 {
-      diag.panic(string.format("export '{}' missing from frame", [name]))
+      __emit(ctx,
+             string.format("nbx_rec_put_u({}, {}, nb_null());",
+                           [record_name, i]),
+             string.format("{} rec_put {} null", [record_name, i]));
+      i = i + 1;
+      continue
     };
     if found.entry.direct != null {
       map.put(mod_direct, name, found.entry.direct)
@@ -1173,6 +1179,25 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
   __emit_here(st, ctx);
   if stmt.k == ast.K_ENUM_DECL { return null };
   if stmt.k == ast.K_TYPE_ALIAS { return null };
+  if stmt.k == ast.K_TRAIT_DECL { return null };
+  if stmt.k == ast.K_IMPL_DECL {
+    let im_rows = map.get(st.auto_types, string.format("im:{}:{}:{}", [st.module_name, stmt.line, stmt.col]));
+    if im_rows is not null and array.len(im_rows) > 0 {
+      let tnm = array.at(array.at(im_rows, 0), 0);
+      var mi = 0;
+      while mi < array.len(stmt.methods) {
+        let m = array.at(stmt.methods, mi);
+        let mv = m.value;
+        if mv.k == ast.K_LAMBDA {
+          let made = __lower_lambda_one(st, ctx, mv, [], 0);
+          let ikey = string.format("{}:{}:{}", [stmt.trait_name, tnm, m.name]);
+          map.put(__impl_fns, ikey, string.format("fn_{}", [made.id]))
+        };
+        mi = mi + 1
+      }
+    };
+    return null
+  };
   if stmt.k == ast.K_LET or stmt.k == ast.K_VAR {
     let frame = __top_frame(ctx);
     let entry = map.get(frame.table, stmt.name);
@@ -2326,6 +2351,72 @@ let __result_call = lmb (let st<record[module_name:str, module_file_id:int, modu
 };
 
 let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>,  let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>, type_args:arr<NodeType>]>)<record[kind:str, c:str, ir:str, ty:int]> {
+  let td_rows = map.get(st.auto_types, string.format("td:{}:{}:{}", [st.module_name, node.line, node.col]));
+  if td_rows is not null and array.len(td_rows) > 0 {
+    let row = array.at(td_rows, 0);
+    let tr_name = array.at(row, 0);
+    let concrete_t = __lt_subst(array.at(row, 1));
+    let mname = array.at(row, 2);
+    let mode = array.at(row, 3);
+    let fn_t = map.get(__impl_fns, string.format("{}:{}:{}", [tr_name, concrete_t, mname]));
+    if fn_t != null {
+      let fn_target<str> = fn_t;
+      let all_nodes<vec<Node>> = vec.new();
+      if mode == "dot" {
+        let cal_f = node.callee;
+        if cal_f.k == ast.K_FIELD { vec.push(all_nodes, cal_f.recv) }
+      };
+      var ai0 = 0;
+      while ai0 < array.len(node.args) {
+        vec.push(all_nodes, array.at(node.args, ai0));
+        ai0 = ai0 + 1
+      };
+      let n_all = vec.len(all_nodes);
+      let rsig = map.get(__raw_sigs, fn_target);
+      if rsig is not null and array.len(rsig) == n_all {
+        let rc_args = vec.new();
+        let rir_args = vec.new();
+        var ri = 0;
+        while ri < n_all {
+          let rv = __lower_typed(st, ctx, vec.get(all_nodes, ri));
+          let rt = array.at(rsig, ri);
+          if rt == 1 { vec.push(rc_args, __coerce_i(rv)) }
+          else if rt == 2 { vec.push(rc_args, __coerce_f(rv)) }
+          else { vec.push(rc_args, __box_c(rv)) };
+          vec.push(rir_args, __ir_of(rv));
+          ri = ri + 1
+        };
+        let result = __new_temp(ctx);
+        var rret<int> = 0;
+        let rret_v = map.get(__raw_ret, fn_target);
+        if rret_v != null { let rv2<int> = rret_v; rret = rv2 };
+        let call_c = string.format("{}_raw({})", [fn_target, string.join(vec.to_array(rc_args), ", ")]);
+        if rret == 1 {
+          __emit(ctx, string.format("{} = nb_int({});", [result, call_c]),
+                 string.format("{} = tcall {}", [result, fn_target]))
+        } else if rret == 2 {
+          __emit(ctx, string.format("{} = nb_float({});", [result, call_c]),
+                 string.format("{} = tcall {}", [result, fn_target]))
+        } else {
+          __emit(ctx, string.format("{} = {};", [result, call_c]),
+                 string.format("{} = tcall {}", [result, fn_target]))
+        };
+        return __temp_value(result)
+      };
+      let slot = __new_argv_slot(ctx, n_all);
+      var bi = 0;
+      while bi < n_all {
+        let bv = __lower_expr(st, ctx, vec.get(all_nodes, bi));
+        __emit(ctx, string.format("{}[{}] = {};", [slot, bi, __c_of(bv)]),
+               string.format("{}[{}] = {}", [slot, bi, __ir_of(bv)]));
+        bi = bi + 1
+      };
+      let result = __new_temp(ctx);
+      __emit(ctx, string.format("{} = {}(NULL, {}, {});", [result, fn_target, slot, n_all]),
+             string.format("{} = tcall {} {}", [result, fn_target, n_all]));
+      return __temp_value(result)
+    }
+  };
   let opt_op = __option_call(st, ctx, node);
   if (opt_op == "is_some" or opt_op == "is_none") and array.len(node.args) == 1 {
     let ov = __lower_expr(st, ctx, array.at(node.args, 0));

@@ -1,0 +1,123 @@
+;; std/core/flow.mud — 运行时可拼装方法链 / Workflow（v4）
+;;
+;; 支持运行时动态增删步骤、条件拼装、子链复合、观测钩子与 Result 短路传播。
+let vec = import("std/core/vec");
+let array = import("std/core/array");
+let result = import("std/core/result");
+
+let new = lmb<Ctx, E>()<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+  let ns<vec<str>> = vec.new();
+  let ss<vec<fn(Ctx) -> Result<Ctx, E>>> = vec.new();
+  let hs<vec<fn(str, Ctx) -> null>> = vec.new();
+  record[ names: ns, steps: ss, hooks: hs ]
+};
+
+let step = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+  vec.push(wf.names, name);
+  vec.push(wf.steps, f);
+  wf
+};
+
+let step_if = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let cond<int>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+  if cond != 0 {
+    vec.push(wf.names, name);
+    vec.push(wf.steps, f)
+  };
+  wf
+};
+
+let on_step = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let hook<fn(str, Ctx) -> null>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+  vec.push(wf.hooks, hook);
+  wf
+};
+
+let compose = lmb<Ctx, E>(let a<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let b<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+  let out = new<Ctx, E>();
+  var i = 0;
+  let na = vec.len(a.steps);
+  while i < na {
+    vec.push(out.names, vec.get(a.names, i));
+    vec.push(out.steps, vec.get(a.steps, i));
+    i = i + 1
+  };
+  var j = 0;
+  let nb = vec.len(b.steps);
+  while j < nb {
+    vec.push(out.names, vec.get(b.names, j));
+    vec.push(out.steps, vec.get(b.steps, j));
+    j = j + 1
+  };
+  var k = 0;
+  let ha = vec.len(a.hooks);
+  while k < ha {
+    vec.push(out.hooks, vec.get(a.hooks, k));
+    k = k + 1
+  };
+  var m = 0;
+  let hb = vec.len(b.hooks);
+  while m < hb {
+    vec.push(out.hooks, vec.get(b.hooks, m));
+    m = m + 1
+  };
+  out
+};
+
+let names = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>)<arr<str>> {
+  vec.to_array(wf.names)
+};
+
+let len = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>)<int> {
+  vec.len(wf.steps)
+};
+
+let run = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let init<Ctx>)<Result<Ctx, E>> {
+  var cur<Ctx> = init;
+  let n = vec.len(wf.steps);
+  let nh = vec.len(wf.hooks);
+  var i = 0;
+  while i < n {
+    let sname = vec.get(wf.names, i);
+    var hi = 0;
+    while hi < nh {
+      let hk = vec.get(wf.hooks, hi);
+      hk(sname, cur);
+      hi = hi + 1
+    };
+    let f = vec.get(wf.steps, i);
+    let r = f(cur);
+    if result.is_err(r) == 1 {
+      return r
+    };
+    cur = result.unwrap(r);
+    i = i + 1
+  };
+  result.ok<Ctx, E>(cur)
+};
+
+let run_trace = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let init<Ctx>)<record[res:Result<Ctx, E>, ran:arr<str>, failed_at:str]> {
+  var cur<Ctx> = init;
+  let ran<vec<str>> = vec.new();
+  let n = vec.len(wf.steps);
+  let nh = vec.len(wf.hooks);
+  var i = 0;
+  while i < n {
+    let sname = vec.get(wf.names, i);
+    vec.push(ran, sname);
+    var hi = 0;
+    while hi < nh {
+      let hk = vec.get(wf.hooks, hi);
+      hk(sname, cur);
+      hi = hi + 1
+    };
+    let f = vec.get(wf.steps, i);
+    let r = f(cur);
+    if result.is_err(r) == 1 {
+      return record[ res: r, ran: vec.to_array(ran), failed_at: sname ]
+    };
+    cur = result.unwrap(r);
+    i = i + 1
+  };
+  record[ res: result.ok<Ctx, E>(cur), ran: vec.to_array(ran), failed_at: "" ]
+};
+
+export new, step, step_if, on_step, compose, names, len, run, run_trace;
