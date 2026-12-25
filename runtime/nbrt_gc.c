@@ -22,6 +22,7 @@ static size_t nbx_gc_since;
 static size_t nbx_gc_limit = NBX_GC_DEFAULT_LIMIT;
 static int nbx_gc_limit_fixed;
 static size_t nbx_gc_live;
+static size_t nbx_gc_live_last;
 static int64_t nbx_gc_count;
 static int nbx_gc_in_gc;
 static int nbx_gc_stress;
@@ -309,7 +310,7 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
         else {
             size_t trig = nbx_gc_limit;
             if (!nbx_gc_limit_fixed) {
-                size_t dyn = nbx_gc_live;
+                size_t dyn = nbx_gc_live_last;
                 if (dyn > trig) trig = dyn;
             }
             if (nbx_gc_since >= trig) nb_gc_collect();
@@ -482,6 +483,7 @@ int64_t nb_gc_collect(void) {
                 nbx_gc_live_count,
                 nbx_gc_hash_cap);
     }
+    nbx_gc_live_last = nbx_gc_live;
     nbx_gc_since = 0;
     nbx_gc_count++;
     nbx_gc_in_gc = 0;
