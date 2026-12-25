@@ -1,8 +1,10 @@
 #include "nbrt_internal.h"
 
 #include <setjmp.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 typedef struct NbxGcHdr {
     struct NbxGcHdr *next;
@@ -307,7 +309,7 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
         else {
             size_t trig = nbx_gc_limit;
             if (!nbx_gc_limit_fixed) {
-                size_t dyn = nbx_gc_live / 2;
+                size_t dyn = nbx_gc_live;
                 if (dyn > trig) trig = dyn;
             }
             if (nbx_gc_since >= trig) nb_gc_collect();
@@ -358,8 +360,12 @@ int64_t nb_gc_collect(void) {
     NbxGcHdr *h;
     size_t n = 0, i;
     int64_t freed = 0;
+    const char *stats_env = getenv("NB_GC_STATS");
+    int do_stats = (stats_env != NULL && stats_env[0] == '1');
+    clock_t t0 = 0, t1 = 0, t2 = 0;
     if (!nbx_gc_on || nbx_gc_in_gc) return 0;
     if (nbx_stack_base == NULL) return 0;
+    if (do_stats) t0 = clock();
     nbx_gc_in_gc = 1;
     (void)n;
     (void)i;
@@ -420,6 +426,7 @@ int64_t nb_gc_collect(void) {
             }
         }
     }
+    if (do_stats) t1 = clock();
     {
         NbxGcHdr **pp = &nbx_gc_list;
         uintptr_t new_lo = (uintptr_t)-1;
@@ -462,6 +469,18 @@ int64_t nb_gc_collect(void) {
         if (target < nbx_gc_hash_cap) {
             gc_hash_rehash(target);
         }
+    }
+    if (do_stats) {
+        t2 = clock();
+        fprintf(stderr,
+                "[gc #%lld] mark=%.1fms sweep=%.1fms freed=%lld live=%zuMB objs=%zu hash=%zu\n",
+                (long long)nbx_gc_count + 1,
+                1000.0 * (double)(t1 - t0) / (double)CLOCKS_PER_SEC,
+                1000.0 * (double)(t2 - t1) / (double)CLOCKS_PER_SEC,
+                (long long)freed,
+                nbx_gc_live / (1024 * 1024),
+                nbx_gc_live_count,
+                nbx_gc_hash_cap);
     }
     nbx_gc_since = 0;
     nbx_gc_count++;
