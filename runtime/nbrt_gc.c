@@ -28,8 +28,15 @@ typedef struct NbxGcSlab {
     size_t stride;
 } NbxGcSlab;
 
+typedef struct NbxGcSlabEntry {
+    uintptr_t base;
+    uintptr_t end;
+    uint64_t inv;
+    size_t stride;
+} NbxGcSlabEntry;
+
 static NbxGcSlab *nbx_gc_slab_cur[NBX_GC_SLAB_CLASSES];
-static NbxGcSlab **nbx_gc_slab_dir;
+static NbxGcSlabEntry *nbx_gc_slab_dir;
 static size_t nbx_gc_slab_dir_n;
 static size_t nbx_gc_slab_dir_cap;
 
@@ -37,21 +44,24 @@ static void nbx_gc_slab_dir_insert(NbxGcSlab *s) {
     size_t lo = 0, hi = nbx_gc_slab_dir_n;
     if (nbx_gc_slab_dir_n == nbx_gc_slab_dir_cap) {
         size_t nc = nbx_gc_slab_dir_cap ? nbx_gc_slab_dir_cap * 2 : 256;
-        NbxGcSlab **nd = (NbxGcSlab **)realloc(nbx_gc_slab_dir, nc * sizeof(*nd));
+        NbxGcSlabEntry *nd = (NbxGcSlabEntry *)realloc(nbx_gc_slab_dir, nc * sizeof(*nd));
         if (nd == NULL) nbx_oom();
         nbx_gc_slab_dir = nd;
         nbx_gc_slab_dir_cap = nc;
     }
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2;
-        if (nbx_gc_slab_dir[mid]->base < s->base) lo = mid + 1;
+        if (nbx_gc_slab_dir[mid].base < s->base) lo = mid + 1;
         else hi = mid;
     }
     if (lo < nbx_gc_slab_dir_n) {
         memmove(&nbx_gc_slab_dir[lo + 1], &nbx_gc_slab_dir[lo],
                 (nbx_gc_slab_dir_n - lo) * sizeof(*nbx_gc_slab_dir));
     }
-    nbx_gc_slab_dir[lo] = s;
+    nbx_gc_slab_dir[lo].base = s->base;
+    nbx_gc_slab_dir[lo].end = s->end;
+    nbx_gc_slab_dir[lo].inv = UINT64_C(0xFFFFFFFFFFFFFFFF) / (uint64_t)s->stride + 1;
+    nbx_gc_slab_dir[lo].stride = s->stride;
     nbx_gc_slab_dir_n++;
 }
 
@@ -61,7 +71,7 @@ static NbxGcHdr *nbx_gc_slab_alloc(int cls, size_t n) {
     if (s == NULL || s->cap - s->used < stride) {
         size_t cap = NBX_GC_SLAB_BYTES;
         if (cap < stride) cap = stride;
-        s = (NbxGcSlab *)malloc(sizeof(NbxGcSlab) + cap);
+        s = (NbxGcSlab *)calloc(1, sizeof(NbxGcSlab) + cap);
         if (s == NULL) nbx_oom();
         s->base = (uintptr_t)(s + 1);
         s->end = s->base + cap;
@@ -210,15 +220,16 @@ static void gc_mark_ptr(uintptr_t w) {
         size_t lo = 0, hi = nbx_gc_slab_dir_n;
         while (lo < hi) {
             size_t mid = lo + (hi - lo) / 2;
-            if (nbx_gc_slab_dir[mid]->base <= w) lo = mid + 1;
+            if (nbx_gc_slab_dir[mid].base <= w) lo = mid + 1;
             else hi = mid;
         }
         if (lo > 0) {
-            NbxGcSlab *s = nbx_gc_slab_dir[lo - 1];
-            if (w < s->end) {
-                if (w < s->base + s->used) {
-                    size_t off = (size_t)(w - s->base);
-                    if (off % s->stride == sizeof(NbxGcHdr)) {
+            const NbxGcSlabEntry *e = &nbx_gc_slab_dir[lo - 1];
+            if (w < e->end) {
+                size_t off = (size_t)(w - e->base);
+                if (off >= sizeof(NbxGcHdr)) {
+                    uint64_t rem = (uint64_t)(off - sizeof(NbxGcHdr));
+                    if (rem * e->inv < e->inv) {
                         h = (NbxGcHdr *)(w - sizeof(NbxGcHdr));
                         if (h->flags & NBX_GC_FLAG_LIVE) gc_push(h);
                     }
