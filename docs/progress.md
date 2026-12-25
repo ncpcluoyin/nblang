@@ -7,8 +7,8 @@
 ## 0. 当前基线
 
 - 分支：主线（本地提交，**未 push**）
-- HEAD：`6838d88 editors: highlight v4 type/enum/new/defer and package 0.2.2 vsix`
-- 最近编译器提交：`4f78dfa generics: specialize function values in returned literals`
+- HEAD：`c4e2d5f gc: flatten slab directory and use reciprocal check in gc_mark_ptr`（含本轮 GC + lower 优化 8 个提交）
+- 最近编译器提交：`d4f389b lower: stack-allocate non-escaping array literals in string.format calls`
 - 语言规范状态：**v4 静态语法冻结（Library Syntax 1.0）**，见
   `docs/syntax-freeze.md`
 - 清理状态：已执行 `git clean -fdX`，清掉所有 ignored 临时/构建产物
@@ -216,8 +216,11 @@ cba3f69 调用实参字面量泛型函数值
 - 性能记录（默认 GC，自编译 `stage2/nblc.mud --release`）：
   - 早期 ~7.0s / 488MB → 经 7 轮 GC 优化到 ~1.42s / 313MB
     （`1fa091f` 附近）；`NB_GC=0` 对照约 0.46s / 819MB；
-  - 之后泛型批次扩大了编译器源码与自举尺寸，尚未重新测性能基线；
-  - **25% guardrail 尚未达成**（默认 GC 约仍为 GC-off 的 3x 慢），属于
+  - `c4e2d5f` 基线（按 size-class 64 KB slab + 扁平有序目录二分 + Lemire 乘法整除 + 嵌套块去装箱/`stack_rec` + `string.format` 栈数组）：
+    - 默认 GC 自编译：**1.211s**（最快 **1.197s**，较本轮前 2.20–2.32s 基线提速 **~45–48%**），峰值 WS **358.3 MB**，STW 合计 **532 ms**（mark 272 ms + sweep 260 ms），`nbx_gc_hash` 峰值从 419 万槽/32 MB 降到 1,024 槽/8 KB；
+    - `NB_GC=0` 对照：**0.52s–0.58s** / **864 MB**；
+    - 20 万次循环 soak 探针（`NB_GC=16m`）：7 次 GC 每次稳定回收 ~20.4 万对象（`mark=0ms, sweep=2–3ms`），活对象数稳定在 ~275 无漂移；
+  - **25% guardrail 尚未达成**（默认 GC 约仍为 GC-off 的 2.2x 慢），属于
     后续优化项；禁止用默认关 GC 掩盖性能。
 - 已知缺口：pre-GC arena 对象 pinned；无 finalizer/弱引用/线程/增量/
   分代/压缩；`--lib` 静态库模式未设置 stack base；长跑 RSS 平台期还未做
@@ -228,7 +231,7 @@ cba3f69 调用实参字面量泛型函数值
 v4 回归总数：**332**（`tests/v4/run.py`，HEAD 验证）。
 通用/旧版回归：**140**（`tests/run.py --nblc stage2/bin/nblc1.exe`）。
 静态覆盖率：**709/709（100%）**（`tools/check_static.py`）。
-自举 fixpoint：**PASS，3,141,435 bytes**（`tests/bootstrap_new.py`）。
+自举 fixpoint：**PASS，3,189,882 bytes**（`tests/bootstrap_new.py`）。
 
 回归覆盖亮点：
 
