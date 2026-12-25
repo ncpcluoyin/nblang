@@ -19,7 +19,7 @@ import sys
 PREAMBLE_MARK = "const char *const nb_file_names[] ="
 GLOBAL_RE = re.compile(r"^static NbVal ((?:nb_mod_|nbx_g_)\w+)\b(.*)$")
 FUNC_START_RE = re.compile(
-    r"^(static\s+)?(NbVal|int)\s+(nb_\w+|fn_\d+|init_\w+|main)\s*\(")
+    r"^(static\s+)?(NbVal|int)\s+(nb_\w+|fn_\d+(?:_raw)?|init_\w+|main)\s*\(")
 
 
 def _find_brace_end(lines, start_line, open_col):
@@ -117,7 +117,7 @@ def parse_c(text):
             i += 1
             continue
         # 前向声明（旧单文件模式）直接丢弃，稍后统一生成
-        if re.match(r"^static\s+NbVal\s+fn_\d+\s*\(", line) and stripped.endswith(";"):
+        if re.match(r"^static\s+NbVal\s+fn_\d+(?:_raw)?\s*\(", line) and stripped.endswith(";"):
             i += 1
             continue
         mg = GLOBAL_RE.match(line)
@@ -174,7 +174,7 @@ def split_text(text, jobs=8):
             globals_defs.append(line[len("static "):] if line.startswith("static ") else line)
             continue
         line0 = payload.split("\n", 1)[0]
-        m = re.match(r"^static\s+NbVal\s+(nb_\w+|fn_\d+|init_\w+)\s*\(", line0)
+        m = re.match(r"^static\s+NbVal\s+(nb_\w+|fn_\d+(?:_raw)?|init_\w+)\s*\(", line0)
         if line0.startswith("int main("):
             main_items.append(payload)
             continue

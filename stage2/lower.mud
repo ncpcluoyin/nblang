@@ -2233,12 +2233,12 @@ let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, modul
     let result = __new_temp(ctx);
     if opt_op == "is_some" {
       __emit(ctx,
-             string.format("{} = nb_field_get({}, \"has\", 3);",
+             string.format("{} = nb_field({}, \"has\", 3);",
                            [result, __c_of(ov)]),
              string.format("{} = opt_is_some {}", [result, __ir_of(ov)]))
     } else {
       __emit(ctx,
-             string.format("{} = nb_int(1 - nbx_unbox_i(nb_field_get({}, \"has\", 3)));",
+             string.format("{} = nb_int(1 - nbx_unbox_i(nb_field({}, \"has\", 3)));",
                            [result, __c_of(ov)]),
              string.format("{} = opt_is_none {}", [result, __ir_of(ov)]))
     };
