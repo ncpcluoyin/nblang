@@ -11,7 +11,41 @@ typedef struct NbxGcHdr {
     size_t size;
     uint8_t mark;
     uint8_t kind;
+    uint8_t flags;
 } NbxGcHdr;
+
+#define NBX_GC_FLAG_SLAB 1
+#define NBX_GC_SLAB_BYTES ((size_t)256 * 1024)
+#define NBX_GC_SLAB_MAX_OBJ 4096
+
+typedef struct NbxGcSlab {
+    struct NbxGcSlab *next;
+    size_t used;
+    size_t cap;
+} NbxGcSlab;
+
+static NbxGcSlab *nbx_gc_slabs;
+
+static NbxGcHdr *nbx_gc_slab_alloc(size_t total) {
+    NbxGcSlab *s = nbx_gc_slabs;
+    if (s == NULL || s->cap - s->used < total) {
+        size_t cap = NBX_GC_SLAB_BYTES;
+        if (cap < total) cap = total;
+        s = (NbxGcSlab *)malloc(sizeof(NbxGcSlab) + cap);
+        if (s == NULL) nbx_oom();
+        s->next = nbx_gc_slabs;
+        s->used = 0;
+        s->cap = cap;
+        nbx_gc_slabs = s;
+    }
+    {
+        char *base = (char *)(s + 1);
+        NbxGcHdr *h = (NbxGcHdr *)(base + s->used);
+        s->used += total;
+        h->flags = NBX_GC_FLAG_SLAB;
+        return h;
+    }
+}
 
 #define NBX_GC_DEFAULT_LIMIT ((size_t)64 * 1024 * 1024)
 
@@ -322,10 +356,15 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
         if (cls >= 0 && nbx_gc_free[cls] != NULL) {
             h = nbx_gc_free[cls];
             nbx_gc_free[cls] = h->next;
-            nbx_gc_free_bytes -= h->size;
+            if ((h->flags & NBX_GC_FLAG_SLAB) == 0) {
+                nbx_gc_free_bytes -= h->size;
+            }
+        } else if (n <= NBX_GC_SLAB_MAX_OBJ) {
+            h = nbx_gc_slab_alloc(sizeof(NbxGcHdr) + n);
         } else {
             h = (NbxGcHdr *)malloc(sizeof(NbxGcHdr) + n);
             if (h == NULL) nbx_oom();
+            h->flags = 0;
         }
     }
     h->next = nbx_gc_list;
@@ -441,7 +480,10 @@ int64_t nb_gc_collect(void) {
                 if (nbx_gc_live_count > 0) nbx_gc_live_count--;
                 {
                     int cls = nbx_gc_free_class(cur->size);
-                    if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
+                    if (cur->flags & NBX_GC_FLAG_SLAB) {
+                        cur->next = nbx_gc_free[cls];
+                        nbx_gc_free[cls] = cur;
+                    } else if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
                         cur->next = nbx_gc_free[cls];
                         nbx_gc_free[cls] = cur;
                         nbx_gc_free_bytes += cur->size;
