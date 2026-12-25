@@ -86,8 +86,8 @@ let __hash_str = lmb (let s<str>)<int> {
 
 ;; 空映射：三个定长数组 + size。keys/vals 先给 0 长度，第一次 put 再扩。
 let new = lmb ()<map<K,T>> {
-  record[ keys: array.filled(0, null), vals: array.filled(0, null),
-          slots: __make_slots(__initial_slots), size: 0 ]
+  record[ keys: [], vals: [],
+          slots: [], size: 0 ]
 };
 
 ;; 把 keys[pos] 放进它的哈希槽（调用前该键必须还没有位置）。
@@ -109,7 +109,8 @@ let __insert_pos = lmb (let m<map<K,T>>, let pos<int>)<null> {
 
 ;; 槽扩容：容量翻倍、重建（只重排哈希，不动 keys 顺序）。
 let __grow_slots = lmb (let m<map<K,T>>)<null> {
-  let cap = array.len(m.slots) * 2;
+  var cap = array.len(m.slots) * 2;
+  if cap < 16 { cap = 16 };
   m.slots = __make_slots(cap);
   var pos = 0;
   while pos < m.size {

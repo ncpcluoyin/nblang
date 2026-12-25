@@ -92,7 +92,7 @@ enum {
 };
 void *nbx_gc_alloc_kind(int kind, size_t n);
 static inline void *nbx_arena_alloc_kind(int kind, size_t n) {
-    if (NBX_UNLIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(kind, n);
+    if (NBX_LIKELY(nbx_gc_on)) return nbx_gc_alloc_kind(kind, n);
     return nbx_arena_bump(n);
 }
 static inline void *nbx_alloc_mul(int64_t count, size_t elem) {

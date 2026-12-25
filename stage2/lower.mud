@@ -464,16 +464,16 @@ let __capture_end = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 ;; 把暂存段追加回当前缓冲（stage0 replay）。顺序：先 lines 再 ir——两侧是
 ;; 各自独立的数组，顺序不影响内容，但照抄 stage0。
 let __replay = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let cap<record[lines:vec<str>, ir:vec<str>, old_lines:vec<str>, old_ir:vec<str>]>)<null> {
-  let lines = vec.to_array(cap.lines);
+  let n_lines = vec.len(cap.lines);
   var i = 0;
-  while i < array.len(lines) {
-    vec.push(ctx.lines, array.at(lines, i));
+  while i < n_lines {
+    vec.push(ctx.lines, vec.get(cap.lines, i));
     i = i + 1
   };
-  let ir = vec.to_array(cap.ir);
+  let n_ir = vec.len(cap.ir);
   i = 0;
-  while i < array.len(ir) {
-    vec.push(ctx.ir, array.at(ir, i));
+  while i < n_ir {
+    vec.push(ctx.ir, vec.get(cap.ir, i));
     i = i + 1
   };
   null
@@ -840,13 +840,13 @@ let __scope_enter = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, t
 ;; stage0 的 lookup(start_frame, name) 其实不用第一个参数（它从
 ;; self.ctx.scopes 找），这里省掉，只留 ctx。
 let __lookup = lmb (let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>, let name<str>)<record[found:int, entry:record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int], depth:int]> {
-  let scopes = vec.to_array(ctx.scopes);
   var depth = 0;
-  var i = array.len(scopes) - 1;
+  var i = vec.len(ctx.scopes) - 1;
   while i >= 0 {
-    let frame = array.at(scopes, i);
-    if map.has(frame.table, name) == 1 {
-      return record[ found: 1, entry: map.get(frame.table, name), depth: depth ]
+    let frame = vec.get(ctx.scopes, i);
+    let got = map.get(frame.table, name);
+    if got is not null {
+      return record[ found: 1, entry: got, depth: depth ]
     };
     i = i - 1;
     depth = depth + 1
@@ -2778,10 +2778,10 @@ let __lower_block = lmb (let st<record[module_name:str, module_file_id:int, modu
       };
       i = i + 1
     };
-    let le_arr = vec.to_array(frame.entries);
+    let n_le = vec.len(frame.entries);
     var li = 0;
-    while li < array.len(le_arr) {
-      let le = array.at(le_arr, li);
+    while li < n_le {
+      let le = vec.get(frame.entries, li);
       if le.local != null {
         if le.stack_rec >= 1 {
           vec.push(ctx.decls,
@@ -2838,10 +2838,10 @@ let __lower_block = lmb (let st<record[module_name:str, module_file_id:int, modu
          string.format("{} = cur", [save]));
   __emit(ctx, string.format("cur = {};", [enter.c]), enter.ir);
   if ctx.localize == 1 {
-    let le_arr = vec.to_array(frame.entries);
+    let n_le = vec.len(frame.entries);
     var li = 0;
-    while li < array.len(le_arr) {
-      let le = array.at(le_arr, li);
+    while li < n_le {
+      let le = vec.get(frame.entries, li);
       if le.local != null and le.unbox == 0 {
         __emit(ctx,
                string.format("{}.tag = NB_TAG_UNINIT;", [le.local]),
@@ -3462,10 +3462,10 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
       };
       i = i + 1
     };
-    let le_arr = vec.to_array(frame.entries);
+    let n_le = vec.len(frame.entries);
     var li = 0;
-    while li < array.len(le_arr) {
-      let le = array.at(le_arr, li);
+    while li < n_le {
+      let le = vec.get(frame.entries, li);
       if le.local != null {
         if le.stack_rec >= 1 {
           vec.push(fn_ctx.decls,
@@ -3496,10 +3496,10 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
 
   ;; 作用域链：外层 + 自己的块。fn_ctx.scopes 是独立 vec（stage0 用
   ;; list(outer.scopes) 复制），这样 fn_ctx 里 push/pop 不会动外层的栈。
-  let outer_scopes = vec.to_array(ctx.scopes);
+  let n_outer = vec.len(ctx.scopes);
   i = 0;
-  while i < array.len(outer_scopes) {
-    vec.push(fn_ctx.scopes, array.at(outer_scopes, i));
+  while i < n_outer {
+    vec.push(fn_ctx.scopes, vec.get(ctx.scopes, i));
     i = i + 1
   };
   vec.push(fn_ctx.scopes, frame);
