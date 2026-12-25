@@ -148,10 +148,32 @@ let __runtime_sections = lmb (let search_paths<arr<str>>)<record[includes:str, d
 
 ;; 一个降级后的 C 函数：签名 + 局部变量声明 + 平铺语句。
 ;; fn_* 是闭包函数（env/argv/argc 三参），init_* 是模块初始化（无参）。
+let __raw_proto = lmb (let name<str>)<str> {
+  let parts<arr<str>> = string.split(name, ":");
+  let cname<str> = array.at(parts, 1);
+  let sigs<arr<str>> = string.split(array.at(parts, 2), ",");
+  let ps<vec<str>> = vec.new();
+  var i<int> = 0;
+  while i < array.len(sigs) {
+    let s<str> = array.at(sigs, i);
+    if s == "1" {
+      vec.push(ps, string.format("int64_t p{}", [i]))
+    } else if s == "2" {
+      vec.push(ps, string.format("double p{}", [i]))
+    } else {
+      vec.push(ps, string.format("NbVal p{}", [i]))
+    };
+    i = i + 1
+  };
+  string.format("static NbVal {}({})", [cname, string.join(vec.to_array(ps), ", ")])
+};
+
 let __emit_function = lmb (let fn<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>)<str> {
   let name = fn.name;
   let lines<vec<str>> = vec.new();
-  if __has_prefix(name, "fn_") == 1 {
+  if __has_prefix(name, "raw:") == 1 {
+    vec.push(lines, string.format("{} {{", [__raw_proto(name)]))
+  } else if __has_prefix(name, "fn_") == 1 {
     vec.push(lines, string.format(
       "static NbVal {}(NScope *env, NbVal *argv, int64_t argc) {{", [name]))
   } else {
@@ -543,9 +565,14 @@ let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file
     let fns = __sorted_fns(array.at(lowered, m).fns);
     var f = 0;
     while f < array.len(fns) {
-      vec.push(forward, string.format(
-        "static NbVal {}(NScope *env, NbVal *argv, int64_t argc);",
-        [array.at(fns, f).name]));
+      let fnm = array.at(fns, f).name;
+      if __has_prefix(fnm, "raw:") == 1 {
+        vec.push(forward, string.format("{};", [__raw_proto(fnm)]))
+      } else {
+        vec.push(forward, string.format(
+          "static NbVal {}(NScope *env, NbVal *argv, int64_t argc);",
+          [fnm]))
+      };
       f = f + 1
     };
     m = m + 1

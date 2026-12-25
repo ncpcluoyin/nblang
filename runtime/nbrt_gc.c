@@ -21,11 +21,13 @@ typedef struct NbxGcHdr {
 #define NBX_GC_SLAB_CLASSES ((NBX_GC_SLAB_MAX_OBJ / 16) + 1)
 
 typedef struct NbxGcSlab {
+    struct NbxGcSlab *next;
     uintptr_t base;
     uintptr_t end;
     size_t used;
     size_t cap;
     size_t stride;
+    int cls;
 } NbxGcSlab;
 
 typedef struct NbxGcSlabEntry {
@@ -35,6 +37,7 @@ typedef struct NbxGcSlabEntry {
     size_t stride;
 } NbxGcSlabEntry;
 
+static NbxGcSlab *nbx_gc_slabs;
 static NbxGcSlab *nbx_gc_slab_cur[NBX_GC_SLAB_CLASSES];
 static NbxGcSlabEntry *nbx_gc_slab_dir;
 static size_t nbx_gc_slab_dir_n;
@@ -73,11 +76,14 @@ static NbxGcHdr *nbx_gc_slab_alloc(int cls, size_t n) {
         if (cap < stride) cap = stride;
         s = (NbxGcSlab *)calloc(1, sizeof(NbxGcSlab) + cap);
         if (s == NULL) nbx_oom();
+        s->next = nbx_gc_slabs;
         s->base = (uintptr_t)(s + 1);
         s->end = s->base + cap;
         s->used = 0;
         s->cap = cap;
         s->stride = stride;
+        s->cls = cls;
+        nbx_gc_slabs = s;
         nbx_gc_slab_cur[cls] = s;
         nbx_gc_slab_dir_insert(s);
     }
@@ -435,15 +441,15 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
             h->flags = 0;
         }
     }
-    h->next = nbx_gc_list;
     h->size = n;
     h->mark = 0;
     h->kind = (uint8_t)kind;
-    nbx_gc_list = h;
     nbx_gc_since += n;
     nbx_gc_live += n;
     nbx_gc_live_count++;
     if ((h->flags & NBX_GC_FLAG_SLAB) == 0) {
+        h->next = nbx_gc_list;
+        nbx_gc_list = h;
         gc_hash_insert(h);
         nbx_gc_hash_count++;
     }
@@ -542,28 +548,23 @@ int64_t nb_gc_collect(void) {
         NbxGcHdr **pp = &nbx_gc_list;
         uintptr_t new_lo = (uintptr_t)-1;
         uintptr_t new_hi = 0;
+        NbxGcSlab *s;
         while (*pp != NULL) {
             NbxGcHdr *cur = *pp;
             if (!cur->mark) {
                 *pp = cur->next;
                 nbx_gc_live -= cur->size;
                 if (nbx_gc_live_count > 0) nbx_gc_live_count--;
+                gc_hash_remove(cur);
+                if (nbx_gc_hash_count > 0) nbx_gc_hash_count--;
                 {
                     int cls = nbx_gc_free_class(cur->size);
-                    if (cur->flags & NBX_GC_FLAG_SLAB) {
-                        cur->flags &= (uint8_t)~NBX_GC_FLAG_LIVE;
+                    if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
                         cur->next = nbx_gc_free[cls];
                         nbx_gc_free[cls] = cur;
+                        nbx_gc_free_bytes += cur->size;
                     } else {
-                        gc_hash_remove(cur);
-                        if (nbx_gc_hash_count > 0) nbx_gc_hash_count--;
-                        if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
-                            cur->next = nbx_gc_free[cls];
-                            nbx_gc_free[cls] = cur;
-                            nbx_gc_free_bytes += cur->size;
-                        } else {
-                            free(cur);
-                        }
+                        free(cur);
                     }
                 }
                 freed++;
@@ -575,6 +576,35 @@ int64_t nb_gc_collect(void) {
                 cur->mark = 0;
                 pp = &cur->next;
             }
+        }
+        memset(&nbx_gc_free[1], 0, (NBX_GC_SLAB_CLASSES - 1) * sizeof(nbx_gc_free[0]));
+        for (s = nbx_gc_slabs; s != NULL; s = s->next) {
+            uintptr_t p = s->base;
+            uintptr_t lim = s->base + s->used;
+            size_t stride = s->stride;
+            int cls = s->cls;
+            NbxGcHdr *fl = nbx_gc_free[cls];
+            while (p < lim) {
+                NbxGcHdr *cur = (NbxGcHdr *)p;
+                if (cur->mark) {
+                    uintptr_t a = (uintptr_t)(cur + 1);
+                    uintptr_t e = a + cur->size;
+                    if (a < new_lo) new_lo = a;
+                    if (e > new_hi) new_hi = e;
+                    cur->mark = 0;
+                } else {
+                    if (cur->flags & NBX_GC_FLAG_LIVE) {
+                        cur->flags &= (uint8_t)~NBX_GC_FLAG_LIVE;
+                        nbx_gc_live -= cur->size;
+                        if (nbx_gc_live_count > 0) nbx_gc_live_count--;
+                        freed++;
+                    }
+                    cur->next = fl;
+                    fl = cur;
+                }
+                p += stride;
+            }
+            nbx_gc_free[cls] = fl;
         }
         nbx_gc_lo = new_lo;
         nbx_gc_hi = new_hi;
