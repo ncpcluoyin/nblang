@@ -15,34 +15,66 @@ typedef struct NbxGcHdr {
 } NbxGcHdr;
 
 #define NBX_GC_FLAG_SLAB 1
-#define NBX_GC_SLAB_BYTES ((size_t)256 * 1024)
+#define NBX_GC_FLAG_LIVE 2
+#define NBX_GC_SLAB_BYTES ((size_t)64 * 1024)
 #define NBX_GC_SLAB_MAX_OBJ 4096
+#define NBX_GC_SLAB_CLASSES ((NBX_GC_SLAB_MAX_OBJ / 16) + 1)
 
 typedef struct NbxGcSlab {
-    struct NbxGcSlab *next;
+    uintptr_t base;
+    uintptr_t end;
     size_t used;
     size_t cap;
+    size_t stride;
 } NbxGcSlab;
 
-static NbxGcSlab *nbx_gc_slabs;
+static NbxGcSlab *nbx_gc_slab_cur[NBX_GC_SLAB_CLASSES];
+static NbxGcSlab **nbx_gc_slab_dir;
+static size_t nbx_gc_slab_dir_n;
+static size_t nbx_gc_slab_dir_cap;
 
-static NbxGcHdr *nbx_gc_slab_alloc(size_t total) {
-    NbxGcSlab *s = nbx_gc_slabs;
-    if (s == NULL || s->cap - s->used < total) {
+static void nbx_gc_slab_dir_insert(NbxGcSlab *s) {
+    size_t lo = 0, hi = nbx_gc_slab_dir_n;
+    if (nbx_gc_slab_dir_n == nbx_gc_slab_dir_cap) {
+        size_t nc = nbx_gc_slab_dir_cap ? nbx_gc_slab_dir_cap * 2 : 256;
+        NbxGcSlab **nd = (NbxGcSlab **)realloc(nbx_gc_slab_dir, nc * sizeof(*nd));
+        if (nd == NULL) nbx_oom();
+        nbx_gc_slab_dir = nd;
+        nbx_gc_slab_dir_cap = nc;
+    }
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (nbx_gc_slab_dir[mid]->base < s->base) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo < nbx_gc_slab_dir_n) {
+        memmove(&nbx_gc_slab_dir[lo + 1], &nbx_gc_slab_dir[lo],
+                (nbx_gc_slab_dir_n - lo) * sizeof(*nbx_gc_slab_dir));
+    }
+    nbx_gc_slab_dir[lo] = s;
+    nbx_gc_slab_dir_n++;
+}
+
+static NbxGcHdr *nbx_gc_slab_alloc(int cls, size_t n) {
+    size_t stride = sizeof(NbxGcHdr) + n;
+    NbxGcSlab *s = nbx_gc_slab_cur[cls];
+    if (s == NULL || s->cap - s->used < stride) {
         size_t cap = NBX_GC_SLAB_BYTES;
-        if (cap < total) cap = total;
+        if (cap < stride) cap = stride;
         s = (NbxGcSlab *)malloc(sizeof(NbxGcSlab) + cap);
         if (s == NULL) nbx_oom();
-        s->next = nbx_gc_slabs;
+        s->base = (uintptr_t)(s + 1);
+        s->end = s->base + cap;
         s->used = 0;
         s->cap = cap;
-        nbx_gc_slabs = s;
+        s->stride = stride;
+        nbx_gc_slab_cur[cls] = s;
+        nbx_gc_slab_dir_insert(s);
     }
     {
-        char *base = (char *)(s + 1);
-        NbxGcHdr *h = (NbxGcHdr *)(base + s->used);
-        s->used += total;
-        h->flags = NBX_GC_FLAG_SLAB;
+        NbxGcHdr *h = (NbxGcHdr *)(s->base + s->used);
+        s->used += stride;
+        h->flags = NBX_GC_FLAG_SLAB | NBX_GC_FLAG_LIVE;
         return h;
     }
 }
@@ -67,6 +99,7 @@ static int64_t nbx_gc_root_cap;
 
 static NbxGcHdr **nbx_gc_hash;
 static size_t nbx_gc_hash_cap;
+static size_t nbx_gc_hash_count;
 static size_t nbx_gc_live_count;
 
 #define NBX_GC_FREE_CLASSES 512
@@ -133,7 +166,7 @@ static void gc_hash_insert(NbxGcHdr *h) {
         nbx_gc_hash = (NbxGcHdr **)calloc(cap, sizeof(*nbx_gc_hash));
         if (nbx_gc_hash == NULL) nbx_oom();
         nbx_gc_hash_cap = cap;
-    } else if ((nbx_gc_live_count + 1) * 2 >= nbx_gc_hash_cap) {
+    } else if ((nbx_gc_hash_count + 1) * 2 >= nbx_gc_hash_cap) {
         gc_hash_rehash(nbx_gc_hash_cap * 2);
     }
     mask = nbx_gc_hash_cap - 1;
@@ -173,6 +206,28 @@ static void gc_mark_ptr(uintptr_t w) {
     size_t p;
     if (w == 0 || nbx_gc_live_count == 0) return;
     if (w < nbx_gc_lo || w >= nbx_gc_hi) return;
+    if (nbx_gc_slab_dir_n > 0) {
+        size_t lo = 0, hi = nbx_gc_slab_dir_n;
+        while (lo < hi) {
+            size_t mid = lo + (hi - lo) / 2;
+            if (nbx_gc_slab_dir[mid]->base <= w) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo > 0) {
+            NbxGcSlab *s = nbx_gc_slab_dir[lo - 1];
+            if (w < s->end) {
+                if (w < s->base + s->used) {
+                    size_t off = (size_t)(w - s->base);
+                    if (off % s->stride == sizeof(NbxGcHdr)) {
+                        h = (NbxGcHdr *)(w - sizeof(NbxGcHdr));
+                        if (h->flags & NBX_GC_FLAG_LIVE) gc_push(h);
+                    }
+                }
+                return;
+            }
+        }
+    }
+    if (nbx_gc_hash_count == 0 || nbx_gc_hash_cap == 0) return;
     mask = nbx_gc_hash_cap - 1;
     p = gc_ptr_hash(w) & mask;
     while ((h = nbx_gc_hash[p]) != NULL) {
@@ -356,11 +411,13 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
         if (cls >= 0 && nbx_gc_free[cls] != NULL) {
             h = nbx_gc_free[cls];
             nbx_gc_free[cls] = h->next;
-            if ((h->flags & NBX_GC_FLAG_SLAB) == 0) {
+            if (h->flags & NBX_GC_FLAG_SLAB) {
+                h->flags |= NBX_GC_FLAG_LIVE;
+            } else {
                 nbx_gc_free_bytes -= h->size;
             }
         } else if (n <= NBX_GC_SLAB_MAX_OBJ) {
-            h = nbx_gc_slab_alloc(sizeof(NbxGcHdr) + n);
+            h = nbx_gc_slab_alloc(cls, n);
         } else {
             h = (NbxGcHdr *)malloc(sizeof(NbxGcHdr) + n);
             if (h == NULL) nbx_oom();
@@ -375,7 +432,10 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
     nbx_gc_since += n;
     nbx_gc_live += n;
     nbx_gc_live_count++;
-    gc_hash_insert(h);
+    if ((h->flags & NBX_GC_FLAG_SLAB) == 0) {
+        gc_hash_insert(h);
+        nbx_gc_hash_count++;
+    }
     {
         uintptr_t a = (uintptr_t)(h + 1);
         uintptr_t e = a + n;
@@ -475,20 +535,24 @@ int64_t nb_gc_collect(void) {
             NbxGcHdr *cur = *pp;
             if (!cur->mark) {
                 *pp = cur->next;
-                gc_hash_remove(cur);
                 nbx_gc_live -= cur->size;
                 if (nbx_gc_live_count > 0) nbx_gc_live_count--;
                 {
                     int cls = nbx_gc_free_class(cur->size);
                     if (cur->flags & NBX_GC_FLAG_SLAB) {
+                        cur->flags &= (uint8_t)~NBX_GC_FLAG_LIVE;
                         cur->next = nbx_gc_free[cls];
                         nbx_gc_free[cls] = cur;
-                    } else if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
-                        cur->next = nbx_gc_free[cls];
-                        nbx_gc_free[cls] = cur;
-                        nbx_gc_free_bytes += cur->size;
                     } else {
-                        free(cur);
+                        gc_hash_remove(cur);
+                        if (nbx_gc_hash_count > 0) nbx_gc_hash_count--;
+                        if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
+                            cur->next = nbx_gc_free[cls];
+                            nbx_gc_free[cls] = cur;
+                            nbx_gc_free_bytes += cur->size;
+                        } else {
+                            free(cur);
+                        }
                     }
                 }
                 freed++;
@@ -504,9 +568,9 @@ int64_t nb_gc_collect(void) {
         nbx_gc_lo = new_lo;
         nbx_gc_hi = new_hi;
     }
-    if (nbx_gc_hash_cap > 1024 && nbx_gc_live_count * 8 < nbx_gc_hash_cap) {
+    if (nbx_gc_hash_cap > 1024 && nbx_gc_hash_count * 8 < nbx_gc_hash_cap) {
         size_t target = nbx_gc_hash_cap;
-        while (target > 1024 && nbx_gc_live_count * 4 < target) {
+        while (target > 1024 && nbx_gc_hash_count * 4 < target) {
             target /= 2;
         }
         if (target < nbx_gc_hash_cap) {
