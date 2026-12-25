@@ -2223,6 +2223,44 @@ let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, modul
     vec.push(args, vb);
     pre = 1
   };
+  if pre == 0 and target != null and sym == "nb_format_values" and argc == 2 {
+    let fmt_arg = array.at(node.args, 0);
+    let arr_arg = array.at(node.args, 1);
+    if arr_arg.k == ast.K_ARRAY {
+      let elems = arr_arg.elements;
+      let en = array.len(elems);
+      if en > 0 and en <= 16 {
+        let fv = __lower_expr(st, ctx, fmt_arg);
+        let evs = vec.new();
+        var ei = 0;
+        while ei < en {
+          vec.push(evs, __lower_expr(st, ctx, array.at(elems, ei)));
+          ei = ei + 1
+        };
+        let slot = __new_argv_slot(ctx, en);
+        let aname = string.format("{}_arr", [slot]);
+        vec.push(ctx.decls, string.format("NbArr {};", [aname]));
+        ei = 0;
+        while ei < en {
+          let ev = vec.get(evs, ei);
+          __emit(ctx,
+                 string.format("{}[{}] = {};", [slot, ei, __c_of(ev)]),
+                 string.format("stack_arr_put {} {} {}", [slot, ei, __ir_of(ev)]));
+          ei = ei + 1
+        };
+        __emit(ctx,
+               string.format("{}.len = {}; {}.items = {};",
+                             [aname, en, aname, slot]),
+               string.format("stack_arr_new {} {}", [aname, en]));
+        vec.push(args, fv);
+        vec.push(args,
+                 __atom(string.format("(NbVal){{NB_TAG_ARR, {{.p = &{}}}}}",
+                                      [aname]),
+                        aname));
+        pre = 1
+      }
+    }
+  };
   var i = 0;
   if pre == 0 {
     while i < argc {
