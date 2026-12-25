@@ -150,8 +150,16 @@ let __runtime_sections = lmb (let search_paths<arr<str>>)<record[includes:str, d
 ;; fn_* 是闭包函数（env/argv/argc 三参），init_* 是模块初始化（无参）。
 let __raw_proto = lmb (let name<str>)<str> {
   let parts<arr<str>> = string.split(name, ":");
-  let cname<str> = array.at(parts, 1);
-  let sigs<arr<str>> = string.split(array.at(parts, 2), ",");
+  let rty<str> = array.at(parts, 1);
+  let cname<str> = array.at(parts, 2);
+  let sig_str<str> = array.at(parts, 3);
+  var ret_c<str> = "NbVal";
+  if rty == "1" { ret_c = "int64_t" }
+  else if rty == "2" { ret_c = "double" };
+  if array.len(sig_str) == 0 {
+    return string.format("static {} {}(void)", [ret_c, cname])
+  };
+  let sigs<arr<str>> = string.split(sig_str, ",");
   let ps<vec<str>> = vec.new();
   var i<int> = 0;
   while i < array.len(sigs) {
@@ -165,7 +173,7 @@ let __raw_proto = lmb (let name<str>)<str> {
     };
     i = i + 1
   };
-  string.format("static NbVal {}({})", [cname, string.join(vec.to_array(ps), ", ")])
+  string.format("static {} {}({})", [ret_c, cname, string.join(vec.to_array(ps), ", ")])
 };
 
 let __emit_function = lmb (let fn<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>)<str> {

@@ -63,6 +63,8 @@ let lexer  = import("lexer");
 ;; 命名类型集（type Numeric = <int,float>;）→ 可特化的具体标量域。
 let __concept_dom<map<str,arr<str>>> = map.new();
 let __raw_sigs<map<str,arr<int>>> = map.new();
+let __raw_ret<map<str,int>> = map.new();
+var __cur_ret_unbox<int> = 0;
 
 ;; 当前正在生成的泛型单态实例：类型参数名 -> 具体类型名（如 T -> float）。
 var __lt_params<map<str,str>> = map.new();
@@ -1257,6 +1259,33 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
         entry.checked = 1;
         return null
       };
+      if entry.stack_rec == 4 or entry.stack_rec == 5 {
+        let lv = stmt.value;
+        if lv.k == ast.K_CALL and array.len(lv.args) == 1 {
+          let rv = __lower_expr(st, ctx, array.at(lv.args, 0));
+          var rtag = 0;
+          if entry.stack_rec == 5 { rtag = 1 };
+          __emit(ctx,
+                 string.format("{}_r.shape = &{}; {}_r.vals = {}_v;",
+                               [entry.local, entry.stack_shape,
+                                entry.local, entry.local]),
+                 string.format("stack_rec_new {} 2", [entry.local]));
+          __emit(ctx,
+                 string.format("{}_r.vals[0] = nb_int({});", [entry.local, rtag]),
+                 string.format("stack_rec_put {} 0 {}", [entry.local, rtag]));
+          __emit(ctx,
+                 string.format("{}_r.vals[1] = {};",
+                               [entry.local, __c_of(rv)]),
+                 string.format("stack_rec_put {} 1 {}",
+                               [entry.local, __ir_of(rv)]));
+          __emit(ctx,
+                 string.format("{} = nbx_rec_val(&{}_r);",
+                               [entry.local, entry.local]),
+                 string.format("slot_set 0 {} stack_res", [entry.idx]));
+          entry.checked = 1;
+          return null
+        }
+      };
       if entry.unbox > 0 {
         let tval = __lower_typed(st, ctx, stmt.value);
         var cval = "";
@@ -1381,7 +1410,21 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
   };
   if stmt.k == ast.K_RETURN {
     if stmt.value is null {
-      __emit(ctx, "return nb_null();", "ret null")
+      if __cur_ret_unbox == 1 {
+        __emit(ctx, "return 0LL;", "ret 0")
+      } else if __cur_ret_unbox == 2 {
+        __emit(ctx, "return 0.0;", "ret 0.0")
+      } else {
+        __emit(ctx, "return nb_null();", "ret null")
+      }
+    } else if __cur_ret_unbox == 1 {
+      let tv = __lower_typed(st, ctx, stmt.value);
+      __emit(ctx, string.format("return {};", [__coerce_i(tv)]),
+             string.format("ret {}", [__ir_of(tv)]))
+    } else if __cur_ret_unbox == 2 {
+      let tv = __lower_typed(st, ctx, stmt.value);
+      __emit(ctx, string.format("return {};", [__coerce_f(tv)]),
+             string.format("ret {}", [__ir_of(tv)]))
     } else {
       let value = __lower_expr(st, ctx, stmt.value);
       __emit(ctx, string.format("return {};", [__c_of(value)]),
@@ -1949,16 +1992,61 @@ let __lower_typed = lmb (let st<record[module_name:str, module_file_id:int, modu
     };
     return vb
   };
-  if node.k == ast.K_CALL and array.len(node.args) == 1 {
-    let sym = __direct_sym(st, ctx, node.callee);
-    if sym == "nb_len" or sym == "nb_to_int" {
-      let a = __lower_expr(st, ctx, array.at(node.args, 0));
-      if sym == "nb_len" {
-        return __atom_t(string.format("nbx_len_i({})", [__c_of(a)]),
-                        string.format("dcall nb_len {}", [__ir_of(a)]), 1)
-      };
-      return __atom_t(string.format("nbx_to_int_i({})", [__c_of(a)]),
-                      string.format("dcall nb_to_int {}", [__ir_of(a)]), 1)
+  if node.k == ast.K_CALL {
+    if array.len(node.args) == 1 {
+      let sym = __direct_sym(st, ctx, node.callee);
+      if sym == "nb_len" or sym == "nb_to_int" {
+        let a = __lower_expr(st, ctx, array.at(node.args, 0));
+        if sym == "nb_len" {
+          return __atom_t(string.format("nbx_len_i({})", [__c_of(a)]),
+                          string.format("dcall nb_len {}", [__ir_of(a)]), 1)
+        };
+        return __atom_t(string.format("nbx_to_int_i({})", [__c_of(a)]),
+                        string.format("dcall nb_to_int {}", [__ir_of(a)]), 1)
+      }
+    };
+    var rtarget = __direct_glue(st, ctx, node.callee);
+    if rtarget == null {
+      rtarget = __spec_target(st, ctx, node.callee, node.args, node.line, node.col);
+      if rtarget == null {
+        rtarget = __direct_fn(st, ctx, node.callee)
+      }
+    };
+    if rtarget != null {
+      let rret_v = map.get(__raw_ret, rtarget);
+      let rsig_v = map.get(__raw_sigs, rtarget);
+      if rret_v != null and rsig_v is not null {
+        let rret<int> = rret_v;
+        let rs = rsig_v;
+        if rret > 0 and array.len(rs) == array.len(node.args) {
+          let rc_args = vec.new();
+          let rir_args = vec.new();
+          var ri = 0;
+          while ri < array.len(node.args) {
+            let rv = __lower_typed(st, ctx, array.at(node.args, ri));
+            let rt = array.at(rs, ri);
+            if rt == 1 { vec.push(rc_args, __coerce_i(rv)) }
+            else if rt == 2 { vec.push(rc_args, __coerce_f(rv)) }
+            else { vec.push(rc_args, __box_c(rv)) };
+            vec.push(rir_args, __ir_of(rv));
+            ri = ri + 1
+          };
+          let rt_name = string.format("nbx_rt_{}", [vec.len(ctx.decls)]);
+          if rret == 1 {
+            vec.push(ctx.decls, string.format("int64_t {};", [rt_name]))
+          } else {
+            vec.push(ctx.decls, string.format("double {};", [rt_name]))
+          };
+          __emit(ctx,
+                 string.format("{} = {}_raw({});",
+                               [rt_name, rtarget,
+                                string.join(vec.to_array(rc_args), ", ")]),
+                 string.format("{} = rcall {} {}",
+                               [rt_name, rtarget,
+                                string.join(vec.to_array(rir_args), " ")]));
+          return __atom_t(rt_name, rt_name, rret)
+        }
+      }
     }
   };
   __lower_expr_box(st, ctx, node)
@@ -2226,6 +2314,17 @@ let __option_call = lmb (let st<record[module_name:str, module_file_id:int, modu
   ""
 };
 
+let __result_call = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>,  let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>,  let node<Node>)<str> {
+  if node.k != ast.K_CALL { return "" };
+  let callee = node.callee;
+  if callee.k != ast.K_FIELD { return "" };
+  let slot = __module_of(st, ctx, callee.recv);
+  if slot.found == 1 and slot.module == "std/core/result" {
+    return callee.name
+  };
+  ""
+};
+
 let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, module_exports:arr<str>, glue:vec<str>, fns:vec<record[name:str, lines:arr<str>, ir:arr<str>, temps:int, argv:arr<record[name:str, size:int]>, statics:arr<str>, decls:arr<str>, id:int, file_id:int, line:int, col:int, params:int]>, next_fn:int, next_value:int, last_specs:map<str,str>, globals:vec<str>, global_names:vec<str>, glue_indices:map<str,int>, value_symbols:map<str,record[symbol:str, ret:str]>, export_index:map<str,arr<str>>, export_direct:map<str,map<str,str>>, field_types:map<str,int>, export_fn:map<str,map<str,str>>, export_sym:map<str,map<str,str>>, export_specs:map<str,map<str,map<str,str>>>, auto_types:map<str,arr<arr<str>>>, last_glue:str?, last_bind_sym:str?, last_lambda:int, here_line:int, here_col:int, release:int, lambdas:int]>,  let ctx<record[name:str, lines:vec<str>, ir:vec<str>, temps:int, argv:vec<record[name:str, size:int]>, labels:int, saves:int, scopes:vec<record[entries:vec<record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, table:map<str,record[name:str, frozen:int, idx:int, getter:str?, imp:str, direct:str?, shape:arr<str>, local:str?, checked:int, fn_id:int, fn_ref:str?, fn_specs:map<str,str>, line:int, col:int, unbox:int, init_name:str?, cb_sym:str?, stack_rec:int, stack_shape:str?, stack_n:int]>, count:int, local_prefix:str?]>, loops:vec<record[brk:str, cont:str, save_depth:int]>, saves_active:vec<str>, statics:vec<str>, decls:vec<str>, tables:int, stacked:int, lits:int, caches:int, shapes:int, localize:int, local_blocks:int]>,  let node<record[k:int, line:int, col:int, callee:Node, args:arr<Node>, type_args:arr<NodeType>]>)<record[kind:str, c:str, ir:str, ty:int]> {
   let opt_op = __option_call(st, ctx, node);
   if (opt_op == "is_some" or opt_op == "is_none") and array.len(node.args) == 1 {
@@ -2241,6 +2340,23 @@ let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, modul
              string.format("{} = nb_int(1 - nbx_unbox_i(nb_field({}, \"has\", 3)));",
                            [result, __c_of(ov)]),
              string.format("{} = opt_is_none {}", [result, __ir_of(ov)]))
+    };
+    return __temp_value(result)
+  };
+  let res_op = __result_call(st, ctx, node);
+  if (res_op == "is_ok" or res_op == "is_err") and array.len(node.args) == 1 {
+    let rv = __lower_expr(st, ctx, array.at(node.args, 0));
+    let result = __new_temp(ctx);
+    if res_op == "is_ok" {
+      __emit(ctx,
+             string.format("{} = nb_int(nbx_unbox_i(nb_field({}, \"k\", 1)) == 0 ? 1LL : 0LL);",
+                           [result, __c_of(rv)]),
+             string.format("{} = res_is_ok {}", [result, __ir_of(rv)]))
+    } else {
+      __emit(ctx,
+             string.format("{} = nb_int(nbx_unbox_i(nb_field({}, \"k\", 1)) == 1 ? 1LL : 0LL);",
+                           [result, __c_of(rv)]),
+             string.format("{} = res_is_err {}", [result, __ir_of(rv)]))
     };
     return __temp_value(result)
   };
@@ -2331,6 +2447,44 @@ let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, modul
       }
     }
   };
+  if pre == 0 and target != null and sym == "nb_join" and argc == 2 {
+    let arr_arg = array.at(node.args, 0);
+    let sep_arg = array.at(node.args, 1);
+    if arr_arg.k == ast.K_ARRAY {
+      let elems = arr_arg.elements;
+      let en = array.len(elems);
+      if en > 0 and en <= 16 {
+        let evs = vec.new();
+        var ei = 0;
+        while ei < en {
+          vec.push(evs, __lower_expr(st, ctx, array.at(elems, ei)));
+          ei = ei + 1
+        };
+        let sv = __lower_expr(st, ctx, sep_arg);
+        let slot = __new_argv_slot(ctx, en);
+        let aname = string.format("{}_arr", [slot]);
+        vec.push(ctx.decls, string.format("NbArr {};", [aname]));
+        ei = 0;
+        while ei < en {
+          let ev = vec.get(evs, ei);
+          __emit(ctx,
+                 string.format("{}[{}] = {};", [slot, ei, __c_of(ev)]),
+                 string.format("stack_arr_put {} {} {}", [slot, ei, __ir_of(ev)]));
+          ei = ei + 1
+        };
+        __emit(ctx,
+               string.format("{}.len = {}; {}.items = {};",
+                             [aname, en, aname, slot]),
+               string.format("stack_arr_new {} {}", [aname, en]));
+        vec.push(args,
+                 __atom(string.format("(NbVal){{NB_TAG_ARR, {{.p = &{}}}}}",
+                                      [aname]),
+                        aname));
+        vec.push(args, sv);
+        pre = 1
+      }
+    }
+  };
   var i = 0;
   if pre == 0 and target != null {
     let rsig = map.get(__raw_sigs, target);
@@ -2354,13 +2508,27 @@ let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, modul
           ri = ri + 1
         };
         let result = __new_temp(ctx);
-        __emit(ctx,
-               string.format("{} = {}_raw({});",
-                             [result, target,
-                              string.join(vec.to_array(rc_args), ", ")]),
-               string.format("{} = rcall {} {}",
-                             [result, target,
-                              string.join(vec.to_array(rir_args), " ")]));
+        var rret<int> = 0;
+        let rret_v = map.get(__raw_ret, target);
+        if rret_v != null { let rv2<int> = rret_v; rret = rv2 };
+        let call_c = string.format("{}_raw({})",
+                                   [target, string.join(vec.to_array(rc_args), ", ")]);
+        if rret == 1 {
+          __emit(ctx, string.format("{} = nb_int({});", [result, call_c]),
+                 string.format("{} = rcall {} {}",
+                               [result, target,
+                                string.join(vec.to_array(rir_args), " ")]))
+        } else if rret == 2 {
+          __emit(ctx, string.format("{} = nb_float({});", [result, call_c]),
+                 string.format("{} = rcall {} {}",
+                               [result, target,
+                                string.join(vec.to_array(rir_args), " ")]))
+        } else {
+          __emit(ctx, string.format("{} = {};", [result, call_c]),
+                 string.format("{} = rcall {} {}",
+                               [result, target,
+                                string.join(vec.to_array(rir_args), " ")]))
+        };
         return __temp_value(result)
       }
     }
@@ -2584,6 +2752,24 @@ let __lower_block = lmb (let st<record[module_name:str, module_file_id:int, modu
                   en.stack_rec = 3;
                   en.stack_n = 1;
                   en.stack_shape = __shape(ctx, ["has"], 0)
+                }
+              }
+            }
+          } else {
+            let res_op = __result_call(st, ctx, lv);
+            if (res_op == "ok" or res_op == "err") and array.len(lv.args) == 1 {
+              if __name_escapes(node, stmt.name) == 0 {
+                let en = map.get(frame.table, stmt.name);
+                if en is not null and en.local != null {
+                  if res_op == "ok" {
+                    en.stack_rec = 4;
+                    en.stack_n = 2;
+                    en.stack_shape = __shape(ctx, ["k", "value"], 0)
+                  } else {
+                    en.stack_rec = 5;
+                    en.stack_n = 2;
+                    en.stack_shape = __shape(ctx, ["k", "error"], 0)
+                  }
                 }
               }
             }
@@ -3086,7 +3272,7 @@ let __scan_escape = lmb (let node<Node>,  let name<str>,  let state<record[escap
     let callee = node.callee;
     if callee.k == ast.K_FIELD and array.len(node.args) == 1 {
       let cn = callee.name;
-      if cn == "is_some" or cn == "is_none" {
+      if cn == "is_some" or cn == "is_none" or cn == "is_ok" or cn == "is_err" {
         let a0 = array.at(node.args, 0);
         if a0.k == ast.K_SYM and a0.name == name {
           __scan_escape(callee, name, state);
@@ -3253,6 +3439,24 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
                 }
               }
             }
+          } else {
+            let res_op = __result_call(st, ctx, lv);
+            if (res_op == "ok" or res_op == "err") and array.len(lv.args) == 1 {
+              if __name_escapes(node.body, stmt.name) == 0 {
+                let en = map.get(frame.table, stmt.name);
+                if en is not null and en.local != null {
+                  if res_op == "ok" {
+                    en.stack_rec = 4;
+                    en.stack_n = 2;
+                    en.stack_shape = __shape(fn_ctx, ["k", "value"], 0)
+                  } else {
+                    en.stack_rec = 5;
+                    en.stack_n = 2;
+                    en.stack_shape = __shape(fn_ctx, ["k", "error"], 0)
+                  }
+                }
+              }
+            }
           }
         }
       };
@@ -3302,23 +3506,23 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
 
   let entries = vec.to_array(param_entries);
   var is_raw = 0;
+  var ret_ty<int> = 0;
   let raw_sig_v<vec<int>> = vec.new();
   let raw_sig_s<vec<str>> = vec.new();
-  if vec.len(ctx.scopes) == 1 and localized == 1
-     and array.len(entries) > 0 and array.len(entries) <= 6 {
-    var has_unbox = 0;
-    var ri = 0;
-    while ri < array.len(entries) {
-      let pe = array.at(entries, ri);
-      vec.push(raw_sig_v, pe.unbox);
-      vec.push(raw_sig_s, string.format("{}", [pe.unbox]));
-      if pe.unbox > 0 { has_unbox = 1 };
-      ri = ri + 1
-    };
-    if has_unbox == 1 {
+  if vec.len(ctx.scopes) == 1 and localized == 1 and array.len(entries) <= 6 {
+    ret_ty = __ann_scalar_ty(node.ret_types);
+    if array.len(entries) > 0 or ret_ty > 0 {
+      var ri = 0;
+      while ri < array.len(entries) {
+        let pe = array.at(entries, ri);
+        vec.push(raw_sig_v, pe.unbox);
+        vec.push(raw_sig_s, string.format("{}", [pe.unbox]));
+        ri = ri + 1
+      };
       is_raw = 1;
-      map.put(__raw_sigs, string.format("fn_{}", [fn_id]),
-              vec.to_array(raw_sig_v))
+      let fn_key = string.format("fn_{}", [fn_id]);
+      map.put(__raw_sigs, fn_key, vec.to_array(raw_sig_v));
+      map.put(__raw_ret, fn_key, ret_ty)
     }
   };
 
@@ -3326,7 +3530,8 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
   ;; 函数体里出现过 lmb（含更深层）就可能捕获它（09 §2 v3.36）。
   st.lambdas = st.lambdas + 1;
   let lambdas_before = st.lambdas;
-  let result = __new_temp(fn_ctx);
+  let saved_ret_unbox = __cur_ret_unbox;
+  if is_raw == 1 { __cur_ret_unbox = ret_ty } else { __cur_ret_unbox = 0 };
   let body_cap = __capture(fn_ctx);
   let prefix = __prefix_len(node.body);
   i = 0;
@@ -3334,11 +3539,37 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
     __lower_stmt(st, fn_ctx, array.at(body, i));
     i = i + 1
   };
-  let value = __block_tail(st, fn_ctx, node.body);
-  __emit(fn_ctx, string.format("{} = {};", [result, __c_of(value)]),
-         string.format("{} = {}", [result, __ir_of(value)]));
-  __emit(fn_ctx, string.format("return {};", [result]),
-         string.format("ret {}", [result]));
+  if is_raw == 1 and ret_ty > 0 {
+    if __is_block_tail(node.body) == 1 {
+      let last = array.at(node.body.body, array.len(node.body.body) - 1);
+      if last.k == ast.K_EXPR_STMT {
+        let tv = __lower_typed(st, fn_ctx, last.expr);
+        if ret_ty == 1 {
+          __emit(fn_ctx, string.format("return {};", [__coerce_i(tv)]),
+                 string.format("ret {}", [__ir_of(tv)]))
+        } else {
+          __emit(fn_ctx, string.format("return {};", [__coerce_f(tv)]),
+                 string.format("ret {}", [__ir_of(tv)]))
+        }
+      } else if ret_ty == 1 {
+        __emit(fn_ctx, "return 0LL;", "ret 0")
+      } else {
+        __emit(fn_ctx, "return 0.0;", "ret 0.0")
+      }
+    } else if ret_ty == 1 {
+      __emit(fn_ctx, "return 0LL;", "ret 0")
+    } else {
+      __emit(fn_ctx, "return 0.0;", "ret 0.0")
+    }
+  } else {
+    let result = __new_temp(fn_ctx);
+    let value = __block_tail(st, fn_ctx, node.body);
+    __emit(fn_ctx, string.format("{} = {};", [result, __c_of(value)]),
+           string.format("{} = {}", [result, __ir_of(value)]));
+    __emit(fn_ctx, string.format("return {};", [result]),
+           string.format("ret {}", [result]))
+  };
+  __cur_ret_unbox = saved_ret_unbox;
   __capture_end(fn_ctx, body_cap);
   vec.pop(fn_ctx.scopes);
 
@@ -3356,8 +3587,8 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
       i = i + 1
     };
     __replay(fn_ctx, body_cap);
-    fn_ctx.name = string.format("raw:fn_{}_raw:{}",
-                                [fn_id, string.join(vec.to_array(raw_sig_s), ",")]);
+    fn_ctx.name = string.format("raw:{}:fn_{}_raw:{}",
+                                [ret_ty, fn_id, string.join(vec.to_array(raw_sig_s), ",")]);
     let raw_id = st.next_fn;
     st.next_fn = st.next_fn + 1;
     let raw_base = __finish(fn_ctx);
@@ -3365,6 +3596,9 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
                                  node.line, node.col, array.len(node.params)));
     let wrap_ctx = __ctx_new(string.format("fn_{}", [fn_id]));
     __emit(wrap_ctx, "(void)env;", "(void)env");
+    if array.len(node.params) == 0 {
+      __emit(wrap_ctx, "(void)argv;", "(void)argv")
+    };
     __emit(wrap_ctx,
            string.format("nb_arity(argc, {});", [array.len(node.params)]),
            string.format("arity {}", [array.len(node.params)]));
@@ -3381,10 +3615,18 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
       };
       i = i + 1
     };
-    __emit(wrap_ctx,
-           string.format("return fn_{}_raw({});",
-                         [fn_id, string.join(vec.to_array(wargs), ", ")]),
-           string.format("ret raw fn_{}", [fn_id]));
+    let wcall = string.format("fn_{}_raw({})",
+                              [fn_id, string.join(vec.to_array(wargs), ", ")]);
+    if ret_ty == 1 {
+      __emit(wrap_ctx, string.format("return nb_int({});", [wcall]),
+             string.format("ret raw fn_{}", [fn_id]))
+    } else if ret_ty == 2 {
+      __emit(wrap_ctx, string.format("return nb_float({});", [wcall]),
+             string.format("ret raw fn_{}", [fn_id]))
+    } else {
+      __emit(wrap_ctx, string.format("return {};", [wcall]),
+             string.format("ret raw fn_{}", [fn_id]))
+    };
     let wrap_base = __finish(wrap_ctx);
     vec.push(st.fns, __fn_record(wrap_base, fn_id, st.module_file_id,
                                  node.line, node.col, array.len(node.params)))

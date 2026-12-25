@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <malloc.h>
+#endif
 
 typedef struct NbxGcHdr {
     struct NbxGcHdr *next;
@@ -27,65 +30,121 @@ typedef struct NbxGcSlab {
     size_t used;
     size_t cap;
     size_t stride;
+    uint64_t inv;
     int cls;
 } NbxGcSlab;
 
-typedef struct NbxGcSlabEntry {
-    uintptr_t base;
-    uintptr_t end;
-    uint64_t inv;
-    size_t stride;
-} NbxGcSlabEntry;
-
 static NbxGcSlab *nbx_gc_slabs;
 static NbxGcSlab *nbx_gc_slab_cur[NBX_GC_SLAB_CLASSES];
-static NbxGcSlabEntry *nbx_gc_slab_dir;
-static size_t nbx_gc_slab_dir_n;
-static size_t nbx_gc_slab_dir_cap;
+static NbxGcSlab **nbx_gc_page_tab;
+static size_t nbx_gc_page_cap;
+static size_t nbx_gc_page_count;
 
-static void nbx_gc_slab_dir_insert(NbxGcSlab *s) {
-    size_t lo = 0, hi = nbx_gc_slab_dir_n;
-    if (nbx_gc_slab_dir_n == nbx_gc_slab_dir_cap) {
-        size_t nc = nbx_gc_slab_dir_cap ? nbx_gc_slab_dir_cap * 2 : 256;
-        NbxGcSlabEntry *nd = (NbxGcSlabEntry *)realloc(nbx_gc_slab_dir, nc * sizeof(*nd));
-        if (nd == NULL) nbx_oom();
-        nbx_gc_slab_dir = nd;
-        nbx_gc_slab_dir_cap = nc;
+static void *nbx_aligned_slab_alloc(void) {
+#ifdef _WIN32
+    void *p = _aligned_malloc(NBX_GC_SLAB_BYTES, NBX_GC_SLAB_BYTES);
+    if (p == NULL) nbx_oom();
+    memset(p, 0, NBX_GC_SLAB_BYTES);
+    return p;
+#else
+    void *p = NULL;
+    if (posix_memalign(&p, NBX_GC_SLAB_BYTES, NBX_GC_SLAB_BYTES) != 0 || p == NULL) nbx_oom();
+    memset(p, 0, NBX_GC_SLAB_BYTES);
+    return p;
+#endif
+}
+
+static void nbx_aligned_slab_free(void *p) {
+#ifdef _WIN32
+    _aligned_free(p);
+#else
+    free(p);
+#endif
+}
+
+static size_t nbx_page_hash(uintptr_t page) {
+    uintptr_t k = page >> 16;
+    k ^= k >> 33;
+    k *= (uintptr_t)0xff51afd7ed558ccdULL;
+    k ^= k >> 33;
+    return (size_t)k;
+}
+
+static void nbx_page_rehash(size_t new_cap) {
+    NbxGcSlab **old = nbx_gc_page_tab;
+    size_t old_cap = nbx_gc_page_cap;
+    size_t i;
+    NbxGcSlab **nt = (NbxGcSlab **)calloc(new_cap, sizeof(*nt));
+    if (nt == NULL) nbx_oom();
+    nbx_gc_page_tab = nt;
+    nbx_gc_page_cap = new_cap;
+    for (i = 0; i < old_cap; i++) {
+        NbxGcSlab *s = old[i];
+        if (s != NULL) {
+            size_t p = nbx_page_hash((uintptr_t)s) & (new_cap - 1);
+            while (nbx_gc_page_tab[p] != NULL) p = (p + 1) & (new_cap - 1);
+            nbx_gc_page_tab[p] = s;
+        }
     }
-    while (lo < hi) {
-        size_t mid = lo + (hi - lo) / 2;
-        if (nbx_gc_slab_dir[mid].base < s->base) lo = mid + 1;
-        else hi = mid;
+    free(old);
+}
+
+static void nbx_page_insert(NbxGcSlab *s) {
+    size_t mask, p;
+    if (nbx_gc_page_cap == 0) {
+        nbx_gc_page_tab = (NbxGcSlab **)calloc(512, sizeof(*nbx_gc_page_tab));
+        if (nbx_gc_page_tab == NULL) nbx_oom();
+        nbx_gc_page_cap = 512;
+    } else if ((nbx_gc_page_count + 1) * 2 >= nbx_gc_page_cap) {
+        nbx_page_rehash(nbx_gc_page_cap * 2);
     }
-    if (lo < nbx_gc_slab_dir_n) {
-        memmove(&nbx_gc_slab_dir[lo + 1], &nbx_gc_slab_dir[lo],
-                (nbx_gc_slab_dir_n - lo) * sizeof(*nbx_gc_slab_dir));
+    mask = nbx_gc_page_cap - 1;
+    p = nbx_page_hash((uintptr_t)s) & mask;
+    while (nbx_gc_page_tab[p] != NULL) p = (p + 1) & mask;
+    nbx_gc_page_tab[p] = s;
+    nbx_gc_page_count++;
+}
+
+static void nbx_page_remove(NbxGcSlab *s) {
+    size_t mask, i, j, k;
+    if (nbx_gc_page_cap == 0) return;
+    mask = nbx_gc_page_cap - 1;
+    i = nbx_page_hash((uintptr_t)s) & mask;
+    while (nbx_gc_page_tab[i] != NULL && nbx_gc_page_tab[i] != s)
+        i = (i + 1) & mask;
+    if (nbx_gc_page_tab[i] == NULL) return;
+    j = i;
+    k = (i + 1) & mask;
+    while (nbx_gc_page_tab[k] != NULL) {
+        size_t home = nbx_page_hash((uintptr_t)nbx_gc_page_tab[k]) & mask;
+        if (((j - home) & mask) < ((k - home) & mask)) {
+            nbx_gc_page_tab[j] = nbx_gc_page_tab[k];
+            j = k;
+        }
+        k = (k + 1) & mask;
     }
-    nbx_gc_slab_dir[lo].base = s->base;
-    nbx_gc_slab_dir[lo].end = s->end;
-    nbx_gc_slab_dir[lo].inv = UINT64_C(0xFFFFFFFFFFFFFFFF) / (uint64_t)s->stride + 1;
-    nbx_gc_slab_dir[lo].stride = s->stride;
-    nbx_gc_slab_dir_n++;
+    nbx_gc_page_tab[j] = NULL;
+    if (nbx_gc_page_count > 0) nbx_gc_page_count--;
 }
 
 static NbxGcHdr *nbx_gc_slab_alloc(int cls, size_t n) {
     size_t stride = sizeof(NbxGcHdr) + n;
     NbxGcSlab *s = nbx_gc_slab_cur[cls];
     if (s == NULL || s->cap - s->used < stride) {
-        size_t cap = NBX_GC_SLAB_BYTES;
-        if (cap < stride) cap = stride;
-        s = (NbxGcSlab *)calloc(1, sizeof(NbxGcSlab) + cap);
-        if (s == NULL) nbx_oom();
+        size_t hdr_sz = (sizeof(NbxGcSlab) + 15) & ~(size_t)15;
+        size_t cap = NBX_GC_SLAB_BYTES - hdr_sz;
+        s = (NbxGcSlab *)nbx_aligned_slab_alloc();
         s->next = nbx_gc_slabs;
-        s->base = (uintptr_t)(s + 1);
-        s->end = s->base + cap;
+        s->base = (uintptr_t)s + hdr_sz;
+        s->end = (uintptr_t)s + NBX_GC_SLAB_BYTES;
         s->used = 0;
         s->cap = cap;
         s->stride = stride;
+        s->inv = UINT64_C(0xFFFFFFFFFFFFFFFF) / (uint64_t)stride + 1;
         s->cls = cls;
         nbx_gc_slabs = s;
         nbx_gc_slab_cur[cls] = s;
-        nbx_gc_slab_dir_insert(s);
+        nbx_page_insert(s);
     }
     {
         NbxGcHdr *h = (NbxGcHdr *)(s->base + s->used);
@@ -222,26 +281,26 @@ static void gc_mark_ptr(uintptr_t w) {
     size_t p;
     if (w == 0 || nbx_gc_live_count == 0) return;
     if (w < nbx_gc_lo || w >= nbx_gc_hi) return;
-    if (nbx_gc_slab_dir_n > 0) {
-        size_t lo = 0, hi = nbx_gc_slab_dir_n;
-        while (lo < hi) {
-            size_t mid = lo + (hi - lo) / 2;
-            if (nbx_gc_slab_dir[mid].base <= w) lo = mid + 1;
-            else hi = mid;
-        }
-        if (lo > 0) {
-            const NbxGcSlabEntry *e = &nbx_gc_slab_dir[lo - 1];
-            if (w < e->end) {
-                size_t off = (size_t)(w - e->base);
-                if (off >= sizeof(NbxGcHdr)) {
-                    uint64_t rem = (uint64_t)(off - sizeof(NbxGcHdr));
-                    if (rem * e->inv < e->inv) {
-                        h = (NbxGcHdr *)(w - sizeof(NbxGcHdr));
-                        if (h->flags & NBX_GC_FLAG_LIVE) gc_push(h);
+    if (nbx_gc_page_cap > 0) {
+        uintptr_t page = w & ~(uintptr_t)(NBX_GC_SLAB_BYTES - 1);
+        size_t pmask = nbx_gc_page_cap - 1;
+        size_t pp = nbx_page_hash(page) & pmask;
+        NbxGcSlab *s;
+        while ((s = nbx_gc_page_tab[pp]) != NULL) {
+            if ((uintptr_t)s == page) {
+                if (w >= s->base && w < s->end) {
+                    size_t off = (size_t)(w - s->base);
+                    if (off >= sizeof(NbxGcHdr)) {
+                        uint64_t rem = (uint64_t)(off - sizeof(NbxGcHdr));
+                        if (rem * s->inv < s->inv) {
+                            h = (NbxGcHdr *)(w - sizeof(NbxGcHdr));
+                            if (h->flags & NBX_GC_FLAG_LIVE) gc_push(h);
+                        }
                     }
                 }
                 return;
             }
+            pp = (pp + 1) & pmask;
         }
     }
     if (nbx_gc_hash_count == 0 || nbx_gc_hash_cap == 0) return;
@@ -548,7 +607,6 @@ int64_t nb_gc_collect(void) {
         NbxGcHdr **pp = &nbx_gc_list;
         uintptr_t new_lo = (uintptr_t)-1;
         uintptr_t new_hi = 0;
-        NbxGcSlab *s;
         while (*pp != NULL) {
             NbxGcHdr *cur = *pp;
             if (!cur->mark) {
@@ -578,33 +636,48 @@ int64_t nb_gc_collect(void) {
             }
         }
         memset(&nbx_gc_free[1], 0, (NBX_GC_SLAB_CLASSES - 1) * sizeof(nbx_gc_free[0]));
-        for (s = nbx_gc_slabs; s != NULL; s = s->next) {
-            uintptr_t p = s->base;
-            uintptr_t lim = s->base + s->used;
-            size_t stride = s->stride;
-            int cls = s->cls;
-            NbxGcHdr *fl = nbx_gc_free[cls];
-            while (p < lim) {
-                NbxGcHdr *cur = (NbxGcHdr *)p;
-                if (cur->mark) {
-                    uintptr_t a = (uintptr_t)(cur + 1);
-                    uintptr_t e = a + cur->size;
-                    if (a < new_lo) new_lo = a;
-                    if (e > new_hi) new_hi = e;
-                    cur->mark = 0;
-                } else {
-                    if (cur->flags & NBX_GC_FLAG_LIVE) {
-                        cur->flags &= (uint8_t)~NBX_GC_FLAG_LIVE;
-                        nbx_gc_live -= cur->size;
-                        if (nbx_gc_live_count > 0) nbx_gc_live_count--;
-                        freed++;
+        {
+            NbxGcSlab **sp = &nbx_gc_slabs;
+            while (*sp != NULL) {
+                NbxGcSlab *cur_s = *sp;
+                uintptr_t p = cur_s->base;
+                uintptr_t lim = cur_s->base + cur_s->used;
+                size_t stride = cur_s->stride;
+                int cls = cur_s->cls;
+                NbxGcHdr *saved_fl = nbx_gc_free[cls];
+                NbxGcHdr *fl = saved_fl;
+                size_t live_in_slab = 0;
+                while (p < lim) {
+                    NbxGcHdr *cur = (NbxGcHdr *)p;
+                    if (cur->mark) {
+                        uintptr_t a = (uintptr_t)(cur + 1);
+                        uintptr_t e = a + cur->size;
+                        if (a < new_lo) new_lo = a;
+                        if (e > new_hi) new_hi = e;
+                        cur->mark = 0;
+                        live_in_slab++;
+                    } else {
+                        if (cur->flags & NBX_GC_FLAG_LIVE) {
+                            cur->flags &= (uint8_t)~NBX_GC_FLAG_LIVE;
+                            nbx_gc_live -= cur->size;
+                            if (nbx_gc_live_count > 0) nbx_gc_live_count--;
+                            freed++;
+                        }
+                        cur->next = fl;
+                        fl = cur;
                     }
-                    cur->next = fl;
-                    fl = cur;
+                    p += stride;
                 }
-                p += stride;
+                if (live_in_slab == 0 && cur_s != nbx_gc_slab_cur[cls]) {
+                    nbx_gc_free[cls] = saved_fl;
+                    *sp = cur_s->next;
+                    nbx_page_remove(cur_s);
+                    nbx_aligned_slab_free(cur_s);
+                } else {
+                    nbx_gc_free[cls] = fl;
+                    sp = &cur_s->next;
+                }
             }
-            nbx_gc_free[cls] = fl;
         }
         nbx_gc_lo = new_lo;
         nbx_gc_hi = new_hi;
