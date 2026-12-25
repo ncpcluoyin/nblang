@@ -2393,14 +2393,70 @@ let __lower_block = lmb (let st<record[module_name:str, module_file_id:int, modu
     return __temp_value(result0)
   };
   if ctx.localize == 1 {
+    i = 0;
+    while i < array.len(body) {
+      let stmt = array.at(body, i);
+      if stmt.k == ast.K_LET or stmt.k == ast.K_VAR {
+        var un = __ann_scalar_ty(stmt.types);
+        if un == 0 {
+          un = __simple_expr_ty(st, ctx, frame, stmt.value)
+        };
+        if un > 0 {
+          let en = map.get(frame.table, stmt.name);
+          if en is not null { en.unbox = un }
+        }
+      };
+      i = i + 1
+    };
+    i = 0;
+    while i < array.len(body) {
+      let stmt = array.at(body, i);
+      if stmt.k == ast.K_LET {
+        let lv = stmt.value;
+        if lv.k == ast.K_RECORD {
+          if __name_escapes(node, stmt.name) == 0 {
+            let en = map.get(frame.table, stmt.name);
+            if en is not null and en.local != null {
+              let names = vec.new();
+              var fi = 0;
+              while fi < array.len(lv.fields) {
+                vec.push(names, array.at(lv.fields, fi).name);
+                fi = fi + 1
+              };
+              en.stack_rec = 1;
+              en.stack_n = array.len(lv.fields);
+              en.stack_shape = __shape(ctx, vec.to_array(names), 0)
+            }
+          }
+        }
+      };
+      i = i + 1
+    };
     let le_arr = vec.to_array(frame.entries);
     var li = 0;
     while li < array.len(le_arr) {
       let le = array.at(le_arr, li);
       if le.local != null {
-        vec.push(ctx.decls,
-                 string.format("NbVal {} = {{NB_TAG_UNINIT, {{0}}}};",
-                               [le.local]))
+        if le.stack_rec == 1 {
+          vec.push(ctx.decls,
+                   string.format("NbRec {}_r;", [le.local]));
+          if le.stack_n > 0 {
+            vec.push(ctx.decls,
+                     string.format("NbVal {}_v[{}];",
+                                   [le.local, le.stack_n]))
+          }
+        };
+        if le.unbox == 1 {
+          vec.push(ctx.decls,
+                   string.format("int64_t {} = 0;", [le.local]))
+        } else if le.unbox == 2 {
+          vec.push(ctx.decls,
+                   string.format("double {} = 0.0;", [le.local]))
+        } else {
+          vec.push(ctx.decls,
+                   string.format("NbVal {} = {{NB_TAG_UNINIT, {{0}}}};",
+                                 [le.local]))
+        }
       };
       li = li + 1
     }
@@ -2440,7 +2496,7 @@ let __lower_block = lmb (let st<record[module_name:str, module_file_id:int, modu
     var li = 0;
     while li < array.len(le_arr) {
       let le = array.at(le_arr, li);
-      if le.local != null {
+      if le.local != null and le.unbox == 0 {
         __emit(ctx,
                string.format("{}.tag = NB_TAG_UNINIT;", [le.local]),
                string.format("local_reset {}", [le.local]))
@@ -2800,6 +2856,8 @@ let __simple_expr_ty = lmb (let st<record[module_name:str, module_file_id:int, m
   if node.k == ast.K_SYM {
     let en = map.get(frame.table, node.name);
     if en is not null { return en.unbox };
+    let found = __lookup(ctx, node.name);
+    if found.found == 1 { return found.entry.unbox };
     return 0
   };
   if node.k == ast.K_UNARY {
