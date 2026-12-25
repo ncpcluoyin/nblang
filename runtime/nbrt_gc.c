@@ -422,6 +422,8 @@ int64_t nb_gc_collect(void) {
     }
     {
         NbxGcHdr **pp = &nbx_gc_list;
+        uintptr_t new_lo = (uintptr_t)-1;
+        uintptr_t new_hi = 0;
         while (*pp != NULL) {
             NbxGcHdr *cur = *pp;
             if (!cur->mark) {
@@ -441,9 +443,24 @@ int64_t nb_gc_collect(void) {
                 }
                 freed++;
             } else {
+                uintptr_t a = (uintptr_t)(cur + 1);
+                uintptr_t e = a + cur->size;
+                if (a < new_lo) new_lo = a;
+                if (e > new_hi) new_hi = e;
                 cur->mark = 0;
                 pp = &cur->next;
             }
+        }
+        nbx_gc_lo = new_lo;
+        nbx_gc_hi = new_hi;
+    }
+    if (nbx_gc_hash_cap > 1024 && nbx_gc_live_count * 8 < nbx_gc_hash_cap) {
+        size_t target = nbx_gc_hash_cap;
+        while (target > 1024 && nbx_gc_live_count * 4 < target) {
+            target /= 2;
+        }
+        if (target < nbx_gc_hash_cap) {
+            gc_hash_rehash(target);
         }
     }
     nbx_gc_since = 0;
