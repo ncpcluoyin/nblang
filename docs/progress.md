@@ -7,8 +7,8 @@
 ## 0. 当前基线
 
 - 分支：主线（本地提交，**未 push**）
-- HEAD：`c924f31 opt: support fn_N_raw in split_c and fix nb_field name in option inline`（含两轮 GC + lower 优化共 11 个提交）
-- 最近编译器提交：`c924f31`（slab 线性 sweep + `Option<T>` 栈分配/内联 + `direct_fn` 拆箱参数 ABI）
+- HEAD：`5c0da98 opt: O(1) aligned slab page table, empty slab OS reclaim, raw scalar returns, and stack Result/join`（含三轮 GC + lower 优化共 12 个功能提交）
+- 最近编译器提交：`5c0da98`（O(1) 64 KB 对齐页表 + 空 slab 归还 OS + `fn_N_raw` 拆箱返回值/全 1–6 参直调 + `string.join` 栈数组 + `Result<T,E>` 栈分配/内联）
 - 语言规范状态：**v4 静态语法冻结（Library Syntax 1.0）**，见
   `docs/syntax-freeze.md`
 - 清理状态：已执行 `git clean -fdX`，清掉所有 ignored 临时/构建产物
@@ -216,9 +216,9 @@ cba3f69 调用实参字面量泛型函数值
 - 性能记录（默认 GC，自编译 `stage2/nblc.mud --release`）：
   - 早期 ~7.0s / 488MB → 经 7 轮 GC 优化到 ~1.42s / 313MB
     （`1fa091f` 附近）；`NB_GC=0` 对照约 0.46s / 819MB；
-  - `c924f31` 基线（按 size-class 64 KB slab + 扁平有序目录二分 + Lemire 乘法整除 + slab 块级线性 sweep + 嵌套块去装箱/`stack_rec` + `string.format` 栈数组 + `Option<T>` 内联/栈分配 + `direct_fn` 拆箱参数 ABI）：
-    - 默认 GC 自编译：**1.190s**（最快 **1.183s**，较本轮前 2.20–2.32s 基线提速 **~46–49%**），峰值 WS **358.2 MB**，STW 合计 **420 ms**（mark 285 ms + sweep 135 ms，其中 `gc #9` sweep 从 209 ms 降到 21.0 ms），`nbx_gc_hash` 峰值从 419 万槽/32 MB 降到 1,024 槽/8 KB；
-    - `NB_GC=0` 对照：**0.52s–0.62s** / **864–883 MB**（默认 GC 已压至 GC-off 的 **< 2×**）；
+  - `5c0da98` 基线（O(1) 64 KB 对齐页表 + 空 slab 归还 OS + slab 线性 sweep + 嵌套块去装箱/`stack_rec` + `string.format`/`string.join` 栈数组 + `Option`/`Result` 内联与栈分配 + `fn_N_raw` 拆箱参数与标量返回值 ABI）：
+    - 默认 GC 自编译：**1.046s**（最快 **1.042s**，较最初 2.20–2.32s 基线提速 **>2.1×**），峰值 WS **344.2 MB**（比最初基线低 **26.4 MB**，比 `NB_GC=0` 省 **567 MB**），STW 合计 **288 ms**（mark 160 ms + sweep 128 ms，较最初 1,078 ms 压缩 **3.7×**）；
+    - `NB_GC=0` 对照：**0.58s–0.61s** / **912 MB**（默认 GC 已压至 GC-off 的 **~1.72×**）；
     - 20 万次循环 soak 探针（`NB_GC=16m`）：7 次 GC 每次稳定回收 ~20.4 万对象（`mark=0ms, sweep=2–3ms`），活对象数稳定在 ~275 无漂移；
   - **25% guardrail 尚未达成**（默认 GC 约仍为 GC-off 的 2.2x 慢），属于
     后续优化项；禁止用默认关 GC 掩盖性能。
@@ -230,8 +230,8 @@ cba3f69 调用实参字面量泛型函数值
 
 v4 回归总数：**332**（`tests/v4/run.py`，HEAD 验证）。
 通用/旧版回归：**140**（`tests/run.py --nblc stage2/bin/nblc1.exe`）。
-静态覆盖率：**711/711（100%）**（`tools/check_static.py`）。
-自举 fixpoint：**PASS，3,167,822 bytes**（`tests/bootstrap_new.py`）。
+静态覆盖率：**712/712（100%）**（`tools/check_static.py`）。
+自举 fixpoint：**PASS，3,219,440 bytes**（`tests/bootstrap_new.py`）。
 
 回归覆盖亮点：
 
