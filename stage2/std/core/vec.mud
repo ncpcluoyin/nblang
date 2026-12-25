@@ -74,14 +74,17 @@ let len = lmb (let v<vec<T>>)<int> {
 let reserve = lmb (let v<vec<T>>, let n<int>)<null> {
   let need = (v.size + n + (__block - 1)) >> 5;
   var have = __len(v.blocks);
+  var blocks = v.blocks;
   if have < need {
-    let blocks = __grow(v.blocks, need);
-    var i = have;
-    while i < need {
-      __set_at(blocks, i, __filled(__block, null));
-      i = i + 1
-    };
+    blocks = __grow(blocks, need);
     v.blocks = blocks
+  };
+  var i = 0;
+  while i < need {
+    if __at(blocks, i) is null {
+      __set_at(blocks, i, __filled(__block, null))
+    };
+    i = i + 1
   }
 };
 

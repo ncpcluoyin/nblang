@@ -170,6 +170,7 @@ void nb_rec_put(NbVal rec, int64_t idx, NbVal v) {
     if (r->shape == NULL || idx < 0 || idx >= r->shape->n)
         nb_panic_fmt("rec_put: index out of range: %lld", (long long)idx);
     r->vals[idx] = v;
+    nbx_gc_wb(r, v);
 }
 
 /* 只分配、不填元素：内部用（新建后一定会覆盖全部元素的那种）。
@@ -260,6 +261,7 @@ void nb_arr_put(NbVal arr, int64_t idx, NbVal v) {
     if (idx < 0 || idx >= a->len)
         nb_panic_fmt("arr_put: index out of range: %lld", (long long)idx);
     a->items[idx] = v;
+    nbx_gc_wb(a, v);
 }
 
 /* grow(a, n)：长度 n 的新数组，前 a->len 个元素照抄、其余 null；语义是纯函数。
@@ -291,6 +293,7 @@ NbVal nb_vec_to_arr(NbVal blocksv, NbVal sizev) {
     int64_t bi = 0;
 
     if (n < 0) nb_panic_fmt("array: negative size: %lld", (long long)n);
+    if (n == 0) return nbx_arr_wrap(&nbx_empty_arr);
     dst = nbx_arr_alloc(n);
     while (idx < n) {
         NbVal blkv;
@@ -319,6 +322,7 @@ NbVal nb_filled(NbVal n, NbVal v) {
     int64_t len = nbx_int_arg(n, "filled");
 
     if (len < 0) nb_panic_fmt("filled: negative size: %lld", (long long)len);
+    if (len == 0) return nbx_arr_wrap(&nbx_empty_arr);
     a = nbx_arr_alloc(len);
     nbx_fill_vals(a->items, len, v);
     arr = nbx_arr_wrap(a);
@@ -566,25 +570,33 @@ void nbx_vec_push_slow(NbVal v, NbVal x) {
     blocks = nbx_arr(blocksv, "vec push");
     if (NBX_UNLIKELY(bi >= blocks->len)) {
         int64_t old_len = blocks->len;
-        int64_t new_len = bi + 1;
-        NbArr *ba = nbx_arr_alloc(new_len);
+        int64_t new_len = old_len > 0 ? old_len * 2 : 1;
+        NbArr *ba;
         NbVal bigger;
         int64_t k;
+        if (new_len <= bi) new_len = bi + 1;
+        ba = nbx_arr_alloc(new_len);
         if (old_len > 0)
             memcpy(ba->items, blocks->items, (size_t)old_len * sizeof(NbVal));
-        for (k = old_len; k <= bi; k++) {
-            NbArr *nb = nbx_arr_alloc(32);
-            nbx_fill_vals(nb->items, 32, nb_null());
-            ba->items[k] = nbx_arr_wrap(nb);
+        for (k = old_len; k < new_len; k++) {
+            ba->items[k] = nb_null();
         }
         bigger.tag = NB_TAG_ARR;
         bigger.u.p = ba;
         r->vals[nbx_vib] = bigger;
+        nbx_gc_wb(r, bigger);
         blocks = ba;
+    }
+    if (NBX_UNLIKELY(blocks->items[bi].tag != NB_TAG_ARR)) {
+        NbArr *nb = nbx_arr_alloc(32);
+        nbx_fill_vals(nb->items, 32, nb_null());
+        blocks->items[bi] = nbx_arr_wrap(nb);
+        nbx_gc_wb(blocks, blocks->items[bi]);
     }
     {
         NbArr *blk = nbx_arr(blocks->items[bi], "vec push");
         blk->items[s & 31] = x;
+        nbx_gc_wb(blk, x);
     }
     r->vals[nbx_vis] = nb_int(s + 1);
 }
@@ -692,6 +704,7 @@ void nb_array_fill(NbVal av, NbVal v) {
         nb_panic_fmt("fill: want arr, got %s", nbx_tag_name(av.tag));
     a = (NbArr *)av.u.p;
     for (i = 0; i < a->len; i++) a->items[i] = v;
+    nbx_gc_wb(a, v);
 }
 
 NbVal nb_array_index_of(NbVal av, NbVal v) {

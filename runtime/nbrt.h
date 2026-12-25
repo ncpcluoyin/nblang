@@ -422,6 +422,13 @@ NBX_LEAF NbVal nb_int(int64_t i) {
     v.u.i = i;
     return v;
 }
+void nbx_gc_wb_slow(void *owner);
+static inline void nbx_gc_wb(void *owner, NbVal v) {
+    if (v.tag == NB_TAG_STR || v.tag == NB_TAG_ARR || v.tag == NB_TAG_REC ||
+        v.tag == NB_TAG_FUNCTION || v.tag == NB_TAG_HANDLE) {
+        nbx_gc_wb_slow(owner);
+    }
+}
 static inline NBX_UNUSED void nb_vec_push(NbVal v, NbVal x) {
     if (NBX_LIKELY(v.tag == NB_TAG_REC)) {
         NbRec *r = (NbRec *)v.u.p;
@@ -437,6 +444,7 @@ static inline NBX_UNUSED void nb_vec_push(NbVal v, NbVal x) {
                     NbVal blkv = blocks->items[bi];
                     if (NBX_LIKELY(blkv.tag == NB_TAG_ARR)) {
                         ((NbArr *)blkv.u.p)->items[s & 31] = x;
+                        nbx_gc_wb(blkv.u.p, x);
                         r->vals[nbx_vis] = nb_int(s + 1);
                         return;
                     }
@@ -670,6 +678,7 @@ NBX_LEAF NbVal nbx_set_at_i(NbVal v, int64_t i, NbVal x) {
     a = (NbArr *)v.u.p;
     if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
     a->items[i] = x;
+    nbx_gc_wb(a, x);
     return nb_null();
 }
 
@@ -685,6 +694,7 @@ NBX_LEAF void nb_set_at(NbVal v, NbVal idx, NbVal x) {
     i = idx.u.i;
     if (i < 0 || i >= a->len) nb_panic_msg("index out of range");
     a->items[i] = x;
+    nbx_gc_wb(a, x);
 }
 
 NBX_LEAF int nbx_key_eq(const NbShape *sh, int64_t i,
@@ -754,11 +764,13 @@ NBX_LEAF void nb_set_field_c(NbVal rec, const char *key,
     i = *cache;
     if (NBX_LIKELY(i >= 0 && i < sh->n) && nbx_key_eq(sh, i, key, klen)) {
         r->vals[i] = v;
+        nbx_gc_wb(r, v);
         return;
     }
     i = nbx_field_slot(r, key, klen);
     *cache = i;
     r->vals[i] = v;
+    nbx_gc_wb(r, v);
 }
 
 NBX_LEAF int64_t nbx_cmp_ib(int64_t op, int64_t a, NbVal b) {
@@ -863,10 +875,12 @@ NBX_LEAF NbVal nbx_rec_val(NbRec *r) {
 
 NBX_LEAF void nbx_rec_put_u(NbVal rec, int64_t k, NbVal v) {
     ((NbRec *)rec.u.p)->vals[k] = v;
+    nbx_gc_wb(rec.u.p, v);
 }
 
 NBX_LEAF void nbx_arr_put_u(NbVal arr, int64_t k, NbVal v) {
     ((NbArr *)arr.u.p)->items[k] = v;
+    nbx_gc_wb(arr.u.p, v);
 }
 
 static inline NBX_UNUSED void nbx_rec_set_at(NbVal rec, int64_t k, NbVal v) {
@@ -879,6 +893,7 @@ static inline NBX_UNUSED void nbx_rec_set_at(NbVal rec, int64_t k, NbVal v) {
     if (NBX_UNLIKELY(r->shape->frozen != 0))
         nb_panic_msg("immutable: module record");
     r->vals[k] = v;
+    nbx_gc_wb(r, v);
 }
 
 static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_rec_at_fail(NbVal rec) {
@@ -913,6 +928,7 @@ NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
         nb_panic_msg("immutable: module record");
     i = nbx_field_slot(r, key, klen);
     r->vals[i] = v;
+    nbx_gc_wb(r, v);
 }
 
 static inline NBX_UNUSED NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx) {
@@ -932,6 +948,7 @@ static inline NBX_UNUSED void nb_slot_set(NScope *s, int64_t depth, int64_t idx,
     if (NBX_UNLIKELY(s->slots[idx].tag != NB_TAG_UNINIT && s->frozen[idx] != 0))
         nbx_panic_slot_name("immutable", nbx_slot_name(s, idx));
     s->slots[idx] = v;
+    nbx_gc_wb(s, v);
 }
 
 static NBX_COLD NBX_NORETURN NBX_UNUSED NBX_NOINLINE void nbx_lget_fail(const char *name) {
@@ -968,6 +985,7 @@ NBX_LEAF NbVal nbx_sget(NScope *s, int64_t depth, int64_t idx) {
 NBX_LEAF void nbx_sset(NScope *s, int64_t depth, int64_t idx, NbVal v) {
     if (NBX_UNLIKELY(depth != 0)) s = nbx_scope_at(s, depth);
     s->slots[idx] = v;
+    nbx_gc_wb(s, v);
 }
 
 NBX_LEAF NbVal nb_len(NbVal v) {

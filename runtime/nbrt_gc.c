@@ -19,9 +19,12 @@ typedef struct NbxGcHdr {
 
 #define NBX_GC_FLAG_SLAB 1
 #define NBX_GC_FLAG_LIVE 2
+#define NBX_GC_FLAG_OLD  4
+#define NBX_GC_FLAG_REM  8
 #define NBX_GC_SLAB_BYTES ((size_t)64 * 1024)
 #define NBX_GC_SLAB_MAX_OBJ 4096
 #define NBX_GC_SLAB_CLASSES ((NBX_GC_SLAB_MAX_OBJ / 16) + 1)
+#define NBX_GC_MINOR_LIMIT ((size_t)16 * 1024 * 1024)
 
 typedef struct NbxGcSlab {
     struct NbxGcSlab *next;
@@ -32,6 +35,7 @@ typedef struct NbxGcSlab {
     size_t stride;
     uint64_t inv;
     int cls;
+    uint8_t has_young;
 } NbxGcSlab;
 
 static NbxGcSlab *nbx_gc_slabs;
@@ -164,6 +168,12 @@ static size_t nbx_gc_limit = NBX_GC_DEFAULT_LIMIT;
 static int nbx_gc_limit_fixed;
 static size_t nbx_gc_live;
 static size_t nbx_gc_live_last;
+static size_t nbx_gc_old_bytes;
+static size_t nbx_gc_old_count;
+static size_t nbx_gc_major_trig = NBX_GC_DEFAULT_LIMIT;
+static NbxGcHdr **nbx_gc_rem;
+static size_t nbx_gc_rem_n;
+static size_t nbx_gc_rem_cap;
 static int64_t nbx_gc_count;
 static int nbx_gc_in_gc;
 static int nbx_gc_stress;
@@ -195,7 +205,7 @@ static size_t nbx_gc_stack_n;
 static size_t nbx_gc_stack_cap;
 
 static void gc_push(NbxGcHdr *h) {
-    if (h == NULL || h->mark) return;
+    if (h == NULL || h->mark || (h->flags & NBX_GC_FLAG_OLD)) return;
     h->mark = 1;
     if (nbx_gc_stack_n == nbx_gc_stack_cap) {
         size_t nc = nbx_gc_stack_cap ? nbx_gc_stack_cap * 2 : 1024;
@@ -205,6 +215,64 @@ static void gc_push(NbxGcHdr *h) {
         nbx_gc_stack_cap = nc;
     }
     nbx_gc_stack[nbx_gc_stack_n++] = h;
+}
+
+static void gc_push_rem_root(NbxGcHdr *h) {
+    if (nbx_gc_stack_n == nbx_gc_stack_cap) {
+        size_t nc = nbx_gc_stack_cap ? nbx_gc_stack_cap * 2 : 1024;
+        NbxGcHdr **ns = (NbxGcHdr **)realloc(nbx_gc_stack, nc * sizeof(*ns));
+        if (ns == NULL) nbx_oom();
+        nbx_gc_stack = ns;
+        nbx_gc_stack_cap = nc;
+    }
+    nbx_gc_stack[nbx_gc_stack_n++] = h;
+}
+
+static size_t gc_ptr_hash(uintptr_t key);
+
+void nbx_gc_wb_slow(void *owner) {
+    uintptr_t w = (uintptr_t)owner;
+    NbxGcHdr *h = NULL;
+    if (!nbx_gc_on || nbx_gc_old_count == 0 || w == 0) return;
+    if (w < nbx_gc_lo || w >= nbx_gc_hi) return;
+    if (nbx_gc_page_cap > 0) {
+        uintptr_t page = w & ~(uintptr_t)(NBX_GC_SLAB_BYTES - 1);
+        size_t pmask = nbx_gc_page_cap - 1;
+        size_t pp = nbx_page_hash(page) & pmask;
+        NbxGcSlab *s;
+        while ((s = nbx_gc_page_tab[pp]) != NULL) {
+            if ((uintptr_t)s == page) {
+                if (w >= s->base + sizeof(NbxGcHdr) && w < s->end) {
+                    h = (NbxGcHdr *)(w - sizeof(NbxGcHdr));
+                }
+                break;
+            }
+            pp = (pp + 1) & pmask;
+        }
+    }
+    if (h == NULL && nbx_gc_hash_count > 0 && nbx_gc_hash_cap > 0) {
+        size_t mask = nbx_gc_hash_cap - 1;
+        size_t p = gc_ptr_hash(w) & mask;
+        NbxGcHdr *cand;
+        while ((cand = nbx_gc_hash[p]) != NULL) {
+            if ((uintptr_t)(cand + 1) == w) {
+                h = cand;
+                break;
+            }
+            p = (p + 1) & mask;
+        }
+    }
+    if (h != NULL && (h->flags & (NBX_GC_FLAG_OLD | NBX_GC_FLAG_REM)) == NBX_GC_FLAG_OLD) {
+        h->flags |= NBX_GC_FLAG_REM;
+        if (nbx_gc_rem_n == nbx_gc_rem_cap) {
+            size_t nc = nbx_gc_rem_cap ? nbx_gc_rem_cap * 2 : 1024;
+            NbxGcHdr **nr = (NbxGcHdr **)realloc(nbx_gc_rem, nc * sizeof(*nr));
+            if (nr == NULL) nbx_oom();
+            nbx_gc_rem = nr;
+            nbx_gc_rem_cap = nc;
+        }
+        nbx_gc_rem[nbx_gc_rem_n++] = h;
+    }
 }
 
 static size_t gc_ptr_hash(uintptr_t key) {
@@ -462,6 +530,8 @@ void nb_gc_add_globals(NbVal *const *roots, int64_t n) {
     }
 }
 
+static int64_t gc_collect_impl(int major);
+
 void *nbx_gc_alloc_kind(int kind, size_t n) {
     NbxGcHdr *h;
     if (n > SIZE_MAX - sizeof(NbxGcHdr)) nbx_oom();
@@ -469,16 +539,16 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
     if (n == 0) n = 16;
     if (nbx_gc_in_gc == 0) {
 #ifdef NBX_GC_STRESS
-        nb_gc_collect();
+        gc_collect_impl(1);
 #else
-        if (nbx_gc_stress) nb_gc_collect();
-        else {
-            size_t trig = nbx_gc_limit;
-            if (!nbx_gc_limit_fixed) {
-                size_t dyn = nbx_gc_live_last;
-                if (dyn > trig) trig = dyn;
+        if (nbx_gc_stress) gc_collect_impl(1);
+        else if (nbx_gc_limit_fixed) {
+            if (nbx_gc_since >= nbx_gc_limit) gc_collect_impl(1);
+        } else {
+            if (nbx_gc_since >= NBX_GC_MINOR_LIMIT) {
+                if (nbx_gc_old_bytes >= nbx_gc_major_trig) gc_collect_impl(1);
+                else gc_collect_impl(0);
             }
-            if (nbx_gc_since >= trig) nb_gc_collect();
         }
 #endif
     }
@@ -488,16 +558,19 @@ void *nbx_gc_alloc_kind(int kind, size_t n) {
             h = nbx_gc_free[cls];
             nbx_gc_free[cls] = h->next;
             if (h->flags & NBX_GC_FLAG_SLAB) {
-                h->flags |= NBX_GC_FLAG_LIVE;
+                h->flags = NBX_GC_FLAG_SLAB | NBX_GC_FLAG_LIVE;
+                ((NbxGcSlab *)((uintptr_t)h & ~(uintptr_t)(NBX_GC_SLAB_BYTES - 1)))->has_young = 1;
             } else {
                 nbx_gc_free_bytes -= h->size;
+                h->flags = NBX_GC_FLAG_LIVE;
             }
         } else if (n <= NBX_GC_SLAB_MAX_OBJ) {
             h = nbx_gc_slab_alloc(cls, n);
+            ((NbxGcSlab *)((uintptr_t)h & ~(uintptr_t)(NBX_GC_SLAB_BYTES - 1)))->has_young = 1;
         } else {
             h = (NbxGcHdr *)malloc(sizeof(NbxGcHdr) + n);
             if (h == NULL) nbx_oom();
-            h->flags = 0;
+            h->flags = NBX_GC_FLAG_LIVE;
         }
     }
     h->size = n;
@@ -532,7 +605,7 @@ static void gc_mark_child(NbxGcHdr *owner, uintptr_t p) {
     gc_mark_ptr(p);
 }
 
-int64_t nb_gc_collect(void) {
+static int64_t gc_collect_impl(int major) {
     NbxGcHdr *h;
     size_t n = 0, i;
     int64_t freed = 0;
@@ -546,6 +619,37 @@ int64_t nb_gc_collect(void) {
     (void)n;
     (void)i;
     nbx_gc_stack_n = 0;
+    if (major) {
+        NbxGcHdr *cur;
+        NbxGcSlab *s;
+        for (cur = nbx_gc_list; cur != NULL; cur = cur->next) {
+            cur->flags &= (uint8_t)~(NBX_GC_FLAG_OLD | NBX_GC_FLAG_REM);
+            cur->mark = 0;
+        }
+        for (s = nbx_gc_slabs; s != NULL; s = s->next) {
+            uintptr_t p = s->base;
+            uintptr_t lim = s->base + s->used;
+            size_t stride = s->stride;
+            while (p < lim) {
+                NbxGcHdr *sh = (NbxGcHdr *)p;
+                sh->flags &= (uint8_t)~(NBX_GC_FLAG_OLD | NBX_GC_FLAG_REM);
+                sh->mark = 0;
+                p += stride;
+            }
+        }
+        nbx_gc_rem_n = 0;
+        nbx_gc_old_bytes = 0;
+        nbx_gc_old_count = 0;
+    } else {
+        for (i = 0; i < nbx_gc_rem_n; i++) {
+            NbxGcHdr *rh = nbx_gc_rem[i];
+            rh->flags &= (uint8_t)~NBX_GC_FLAG_REM;
+            if (rh->flags & NBX_GC_FLAG_LIVE) {
+                gc_push_rem_root(rh);
+            }
+        }
+        nbx_gc_rem_n = 0;
+    }
     gc_scan_stack();
     gc_scan_globals();
     nbx_gc_scan_arena(gc_mark_ptr);
@@ -603,7 +707,7 @@ int64_t nb_gc_collect(void) {
         }
     }
     if (do_stats) t1 = clock();
-    {
+    if (major) {
         NbxGcHdr **pp = &nbx_gc_list;
         uintptr_t new_lo = (uintptr_t)-1;
         uintptr_t new_hi = 0;
@@ -632,6 +736,9 @@ int64_t nb_gc_collect(void) {
                 if (a < new_lo) new_lo = a;
                 if (e > new_hi) new_hi = e;
                 cur->mark = 0;
+                cur->flags |= NBX_GC_FLAG_OLD;
+                nbx_gc_old_bytes += cur->size;
+                nbx_gc_old_count++;
                 pp = &cur->next;
             }
         }
@@ -647,6 +754,7 @@ int64_t nb_gc_collect(void) {
                 NbxGcHdr *saved_fl = nbx_gc_free[cls];
                 NbxGcHdr *fl = saved_fl;
                 size_t live_in_slab = 0;
+                cur_s->has_young = 0;
                 while (p < lim) {
                     NbxGcHdr *cur = (NbxGcHdr *)p;
                     if (cur->mark) {
@@ -655,6 +763,9 @@ int64_t nb_gc_collect(void) {
                         if (a < new_lo) new_lo = a;
                         if (e > new_hi) new_hi = e;
                         cur->mark = 0;
+                        cur->flags |= NBX_GC_FLAG_OLD;
+                        nbx_gc_old_bytes += cur->size;
+                        nbx_gc_old_count++;
                         live_in_slab++;
                     } else {
                         if (cur->flags & NBX_GC_FLAG_LIVE) {
@@ -681,31 +792,101 @@ int64_t nb_gc_collect(void) {
         }
         nbx_gc_lo = new_lo;
         nbx_gc_hi = new_hi;
-    }
-    if (nbx_gc_hash_cap > 1024 && nbx_gc_hash_count * 8 < nbx_gc_hash_cap) {
-        size_t target = nbx_gc_hash_cap;
-        while (target > 1024 && nbx_gc_hash_count * 4 < target) {
-            target /= 2;
+        if (nbx_gc_hash_cap > 1024 && nbx_gc_hash_count * 8 < nbx_gc_hash_cap) {
+            size_t target = nbx_gc_hash_cap;
+            while (target > 1024 && nbx_gc_hash_count * 4 < target) {
+                target /= 2;
+            }
+            if (target < nbx_gc_hash_cap) {
+                gc_hash_rehash(target);
+            }
         }
-        if (target < nbx_gc_hash_cap) {
-            gc_hash_rehash(target);
+        nbx_gc_major_trig = nbx_gc_live * 2;
+        if (nbx_gc_major_trig < NBX_GC_DEFAULT_LIMIT) nbx_gc_major_trig = NBX_GC_DEFAULT_LIMIT;
+    } else {
+        NbxGcHdr **pp = &nbx_gc_list;
+        NbxGcSlab *cur_s;
+        while (*pp != NULL) {
+            NbxGcHdr *cur = *pp;
+            if (cur->flags & NBX_GC_FLAG_OLD) {
+                pp = &cur->next;
+            } else if (!cur->mark) {
+                *pp = cur->next;
+                nbx_gc_live -= cur->size;
+                if (nbx_gc_live_count > 0) nbx_gc_live_count--;
+                gc_hash_remove(cur);
+                if (nbx_gc_hash_count > 0) nbx_gc_hash_count--;
+                {
+                    int cls = nbx_gc_free_class(cur->size);
+                    if (cls >= 0 && nbx_gc_free_bytes + cur->size <= NBX_GC_FREE_MAX_BYTES) {
+                        cur->next = nbx_gc_free[cls];
+                        nbx_gc_free[cls] = cur;
+                        nbx_gc_free_bytes += cur->size;
+                    } else {
+                        free(cur);
+                    }
+                }
+                freed++;
+            } else {
+                cur->mark = 0;
+                cur->flags |= NBX_GC_FLAG_OLD;
+                nbx_gc_old_bytes += cur->size;
+                nbx_gc_old_count++;
+                pp = &cur->next;
+            }
+        }
+        for (cur_s = nbx_gc_slabs; cur_s != NULL; cur_s = cur_s->next) {
+            if (!cur_s->has_young) continue;
+            {
+                uintptr_t p = cur_s->base;
+                uintptr_t lim = cur_s->base + cur_s->used;
+                size_t stride = cur_s->stride;
+                int cls = cur_s->cls;
+                NbxGcHdr *fl = nbx_gc_free[cls];
+                cur_s->has_young = 0;
+                while (p < lim) {
+                    NbxGcHdr *cur = (NbxGcHdr *)p;
+                    if ((cur->flags & NBX_GC_FLAG_OLD) == 0) {
+                        if (cur->mark) {
+                            cur->mark = 0;
+                            cur->flags |= NBX_GC_FLAG_OLD;
+                            nbx_gc_old_bytes += cur->size;
+                            nbx_gc_old_count++;
+                        } else if (cur->flags & NBX_GC_FLAG_LIVE) {
+                            cur->flags &= (uint8_t)~NBX_GC_FLAG_LIVE;
+                            nbx_gc_live -= cur->size;
+                            if (nbx_gc_live_count > 0) nbx_gc_live_count--;
+                            cur->next = fl;
+                            fl = cur;
+                            freed++;
+                        }
+                    }
+                    p += stride;
+                }
+                nbx_gc_free[cls] = fl;
+            }
         }
     }
     if (do_stats) {
         t2 = clock();
         fprintf(stderr,
-                "[gc #%lld] mark=%.1fms sweep=%.1fms freed=%lld live=%zuMB objs=%zu hash=%zu\n",
+                "[gc #%lld %s] mark=%.1fms sweep=%.1fms freed=%lld live=%zuMB old=%zuMB objs=%zu\n",
                 (long long)nbx_gc_count + 1,
+                major ? "MAJ" : "min",
                 1000.0 * (double)(t1 - t0) / (double)CLOCKS_PER_SEC,
                 1000.0 * (double)(t2 - t1) / (double)CLOCKS_PER_SEC,
                 (long long)freed,
                 nbx_gc_live / (1024 * 1024),
-                nbx_gc_live_count,
-                nbx_gc_hash_cap);
+                nbx_gc_old_bytes / (1024 * 1024),
+                nbx_gc_live_count);
     }
     nbx_gc_live_last = nbx_gc_live;
     nbx_gc_since = 0;
     nbx_gc_count++;
     nbx_gc_in_gc = 0;
     return freed;
+}
+
+int64_t nb_gc_collect(void) {
+    return gc_collect_impl(1);
 }
