@@ -917,6 +917,54 @@ let __parse_bitor = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
 ;; 管道 `x |> f` => `f(x)`；`x |> f(a)` => `f(x, a)`；`x |> f(a, -)` => `f(a, x)`（低优先级、左结合）。
 var __pipe_rhs_depth<int> = 0;
 
+;; 静态纯工作流内联：`x |> flow<Ctx>[ f, g ]`（无 on:/if/...spread）
+;; 直接折叠为 `g(f(x))`，消除 PureFlow record / vec / 包装闭包分配。
+let __try_inline_pure_flow = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let right<Node>, let left<Node>)<Node?> {
+  if right.k != ast.K_BLOCK { return null };
+  let stmts = right.body;
+  let sn = array.len(stmts);
+  if sn < 2 { return null };
+  let s0 = array.at(stmts, 0);
+  if s0.k != ast.K_VAR { return null };
+  let wfn = s0.name;
+  if string.find(wfn, "__wf_", 0) != 0 { return null };
+  let v0 = s0.value;
+  if v0.k != ast.K_CALL { return null };
+  let c0 = v0.callee;
+  if c0.k != ast.K_FIELD { return null };
+  let r0 = c0.recv;
+  if r0.k != ast.K_SYM { return null };
+  if r0.name != "__nb_flow" or c0.name != "pure_new" { return null };
+  let slast = array.at(stmts, sn - 1);
+  if slast.k != ast.K_EXPR_STMT { return null };
+  let el = slast.expr;
+  if el.k != ast.K_SYM { return null };
+  if el.name != wfn { return null };
+  let fns<vec<Node>> = vec.new();
+  var si = 1;
+  while si < sn - 1 {
+    let sm = array.at(stmts, si);
+    if sm.k != ast.K_EXPR_STMT { return null };
+    let em = sm.expr;
+    if em.k != ast.K_CALL { return null };
+    let cm = em.callee;
+    if cm.k != ast.K_FIELD { return null };
+    let rm = cm.recv;
+    if rm.k != ast.K_SYM { return null };
+    if rm.name != "__nb_flow" or cm.name != "pure_step" { return null };
+    if array.len(em.args) != 3 { return null };
+    vec.push(fns, array.at(em.args, 2));
+    si = si + 1
+  };
+  var cur = left;
+  var fi = 0;
+  while fi < vec.len(fns) {
+    cur = __call(tok, vec.get(fns, fi), [cur], []);
+    fi = fi + 1
+  };
+  cur
+};
+
 let __parse_pipe = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   var left = __parse_or(st);
   while __peek(st, 0).text == "|" and __peek(st, 1).text == ">" {
@@ -982,7 +1030,9 @@ let __parse_pipe = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
         left = __block(tok, vec.to_array(bstmts))
       }
     } else {
-      left = __call(tok, right, [left], [])
+      let inlined = __try_inline_pure_flow(tok, right, left);
+      if inlined is not null { left = inlined }
+      else { left = __call(tok, right, [left], []) }
     }
   };
   left

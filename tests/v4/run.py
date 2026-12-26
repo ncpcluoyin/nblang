@@ -5415,6 +5415,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:1|1|hi|4|1|7|5|1\n", run_it=True)
 
+        check("flow_pure_inline", """
+import [ io: "std/core/io", "std/core/string", "std/core/vec" ];
+let inc = lmb (x<int>)<int> { x + 1 };
+let dbl = lmb (x<int>)<int> { x * 2 };
+let main = lmb ()<int> {
+  let a<int> = 3 |> flow<int>[ inc, dbl ];
+  let b<int> = 5 |> flow<int>[ lmb (x<int>)<int> { x + 2 }, lmb (x<int>)<int> { x * 3 } ];
+  let c<int> = 9 |> flow<int>[];
+  let log<vec<str>> = vec.new();
+  let hk = lmb (nm<str>, v<int>)<null> { vec.push(log, nm); null };
+  let d<int> = 3 |> flow<int>[ on: hk, inc, dbl ];
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}\\n", [a, b, c, d, vec.len(log)]));
+  0
+};
+export main;
+""", 0, want_out="OK:8|21|9|8|2\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)
