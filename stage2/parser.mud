@@ -41,6 +41,7 @@ let map         = import("std/core/map");
 
 let __ufcs_names<map<str,int>> = map.new();
 let __ufcs_modules<map<str,int>> = map.new();
+let __flow_used<map<str,int>> = map.new();
 
 let __defer_frames<vec<record[items:vec<Node>, lambda:int, loop:int]>> = vec.new();
 let __lambda_rets<vec<str>> = vec.new();
@@ -1506,8 +1507,9 @@ let __parse_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_i
   let m_compose = if is_pure == 1 { "pure_compose" } else { "compose" };
   __expect_text(st, "[");
   let wfname = string.format("__wf_{}_{}", [tok.line, tok.col]);
-  let flow_sym = __sym(tok, "flow");
+  let flow_sym = __sym(tok, "__nb_flow");
   let wf_sym = __sym(tok, wfname);
+  map.put(__flow_used, "__nb_flow", 1);
   let stmts<vec<Node>> = vec.new();
   let new_call = __call(tok, __field_node(tok, flow_sym, m_new), [], targs);
   vec.push(stmts, __var(tok, wfname, new_call, null));
@@ -2581,6 +2583,7 @@ let __import_alias = lmb (let mod_path<str>)<str> {
 let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>)<null> {
   map.clear(__ufcs_names);
   map.clear(__ufcs_modules);
+  map.put(__ufcs_modules, "__nb_flow", 1);
   map.clear(__type_ret_kind);
   var depth = 0;
   var i = 0;
@@ -2735,6 +2738,7 @@ let __parse_import_sugar = lmb (let st<record[tokens:arr<record[kind:int, file_i
 let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>,  let file<str>)<record[file:str, statements:arr<Node>]> {
   let st = __state(tokens, file);
   __scan_ufcs(tokens);
+  map.clear(__flow_used);
   vec.clear(__lambda_rets);
   __push_scope(st);
   let stmts = vec.new();
@@ -2748,7 +2752,19 @@ let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int,
       if stmt is not null { vec.push(stmts, stmt) }
     }
   };
-  let statements = vec.to_array(stmts);
+  var statements = vec.to_array(stmts);
+  if map.has(__flow_used, "__nb_flow") == 1 {
+    ;; flow<...>[...] 字面量用到了 std/core/flow：在模块开头注入隐藏绑定。
+    let t0 = array.at(tokens, 0);
+    let pre<vec<Node>> = vec.new();
+    vec.push(pre, __let(t0, "__nb_flow", __import_node(t0, "std/core/flow"), null));
+    var si = 0;
+    while si < array.len(statements) {
+      vec.push(pre, array.at(statements, si));
+      si = si + 1
+    };
+    statements = vec.to_array(pre)
+  };
   __check_int_literals(file, vec.to_array(st.ints));
   record[ file: file, statements: statements ]
 };

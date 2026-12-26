@@ -346,8 +346,19 @@ def check_tokenization(grammar):
             ("v<vec<int>>", 10, "punctuation.definition.type.end.nblang"),
             ("3.5<int>", 3, "punctuation.definition.type.begin.nblang"),
             ("3.5<int>", 7, "punctuation.definition.type.end.nblang"),
-            ("type Numeric", 0, "keyword.declaration.nblang"),
-            ("type Numeric", 5, "entity.name.type.nblang"),
+            ("let Numeric", 0, "storage.type.nblang"),
+            ("let Numeric", 4, "entity.name.type.nblang"),
+            ("let Point =", 4, "entity.name.type.nblang"),
+            ("let Show =", 4, "entity.name.type.nblang"),
+            ("trait[", 0, "keyword.declaration.nblang"),
+            ("let Show<Point>", 4, "entity.name.type.nblang"),
+            ("let Show<Point>", 8, "punctuation.definition.type.begin.nblang"),
+            ("let Show<Point>", 9, "support.type.nblang"),
+            ("flow<int>[", 0, "keyword.declaration.nblang"),
+            ("flow<int>[", 5, "support.type.nblang"),
+            ("import io:", 0, "keyword.declaration.nblang"),
+            ("import [", 0, "keyword.declaration.nblang"),
+            ("|> add_int", 0, "keyword.operator.nblang"),
             ("enum MaybeInt", 0, "keyword.declaration.nblang"),
             ("enum MaybeInt", 5, "entity.name.type.nblang"),
             ("lmb<T:Numeric>", 0, "keyword.declaration.function.nblang"),
@@ -365,12 +376,12 @@ def check_tokenization(grammar):
     }
 
     extra_texts = {
-        "newtype_snippet": "type UserId = new int;\n",
+        "legacy_snippet": "let type_name = new_value;\n",
     }
-    expected["newtype_snippet"] = [
-        ("type UserId", 0, "keyword.declaration.nblang"),
-        ("type UserId", 5, "entity.name.type.nblang"),
-        ("new int", 0, "keyword.other.new.nblang"),
+    expected["legacy_snippet"] = [
+        # type / new 已从语言里移除，不应再被当成关键字高亮。
+        ("type_name", 0, "variable.other.constant.nblang"),
+        ("new_value", 0, None),
     ]
     for filename, checks in expected.items():
         if filename in extra_texts:

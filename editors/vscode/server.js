@@ -109,11 +109,11 @@ class RpcTransport {
 const KEYWORDS = [
   { label: "let", doc: "Bind an immutable value, function, type alias, type set, or trait/impl." },
   { label: "var", doc: "Bind a mutable local or module variable." },
-  { label: "lmb", doc: "Lambda expression: `lmb (let x<int>)<int> { x + 1 }`." },
+  { label: "lmb", doc: "Lambda expression: `lmb (x<int>)<int> { x + 1 }` (`let` optional, `var` for mutable params)." },
   { label: "record", doc: "Record value or type: `record[ x: 1, y: 2 ]` / `record[ x: int, y: int ]`." },
   { label: "trait", doc: "Trait declaration: `let Show = trait[ show: fn(Self) -> str ];`." },
   { label: "enum", doc: "Tagged enum declaration: `enum Opt { Some(x: int), None }`." },
-  { label: "flow", doc: "Workflow literal: `flow<Ctx, E>[ step1, \"name\": step2 if cond, on: hk, ...sub ]`." },
+  { label: "flow", doc: "Workflow literal (no import needed): `flow<Ctx>[ f, g ]` (pure) or `flow<Ctx, E>[ step1, \"name\": step2 if cond, on: hk, ...sub ]`." },
   { label: "match", doc: "Pattern matching expression." },
   { label: "if", doc: "Conditional expression / statement." },
   { label: "else", doc: "Else branch of an `if`." },
@@ -124,7 +124,7 @@ const KEYWORDS = [
   { label: "return", doc: "Return from the enclosing function." },
   { label: "break", doc: "Break out of the enclosing loop." },
   { label: "continue", doc: "Skip to the next iteration of the enclosing loop." },
-  { label: "import", doc: "Import a module: `let vec = import(\"std/core/vec\");`." },
+  { label: "import", doc: "Import modules: `import \"std/core/io\";`, `import wf: \"std/core/flow\";`, `import [ \"std/core/vec\", res: \"std/core/result\" ];`." },
   { label: "export", doc: "Export module symbols: `export main, foo;`." },
   { label: "and", doc: "Logical AND (short-circuiting)." },
   { label: "or", doc: "Logical OR (short-circuiting)." },
@@ -152,7 +152,7 @@ const SNIPPETS = [
   {
     label: "lmb",
     detail: "Function / lambda",
-    insertText: "lmb (${1:let x<int>})<${2:int}> {\n  $0\n};",
+    insertText: "lmb (${1:x<int>})<${2:int}> {\n  $0\n};",
     doc: "Lambda function template",
   },
   {
@@ -182,8 +182,8 @@ const SNIPPETS = [
   {
     label: "import",
     detail: "Import module",
-    insertText: "let ${1:mod} = import(\"${2:std/core/io}\");",
-    doc: "Import a module with `let`",
+    insertText: "import \"${1:std/core/io}\";",
+    doc: "Import a module (alias = last path segment)",
   },
 ];
 

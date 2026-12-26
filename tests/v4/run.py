@@ -5350,6 +5350,23 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:16|2\n", run_it=True)
 
+        # flow<...>[...] 字面量不依赖用户把 std/core/flow 绑定为 `flow`（隐式依赖）。
+        check("flow_literal_no_import", """
+import io: "std/core/io";
+import "std/core/string";
+let inc = lmb (x<int>)<int> { x + 1 };
+let add_int = lmb (a<int>, b<int>)<int> { a + b };
+let main = lmb ()<int> {
+  let p = flow<int>[ inc, lmb (n) { n * 2 } ];
+  let a<int> = 3 |> add_int(10, -) |> p;
+  let flow = 7;
+  let b<int> = flow |> p;
+  io.write(io.stdout, string.format("OK:{}|{}\\n", [a, b]));
+  0
+};
+export main;
+""", 0, want_out="OK:28|16\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

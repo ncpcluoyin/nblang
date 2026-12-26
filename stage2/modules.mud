@@ -672,9 +672,40 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
   ;;     是新语句开始（处理 `let f = lmb(){…}` 漏分号这种写法）；
   ;;   * 其它 token 在深度 0 且处于语句开始位置时按关键字分派；
   ;;   * 语句开始状态只在"深度 0 的 `;`"之后重置。
+  ;; flow<...>[ ... ] 字面量由 parser 脱糖为隐藏绑定 __nb_flow 上的调用，
+  ;; 这里记下对 std/core/flow 的隐式依赖，用户无需手动 import。
+  var flow_dep = 0;
+  let __looks_flow_literal = lmb (let at<int>)<int> {
+    if __at(tokens, at + 1, "<", -1) == 0 { return 0 };
+    var p = at + 2;
+    var lv = 1;
+    while p < total and lv > 0 {
+      let ct = array.at(tokens, p);
+      if ct.kind == lexer.TK_EOF { return 0 };
+      let tx = ct.text;
+      if tx == "<" { lv = lv + 1 }
+      else if tx == ">" { lv = lv - 1 }
+      else if tx == ">>" { lv = lv - 2 }
+      else if tx == ";" or tx == "{" or tx == "}" or tx == "=" { return 0 };
+      p = p + 1
+    };
+    if lv != 0 { return 0 };
+    if p < total and __is(array.at(tokens, p), "[") == 1 { return 1 };
+    0
+  };
+
   while index < total {
     let tok = array.at(tokens, index);
     if tok.kind == lexer.TK_EOF { break };
+    if flow_dep == 0 and tok.kind == lexer.TK_IDENT and tok.text == "flow"
+       and __looks_flow_literal(index) == 1 {
+      flow_dep = 1;
+      vec.push(deps, "std/core/flow");
+      if map.has(dep_locs, "std/core/flow") == 0 {
+        map.put(dep_locs, "std/core/flow", record[ line: tok.line, col: tok.col ])
+      };
+      map.put(import_bindings, "__nb_flow", "std/core/flow")
+    };
 
     let is_open = tok.kind == lexer.TK_PUNCT
                   and (tok.text == "(" or tok.text == "[" or tok.text == "{");
