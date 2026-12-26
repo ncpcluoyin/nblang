@@ -5502,6 +5502,55 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:0:a,1:b,2:c|0:0,1:3,2:6,3:9|0:9,1:6,2:3,3:0|0:10,2:32\n", run_it=True)
 
+        check("sink_op", """
+import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/set", wf: "std/core/flow" ];
+let MyBuf = record[ total: int, count: int ];
+let Sink = trait[ push: fn(Self, int) -> Self ];
+let Sink<MyBuf> = record[
+  push: lmb (self<MyBuf>, x<int>)<MyBuf> {
+    self.total = self.total + x;
+    self.count = self.count + 1;
+    self
+  },
+];
+let inc = lmb (x<int>)<int> { x + 1 };
+let dbl = lmb (x<int>)<int> { x * 2 };
+let main = lmb ()<int> {
+  let xs<vec<int>> = vec.new();
+  xs <| 1 <| 2 <| 10 |> inc |> dbl;
+  let ss<map<str, int>> = set.new();
+  ss <| "a" <| "b" <| "a";
+  let w = wf.pure_new<int>();
+  w <| inc <| dbl;
+  let fv<int> = 3 |> w;
+  let buf<MyBuf> = record[ total: 0, count: 0 ];
+  buf <| 5 <| 10 <| 3 |> inc;
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}|{}\\n",
+    [vec.len(xs), vec.get(xs, 2), set.len(ss), fv, buf.total, buf.count]));
+  0
+};
+export main;
+""", 0, want_out="OK:3|22|2|8|19|3\n", run_it=True)
+
+        check("bad_sink_not_impl", """
+let main = lmb ()<int> {
+  let x<int> = 1;
+  x <| 2;
+  0
+};
+export main;
+""", 1, want_err="does not implement Sink for '<|'")
+
+        check("bad_sink_item_type", """
+import "std/core/vec";
+let main = lmb ()<int> {
+  let xs<vec<int>> = vec.new();
+  xs <| "oops";
+  0
+};
+export main;
+""", 1, want_err="vec '<|' item (int vs str)")
+
     if fails:
         for f in fails:
             print("FAIL " + f)

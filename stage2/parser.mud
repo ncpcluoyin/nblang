@@ -864,7 +864,8 @@ let __parse_comparison = lmb (let st<record[tokens:arr<record[kind:int, file_id:
   let left = __parse_bitor(st);
   var op = "";
   let tok = __peek(st, 0);
-  if tok.kind == lexer.TK_OP and __is_cmp_op(tok.text) == 1 {
+  if tok.kind == lexer.TK_OP and __is_cmp_op(tok.text) == 1
+     and (tok.text != "<" or __peek(st, 1).text != "|") {
     op = tok.text;
     __advance(st)
   } else if tok.kind == lexer.TK_IDENT and tok.text == "in" {
@@ -1038,6 +1039,21 @@ let __parse_pipe = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
   left
 };
 
+;; 容器写入 / 注入 `<|`（低于 `|>`，高于 `=`，左结合）：
+;;   out <| raw |> parse |> transform  ≡  out <| ((raw |> parse) |> transform)
+;;   xs <| 1 <| 2                       ≡  (xs <| 1) <| 2
+let __parse_sink = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
+  var left = __parse_pipe(st);
+  while __peek(st, 0).text == "<" and __peek(st, 1).text == "|" {
+    let tok = __peek(st, 0);
+    __advance(st);
+    __advance(st);
+    let right = __parse_pipe(st);
+    left = __binary(tok, "<|", left, right)
+  };
+  left
+};
+
 let __parse_bitxor = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   __parse_binary_level(st, __parse_bitand, ["^"])
 };
@@ -1060,7 +1076,7 @@ let __parse_mul = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
 
 let __parse_expr = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   __enter_nesting(st);
-  let node = __parse_pipe(st);
+  let node = __parse_sink(st);
   __leave_nesting(st);
   node
 };

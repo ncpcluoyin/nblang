@@ -2143,6 +2143,107 @@ let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   let lt = __expr(st, ctx, node.l);
   let rt = __expr(st, ctx, node.r);
   let op = node.op;
+  if op == "<|" {
+    let lr = __resolve(st, lt);
+    let ln = vec.get(st.nodes, lr);
+    let tnm = __type_name(st, lr, 0);
+    let sk_key = string.format("sk:{}:{}:{}", [st.mod_name, node.line, node.col]);
+    if tnm != "" and map.has(__trait_impls, string.format("Sink:{}", [tnm])) == 1 {
+      let imp = map.get(__trait_impls, string.format("Sink:{}", [tnm]));
+      if map.has(imp, "push") == 1 {
+        let pf = map.get(imp, "push");
+        let pfn = vec.get(st.nodes, __resolve(st, pf));
+        if pfn.kind == K_FN and array.len(pfn.xs) == 2 {
+          if st.strict > 0 {
+            __unify_hard(st, node, array.at(pfn.xs, 0), lr, "Sink.push self");
+            __unify_hard(st, node, array.at(pfn.xs, 1), rt, "Sink.push item")
+          } else {
+            __unify(st, node, array.at(pfn.xs, 0), lr, "Sink.push self");
+            __unify(st, node, array.at(pfn.xs, 1), rt, "Sink.push item")
+          };
+          let r0<arr<str>> = ["trait", tnm];
+          map.put(st.auto_types, sk_key, [r0]);
+          return pfn.a
+        }
+      }
+    };
+    if ln.kind == K_REC {
+      ;; vec<T>: blocks + size
+      if array.len(ln.ys) == 2
+         and array.at(ln.ys, 0) == "blocks" and array.at(ln.ys, 1) == "size" {
+        let blks = __resolve(st, array.at(ln.xs, 0));
+        let blks_n = vec.get(st.nodes, blks);
+        if blks_n.kind == K_ARR {
+          let blk = __resolve(st, blks_n.a);
+          let blk_n = vec.get(st.nodes, blk);
+          if blk_n.kind == K_ARR {
+            if st.strict > 0 {
+              __unify_hard(st, node, blk_n.a, rt, "vec '<|' item")
+            } else {
+              __unify(st, node, blk_n.a, rt, "vec '<|' item")
+            }
+          }
+        };
+        let r0<arr<str>> = ["vec"];
+        map.put(st.auto_types, sk_key, [r0]);
+        return lr
+      };
+      ;; set<T> (map<T, int>): keys + vals + slots + size
+      if array.len(ln.ys) == 4
+         and array.at(ln.ys, 0) == "keys" and array.at(ln.ys, 1) == "vals"
+         and array.at(ln.ys, 2) == "slots" and array.at(ln.ys, 3) == "size" {
+        let vals_t = __resolve(st, array.at(ln.xs, 1));
+        let vals_n = vec.get(st.nodes, vals_t);
+        if vals_n.kind == K_ARR and __kind(st, vals_n.a) == K_INT {
+          let keys_t = __resolve(st, array.at(ln.xs, 0));
+          let keys_n = vec.get(st.nodes, keys_t);
+          if keys_n.kind == K_ARR {
+            if st.strict > 0 {
+              __unify_hard(st, node, keys_n.a, rt, "set '<|' item")
+            } else {
+              __unify(st, node, keys_n.a, rt, "set '<|' item")
+            }
+          };
+          let r0<arr<str>> = ["set"];
+          map.put(st.auto_types, sk_key, [r0]);
+          return lr
+        }
+      };
+      ;; Flow<Ctx, E> / PureFlow<Ctx>: names + steps + hooks + __call
+      if array.len(ln.ys) == 4
+         and array.at(ln.ys, 0) == "names" and array.at(ln.ys, 1) == "steps"
+         and array.at(ln.ys, 2) == "hooks" and array.at(ln.ys, 3) == "__call" {
+        let cf_id = __resolve(st, array.at(ln.xs, 3));
+        let cf_n = vec.get(st.nodes, cf_id);
+        if cf_n.kind == K_FN and array.len(cf_n.xs) == 1 {
+          let r_coerced = __coerce_to_fn(st, node.r, cf_id, rt);
+          let ret_n = vec.get(st.nodes, __resolve(st, cf_n.a));
+          var is_res_wf = 0;
+          if ret_n.kind == K_ENUM and array.len(ret_n.ys) == 2 {
+            if array.at(ret_n.ys, 0) == "Ok" and array.at(ret_n.ys, 1) == "Err" {
+              is_res_wf = 1
+            }
+          };
+          if st.strict > 0 {
+            __unify_hard(st, node, cf_id, r_coerced, "flow '<|' step")
+          } else {
+            __unify(st, node, cf_id, r_coerced, "flow '<|' step")
+          };
+          if is_res_wf == 1 {
+            let r0<arr<str>> = ["flow"];
+            map.put(st.auto_types, sk_key, [r0])
+          } else {
+            let r0<arr<str>> = ["pure_flow"];
+            map.put(st.auto_types, sk_key, [r0])
+          };
+          return lr
+        }
+      }
+    };
+    let bad_nm = if tnm == "" { __tk_name(ln.kind) } else { tnm };
+    __hard(st, node, string.format("type mismatch: type '{}' does not implement Sink for '<|'", [bad_nm]));
+    return T_UNKNOWN
+  };
   if op == "+" or op == "-" or op == "*" or op == "/" {
     let lk = __kind(st, lt);
     let rk = __kind(st, rt);

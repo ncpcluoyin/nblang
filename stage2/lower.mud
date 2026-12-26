@@ -1905,6 +1905,96 @@ let __lower_typed_inner = lmb (let st<record[module_name:str, module_file_id:int
                        string.format("negate {}", [__ir_of(xb)]))
   };
   if node.k == ast.K_BINARY {
+    if node.op == "<|" {
+      let left = __lower_expr(st, ctx, node.l);
+      let right = __lower_expr(st, ctx, node.r);
+      let sk_rows = map.get(st.auto_types, string.format("sk:{}:{}:{}", [st.module_name, node.line, node.col]));
+      if sk_rows is not null and array.len(sk_rows) > 0 {
+        let sk_row = array.at(sk_rows, 0);
+        let sk_mode = array.at(sk_row, 0);
+        let lval = __c_of(left);
+        let rval = __c_of(right);
+        if sk_mode == "vec" {
+          __emit(ctx, string.format("nb_vec_push({}, {});", [lval, rval]),
+                 string.format("vec_push {} {}", [__ir_of(left), __ir_of(right)]));
+          return left
+        };
+        if sk_mode == "trait" and array.len(sk_row) >= 2 {
+          let tnm = array.at(sk_row, 1);
+          let fn_t = map.get(__impl_fns, string.format("Sink:{}:push", [tnm]));
+          if fn_t != null {
+            let fn_target<str> = fn_t;
+            let slot = __new_argv_slot(ctx, 2);
+            __emit(ctx, string.format("{}[0] = {};", [slot, lval]),
+                   string.format("{}[0] = {}", [slot, __ir_of(left)]));
+            __emit(ctx, string.format("{}[1] = {};", [slot, rval]),
+                   string.format("{}[1] = {}", [slot, __ir_of(right)]));
+            let result = __new_temp(ctx);
+            __emit(ctx, string.format("{} = {}(NULL, {}, 2);", [result, fn_target, slot]),
+                   string.format("{} = tcall {} 2", [result, fn_target]));
+            return __temp_value(result)
+          }
+        };
+        if sk_mode == "set" {
+          let stbl = map.get(st.export_fn, "std/core/set");
+          if stbl is not null {
+            let sfn = map.get(stbl, "add");
+            if sfn != null {
+              let fn_target<str> = sfn;
+              let slot = __new_argv_slot(ctx, 2);
+              __emit(ctx, string.format("{}[0] = {};", [slot, lval]),
+                     string.format("{}[0] = {}", [slot, __ir_of(left)]));
+              __emit(ctx, string.format("{}[1] = {};", [slot, rval]),
+                     string.format("{}[1] = {}", [slot, __ir_of(right)]));
+              let result = __new_temp(ctx);
+              __emit(ctx, string.format("{} = {}(NULL, {}, 2);", [result, fn_target, slot]),
+                     string.format("{} = tcall {} 2", [result, fn_target]));
+              return left
+            }
+          };
+          let mtbl = map.get(st.export_fn, "std/core/map");
+          if mtbl is not null {
+            let mfn = map.get(mtbl, "put_if_absent");
+            if mfn != null {
+              let fn_target<str> = mfn;
+              let slot = __new_argv_slot(ctx, 3);
+              __emit(ctx, string.format("{}[0] = {};", [slot, lval]),
+                     string.format("{}[0] = {}", [slot, __ir_of(left)]));
+              __emit(ctx, string.format("{}[1] = {};", [slot, rval]),
+                     string.format("{}[1] = {}", [slot, __ir_of(right)]));
+              __emit(ctx, string.format("{}[2] = nb_int(1);", [slot]),
+                     string.format("{}[2] = 1", [slot]));
+              let result = __new_temp(ctx);
+              __emit(ctx, string.format("{} = {}(NULL, {}, 3);", [result, fn_target, slot]),
+                     string.format("{} = tcall {} 3", [result, fn_target]));
+              return left
+            }
+          }
+        };
+        if sk_mode == "flow" or sk_mode == "pure_flow" {
+          let ftbl = map.get(st.export_fn, "std/core/flow");
+          if ftbl is not null {
+            let fname = if sk_mode == "pure_flow" { "pure_step" } else { "step" };
+            let ffn = map.get(ftbl, fname);
+            if ffn != null {
+              let fn_target<str> = ffn;
+              let slot = __new_argv_slot(ctx, 3);
+              __emit(ctx, string.format("{}[0] = {};", [slot, lval]),
+                     string.format("{}[0] = {}", [slot, __ir_of(left)]));
+              __emit(ctx, string.format("{}[1] = nb_str(\"sink_step\", 9);", [slot]),
+                     string.format("{}[1] = \"sink_step\"", [slot]));
+              __emit(ctx, string.format("{}[2] = {};", [slot, rval]),
+                     string.format("{}[2] = {}", [slot, __ir_of(right)]));
+              let result = __new_temp(ctx);
+              __emit(ctx, string.format("{} = {}(NULL, {}, 3);", [result, fn_target, slot]),
+                     string.format("{} = tcall {} 3", [result, fn_target]));
+              return __temp_value(result)
+            }
+          }
+        }
+      };
+      diag.panic("unlowered '<|' sink operator")
+    };
     let left = __lower_typed(st, ctx, node.l);
     let right = __lower_typed(st, ctx, node.r);
     let op = node.op;
