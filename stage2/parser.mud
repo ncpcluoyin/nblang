@@ -913,28 +913,76 @@ let __parse_bitor = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
   left
 };
 
-;; 管道 `x |> f` => `f(x)`；`x |> f(a)` => `f(x, a)`（低优先级、左结合）。
+;; 管道 `x |> f` => `f(x)`；`x |> f(a)` => `f(x, a)`；`x |> f(a, -)` => `f(a, x)`（低优先级、左结合）。
+var __pipe_rhs_depth<int> = 0;
+
 let __parse_pipe = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   var left = __parse_or(st);
   while __peek(st, 0).text == "|" and __peek(st, 1).text == ">" {
     let tok = __peek(st, 0);
     __advance(st);
     __advance(st);
-    var right = __parse_or(st);
+    let prev_pipe = __pipe_rhs_depth;
+    __pipe_rhs_depth = 1;
+    let right = __parse_or(st);
+    __pipe_rhs_depth = prev_pipe;
     if right.k == ast.K_CALL {
       let rc = right;
-      let all<vec<Node>> = vec.new();
-      vec.push(all, left);
-      var ai = 0;
-      while ai < array.len(rc.args) {
-        vec.push(all, array.at(rc.args, ai));
-        ai = ai + 1
+      var ph_count = 0;
+      var pi = 0;
+      while pi < array.len(rc.args) {
+        let pa = array.at(rc.args, pi);
+        if pa.k == ast.K_SYM {
+          if pa.name == "__pipe_ph__" { ph_count = ph_count + 1 }
+        };
+        pi = pi + 1
       };
-      right = __call(tok, rc.callee, vec.to_array(all), rc.type_args)
+      if ph_count == 0 {
+        let all<vec<Node>> = vec.new();
+        vec.push(all, left);
+        var ai = 0;
+        while ai < array.len(rc.args) {
+          vec.push(all, array.at(rc.args, ai));
+          ai = ai + 1
+        };
+        left = __call(tok, rc.callee, vec.to_array(all), rc.type_args)
+      } else if ph_count == 1 {
+        let all<vec<Node>> = vec.new();
+        var ai = 0;
+        while ai < array.len(rc.args) {
+          let pa = array.at(rc.args, ai);
+          var is_ph = 0;
+          if pa.k == ast.K_SYM {
+            if pa.name == "__pipe_ph__" { is_ph = 1 }
+          };
+          if is_ph == 1 { vec.push(all, left) } else { vec.push(all, pa) };
+          ai = ai + 1
+        };
+        left = __call(tok, rc.callee, vec.to_array(all), rc.type_args)
+      } else {
+        let pname = string.format("__pipe_{}_{}", [tok.line, tok.col]);
+        let decl = __let(tok, pname, left, null);
+        let all<vec<Node>> = vec.new();
+        var ai = 0;
+        while ai < array.len(rc.args) {
+          let pa = array.at(rc.args, ai);
+          var is_ph = 0;
+          if pa.k == ast.K_SYM {
+            if pa.name == "__pipe_ph__" { is_ph = 1 }
+          };
+          if is_ph == 1 { vec.push(all, __sym(tok, pname)) } else { vec.push(all, pa) };
+          ai = ai + 1
+        };
+        let call_n = __call(tok, rc.callee, vec.to_array(all), rc.type_args);
+        let tail = __expr_stmt(tok, call_n, 0);
+        let bstmts<vec<Node>> = vec.new();
+        vec.push(bstmts, decl);
+        vec.push(bstmts, tail);
+        left = __block(tok, vec.to_array(bstmts))
+      }
     } else {
-      right = __call(tok, right, [left], [])
-    };
-    left = right
+      left = __call(tok, right, [left], [])
+    }
   };
   left
 };
@@ -1161,9 +1209,17 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
 let __parse_arguments = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<arr<Node>> {
   let args = vec.new();
   if __eat_text(st, ")") is not null { return vec.to_array(args) };
+  let saved_pipe = __pipe_rhs_depth;
   var done = 0;
   while done == 0 {
-    vec.push(args, __parse_expr(st));
+    if saved_pipe > 0 and __peek(st, 0).text == "-" and (__peek(st, 1).text == "," or __peek(st, 1).text == ")") {
+      let mtok = __advance(st);
+      vec.push(args, __sym(mtok, "__pipe_ph__"))
+    } else {
+      __pipe_rhs_depth = 0;
+      vec.push(args, __parse_expr(st));
+      __pipe_rhs_depth = saved_pipe
+    };
     let comma = __eat_text(st, ",");
     if comma is null {
       __expect_text_as(st, ")", "')' or ','");

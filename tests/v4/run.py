@@ -5170,6 +5170,74 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="3|30|1|lim|6\n", run_it=True)
 
+        check("pipe_placeholder", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let sub = lmb (let a<int>, let b<int>)<int> { a - b };
+let mul_add = lmb (let a<int>, let b<int>, let c<int>)<int> { a * b + c };
+let dbl = lmb (let x<int>)<int> { x * 2 };
+let inc = lmb (let x<int>)<int> { x + 1 };
+let main = lmb ()<int> {
+  var hits = 0;
+  let next = lmb ()<int> { hits = hits + 1; 7 };
+  let r1 = 3 |> sub(10, -);
+  let r2 = 3 |> sub(-, 10);
+  let r3 = 5 |> mul_add(2, -, 1);
+  let r4 = next() |> sub(-, -);
+  let r5 = 4 |> sub(-1);
+  let r6 = 3 |> inc |> dbl;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}|{}\\n", [r1, r2, r3, r4, hits, r5, r6]));
+  0
+};
+export main;
+""", 0, want_out="7|-7|11|0|1|5|8\n", run_it=True)
+
+        check("flow_implicit_fn", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let s_add = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x + 10) };
+let s_mul = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x * 2) };
+let s_lim = lmb (let x<int>)<Result<int, str>> {
+  if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+};
+let main = lmb ()<int> {
+  let sub = flow<int, str>[ s_add, "mul": s_mul if 1 ];
+  let r1 = sub(3);
+  let r2 = 3 |> sub;
+  let r3 = 3 |> flow<int, str>[ s_add, s_mul ];
+  let outer = flow<int, str>[ "sub": sub, "lim": s_lim ];
+  let r4 = 5 |> outer;
+  let r5 = r1 |> result.and_then(-, outer);
+  let fn_v<fn(int) -> Result<int, str>> = sub;
+  let r6 = fn_v(4);
+  let xs<vec<int>> = vec.new();
+  vec.push(xs, 1);
+  vec.push(xs, 2);
+  let ys<vec<Result<int, str>>> = vec.map_vec(xs, sub);
+  let y0 = result.unwrap_or(vec.get(ys, 0), -1);
+  let y1 = result.unwrap_or(vec.get(ys, 1), -1);
+  let tr = 5 |> flow.run_trace(outer, -);
+  let adder = record[ bias: 100, __call: lmb (let x<int>)<int> { x + 100 } ];
+  let r7 = 5 |> adder;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\\n", [
+    result.unwrap_or(r1, -1),
+    result.unwrap_or(r2, -1),
+    result.unwrap_or(r3, -1),
+    result.unwrap_or(r4, -1),
+    result.is_err(r5),
+    result.unwrap_or(r6, -1),
+    y0, y1,
+    flow.len(outer),
+    r7
+  ]));
+  0
+};
+export main;
+""", 0, want_out="26|26|26|30|1|28|22|24|2|105\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

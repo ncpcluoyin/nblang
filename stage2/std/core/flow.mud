@@ -5,20 +5,43 @@ let vec = import("std/core/vec");
 let array = import("std/core/array");
 let result = import("std/core/result");
 
-let new = lmb<Ctx, E>()<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+let new = lmb<Ctx, E>()<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]> {
   let ns<vec<str>> = vec.new();
   let ss<vec<fn(Ctx) -> Result<Ctx, E>>> = vec.new();
   let hs<vec<fn(str, Ctx) -> null>> = vec.new();
-  record[ names: ns, steps: ss, hooks: hs ]
+  let call_fn = lmb (let init<Ctx>)<Result<Ctx, E>> {
+    var cur<Ctx> = init;
+    let n = vec.len(ss);
+    let nh = vec.len(hs);
+    var i = 0;
+    while i < n {
+      let sname = vec.get(ns, i);
+      var hi = 0;
+      while hi < nh {
+        let hk = vec.get(hs, hi);
+        hk(sname, cur);
+        hi = hi + 1
+      };
+      let f = vec.get(ss, i);
+      let r = f(cur);
+      if result.is_err(r) == 1 {
+        return r
+      };
+      cur = result.unwrap(r);
+      i = i + 1
+    };
+    result.ok<Ctx, E>(cur)
+  };
+  record[ names: ns, steps: ss, hooks: hs, __call: call_fn ]
 };
 
-let step = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+let step = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]> {
   vec.push(wf.names, name);
   vec.push(wf.steps, f);
   wf
 };
 
-let step_if = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let cond<int>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+let step_if = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>, let cond<int>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]> {
   if cond != 0 {
     vec.push(wf.names, name);
     vec.push(wf.steps, f)
@@ -26,12 +49,12 @@ let step_if = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Res
   wf
 };
 
-let on_step = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let hook<fn(str, Ctx) -> null>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+let on_step = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>, let hook<fn(str, Ctx) -> null>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]> {
   vec.push(wf.hooks, hook);
   wf
 };
 
-let compose = lmb<Ctx, E>(let a<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let b<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]> {
+let compose = lmb<Ctx, E>(let a<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>, let b<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>)<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]> {
   let out = new<Ctx, E>();
   var i = 0;
   let na = vec.len(a.steps);
@@ -62,39 +85,20 @@ let compose = lmb<Ctx, E>(let a<record[names:vec<str>, steps:vec<fn(Ctx) -> Resu
   out
 };
 
-let names = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>)<arr<str>> {
+let names = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>)<arr<str>> {
   vec.to_array(wf.names)
 };
 
-let len = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>)<int> {
+let len = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>)<int> {
   vec.len(wf.steps)
 };
 
-let run = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let init<Ctx>)<Result<Ctx, E>> {
-  var cur<Ctx> = init;
-  let n = vec.len(wf.steps);
-  let nh = vec.len(wf.hooks);
-  var i = 0;
-  while i < n {
-    let sname = vec.get(wf.names, i);
-    var hi = 0;
-    while hi < nh {
-      let hk = vec.get(wf.hooks, hi);
-      hk(sname, cur);
-      hi = hi + 1
-    };
-    let f = vec.get(wf.steps, i);
-    let r = f(cur);
-    if result.is_err(r) == 1 {
-      return r
-    };
-    cur = result.unwrap(r);
-    i = i + 1
-  };
-  result.ok<Ctx, E>(cur)
+let run = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>, let init<Ctx>)<Result<Ctx, E>> {
+  let f = wf.__call;
+  f(init)
 };
 
-let run_trace = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>]>, let init<Ctx>)<record[res:Result<Ctx, E>, ran:arr<str>, failed_at:str]> {
+let run_trace = lmb<Ctx, E>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>]>, let init<Ctx>)<record[res:Result<Ctx, E>, ran:arr<str>, failed_at:str]> {
   var cur<Ctx> = init;
   let ran<vec<str>> = vec.new();
   let n = vec.len(wf.steps);

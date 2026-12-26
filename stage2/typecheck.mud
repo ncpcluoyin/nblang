@@ -1668,6 +1668,31 @@ let __module_call_name = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:
   ""
 };
 
+let __rec_call_fn = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let tid<int>)<int> {
+  let r = __resolve(st, tid);
+  let n = vec.get(st.nodes, r);
+  if n.kind != K_REC { return -1 };
+  var i = 0;
+  while i < array.len(n.ys) {
+    if array.at(n.ys, i) == "__call" {
+      let ft = __resolve(st, array.at(n.xs, i));
+      if __kind(st, ft) == K_FN { return ft };
+      return -1
+    };
+    i = i + 1
+  };
+  -1
+};
+
+let __coerce_to_fn = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let expr_node<Node>, let exp_tid<int>, let act_tid<int>)<int> {
+  if __kind(st, exp_tid) != K_FN { return act_tid };
+  if __kind(st, act_tid) != K_REC { return act_tid };
+  let cfn = __rec_call_fn(st, act_tid);
+  if cfn < 0 { return act_tid };
+  map.put(st.auto_types, string.format("fc:{}:{}:{}:{}", [st.mod_name, expr_node.k, expr_node.line, expr_node.col]), [["1"]]);
+  cfn
+};
+
 let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let a<int>,  let b<int>,  let what<str>)<int> {
   let ka = __kind(st, a);
   let kb = __kind(st, b);
@@ -4228,9 +4253,18 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     vec.push(args, __expr(st, ctx, array.at(node.args, i)));
     i = i + 1
   };
-  let r = __resolve(st, callee);
-  let n = vec.get(st.nodes, r);
-  let kind = n.kind;
+  var r = __resolve(st, callee);
+  var n = vec.get(st.nodes, r);
+  var kind = n.kind;
+  if kind == K_REC {
+    let cfn = __rec_call_fn(st, r);
+    if cfn >= 0 {
+      map.put(st.auto_types, string.format("fc:{}:{}:{}:{}", [st.mod_name, node.callee.k, node.callee.line, node.callee.col]), [["1"]]);
+      r = cfn;
+      n = vec.get(st.nodes, r);
+      kind = n.kind
+    }
+  };
   if kind == K_UNKNOWN { return T_UNKNOWN };
   if kind == K_VAR {
     __constrain(st, r, B_FN, node, "call target");
@@ -4345,10 +4379,18 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     ps = vec.to_array(psv);
     ret_t = __subst_type(st, n.a, old_ids, new_ids, 0);
     var bci = 0;
-    while bci < array.len(ps) and bci < array.len(args) {
+    while bci < array.len(ps) and bci < vec.len(args) {
+      let coerced_a = __coerce_to_fn(st, array.at(node.args, bci), array.at(ps, bci), vec.get(args, bci));
+      if coerced_a != vec.get(args, bci) { vec.set(args, bci, coerced_a) };
       __check_required(st, node, array.at(ps, bci), vec.get(args, bci), 0);
       bci = bci + 1
     }
+  };
+  var fci = 0;
+  while fci < array.len(ps) and fci < vec.len(args) {
+    let coerced_a = __coerce_to_fn(st, array.at(node.args, fci), array.at(ps, fci), vec.get(args, fci));
+    if coerced_a != vec.get(args, fci) { vec.set(args, fci, coerced_a) };
+    fci = fci + 1
   };
   ;; 泛型函数作为值传递：若实参是泛型函数符号、形参是具体函数类型，
   ;; 按函数类型实例化泛型类型参数并记录值位置的特化请求。
@@ -4618,10 +4660,16 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
           }
         }
       };
+      var tail_body_t = body_t;
+      if array.len(bbody) > 0 {
+        var tailn_fc = array.at(bbody, array.len(bbody) - 1);
+        if tailn_fc.k == ast.K_EXPR_STMT { tailn_fc = tailn_fc.expr };
+        tail_body_t = __coerce_to_fn(st, tailn_fc, rt, body_t)
+      };
       __unify_hard(st, node, n.a, rt, "return annotation");
-      __unify_hard(st, node, n.a, body_t, "return");
+      __unify_hard(st, node, n.a, tail_body_t, "return");
       if lam_generic == 0 {
-        __defer_check(st, node, body_t, "return", [])
+        __defer_check(st, node, tail_body_t, "return", [])
       }
     } else if array.len(lrts) > 1 {
       let bk = __kind(st, body_t);
@@ -5160,9 +5208,10 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
             }
           }
         };
+        let vt_coerced = __coerce_to_fn(st, s.value, at, vt);
         __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]));
-        __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
-        __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), [])
+        __unify_hard(st, s, tid, vt_coerced, string.format("binding '{}'", [s.name]));
+        __defer_check(st, s, vt_coerced, string.format("binding '{}'", [s.name]), [])
       }
     } else if tid >= 0 {
       __unify(st, s, tid, vt, string.format("binding '{}'", [s.name]))
@@ -5228,10 +5277,11 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
             }
           }
         };
+        let vt_asgn = __coerce_to_fn(st, s.value, tid, vt);
         if st.strict > 0 {
-          __unify_hard(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+          __unify_hard(st, s, tid, vt_asgn, string.format("assign '{}'", [target.name]))
         } else {
-          __unify(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+          __unify(st, s, tid, vt_asgn, string.format("assign '{}'", [target.name]))
         }
       }
     } else if target.k == ast.K_FIELD {
@@ -5294,8 +5344,9 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
                 }
               }
             };
+            let vt_fld = __coerce_to_fn(st, s.value, field_tid, vt);
             if st.strict > 0 {
-              __unify_hard(st, s, field_tid, vt,
+              __unify_hard(st, s, field_tid, vt_fld,
                            string.format("field '{}'", [target.name]))
             } else {
               __unify(st, s, field_tid, vt,
@@ -5413,10 +5464,13 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
           }
         };
         };
+        var vt_ret = vt;
+        let sv_r0 = s.value;
+        if sv_r0 is not null { vt_ret = __coerce_to_fn(st, sv_r0, ctx.ret, vt) };
         if st.strict > 0 {
-          __unify_hard(st, s, ctx.ret, vt, "return")
+          __unify_hard(st, s, ctx.ret, vt_ret, "return")
         } else {
-          __unify(st, s, ctx.ret, vt, "return")
+          __unify(st, s, ctx.ret, vt_ret, "return")
         }
       }
     };
