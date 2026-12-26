@@ -5136,6 +5136,40 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="3|30|1|lim\n", run_it=True)
 
+        check("flow_sugar", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let s_add = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x + 10) };
+let s_mul = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x * 2) };
+let s_lim = lmb (let x<int>)<Result<int, str>> {
+  if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+};
+let main = lmb ()<int> {
+  let log<vec<str>> = vec.new();
+  let hk = lmb (let nm<str>, let v<int>)<null> { vec.push(log, nm); null };
+  let base = flow<int, str>[
+    s_add,
+    "mul": s_mul if 1,
+    "skip": s_mul if 0,
+  ];
+  let wf = flow<int, str>[
+    on: hk,
+    ...base,
+    "lim": s_lim,
+  ];
+  let r1 = flow.run_trace(wf, 5);
+  let r2 = flow.run_trace(wf, 20);
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}\\n", [
+    flow.len(wf), result.unwrap_or(r1.res, -1), result.is_err(r2.res), r2.failed_at, vec.len(log)
+  ]));
+  0
+};
+export main;
+""", 0, want_out="3|30|1|lim|6\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

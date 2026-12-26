@@ -1004,6 +1004,13 @@ let __looks_like_trait_method_call = lmb (let st<record[tokens:arr<record[kind:i
   1
 };
 
+let __looks_like_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
+  let c = __scan_cursor(st.tokens, st.pos + 1);
+  if __scan_type_list(c) == 0 { return 0 };
+  if __cur_text(c) != "[" { return 0 };
+  1
+};
+
 ;; `expr?` 脱糖：外层函数返回 Result/Option 时，错误/空值早返回，成功取值。
 let __try_sugar = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>,  let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>,  let expr<Node>)<Node> {
   if vec.len(__lambda_rets) == 0 {
@@ -1230,6 +1237,9 @@ let __parse_primary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
       __error_at(st, string.format("expected expression, got keyword '{}'",
                                    [text]), tok)
     };
+    if text == "flow" and __peek(st, 1).text == "<" and __looks_like_flow_literal(st) == 1 {
+      return __parse_flow_literal(st)
+    };
     __advance(st);
     return __sym(tok, text)
   };
@@ -1422,6 +1432,76 @@ let __parse_array_literal = lmb (let st<record[tokens:arr<record[kind:int, file_
   };
   __expect_text(st, "]");
   __array(tok, vec.to_array(elements))
+};
+
+;; Workflow 语法糖：`flow<Ctx, E>[ s_add, "mul": s_mul if cond, on: hook, ...wf1 ]`
+;; 在 parser 层脱糖为 std/core/flow 的标准块表达式。
+let __parse_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
+  let tok = __advance(st);
+  let targs = __parse_typeset(st);
+  __expect_text(st, "[");
+  let wfname = string.format("__wf_{}_{}", [tok.line, tok.col]);
+  let flow_sym = __sym(tok, "flow");
+  let wf_sym = __sym(tok, wfname);
+  let stmts<vec<Node>> = vec.new();
+  let new_call = __call(tok, __field_node(tok, flow_sym, "new"), [], targs);
+  vec.push(stmts, __var(tok, wfname, new_call, null));
+  var step_idx = 0;
+  while __at_text(st, "]") == 0 {
+    let t0 = __peek(st, 0);
+    if t0.kind == lexer.TK_EOF {
+      __error(st, "unterminated flow literal")
+    };
+    if t0.text == "." and __peek(st, 1).text == "." and __peek(st, 2).text == "." {
+      __advance(st);
+      __advance(st);
+      __advance(st);
+      let other = __parse_expr(st);
+      let comp = __call(t0, __field_node(t0, flow_sym, "compose"), [wf_sym, other], []);
+      vec.push(stmts, __assign(t0, wf_sym, comp))
+    } else if t0.kind == lexer.TK_IDENT and t0.text == "on" and __peek(st, 1).text == ":" {
+      __advance(st);
+      __advance(st);
+      let hk = __parse_expr(st);
+      let hcall = __call(t0, __field_node(t0, flow_sym, "on_step"), [wf_sym, hk], []);
+      vec.push(stmts, __expr_stmt(t0, hcall, 1))
+    } else {
+      var sname = "";
+      var has_name = 0;
+      if t0.kind == lexer.TK_STR and __peek(st, 1).text == ":" {
+        sname = t0.sval;
+        has_name = 1;
+        __advance(st);
+        __advance(st)
+      };
+      let fn_expr = __parse_expr(st);
+      if has_name == 0 {
+        if fn_expr.k == ast.K_SYM {
+          let fsym = fn_expr;
+          sname = fsym.name
+        } else {
+          sname = string.format("step_{}", [step_idx])
+        }
+      };
+      step_idx = step_idx + 1;
+      let name_node = __str(t0, sname);
+      if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "if" {
+        __advance(st);
+        let cond = __parse_expr(st);
+        let sc = __call(t0, __field_node(t0, flow_sym, "step_if"),
+                        [wf_sym, cond, name_node, fn_expr], []);
+        vec.push(stmts, __expr_stmt(t0, sc, 1))
+      } else {
+        let sc = __call(t0, __field_node(t0, flow_sym, "step"),
+                        [wf_sym, name_node, fn_expr], []);
+        vec.push(stmts, __expr_stmt(t0, sc, 1))
+      }
+    };
+    if __eat_text(st, ",") is null { break }
+  };
+  __expect_text(st, "]");
+  vec.push(stmts, __expr_stmt(tok, wf_sym, 0));
+  __block(tok, vec.to_array(stmts))
 };
 
 ;; 跳过配对的花括号块，不建 AST；返回 } 之后的 token 下标。
