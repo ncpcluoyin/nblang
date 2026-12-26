@@ -5432,6 +5432,44 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:8|21|9|8|2\n", run_it=True)
 
+        check("for_range_and_short", """
+import [ io: "std/core/io", "std/core/string", "std/core/vec" ];
+let main = lmb ()<int> {
+  var s1 = 0;
+  for x in [1, 2, 3, 4] { s1 = s1 + x };
+  let r1<vec<int>> = vec.new();
+  for i in 0..5 { vec.push(r1, i) };
+  let r2<vec<int>> = vec.new();
+  for i in 0..10:2 { vec.push(r2, i) };
+  let r3<vec<int>> = vec.new();
+  for i in 0..10:-3 { vec.push(r3, i) };
+  var zc = 0;
+  for i in 0..10:0 { zc = zc + 1 };
+  for i in 5..5 { zc = zc + 1 };
+  for i in 5..2 { zc = zc + 1 };
+  let r4<vec<int>> = vec.new();
+  for var i in 0..10 {
+    if i % 2 == 0 { continue };
+    if i == 7 { break };
+    vec.push(r4, i)
+  };
+  let a = 1;
+  let b = 8;
+  let st = 3;
+  var s2 = 0;
+  for i<int> in a..b:st { s2 = s2 + i };
+  let fmt_vec = lmb (v<vec<int>>)<str> {
+    let parts<vec<str>> = vec.new();
+    for x in vec.to_array(v) { vec.push(parts, string.to_string(x)) };
+    string.join(vec.to_array(parts), ",")
+  };
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}|{}|{}\\n",
+    [s1, fmt_vec(r1), fmt_vec(r2), fmt_vec(r3), zc, fmt_vec(r4), s2]));
+  0
+};
+export main;
+""", 0, want_out="OK:10|0,1,2,3,4|0,2,4,6,8|9,6,3,0|0|1,3,5|12\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

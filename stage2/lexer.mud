@@ -363,7 +363,8 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
     };
 
     ;; 小数点：必须后面还有数字，否则是词法错误（`1.` / `1.foo`）。
-    if peek(0) == 46 {
+    ;; 遇到 `..`（区间迭代 `0..10`）时不要按小数点吞掉。
+    if peek(0) == 46 and peek(1) != 46 {
       if peek(1) < 48 or peek(1) > 57 {
         diag.error_at(file, line, col_of(pos),
                       "float literal needs a digit after '.'")

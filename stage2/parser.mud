@@ -1199,6 +1199,7 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
       __expect_text(st, "]");
       node = __index_node(tok, node, index)
     } else if tok.text == "." {
+      if __peek(st, 1).text == "." { return node };
       __advance(st);
       let name_tok = __expect_name(st, "a field name");
       let fname = name_tok.text;
@@ -1396,22 +1397,65 @@ let __parse_while = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
 ;; 循环变量只在循环体里可见、每轮新建（01 §4.2）；它与循环体局部名共用
 ;; 一个块（09 §5.8），所以：先 push 作用域 → 声明循环变量 → 解析块时
 ;; 不再 push。
+let __build_range_branch = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let mode<str>, let vname<str>, let types<arr<NodeType>?>, let init_expr<Node>, let step_expr<Node>, let stop_op<str>, let bound_expr<Node>, let body<record[k:int, line:int, col:int, body:arr<Node>]>)<record[k:int, line:int, col:int, body:arr<Node>]> {
+  let rn_i = string.format("__ri_{}_{}", [tok.line, tok.col]);
+  let rn_f = string.format("__rf_{}_{}", [tok.line, tok.col]);
+  let sym_i = __sym(tok, rn_i);
+  let sym_f = __sym(tok, rn_f);
+  let one = __int(tok, 1, 0);
+  let zero = __int(tok, 0, 0);
+  let wstmts<vec<Node>> = vec.new();
+  vec.push(wstmts, __expr_stmt(tok, __if(tok, __compare(tok, "==", sym_f, one),
+                        __block(tok, [__assign(tok, sym_f, zero)]),
+                        __block(tok, [__assign(tok, sym_i, __binary(tok, "+", sym_i, step_expr))])), 1));
+  vec.push(wstmts, __expr_stmt(tok, __if(tok, __compare(tok, stop_op, sym_i, bound_expr),
+                        __block(tok, [__break(tok)]), null), 1));
+  if mode == "var" {
+    vec.push(wstmts, __var(tok, vname, sym_i, types))
+  } else {
+    vec.push(wstmts, __let(tok, vname, sym_i, types))
+  };
+  var bi = 0;
+  while bi < array.len(body.body) {
+    vec.push(wstmts, array.at(body.body, bi));
+    bi = bi + 1
+  };
+  let loop_node = __while(tok, one, __block(tok, vec.to_array(wstmts)));
+  __block(tok, [
+    __var(tok, rn_i, init_expr, null),
+    __var(tok, rn_f, one, null),
+    __expr_stmt(tok, loop_node, 1),
+  ])
+};
+
 let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   let tok = __advance(st);
   let mode_tok = __peek(st, 0);
-  var mode = "";
+  var mode = "let";
   if mode_tok.kind == lexer.TK_IDENT
      and (mode_tok.text == "let" or mode_tok.text == "var") {
-    mode = mode_tok.text;
-    __advance(st)
-  } else {
-    __error_at(st, "for needs 'let' or 'var' before the loop variable",
-               mode_tok)
+    let next_tok = __peek(st, 1);
+    if next_tok.kind == lexer.TK_IDENT {
+      mode = mode_tok.text;
+      __advance(st)
+    }
   };
   let name_tok = __expect_name(st, "a loop variable name");
   let types = __parse_optional_typeset(st);
   __expect_text_as(st, "in", "'in' after the loop variable");
   let iter = __parse_expr(st);
+  var is_range = 0;
+  var end_expr<Node?> = null;
+  var step_expr<Node?> = null;
+  if __peek(st, 0).text == "." and __peek(st, 1).text == "." {
+    is_range = 1;
+    __advance(st);
+    __advance(st);
+    end_expr = __parse_expr(st);
+    if __eat_text(st, ":") is not null {
+      step_expr = __parse_expr(st)
+    }
+  };
 
   __push_scope(st);
   __declare(st, name_tok.text, name_tok.line, name_tok.col);
@@ -1419,6 +1463,35 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
   let body = __parse_block_no_scope(st);
   st.loop_depth = st.loop_depth - 1;
   __pop_scope(st);
+
+  if is_range == 1 and end_expr is not null {
+    let rn_s = string.format("__rs_{}_{}", [tok.line, tok.col]);
+    let rn_e = string.format("__re_{}_{}", [tok.line, tok.col]);
+    let sym_s = __sym(tok, rn_s);
+    let sym_e = __sym(tok, rn_e);
+    if step_expr is null {
+      let one = __int(tok, 1, 0);
+      let br = __build_range_branch(tok, mode, name_tok.text, types, sym_s, one, ">=", sym_e, body);
+      return __block(tok, [
+        __let(tok, rn_s, iter, null),
+        __let(tok, rn_e, end_expr, null),
+        __expr_stmt(tok, br, 1),
+      ])
+    };
+    let rn_st = string.format("__rst_{}_{}", [tok.line, tok.col]);
+    let sym_st = __sym(tok, rn_st);
+    let zero = __int(tok, 0, 0);
+    let one = __int(tok, 1, 0);
+    let pos_br = __build_range_branch(tok, mode, name_tok.text, types, sym_s, sym_st, ">=", sym_e, body);
+    let neg_br = __build_range_branch(tok, mode, name_tok.text, types, __binary(tok, "-", sym_e, one), sym_st, "<", sym_s, body);
+    return __block(tok, [
+      __let(tok, rn_s, iter, null),
+      __let(tok, rn_e, end_expr, null),
+      __let(tok, rn_st, step_expr, null),
+      __expr_stmt(tok, __if(tok, __compare(tok, ">", sym_st, zero), pos_br,
+           __if(tok, __compare(tok, "<", sym_st, zero), neg_br, null)), 1),
+    ])
+  };
   __for(tok, mode, name_tok.text, iter, body, types)
 };
 
