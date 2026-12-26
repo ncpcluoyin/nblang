@@ -118,9 +118,25 @@ let print = lmb (let x<int,float,str,null>)<null> {
   write(stdout, string.to_string(x))
 };
 
+;; 可链式写入的流句柄（配合 `<|` 运算符，避免与普通 int 冲突）。
+let Stream = record[ fd: int ];
+
+let stream = lmb (let fd<int>)<Stream> {
+  record[ fd: fd ]
+};
+
+let stdout_stream = lmb ()<Stream> {
+  record[ fd: stdout ]
+};
+
+let stderr_stream = lmb ()<Stream> {
+  record[ fd: stderr ]
+};
+
 export read_fd, write_fd, open, close, isatty, environment, arguments, exit,
        panic, read_byte, read_byte_opt, read_line, read_line_opt, read_all,
-       write, say, print, executable_path, stdin, stdout, stderr;
+       write, say, print, executable_path, stdin, stdout, stderr,
+       Stream, stream, stdout_stream, stderr_stream;
 
 let read_line_opt = lmb (let fd<int>)<Option<str>> {
   let s<str?> = read_line(fd);

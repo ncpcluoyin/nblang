@@ -5551,6 +5551,19 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="vec '<|' item (int vs str)")
 
+        check("sink_stream", """
+import [ io: "std/core/io", "std/core/string", "std/core/sink", "std/core/vec" ];
+let main = lmb ()<int> {
+  let out = io.stdout_stream();
+  out <| "count=" <| 42 |> string.to_string <| "\\n";
+  let xs<vec<int>> = vec.new();
+  sink.push_vec(xs, 7);
+  out <| "v=" <| vec.get(xs, 0) |> string.to_string <| "\\n";
+  0
+};
+export main;
+""", 0, want_out="count=42\nv=7\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

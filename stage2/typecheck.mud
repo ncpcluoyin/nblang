@@ -2209,6 +2209,19 @@ let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
           return lr
         }
       };
+      ;; io.Stream: record[ fd: int ]
+      if array.len(ln.ys) == 1
+         and array.at(ln.ys, 0) == "fd"
+         and __kind(st, array.at(ln.xs, 0)) == K_INT {
+        if st.strict > 0 {
+          __unify_hard(st, node, T_STR, rt, "stream '<|' item")
+        } else {
+          __unify(st, node, T_STR, rt, "stream '<|' item")
+        };
+        let r0<arr<str>> = ["stream"];
+        map.put(st.auto_types, sk_key, [r0]);
+        return lr
+      };
       ;; Flow<Ctx, E> / PureFlow<Ctx>: names + steps + hooks + __call
       if array.len(ln.ys) == 4
          and array.at(ln.ys, 0) == "names" and array.at(ln.ys, 1) == "steps"

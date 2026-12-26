@@ -1919,6 +1919,11 @@ let __lower_typed_inner = lmb (let st<record[module_name:str, module_file_id:int
                  string.format("vec_push {} {}", [__ir_of(left), __ir_of(right)]));
           return left
         };
+        if sk_mode == "stream" {
+          __emit(ctx, string.format("nb_write_fd(nb_field({}, \"fd\", 2), {});", [lval, rval]),
+                 string.format("stream_write {} {}", [__ir_of(left), __ir_of(right)]));
+          return left
+        };
         if sk_mode == "trait" and array.len(sk_row) >= 2 {
           let tnm = array.at(sk_row, 1);
           let fn_t = map.get(__impl_fns, string.format("Sink:{}:push", [tnm]));
