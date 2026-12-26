@@ -5382,6 +5382,39 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:2|inc,double|10|inc>double\n", run_it=True)
 
+        check("infer_ctx_result_option", """
+import [ io: "std/core/io", "std/core/string", "std/core/result", "std/core/option", "std/core/vec" ];
+let half = lmb (x<int>)<Result<int, str>> {
+  if x % 2 == 1 { return result.err("odd") };
+  result.ok(x / 2)
+};
+let limit = lmb (x<int>)<Result<int, str>> {
+  if x > 50 { result.err("big") } else { result.ok(x) }
+};
+let find = lmb (x<int>)<Option<int>> {
+  if x < 0 { option.none() } else { option.some(x) }
+};
+let main = lmb ()<int> {
+  let a<Result<int, str>> = result.ok(1);
+  let b<Result<int, str>> = result.err("bad");
+  var c<Option<str>> = option.none();
+  c = option.some("hi");
+  let w = flow<int, str>[ lmb (x<int>)<int> { x + 2 }, limit ];
+  let r1 = 3 |> w;
+  let r2 = 60 |> w;
+  let opts<vec<Option<int>>> = vec.new();
+  vec.push(opts, option.none());
+  vec.push(opts, option.some(4));
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}|{}|{}|{}\\n",
+    [result.unwrap_or(a, 0), result.is_err(b), option.unwrap_or(c, "-"),
+     result.unwrap_or(half(8), -1), result.is_err(half(3)),
+     option.unwrap_or(find(-1), 7),
+     result.unwrap_or(r1, -1), result.is_err(r2)]));
+  0
+};
+export main;
+""", 0, want_out="OK:1|1|hi|4|1|7|5|1\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

@@ -866,6 +866,81 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
 };
 
 ;; 分支合并：相同/可合并才合并，否则 unknown（T2a 不建并集）。
+let __unify_join_vars = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let a<int>, let b<int>, let depth<int>)<null> {
+  if depth > 16 { return null };
+  let ra = __resolve(st, a);
+  let rb = __resolve(st, b);
+  if ra == rb { return null };
+  let na = vec.get(st.nodes, ra);
+  let nb = vec.get(st.nodes, rb);
+  if na.kind == K_UNKNOWN or nb.kind == K_UNKNOWN { return null };
+  if na.kind == K_VAR and na.poly == 0 {
+    if nb.kind == K_VAR {
+      if nb.poly == 0 {
+        var m = na.b;
+        if m == 0 { m = nb.b } else if nb.b != 0 { m = m & nb.b };
+        if m != 0 { nb.b = m };
+        na.a = rb
+      }
+    } else if __mask_ok(na.b, nb.kind) == 1 {
+      na.a = rb
+    };
+    return null
+  };
+  if nb.kind == K_VAR and nb.poly == 0 {
+    if __mask_ok(nb.b, na.kind) == 1 {
+      nb.a = ra
+    };
+    return null
+  };
+  if na.kind == K_REC and nb.kind == K_REC {
+    if array.len(na.xs) == array.len(nb.xs) and array.len(na.ys) == array.len(nb.ys) {
+      var fi = 0;
+      var same = 1;
+      while fi < array.len(na.ys) {
+        if array.at(na.ys, fi) != array.at(nb.ys, fi) { same = 0 };
+        fi = fi + 1
+      };
+      if same == 1 {
+        fi = 0;
+        while fi < array.len(na.xs) {
+          __unify_join_vars(st, array.at(na.xs, fi), array.at(nb.xs, fi), depth + 1);
+          fi = fi + 1
+        }
+      }
+    };
+    return null
+  };
+  if na.kind == K_ARR and nb.kind == K_ARR {
+    __unify_join_vars(st, na.a, nb.a, depth + 1);
+    return null
+  };
+  if (na.kind == K_OPTION and nb.kind == K_OPTION)
+     or (na.kind == K_NULLABLE and nb.kind == K_NULLABLE) {
+    __unify_join_vars(st, na.a, nb.a, depth + 1);
+    return null
+  };
+  if na.kind == K_ENUM and nb.kind == K_ENUM {
+    var ei = 0;
+    while ei < array.len(na.xs) {
+      let va = __resolve(st, array.at(na.xs, ei));
+      let van = vec.get(st.nodes, va);
+      var ej = 0;
+      while ej < array.len(nb.xs) {
+        let vb = __resolve(st, array.at(nb.xs, ej));
+        let vbn = vec.get(st.nodes, vb);
+        if van.kind == K_REC and vbn.kind == K_REC and van.a == vbn.a
+           and array.at(na.ys, ei) == array.at(nb.ys, ej) {
+          __unify_join_vars(st, va, vb, depth + 1)
+        };
+        ej = ej + 1
+      };
+      ei = ei + 1
+    }
+  };
+  null
+};
+
 let __join = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let a<int>, let b<int>)<int> {
   if __kind(st, a) == K_NEWTYPE or __kind(st, b) == K_NEWTYPE {
     if __kind(st, a) == K_NEWTYPE and __kind(st, b) == K_NEWTYPE and __resolve(st, a) == __resolve(st, b) { return __resolve(st, a) };
@@ -880,6 +955,7 @@ let __join = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   if na.kind == K_VAR { return ra };
   if nb.kind == K_VAR { return rb };
   if na.kind == K_ENUM and nb.kind == K_ENUM {
+    __unify_join_vars(st, ra, rb, 0);
     return __enum_union(st, na, nb)
   };
   if na.kind == K_ENUM and nb.kind == K_REC {
