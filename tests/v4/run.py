@@ -5606,6 +5606,26 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="trait 'Sink' expects 1 type argument(s), got 0")
 
+        check("vec_combinators", """
+import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/option" ];
+let main = lmb ()<int> {
+  let xs<vec<int>> = vec.from_arr([-2, 1, 2, 3, 4, 5]);
+  let total = xs
+    |> vec.filter(lmb (x) { x > 0 })
+    |> vec.map_vec(lmb (x) { x * 2 })
+    |> vec.take(3)
+    |> vec.fold(0, lmb (acc, x) { acc + x });
+  let rest = xs |> vec.skip(4) |> vec.fold(0, lmb (acc, x) { acc + x });
+  let found = xs |> vec.find(lmb (x) { x > 3 });
+  let ys<vec<str>> = vec.from_arr(["a", "b"]);
+  let zs = vec.zip(xs, ys);
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}\\n",
+    [total, rest, option.unwrap_or(found, -1), vec.len(zs), vec.get(zs, 1).second]));
+  0
+};
+export main;
+""", 0, want_out="OK:12|9|4|2|b\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

@@ -108,7 +108,7 @@ let pop_opt = lmb (let v<vec<T>>)<Option<T>> {
   }
 };
 
-export new, from_arr, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, product, find_opt, find_last_opt, slice, clone, concat, swap, contains, unique, index_of, last_index_of, count, map_vec, filter_vec, reduce_vec, for_each_vec, any, all, find_index;
+export new, from_arr, push, pop, get, get_opt, get_or, first, last, first_opt, last_opt, set, len, reserve, to_array, pop_opt, insert_at, remove_at, is_empty, clear, fill, resize, extend, reverse, sort, sorted, min, max, sum, product, find_opt, find_last_opt, slice, clone, concat, swap, contains, unique, index_of, last_index_of, count, map_vec, filter_vec, reduce_vec, for_each_vec, any, all, find_index, filter, fold, find, zip, take, skip;
 
 
 let get_or = lmb (let v<vec<T>>, let i<int>, let d<T>)<T> {
@@ -496,6 +496,61 @@ let from_arr = lmb (let xs<arr<T>>)<vec<T>> {
   var i = 0;
   while i < n {
     push(out, array.at(xs, i));
+    i = i + 1
+  };
+  out
+};
+
+let filter = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<vec<T>> {
+  filter_vec(v, pred)
+};
+
+let fold = lmb (let v<vec<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
+  reduce_vec(v, init, f)
+};
+
+let find = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<Option<T>> {
+  let n = len(v);
+  var i = 0;
+  while i < n {
+    let cur<T> = get(v, i);
+    if pred(cur) != 0 { return record[has: 1, value: cur] };
+    i = i + 1
+  };
+  record[has: 0]
+};
+
+let zip = lmb<A, B>(let a<vec<A>>, let b<vec<B>>)<vec<record[first: A, second: B]>> {
+  let na = len(a);
+  let nb = len(b);
+  let n = if na < nb { na } else { nb };
+  let out<vec<record[first: A, second: B]>> = new();
+  var i = 0;
+  while i < n {
+    push(out, record[first: get(a, i), second: get(b, i)]);
+    i = i + 1
+  };
+  out
+};
+
+let take = lmb (let v<vec<T>>, let k<int>)<vec<T>> {
+  let n = len(v);
+  let end = if k < 0 { 0 } else if k > n { n } else { k };
+  let out<vec<T>> = new();
+  var i = 0;
+  while i < end {
+    push(out, get(v, i));
+    i = i + 1
+  };
+  out
+};
+
+let skip = lmb (let v<vec<T>>, let k<int>)<vec<T>> {
+  let n = len(v);
+  var i = if k < 0 { 0 } else { k };
+  let out<vec<T>> = new();
+  while i < n {
+    push(out, get(v, i));
     i = i + 1
   };
   out
