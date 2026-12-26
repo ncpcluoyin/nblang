@@ -1,13 +1,36 @@
 # nblang for VS Code
 
-nblang（`.mud`，v4 静态新语法）的**语法高亮**扩展：关键字、泛型/类型标注
-（`<T>`、`T: Numeric`、`<int, float>`、`Option<T>`、`Result<T,E>`、`vec<T>`、
-`map<K,V>`、`fn(...) -> ...`、`record[...]`、`str?`、类型转换）、`type` / `enum` /
-`newtype` / `defer`、运算符、数字、字符串、记录字段、函数调用，以及 FFI 角色
-（`int` / `float` / `str` / `value` / `handle` / `out_bytes` / `rest` / `handle!` …）。
+nblang（`.mud`，v4）的**语法高亮与零依赖 LSP 语言服务器**扩展。
 
-只做词法高亮，不含语言服务器：没有补全、跳转、诊断、格式化——那些需要另外
-实现 LSP（`nblc` 目前只产 C 源码，见 `spec/04-interfaces.md`）。
+内置纯 Node.js（零 `node_modules`、零外部依赖）JSON-RPC LSP 服务器 `server.js`：
+- VS Code 扩展直接使用内置 Node 运行时启动，无需额外部署环境；
+- 其他编辑器（Neovim / Helix / Zed / Emacs `eglot`）也可直接以 stdio 模式启动：
+  ```sh
+  node editors/vscode/server.js --stdio
+  ```
+
+## LSP 功能
+
+- **实时诊断**：打开、保存和输入防抖时自动调用 `nblc -c`（未保存内容走临时文件，不污染工作区）；
+- **自动补全**：输入 `.` 触发导入模块导出成员补全（如 `flow.`、`vec.`、`result.`），同时提供关键字、内置类型、当前文件符号与 `lmb` / `flow` / `trait` / `enum` / `record` / `import` 代码片段；
+- **悬停提示（Hover）**：显示本地符号、导入模块成员（含前置 `;;` 注释）及内置关键字/类型说明；
+- **定义跳转（Go to Definition）**：支持当前文件符号及跨文件跳转到 `mod.sym` 所在 `.mud` 源码；
+- **文档大纲与工作区符号搜索**：识别 `let` / `var` / `enum` / `trait` / `record` / `flow` / `import`。
+
+### 常用配置
+
+| 设置项 | 默认值 | 说明 |
+|---|---|---|
+| `nblang.lsp.enabled` | `true` | 是否启用内置 LSP |
+| `nblang.compilerPath` | `""` | `nblc` 路径；留空时自动查找 `stage2/bin/nblc1` 或 `stage1b/bin/nblc` |
+| `nblang.includeDirs` | `[]` | 额外传给 `nblc -I` 和模块解析的目录 |
+| `nblang.lsp.diagnosticsOnType` | `true` | 输入时防抖运行类型检查 |
+| `nblang.lsp.debounceMs` | `350` | 输入诊断防抖间隔（毫秒） |
+
+### 命令
+
+- `nblang: Restart LSP Server`：重启语言服务器（也可点击右下角状态栏 `nblang`）
+- `nblang: Check Current File`：立即检查当前 `.mud` 文件
 
 ## 安装
 

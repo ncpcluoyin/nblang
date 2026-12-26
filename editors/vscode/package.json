@@ -1,8 +1,8 @@
 {
   "name": "nblang",
   "displayName": "nblang",
-  "description": "nblang (.mud) v4 语法高亮：关键字、泛型/类型标注、类型集合、newtype、enum、defer、运算符、字符串、数字、FFI 角色与记录字段。",
-  "version": "0.2.2",
+  "description": "nblang (.mud) 语法高亮与零依赖 LSP 语言服务器：实时诊断、模块成员补全、悬停提示、定义跳转（支持跨文件）、文档大纲与工作区符号搜索。",
+  "version": "0.3.0",
   "publisher": "nblang",
   "private": true,
   "engines": {
@@ -14,8 +14,13 @@
   "keywords": [
     "nblang",
     "mud",
+    "lsp",
     "syntax highlighting"
   ],
+  "activationEvents": [
+    "onLanguage:nblang"
+  ],
+  "main": "./extension.js",
   "contributes": {
     "languages": [
       {
@@ -36,6 +41,48 @@
         "scopeName": "source.nblang",
         "path": "./syntaxes/nblang.tmLanguage.json"
       }
-    ]
+    ],
+    "commands": [
+      {
+        "command": "nblang.restartServer",
+        "title": "nblang: Restart LSP Server"
+      },
+      {
+        "command": "nblang.checkFile",
+        "title": "nblang: Check Current File"
+      }
+    ],
+    "configuration": {
+      "title": "nblang",
+      "properties": {
+        "nblang.lsp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the built-in zero-dependency nblang LSP server."
+        },
+        "nblang.compilerPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to nblc compiler executable. Leave empty to auto-detect stage2/bin/nblc1 or stage1b/bin/nblc."
+        },
+        "nblang.includeDirs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Extra module search directories passed as -I to nblc and used for module resolution."
+        },
+        "nblang.lsp.diagnosticsOnType": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run debounced compiler diagnostics while typing (in addition to open/save)."
+        },
+        "nblang.lsp.debounceMs": {
+          "type": "number",
+          "default": 350,
+          "minimum": 100,
+          "description": "Debounce interval in milliseconds for on-type diagnostics."
+        }
+      }
+    }
   }
 }
