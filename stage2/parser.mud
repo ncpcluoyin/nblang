@@ -2451,6 +2451,11 @@ let __looks_like_type_rhs = lmb (let st<record[tokens:arr<record[kind:int, file_
 };
 
 let __parse_trait_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<Node> {
+  var params<arr<str>> = [];
+  if __at_text(st, "<") == 1 {
+    let gp = __parse_generic_params(st);
+    params = gp.names
+  };
   __expect_text(st, "=");
   __advance(st);
   __expect_text(st, "[");
@@ -2468,12 +2473,16 @@ let __parse_trait_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:
   __expect_text(st, "]");
   __expect_text_as(st, ";", "';' after trait declaration");
   record[ k: ast.K_TRAIT_DECL, line: tok.line, col: tok.col,
-          name: name, methods: vec.to_array(methods) ]
+          name: name, params: params, methods: vec.to_array(methods) ]
 };
 
 let __parse_impl_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let trait_name<str>)<Node> {
   __expect_text(st, "<");
   let target = __parse_type(st);
+  let targs<vec<NodeType>> = vec.new();
+  while __eat_text(st, ",") is not null {
+    vec.push(targs, __parse_type(st))
+  };
   __expect_gt(st);
   __expect_text(st, "=");
   let rtok = __advance(st);
@@ -2495,7 +2504,8 @@ let __parse_impl_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
   __expect_text(st, "]");
   __expect_text_as(st, ";", "';' after trait implementation");
   record[ k: ast.K_IMPL_DECL, line: tok.line, col: tok.col,
-          trait_name: trait_name, target: target, methods: vec.to_array(methods) ]
+          trait_name: trait_name, target: target, trait_args: vec.to_array(targs),
+          methods: vec.to_array(methods) ]
 };
 
 let __parse_let_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<Node> {
@@ -2627,6 +2637,12 @@ let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
         };
         if scanned == 1 {
           let rhs_pos = c.pos + 1;
+          if rhs_pos + 1 < array.len(st.tokens)
+             and array.at(st.tokens, rhs_pos).kind == lexer.TK_IDENT
+             and array.at(st.tokens, rhs_pos).text == "trait"
+             and array.at(st.tokens, rhs_pos + 1).text == "[" {
+            return __parse_trait_decl(st, tok, name_tok.text)
+          };
           if __looks_like_type_rhs(st, rhs_pos) == 1 {
             return __parse_let_type_alias(st, tok, name_tok.text)
           };

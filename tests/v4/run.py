@@ -5564,6 +5564,48 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="count=42\nv=7\n", run_it=True)
 
+        check("generic_trait", """
+import [ io: "std/core/io", "std/core/string" ];
+let Sink<Item> = trait[
+  push: fn(Self, Item) -> Self,
+];
+let MyBuf = record[ total: int, count: int ];
+let Sink<MyBuf, int> = record[
+  push: lmb (self<MyBuf>, x<int>)<MyBuf> {
+    self.total = self.total + x;
+    self.count = self.count + 1;
+    self
+  },
+];
+let Convert<Out> = trait[
+  into: fn(Self) -> Out,
+];
+let Convert<MyBuf, str> = record[
+  into: lmb (self<MyBuf>)<str> {
+    string.format("{}/{}", [self.total, self.count])
+  },
+];
+let main = lmb ()<int> {
+  let buf<MyBuf> = record[ total: 0, count: 0 ];
+  buf <| 10 <| 25 <| 5;
+  io.write(io.stdout, string.format("OK:{}\\n", [buf.into()]));
+  0
+};
+export main;
+""", 0, want_out="OK:40/3\n", run_it=True)
+
+        check("bad_generic_trait_arity", """
+let Sink<Item> = trait[
+  push: fn(Self, Item) -> Self,
+];
+let MyBuf = record[ total: int ];
+let Sink<MyBuf> = record[
+  push: lmb (self<MyBuf>, x<int>)<MyBuf> { self },
+];
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="trait 'Sink' expects 1 type argument(s), got 0")
+
     if fails:
         for f in fails:
             print("FAIL " + f)
