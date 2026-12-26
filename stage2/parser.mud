@@ -1440,8 +1440,29 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
       __advance(st)
     }
   };
-  let name_tok = __expect_name(st, "a loop variable name");
-  let types = __parse_optional_typeset(st);
+  var name_tok = __expect_name(st, "a loop variable name");
+  var types = __parse_optional_typeset(st);
+  var has_idx = 0;
+  var idx_mode = "let";
+  var idx_name = "";
+  var idx_types<arr<NodeType>?> = null;
+  if __eat_text(st, ",") is not null {
+    has_idx = 1;
+    idx_mode = mode;
+    idx_name = name_tok.text;
+    idx_types = types;
+    mode = "let";
+    let mt2 = __peek(st, 0);
+    if mt2.kind == lexer.TK_IDENT
+       and (mt2.text == "let" or mt2.text == "var") {
+      if __peek(st, 1).kind == lexer.TK_IDENT {
+        mode = mt2.text;
+        __advance(st)
+      }
+    };
+    name_tok = __expect_name(st, "a loop value variable name");
+    types = __parse_optional_typeset(st)
+  };
   __expect_text_as(st, "in", "'in' after the loop variable");
   let iter = __parse_expr(st);
   var is_range = 0;
@@ -1458,12 +1479,36 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
   };
 
   __push_scope(st);
+  if has_idx == 1 {
+    __declare(st, idx_name, name_tok.line, name_tok.col)
+  };
   __declare(st, name_tok.text, name_tok.line, name_tok.col);
   st.loop_depth = st.loop_depth + 1;
-  let body = __parse_block_no_scope(st);
+  var body = __parse_block_no_scope(st);
   st.loop_depth = st.loop_depth - 1;
   __pop_scope(st);
 
+  var fi_name = "";
+  if has_idx == 1 {
+    fi_name = string.format("__fi_{}_{}", [tok.line, tok.col]);
+    let fi_sym = __sym(tok, fi_name);
+    let one = __int(tok, 1, 0);
+    let bstmts<vec<Node>> = vec.new();
+    if idx_mode == "var" {
+      vec.push(bstmts, __var(tok, idx_name, fi_sym, idx_types))
+    } else {
+      vec.push(bstmts, __let(tok, idx_name, fi_sym, idx_types))
+    };
+    vec.push(bstmts, __assign(tok, fi_sym, __binary(tok, "+", fi_sym, one)));
+    var bi = 0;
+    while bi < array.len(body.body) {
+      vec.push(bstmts, array.at(body.body, bi));
+      bi = bi + 1
+    };
+    body = __block(tok, vec.to_array(bstmts))
+  };
+
+  var loop_expr<Node> = __for(tok, mode, name_tok.text, iter, body, types);
   if is_range == 1 and end_expr is not null {
     let rn_s = string.format("__rs_{}_{}", [tok.line, tok.col]);
     let rn_e = string.format("__re_{}_{}", [tok.line, tok.col]);
@@ -1472,27 +1517,34 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
     if step_expr is null {
       let one = __int(tok, 1, 0);
       let br = __build_range_branch(tok, mode, name_tok.text, types, sym_s, one, ">=", sym_e, body);
-      return __block(tok, [
+      loop_expr = __block(tok, [
         __let(tok, rn_s, iter, null),
         __let(tok, rn_e, end_expr, null),
         __expr_stmt(tok, br, 1),
       ])
-    };
-    let rn_st = string.format("__rst_{}_{}", [tok.line, tok.col]);
-    let sym_st = __sym(tok, rn_st);
-    let zero = __int(tok, 0, 0);
-    let one = __int(tok, 1, 0);
-    let pos_br = __build_range_branch(tok, mode, name_tok.text, types, sym_s, sym_st, ">=", sym_e, body);
-    let neg_br = __build_range_branch(tok, mode, name_tok.text, types, __binary(tok, "-", sym_e, one), sym_st, "<", sym_s, body);
+    } else {
+      let rn_st = string.format("__rst_{}_{}", [tok.line, tok.col]);
+      let sym_st = __sym(tok, rn_st);
+      let zero = __int(tok, 0, 0);
+      let one = __int(tok, 1, 0);
+      let pos_br = __build_range_branch(tok, mode, name_tok.text, types, sym_s, sym_st, ">=", sym_e, body);
+      let neg_br = __build_range_branch(tok, mode, name_tok.text, types, __binary(tok, "-", sym_e, one), sym_st, "<", sym_s, body);
+      loop_expr = __block(tok, [
+        __let(tok, rn_s, iter, null),
+        __let(tok, rn_e, end_expr, null),
+        __let(tok, rn_st, step_expr, null),
+        __expr_stmt(tok, __if(tok, __compare(tok, ">", sym_st, zero), pos_br,
+             __if(tok, __compare(tok, "<", sym_st, zero), neg_br, null)), 1),
+      ])
+    }
+  };
+  if has_idx == 1 {
     return __block(tok, [
-      __let(tok, rn_s, iter, null),
-      __let(tok, rn_e, end_expr, null),
-      __let(tok, rn_st, step_expr, null),
-      __expr_stmt(tok, __if(tok, __compare(tok, ">", sym_st, zero), pos_br,
-           __if(tok, __compare(tok, "<", sym_st, zero), neg_br, null)), 1),
+      __var(tok, fi_name, __int(tok, 0, 0), null),
+      __expr_stmt(tok, loop_expr, 1),
     ])
   };
-  __for(tok, mode, name_tok.text, iter, body, types)
+  loop_expr
 };
 
 ;; `match subject { pattern (if guard)? -> expr, … }`

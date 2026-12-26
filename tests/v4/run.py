@@ -5470,6 +5470,38 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:10|0,1,2,3,4|0,2,4,6,8|9,6,3,0|0|1,3,5|12\n", run_it=True)
 
+        check("for_indexed", """
+import [ io: "std/core/io", "std/core/string", "std/core/vec" ];
+let main = lmb ()<int> {
+  let p1<vec<str>> = vec.new();
+  for i, x in ["a", "b", "c"] {
+    vec.push(p1, string.format("{}:{}", [i, x]))
+  };
+  let p2<vec<str>> = vec.new();
+  for i, v in 0..10:3 {
+    vec.push(p2, string.format("{}:{}", [i, v]))
+  };
+  let p3<vec<str>> = vec.new();
+  for i, v in 0..10:-3 {
+    vec.push(p3, string.format("{}:{}", [i, v]))
+  };
+  let p4<vec<str>> = vec.new();
+  for i, var x in [10, 20, 30, 40] {
+    if i == 1 { continue };
+    if i == 3 { break };
+    x = x + i;
+    vec.push(p4, string.format("{}:{}", [i, x]))
+  };
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}\\n",
+    [string.join(vec.to_array(p1), ","),
+     string.join(vec.to_array(p2), ","),
+     string.join(vec.to_array(p3), ","),
+     string.join(vec.to_array(p4), ",")]));
+  0
+};
+export main;
+""", 0, want_out="OK:0:a,1:b,2:c|0:0,1:3,2:6,3:9|0:9,1:6,2:3,3:0|0:10,2:32\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)
