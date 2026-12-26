@@ -1596,14 +1596,14 @@ let __parse_lambda_params = lmb (let st<record[tokens:arr<record[kind:int, file_
     var done = 0;
     while done == 0 {
       let mode_tok = __peek(st, 0);
-      var mode = "";
+      var mode = "let";
       if mode_tok.kind == lexer.TK_IDENT
          and (mode_tok.text == "let" or mode_tok.text == "var") {
-        mode = mode_tok.text;
-        __advance(st)
-      } else {
-        __error_at(st, "parameter needs 'let' or 'var' before its name",
-                   mode_tok)
+        let next_tok = __peek(st, 1);
+        if next_tok.kind == lexer.TK_IDENT {
+          mode = mode_tok.text;
+          __advance(st)
+        }
       };
       let name_tok = __expect_name(st, "a parameter name");
       let name = name_tok.text;

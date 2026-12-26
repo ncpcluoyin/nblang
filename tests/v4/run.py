@@ -5283,6 +5283,41 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="11|3|10|1|14|3\n", run_it=True)
 
+        check("short_lambda", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let f1 = lmb (x<int>)<int> { x + 1 };
+  let f2 = lmb (a<int>, let b<int>, var c<int>)<int> { c = c + a + b; c };
+  let f3<fn(int) -> int> = lmb (x) { x * 3 };
+  let p_wk = flow<int>[
+    lmb (x) { x + 2 },
+    lmb (x) { x * 2 },
+  ];
+  let m_wk = flow<int, str>[
+    lmb (x) { x + 2 },
+    lmb (x) { x * 2 },
+    lmb (x<int>)<Result<int, str>> {
+      if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+    },
+  ];
+  let xs<vec<int>> = vec.new();
+  vec.push(xs, 1);
+  vec.push(xs, 2);
+  let ys<vec<int>> = vec.map_vec(xs, lmb (x) { x * 10 });
+  let r_p = 3 |> p_wk;
+  let r_m = 3 |> m_wk;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}|{}\\n", [
+    f1(10), f2(1, 2, 3), f3(4), r_p, result.unwrap_or(r_m, -1), vec.get(ys, 0), vec.get(ys, 1)
+  ]));
+  0
+};
+export main;
+""", 0, want_out="11|6|12|10|10|10|20\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)
