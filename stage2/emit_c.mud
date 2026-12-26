@@ -641,9 +641,9 @@ let generate_c = lmb (let order<arr<record[name:str, display:str, path:str, file
       m = m + 1
     };
     vec.push(main_lines, string.format(
-      "    nb_call(nb_field(nb_mod_{}, \"main\", 4), NULL, 0);",
+      "    NbVal __nb_rc = nb_call(nb_field(nb_mod_{}, \"main\", 4), NULL, 0);",
       [__entry_mangled(order, lowered)]));
-    vec.push(main_lines, "    return 0;");
+    vec.push(main_lines, "    return (__nb_rc.tag == NB_TAG_INT) ? (int)__nb_rc.u.i : 0;");
     vec.push(main_lines, "}");
     vec.push(parts, string.join(vec.to_array(main_lines), "\n"))
   } else {
