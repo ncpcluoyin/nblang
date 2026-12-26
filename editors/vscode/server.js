@@ -238,15 +238,74 @@ function classifyDecl(rhs) {
   return { kind: SK_CONSTANT, ck: CK_CONSTANT, tag: "let" };
 }
 
+function importBasename(spec) {
+  const parts = spec.split(/[\\/]/);
+  return parts[parts.length - 1] || spec;
+}
+
 function parseDocument(text) {
   const lines = text.split(/\r?\n/);
   const symbols = [];
   const imports = new Map(); // alias -> moduleSpec
   const exports = new Set();
+  let inImportList = false;
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     const line = raw.replace(/;;.*$/, ""); // strip line comments for parsing
+
+    // Multi-line or single-line `import [ ... ];`
+    if (inImportList || /^\s*import\s*\[/.test(line)) {
+      const startPart = inImportList ? line : line.replace(/^\s*import\s*\[/, "");
+      const closeIdx = startPart.indexOf("]");
+      const body = closeIdx >= 0 ? startPart.slice(0, closeIdx) : startPart;
+      inImportList = closeIdx < 0;
+      const itemRe = /(?:([A-Za-z_][A-Za-z0-9_]*)\s*:\s*)?"([^"]+)"/g;
+      let im;
+      while ((im = itemRe.exec(body)) !== null) {
+        const alias = im[1] || importBasename(im[2]);
+        const spec = im[2];
+        imports.set(alias, spec);
+        const col = Math.max(0, raw.indexOf(im[0]));
+        symbols.push({
+          name: alias,
+          line: i,
+          col,
+          endCol: col + (im[1] ? im[1].length : im[0].length),
+          kind: SK_MODULE,
+          ck: CK_MODULE,
+          tag: "module",
+          detail: `import "${spec}"`,
+          doc: extractDocComment(lines, i),
+          signature: im[0].trim(),
+          topLevel: true,
+        });
+      }
+      if (closeIdx >= 0 || inImportList) continue;
+    }
+
+    // `import alias: "path";` or `import "path";`
+    const sugarImp = /^\s*import\s+(?:([A-Za-z_][A-Za-z0-9_]*)\s*:\s*)?"([^"]+)"/.exec(line);
+    if (sugarImp) {
+      const spec = sugarImp[2];
+      const alias = sugarImp[1] || importBasename(spec);
+      imports.set(alias, spec);
+      const col = Math.max(0, raw.indexOf(alias) >= 0 ? raw.indexOf(alias) : raw.indexOf(spec));
+      symbols.push({
+        name: alias,
+        line: i,
+        col,
+        endCol: col + alias.length,
+        kind: SK_MODULE,
+        ck: CK_MODULE,
+        tag: "module",
+        detail: `import "${spec}"`,
+        doc: extractDocComment(lines, i),
+        signature: raw.trim(),
+        topLevel: true,
+      });
+      continue;
+    }
 
     // export a, b, c;
     const expMatch = /^\s*export\s+([^;]+)/.exec(line);

@@ -2564,6 +2564,20 @@ let __check_int_literals = lmb (let file<str>, let ints<arr<record[k:int, line:i
 };
 
 ;; 04 §3：parser.parse(tokens, filename) -> 单个模块的 AST。
+let __import_alias = lmb (let mod_path<str>)<str> {
+  var s = mod_path;
+  var last = -1;
+  var pi = 0;
+  let pn = array.len(s);
+  while pi < pn {
+    let ch = array.at(s, pi);
+    if ch == 47 or ch == 92 { last = pi };
+    pi = pi + 1
+  };
+  if last >= 0 { s = array.slice(s, last + 1, pn) };
+  s
+};
+
 let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>)<null> {
   map.clear(__ufcs_names);
   map.clear(__ufcs_modules);
@@ -2589,6 +2603,38 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
            and array.at(tokens, i + 3).text == "import"
            and array.at(tokens, i + 4).text == "(" {
           map.put(__ufcs_modules, nm, 1)
+        }
+      } else if depth == 0 and tok.kind == lexer.TK_IDENT and tok.text == "import" {
+        if i + 1 < n and array.at(tokens, i + 1).kind == lexer.TK_STR {
+          let an = __import_alias(array.at(tokens, i + 1).sval);
+          map.put(__ufcs_names, an, 1);
+          map.put(__ufcs_modules, an, 1)
+        } else if i + 3 < n and array.at(tokens, i + 1).kind == lexer.TK_IDENT
+                  and array.at(tokens, i + 2).text == ":"
+                  and array.at(tokens, i + 3).kind == lexer.TK_STR {
+          let an = array.at(tokens, i + 1).text;
+          map.put(__ufcs_names, an, 1);
+          map.put(__ufcs_modules, an, 1)
+        } else if i + 1 < n and array.at(tokens, i + 1).text == "[" {
+          var j = i + 2;
+          while j < n and array.at(tokens, j).text != "]" {
+            let ct = array.at(tokens, j);
+            if ct.kind == lexer.TK_STR {
+              let an = __import_alias(ct.sval);
+              map.put(__ufcs_names, an, 1);
+              map.put(__ufcs_modules, an, 1);
+              j = j + 1
+            } else if ct.kind == lexer.TK_IDENT and j + 2 < n
+                      and array.at(tokens, j + 1).text == ":"
+                      and array.at(tokens, j + 2).kind == lexer.TK_STR {
+              let an = ct.text;
+              map.put(__ufcs_names, an, 1);
+              map.put(__ufcs_modules, an, 1);
+              j = j + 3
+            } else {
+              j = j + 1
+            }
+          }
         }
       };
       i = i + 1
@@ -2627,6 +2673,65 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
   null
 };
 
+let __parse_import_sugar = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let out<vec<Node>>)<null> {
+  let tok = __advance(st);
+  let t1 = __peek(st, 0);
+  if t1.kind == lexer.TK_STR {
+    let mt = __advance(st);
+    let alias = __import_alias(mt.sval);
+    __declare(st, alias, tok.line, tok.col);
+    vec.push(out, __let(tok, alias, __import_node(mt, mt.sval), null));
+    __expect_text(st, ";");
+    return null
+  };
+  if t1.kind == lexer.TK_IDENT and __peek(st, 1).text == ":" {
+    let atok = __advance(st);
+    __advance(st);
+    let mt = __peek(st, 0);
+    if mt.kind != lexer.TK_STR {
+      __error_at(st, "expected module path string after ':' in import", mt)
+    };
+    __advance(st);
+    __declare(st, atok.text, atok.line, atok.col);
+    vec.push(out, __let(atok, atok.text, __import_node(mt, mt.sval), null));
+    __expect_text(st, ";");
+    return null
+  };
+  if t1.text == "[" {
+    __advance(st);
+    while __at_text(st, "]") == 0 {
+      let cur = __peek(st, 0);
+      if cur.kind == lexer.TK_EOF {
+        __error(st, "unterminated import [...] list")
+      };
+      if cur.kind == lexer.TK_STR {
+        let mt = __advance(st);
+        let alias = __import_alias(mt.sval);
+        __declare(st, alias, mt.line, mt.col);
+        vec.push(out, __let(mt, alias, __import_node(mt, mt.sval), null))
+      } else if cur.kind == lexer.TK_IDENT and __peek(st, 1).text == ":" {
+        let atok = __advance(st);
+        __advance(st);
+        let mt = __peek(st, 0);
+        if mt.kind != lexer.TK_STR {
+          __error_at(st, "expected module path string after ':' in import", mt)
+        };
+        __advance(st);
+        __declare(st, atok.text, atok.line, atok.col);
+        vec.push(out, __let(atok, atok.text, __import_node(mt, mt.sval), null))
+      } else {
+        __error_at(st, "expected module path string or alias: \"path\" in import [...]", cur)
+      };
+      if __eat_text(st, ",") is null { break }
+    };
+    __expect_text(st, "]");
+    __expect_text(st, ";");
+    return null
+  };
+  __error_at(st, "expected string, alias: \"path\", or [...] after import", t1);
+  null
+};
+
 let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>,  let file<str>)<record[file:str, statements:arr<Node>]> {
   let st = __state(tokens, file);
   __scan_ufcs(tokens);
@@ -2634,8 +2739,14 @@ let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int,
   __push_scope(st);
   let stmts = vec.new();
   while __peek(st, 0).kind != lexer.TK_EOF {
-    let stmt = __parse_statement(st, 1);
-    if stmt is not null { vec.push(stmts, stmt) }
+    let pt0 = __peek(st, 0);
+    if pt0.kind == lexer.TK_IDENT and pt0.text == "import"
+       and __peek(st, 1).text != "(" {
+      __parse_import_sugar(st, stmts)
+    } else {
+      let stmt = __parse_statement(st, 1);
+      if stmt is not null { vec.push(stmts, stmt) }
+    }
   };
   let statements = vec.to_array(stmts);
   __check_int_literals(file, vec.to_array(st.ints));

@@ -5328,6 +5328,28 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch: arg 0 (int vs str)")
 
+        check("import_sugar", """
+import "std/core/io";
+import wf: "std/core/flow";
+import [
+  "std/core/string",
+  res: "std/core/result",
+  "std/core/vec",
+];
+let main = lmb ()<int> {
+  let w = wf.pure_new<int>();
+  wf.pure_step(w, "add", lmb (x<int>)<int> { x + 5 });
+  wf.pure_step(w, "mul", lmb (x<int>)<int> { x * 2 });
+  let v = 3 |> w;
+  let r = res.ok<int, str>(v);
+  let xs<vec<int>> = vec.new();
+  vec.push(xs, res.unwrap_or(r, -1));
+  io.write(io.stdout, string.format("OK:{}|{}\\n", [vec.get(xs, 0), vec.len(w.steps)]));
+  0
+};
+export main;
+""", 0, want_out="OK:16|2\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

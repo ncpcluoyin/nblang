@@ -590,6 +590,81 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
     null
   };
 
+  let __import_alias = lmb (let mod_path<str>)<str> {
+    var s = mod_path;
+    var last = -1;
+    var pi = 0;
+    let pn = array.len(s);
+    while pi < pn {
+      let ch = array.at(s, pi);
+      if ch == 47 or ch == 92 { last = pi };
+      pi = pi + 1
+    };
+    if last >= 0 { s = array.slice(s, last + 1, pn) };
+    s
+  };
+
+  let __record_import = lmb (let name<str>, let module_tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>)<null> {
+    let module = module_tok.sval;
+    if __vec_contains(top_bindings, name) == 0 { vec.push(top_bindings, name) };
+    if __invalid_module_name(module) == 1 {
+      __err(module_tok.line, module_tok.col,
+            string.format("invalid module name: {}", [module]));
+      return null
+    };
+    vec.push(deps, module);
+    if map.has(dep_locs, module) == 0 {
+      map.put(dep_locs, module, record[ line: module_tok.line,
+                                        col: module_tok.col ])
+    };
+    map.put(import_bindings, name, module);
+    null
+  };
+
+  ;; 形状：
+  ;;   import "std/core/io";
+  ;;   import wf: "std/core/flow";
+  ;;   import [ "std/core/io", wf: "std/core/flow", ... ];
+  let __scan_import_sugar = lmb (let at<int>)<int> {
+    var p = at + 1;
+    if p >= total { return at };
+    let t1 = array.at(tokens, p);
+    if t1.kind == lexer.TK_STR {
+      __record_import(__import_alias(t1.sval), t1);
+      return p
+    };
+    if t1.kind == lexer.TK_IDENT and __at(tokens, p + 1, ":", lexer.TK_PUNCT)
+       and __at(tokens, p + 2, "", lexer.TK_STR) {
+      let mt = array.at(tokens, p + 2);
+      __record_import(t1.text, mt);
+      return p + 2
+    };
+    if __is(t1, "[") == 1 {
+      p = p + 1;
+      while p < total {
+        let cur = array.at(tokens, p);
+        if cur.kind == lexer.TK_EOF { return p };
+        if __is(cur, "]") == 1 { return p };
+        if cur.kind == lexer.TK_STR {
+          __record_import(__import_alias(cur.sval), cur);
+          p = p + 1
+        } else if cur.kind == lexer.TK_IDENT and __at(tokens, p + 1, ":", lexer.TK_PUNCT)
+                  and __at(tokens, p + 2, "", lexer.TK_STR) {
+          let mt = array.at(tokens, p + 2);
+          __record_import(cur.text, mt);
+          p = p + 3
+        } else {
+          return p
+        };
+        if p < total and __is(array.at(tokens, p), ",") == 1 {
+          p = p + 1
+        }
+      };
+      return p
+    };
+    at
+  };
+
   ;; ── 主循环 ──────────────────────────────────────────────────────────
   ;; 深度跟踪 + 语句开始状态与 stage0 逐行对应：
   ;;   * 开括号（( [ {）进深度，离开语句开始状态；
@@ -623,6 +698,9 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
           __scan_c(index)
         } else if text == "let" or text == "var" {
           __scan_binding(index)
+        } else if text == "import" {
+          let end_i = __scan_import_sugar(index);
+          if end_i > index { index = end_i }
         } else if text == "enum" {
           if index + 1 < total and array.at(tokens, index + 1).kind == lexer.TK_IDENT {
             let tn = array.at(tokens, index + 1).text;
