@@ -351,7 +351,7 @@
     "operators": {
       "patterns": [
         {
-          "match": "->|\\|>|<\\||<<|>>|<=|>=|==|!=|[+\\-*/%&|^~<>=!]",
+          "match": "->|\\|>|<\\||\\.\\.|<<|>>|<=|>=|==|!=|[+\\-*/%&|^~<>=!]",
           "name": "keyword.operator.nblang"
         }
       ]
@@ -367,7 +367,7 @@
     "types": {
       "patterns": [
         {
-          "match": "\\b(int|float|str|handle|arr|vec|Option|Result|map|fn)\\b",
+          "match": "\\b(int|float|str|handle|arr|vec|Option|Result|map|set|fn|Self)\\b",
           "name": "support.type.nblang"
         },
         {
@@ -503,7 +503,7 @@
       ]
     },
     "type-annotation-cast": {
-      "begin": "(?<=[A-Za-z0-9_)])(<)(?=\\s*(?:int|float|str|handle|arr|vec|Option|Result|map|fn|record|[A-Z][A-Za-z0-9_]*)\\b)",
+      "begin": "(?<=[A-Za-z0-9_)])(<)(?=\\s*(?:int|float|str|handle|arr|vec|Option|Result|map|set|fn|record|null|Self|[A-Z][A-Za-z0-9_]*)\\b)",
       "beginCaptures": {
         "1": {
           "name": "punctuation.definition.type.begin.nblang"
@@ -544,7 +544,7 @@
       ]
     },
     "type-set-decl": {
-      "begin": "(=)\\s*(<)(?=\\s*(?:int|float|str|handle|arr|vec|Option|Result|map|fn|record|[A-Z][A-Za-z0-9_]*)\\b)",
+      "begin": "(=)\\s*(<)(?=\\s*(?:int|float|str|handle|arr|vec|Option|Result|map|set|fn|record|null|Self|[A-Z][A-Za-z0-9_]*)\\b)",
       "beginCaptures": {
         "1": {
           "name": "keyword.operator.nblang"

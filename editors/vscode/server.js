@@ -111,14 +111,14 @@ const KEYWORDS = [
   { label: "var", doc: "Bind a mutable local or module variable." },
   { label: "lmb", doc: "Lambda expression: `lmb (x<int>)<int> { x + 1 }` (`let` optional, `var` for mutable params)." },
   { label: "record", doc: "Record value or type: `record[ x: 1, y: 2 ]` / `record[ x: int, y: int ]`." },
-  { label: "trait", doc: "Trait declaration: `let Show = trait[ show: fn(Self) -> str ];`." },
+  { label: "trait", doc: "Trait declaration (supports generics): `let Show = trait[ show: fn(Self) -> str ];` / `let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`." },
   { label: "enum", doc: "Tagged enum declaration: `enum Opt { Some(x: int), None }`." },
   { label: "flow", doc: "Workflow literal (no import needed): `flow<Ctx>[ f, g ]` (pure) or `flow<Ctx, E>[ step1, \"name\": step2 if cond, on: hk, ...sub ]`." },
   { label: "match", doc: "Pattern matching expression." },
   { label: "if", doc: "Conditional expression / statement." },
   { label: "else", doc: "Else branch of an `if`." },
   { label: "while", doc: "While loop." },
-  { label: "for", doc: "For loop over array, vec, or map." },
+  { label: "for", doc: "For loop (`let` optional): `for x in xs`, `for i, x in xs`, `for i in 0..10:2`, `for i in 0..10:-3` (half-open `[a, b)`)." },
   { label: "in", doc: "Membership / iterator keyword." },
   { label: "defer", doc: "Run cleanup expression when the enclosing scope exits." },
   { label: "return", doc: "Return from the enclosing function." },
@@ -146,6 +146,10 @@ const BUILTIN_TYPES = [
   { label: "Result", doc: "Success/error value type: `Result<T, E>`." },
   { label: "fn", doc: "Function type: `fn(A, B) -> R`." },
   { label: "Self", doc: "Implementing type placeholder inside `trait[...]`." },
+  { label: "Sink", doc: "Sink trait for `<|` operator: `let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`." },
+  { label: "Stream", doc: "Chainable IO stream wrapper (`io.stdout_stream()`, `io.stderr_stream()`, `io.stream(fd)`) for `<|`." },
+  { label: "Flow", doc: "Fallible workflow record `record[names, steps, hooks, __call: fn(Ctx) -> Result<Ctx, E>]`." },
+  { label: "PureFlow", doc: "Pure workflow record `record[names, steps, hooks, __call: fn(Ctx) -> Ctx]`." },
 ];
 
 const SNIPPETS = [
@@ -178,6 +182,18 @@ const SNIPPETS = [
     detail: "Record literal",
     insertText: "record[ ${1:field}: ${2:value} ]",
     doc: "Record literal",
+  },
+  {
+    label: "for-range",
+    detail: "Range for loop",
+    insertText: "for ${1:i} in ${2:0}..${3:10} {\n  $0\n};",
+    doc: "Half-open integer range loop (supports optional `:step`, negative step counts down from `end - 1`)",
+  },
+  {
+    label: "for-idx",
+    detail: "Indexed for loop",
+    insertText: "for ${1:i}, ${2:x} in ${3:xs} {\n  $0\n};",
+    doc: "Loop with zero-based index over iterables or ranges",
   },
   {
     label: "import",

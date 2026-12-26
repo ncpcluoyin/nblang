@@ -49,3 +49,33 @@
 - `Result<T,E>`：`ok/err/is_ok/is_err/unwrap/.../map/and_then/or_else/...`
 - `gc`：`enable/limit/collect/on/live/count`
 - 后续新增 std 函数追加在文件末尾，不改变已有 panic 行号。
+
+## 增量语法与约定（已落地至 `main`）
+
+以下变更均保持与现有核心语义兼容（无新增 `as` / `impl` / `for` 关键字，移除已废弃的 `type` / `new`）：
+
+- **统一 `let` 声明**
+  - 类型别名 / 泛型别名：`let Point = record[x: int, y: int];`、`let Flow<Ctx, E> = record[...];`
+  - 命名类型集：`let Numeric = <int, float>;`
+  - Trait 与泛型 Trait：`let Show = trait[ show: fn(Self) -> str ];`、`let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`
+  - 实现（静态派发）：`let Show<Point> = record[...];`、`let Sink<MyBuf, int> = record[...];`（首个类型为 `Self`，其余绑定 trait 泛型参数）
+- **短 lambda 与推断**
+  - `lmb (x<int>)<int> { ... }`、`lmb (x) { ... }` 可省略 `let`（可变参数仍显式写 `var`）。
+  - 受限无标注 lambda 在参数全部具体化后自动升级为严格检查。
+  - `if` / `match` 分支合并统一枚举变体类型变量，支持上下文推断 `result.ok` / `result.err` / `option.none`。
+- **管道 `|>` 与写入 `<|`**
+  - `|>` 支持占位符 `-`（单 `-` 替位，多 `-` 绑定临时变量防重复求值）。
+  - `<|` 优先级低于 `|>`、高于 `=`、左结合：支持 `vec<T>`、`set<T>`（`map<T, int>`）、`Flow<Ctx, E>` / `PureFlow<Ctx>`、`io.Stream` 与自定义 `Sink` trait（`std/core/sink.mud`）。
+  - 任何含 `__call: fn(...) -> R` 的 record 可直接调用、接入 `|>` 或隐式转为 `fn`。
+- **Workflow 字面量**
+  - `flow<Ctx>[...]`（纯链）与 `flow<Ctx, E>[...]`（Result 链，自动提升纯步骤），无需手动 `import`。
+  - 支持 `on: hook`、`...sub`、`step if cond` 与 `"name": fn`；纯静态 `x |> flow<Ctx>[...]` 零分配内联展开。
+  - `std/core/flow.mud` 提供 `pure_names`、`pure_len`、`pure_run_trace` 与 `Flow<Ctx, E>` / `PureFlow<Ctx>` 别名。
+- **`for` 循环增强**
+  - 可省略 `let`：`for x in xs { ... }`（可变仍显式写 `var`）。
+  - 左闭右开整数区间：`for i in a..b { ... }`、`for i in a..b:step { ... }`（负步长从 `b - 1` 倒着走到 `>= a`；步长为 0 不执行）。
+  - 带下标迭代：`for i, x in expr { ... }`（兼容数组 / `vec` / 字符串 / `map` 与整数区间）。
+- **模块导入糖**
+  - `import "std/core/io";`、`import wf: "std/core/flow";`、`import [ "std/core/vec", res: "std/core/result", ];`（无 `as` 关键字）。
+- **进程退出码**
+  - `main` 返回 `int` 时透传为系统进程退出码；返回 `null` 或非 `int` 时返回 `0`。
