@@ -8,15 +8,15 @@
 
 - 分支：主线 `main`（本地提交，**未 push**）
 - 最新语言与工具链里程碑（已并入 `main`）：
-  - 统一 `let`（移除 `type`/`new`），原生 `trait[...]` / `record[...]` 静态派发
+  - 统一 `let`（移除 `type`/`new`），原生 `trait[...]` / 泛型 `trait<T>` / 参数化 `impl<Target, ...>` / `record[...]` 静态派发
   - `flow<Ctx, E>[...]` 与纯链 `flow<Ctx>[...]` 工作流字面量（无需显式 `import`，自动提升纯步骤，支持 `pure_names`/`pure_len`/`pure_run_trace`）
   - `Flow<Ctx, E>` / `PureFlow<Ctx>` 泛型别名瘦身；`x |> flow<Ctx>[...]` 纯静态工作流零分配内联
-  - `|>` 占位符 `-` 与 `__call` 隐式 `record -> fn` 转换；短 lambda 参数（可省略 `let`）与受限无标注 lambda 严格化
-  - 简写与批量 `import [...]` 语法糖（无新关键字 `as`）
+  - `|>` 占位符 `-` 与 `__call` 隐式 `record -> fn` 转换；`<|` 容器写入 / Sink 运算符（`vec`、`set`、`Flow`/`PureFlow`、`io.Stream`、自定义 `Sink` trait）及 `std/core/sink.mud`
+  - `for` 省略 `let`、左闭右开整数区间 `a..b[:step]`（负步长从 `b - 1` 倒走）、带下标迭代 `for i, x in expr`
+  - 短 lambda 参数（可省略 `let`）与受限无标注 lambda 严格化；简写与批量 `import [...]` 语法糖（无新关键字 `as`）
   - `__join` 分支枚举变体类型变量统一，支持 `if`/`match` 内上下文推断 `result.ok`/`result.err`/`option.none`
   - 零依赖纯 Node.js LSP + VS Code 扩展 `editors/nblang-0.3.0.vsix`（高亮与自检已同步）
-  - 验证：`tools/check_static.py` **736/736 (100.0%)**；fixpoint 自举 PASS（3,456,388 bytes）；全量 v4 回归 **339/339 PASS**（含新增 `flow_literal_no_import`/`flow_pure_helpers`），以及端到端验证 `infer_ctx_result_option`/`flow_pure_inline`。
-  - 后续待办：泛型 `trait` impl（如 `let Show<Option<T: Show>>`）、`stage1b/seed/nblc.c` 按需重封。
+  - 验证：`tools/check_static.py` **742/742 (100.0%)**；fixpoint 自举 PASS（3,536,792 bytes）；全量 v4 回归 **349/349 PASS**；`stage1b/seed/nblc.c` 已重封（3,536,792 bytes）。
 - 旧版 VSIX `0.2.1` 已删除；当前跟踪 `editors/nblang-0.3.0.vsix`。
 
 ## 1. 编译链与目录
