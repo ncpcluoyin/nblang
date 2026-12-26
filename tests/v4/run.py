@@ -5238,6 +5238,16 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="26|26|26|30|1|28|22|24|2|105\n", run_it=True)
 
+        check("bad_flow_unknown_type", """
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let main = lmb ()<int> {
+  let wk = flow<Ctx, E>[];
+  0
+};
+export main;
+""", 1, want_err="unknown type 'Ctx'")
+
     if fails:
         for f in fails:
             print("FAIL " + f)

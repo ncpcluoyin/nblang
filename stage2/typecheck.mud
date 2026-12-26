@@ -1512,6 +1512,35 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
   gid
 };
 
+let __check_known_type_arg = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node<T>, let ty<NodeType>)<null> {
+  let name = ty.name;
+  var known = 0;
+  if name == "int" or name == "float" or name == "str" or name == "null"
+     or name == "handle" or name == "arr" or name == "vec" or name == "map"
+     or name == "Option" or name == "Result" or name == "fn" or name == "record" {
+    known = 1
+  } else if map.has(__gnew_cache, name) == 1 or map.has(__newtype_cache, name) == 1
+     or map.has(__genum_cache, name) == 1 or map.has(__galias_cache, name) == 1
+     or map.has(__alias_cache, name) == 1 {
+    known = 1
+  } else if vec.len(__tparam_active) > 0 {
+    let tpm = vec.get(__tparam_active, vec.len(__tparam_active) - 1);
+    if map.has(tpm, name) == 1 { known = 1 }
+  };
+  if known == 0 and map.has(__tvar_cache, string.format("{}:{}", [st.mod_name, name])) == 1 {
+    known = 1
+  };
+  if known == 0 {
+    __hard(st, node, string.format("unknown type '{}' in explicit type argument", [name]))
+  };
+  var ti = 0;
+  while ti < array.len(ty.args) {
+    __check_known_type_arg(st, node, array.at(ty.args, ti));
+    ti = ti + 1
+  };
+  null
+};
+
 let __ann_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ty<NodeType>)<int> {
   let base = __ann_type_base(st, ty);
   if ty.nullable == 1 { return __nullable(st, base) };
@@ -4300,7 +4329,9 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         var gi = 0;
         while gi < ta_count {
           let oldn = vec.get(st.nodes, __resolve(st, array.at(old_ids, gi)));
-          let tid = __ann_type(st, array.at(node.type_args, gi));
+          let ta_node = array.at(node.type_args, gi);
+          __check_known_type_arg(st, node, ta_node);
+          let tid = __ann_type(st, ta_node);
           if oldn.b != 0 and __mask_ok(oldn.b, __kind(st, tid)) == 0 {
             __hard(st, node, string.format("type mismatch: type argument {} violates generic bound",
                                            [gi]))
