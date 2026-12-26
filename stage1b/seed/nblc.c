@@ -66185,8 +66185,8 @@ static NbVal fn_1095_raw(NbVal p0, NbVal p1, NbVal p2, int64_t p3) {
     static NbStr nbx_lit_24 = {(char *)"    nb_gc_set_stack_base(&argc);", 32};
     static NbStr nbx_lit_25 = {(char *)"    nb_gc_add_globals(nbx_globals, {});", 39};
     static NbStr nbx_lit_26 = {(char *)"    {}();", 9};
-    static NbStr nbx_lit_27 = {(char *)"    nb_call(nb_field(nb_mod_{}, \"main\", 4), NULL, 0);", 53};
-    static NbStr nbx_lit_28 = {(char *)"    return 0;", 13};
+    static NbStr nbx_lit_27 = {(char *)"    NbVal __nb_rc = nb_call(nb_field(nb_mod_{}, \"main\", 4), NULL, 0);", 69};
+    static NbStr nbx_lit_28 = {(char *)"    return (__nb_rc.tag == NB_TAG_INT) ? (int)__nb_rc.u.i : 0;", 62};
     static NbStr nbx_lit_29 = {(char *)"}", 1};
     static NbStr nbx_lit_30 = {(char *)"\n", 1};
     static NbStr nbx_lit_31 = {(char *)"nb_lib_{}", 9};
@@ -106749,6 +106749,6 @@ int main(int argc, char **argv) {
     init_util();
     init_typecheck();
     init_nblc();
-    nb_call(nb_field(nb_mod_nblc, "main", 4), NULL, 0);
-    return 0;
+    NbVal __nb_rc = nb_call(nb_field(nb_mod_nblc, "main", 4), NULL, 0);
+    return (__nb_rc.tag == NB_TAG_INT) ? (int)__nb_rc.u.i : 0;
 }
