@@ -5248,6 +5248,41 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="unknown type 'Ctx'")
 
+        check("flow_pure_and_lift", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let add   = lmb (let x<int>)<int> { x + 2 };
+  let times = lmb (let x<int>)<int> { x * 2 };
+  let limit = lmb (let x<int>)<Result<int, str>> {
+    if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+  };
+  let log<vec<str>> = vec.new();
+  let hk = lmb (let nm<str>, let v<int>)<null> { vec.push(log, nm); null };
+  let p_base = flow<int>[ add, times ];
+  let p_wk = flow<int>[ on: hk, ...p_base, "plus1": lmb (let x<int>)<int> { x + 1 } ];
+  let a<int> = 3 |> p_wk;
+  let m_wk = flow<int, str>[
+    add,
+    "mul": times if 1,
+    "skip": times if 0,
+    limit,
+  ];
+  let b = 3 |> m_wk;
+  let c = 30 |> m_wk;
+  let outer = flow<int, str>[ "prep": p_base, "lim": limit ];
+  let d = 5 |> outer;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}\\n", [
+    a, vec.len(log), result.unwrap_or(b, -1), result.is_err(c), result.unwrap_or(d, -1), flow.len(m_wk)
+  ]));
+  0
+};
+export main;
+""", 0, want_out="11|3|10|1|14|3\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

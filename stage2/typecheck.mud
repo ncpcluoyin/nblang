@@ -4275,12 +4275,75 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     }
   };
   st.stats.calls = st.stats.calls + 1;
-  let callee = __expr(st, ctx, node.callee);
+  var callee = __expr(st, ctx, node.callee);
   let args<vec<int>> = vec.new();
   var i = 0;
   while i < array.len(node.args) {
     vec.push(args, __expr(st, ctx, array.at(node.args, i)));
     i = i + 1
+  };
+  ;; 自动提升纯步骤：flow.step(wf, name, f) / flow.step_if(wf, cond, name, f)
+  ;; 当 f 是 fn(Ctx) -> Ctx（或带 __call: fn(Ctx) -> Ctx 的纯工作流）而 wf 返回 Result<Ctx, E> 时，
+  ;; 自动重写为 flow.map_step / flow.map_step_if，省去手动写 result.ok。
+  let cf = node.callee;
+  if cf.k == ast.K_FIELD {
+    var fl_idx = -1;
+    var fl_alt = "";
+    if cf.name == "step" and vec.len(args) == 3 { fl_idx = 2; fl_alt = "map_step" }
+    else if cf.name == "step_if" and vec.len(args) == 4 { fl_idx = 3; fl_alt = "map_step_if" };
+    if fl_idx >= 0 {
+      let wf_rt = __resolve(st, vec.get(args, 0));
+      let wf_cf = __rec_call_fn(st, wf_rt);
+      if wf_cf >= 0 {
+        let wf_cfn = vec.get(st.nodes, wf_cf);
+        if wf_cfn.kind == K_FN and array.len(wf_cfn.xs) == 1 {
+          let ctx_t = array.at(wf_cfn.xs, 0);
+          let ret_r = __resolve(st, wf_cfn.a);
+          let ret_n = vec.get(st.nodes, ret_r);
+          var is_res_wf = 0;
+          if ret_n.kind == K_ENUM and array.len(ret_n.ys) == 2 {
+            if array.at(ret_n.ys, 0) == "Ok" and array.at(ret_n.ys, 1) == "Err" {
+              is_res_wf = 1
+            }
+          };
+          if is_res_wf == 1 {
+            let arg_ft = __resolve(st, vec.get(args, fl_idx));
+            var eff_ft = arg_ft;
+            if __kind(st, eff_ft) == K_REC {
+              let rec_cf = __rec_call_fn(st, eff_ft);
+              if rec_cf >= 0 { eff_ft = rec_cf }
+            };
+            let eff_fn = vec.get(st.nodes, eff_ft);
+            if eff_fn.kind == K_FN and array.len(eff_fn.xs) == 1 {
+              let fre_r = __resolve(st, eff_fn.a);
+              let fre_n = vec.get(st.nodes, fre_r);
+              var is_res_f = 0;
+              if fre_n.kind == K_ENUM and array.len(fre_n.ys) == 2 {
+                if array.at(fre_n.ys, 0) == "Ok" and array.at(fre_n.ys, 1) == "Err" {
+                  is_res_f = 1
+                }
+              };
+              if is_res_f == 0 and __compat(st, eff_fn.a, ctx_t, 0) == 1 {
+                let recv_t = __resolve(st, __expr(st, ctx, cf.recv));
+                let recv_n = vec.get(st.nodes, recv_t);
+                if recv_n.kind == K_REC {
+                  var msi = 0;
+                  var has_ms = 0;
+                  while msi < array.len(recv_n.ys) {
+                    if array.at(recv_n.ys, msi) == fl_alt { has_ms = 1 };
+                    msi = msi + 1
+                  };
+                  if has_ms == 1 {
+                    cf.name = fl_alt;
+                    callee = __expr(st, ctx, node.callee)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   };
   var r = __resolve(st, callee);
   var n = vec.get(st.nodes, r);

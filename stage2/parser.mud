@@ -1495,12 +1495,21 @@ let __parse_array_literal = lmb (let st<record[tokens:arr<record[kind:int, file_
 let __parse_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   let tok = __advance(st);
   let targs = __parse_typeset(st);
+  let is_pure = if array.len(targs) == 1 { 1 } else { 0 };
+  if array.len(targs) != 1 and array.len(targs) != 2 {
+    __error(st, "flow<...> expects 1 (Ctx) or 2 (Ctx, E) type arguments")
+  };
+  let m_new = if is_pure == 1 { "pure_new" } else { "new" };
+  let m_step = if is_pure == 1 { "pure_step" } else { "step" };
+  let m_step_if = if is_pure == 1 { "pure_step_if" } else { "step_if" };
+  let m_on_step = if is_pure == 1 { "pure_on_step" } else { "on_step" };
+  let m_compose = if is_pure == 1 { "pure_compose" } else { "compose" };
   __expect_text(st, "[");
   let wfname = string.format("__wf_{}_{}", [tok.line, tok.col]);
   let flow_sym = __sym(tok, "flow");
   let wf_sym = __sym(tok, wfname);
   let stmts<vec<Node>> = vec.new();
-  let new_call = __call(tok, __field_node(tok, flow_sym, "new"), [], targs);
+  let new_call = __call(tok, __field_node(tok, flow_sym, m_new), [], targs);
   vec.push(stmts, __var(tok, wfname, new_call, null));
   var step_idx = 0;
   while __at_text(st, "]") == 0 {
@@ -1513,13 +1522,13 @@ let __parse_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_i
       __advance(st);
       __advance(st);
       let other = __parse_expr(st);
-      let comp = __call(t0, __field_node(t0, flow_sym, "compose"), [wf_sym, other], []);
+      let comp = __call(t0, __field_node(t0, flow_sym, m_compose), [wf_sym, other], []);
       vec.push(stmts, __assign(t0, wf_sym, comp))
     } else if t0.kind == lexer.TK_IDENT and t0.text == "on" and __peek(st, 1).text == ":" {
       __advance(st);
       __advance(st);
       let hk = __parse_expr(st);
-      let hcall = __call(t0, __field_node(t0, flow_sym, "on_step"), [wf_sym, hk], []);
+      let hcall = __call(t0, __field_node(t0, flow_sym, m_on_step), [wf_sym, hk], []);
       vec.push(stmts, __expr_stmt(t0, hcall, 1))
     } else {
       var sname = "";
@@ -1544,11 +1553,11 @@ let __parse_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_i
       if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "if" {
         __advance(st);
         let cond = __parse_expr(st);
-        let sc = __call(t0, __field_node(t0, flow_sym, "step_if"),
+        let sc = __call(t0, __field_node(t0, flow_sym, m_step_if),
                         [wf_sym, cond, name_node, fn_expr], []);
         vec.push(stmts, __expr_stmt(t0, sc, 1))
       } else {
-        let sc = __call(t0, __field_node(t0, flow_sym, "step"),
+        let sc = __call(t0, __field_node(t0, flow_sym, m_step),
                         [wf_sym, name_node, fn_expr], []);
         vec.push(stmts, __expr_stmt(t0, sc, 1))
       }
