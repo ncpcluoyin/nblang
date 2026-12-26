@@ -368,11 +368,11 @@
       "patterns": [
         {
           "match": "\\b(int|float|str|handle|arr|vec|Option|Result|map|set|fn|Self)\\b",
-          "name": "support.type.nblang"
+          "name": "entity.name.type.nblang"
         },
         {
           "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
-          "name": "support.type.nblang"
+          "name": "entity.name.type.nblang"
         }
       ]
     },
@@ -392,7 +392,7 @@
         },
         {
           "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
-          "name": "support.type.nblang"
+          "name": "entity.name.type.nblang"
         },
         {
           "include": "#property"
