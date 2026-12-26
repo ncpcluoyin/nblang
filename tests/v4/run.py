@@ -5318,6 +5318,16 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="11|6|12|10|10|10|20\n", run_it=True)
 
+        check("bad_inferred_lambda_call", """
+let f = lmb (x<int>)<int> { x + 1 };
+let g = lmb (x) { f(x) };
+let main = lmb ()<int> {
+  g("bad");
+  0
+};
+export main;
+""", 1, want_err="type mismatch: arg 0 (int vs str)")
+
     if fails:
         for f in fails:
             print("FAIL " + f)

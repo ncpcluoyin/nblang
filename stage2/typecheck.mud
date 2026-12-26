@@ -4793,6 +4793,23 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   } else {
     __unify(st, node, n.a, body_t, "return")
   };
+  ;; 若无显式标注的 lambda 在自身函数体检查完毕后，所有参数都已被约束为具体类型
+  ;; （如 `let g = lmb (x) { f(x) };`），则它不是多态泛型候选，应启用严格调用检查，
+  ;; 避免 `g("bad")` 被 `scalar_mix` 误放行。
+  if n.strict == 0 and array.len(node.generics) == 0 and array.len(n.xs) > 0 {
+    var all_concrete = 1;
+    var pci = 0;
+    while pci < array.len(n.xs) {
+      let pk = __kind(st, array.at(n.xs, pci));
+      if pk == K_VAR or pk == K_UNKNOWN { all_concrete = 0 };
+      pci = pci + 1
+    };
+    if all_concrete == 1 {
+      n.strict = 1;
+      let fnk = string.format("{}", [fn]);
+      if map.has(st.fn_pos, fnk) == 1 { map.remove(st.fn_pos, fnk) }
+    }
+  };
   ctx.ret = old_ret;
   if tp_pushed == 1 { vec.pop(__tparam_active) };
   fn
