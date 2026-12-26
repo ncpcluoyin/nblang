@@ -5626,6 +5626,11 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:12|9|4|2|b\n", run_it=True)
 
+        check("main_exit_code", """
+let main = lmb ()<int> { 42 };
+export main;
+""", 42, run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

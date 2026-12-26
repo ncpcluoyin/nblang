@@ -15,8 +15,9 @@
   - `for` 省略 `let`、左闭右开整数区间 `a..b[:step]`（负步长从 `b - 1` 倒走）、带下标迭代 `for i, x in expr`
   - 短 lambda 参数（可省略 `let`）与受限无标注 lambda 严格化；简写与批量 `import [...]` 语法糖（无新关键字 `as`）
   - `__join` 分支枚举变体类型变量统一，支持 `if`/`match` 内上下文推断 `result.ok`/`result.err`/`option.none`
-  - 零依赖纯 Node.js LSP + VS Code 扩展 `editors/nblang-0.3.0.vsix`（高亮与自检已同步）
-  - 验证：`tools/check_static.py` **742/742 (100.0%)**；fixpoint 自举 PASS（3,536,792 bytes）；全量 v4 回归 **349/349 PASS**；`stage1b/seed/nblc.c` 已重封（3,536,792 bytes）。
+  - `std/core/vec` 函数式组合子（`filter`/`fold`/`find`/`zip`/`take`/`skip`）；`main()` 返回 `int` 透传为进程退出码
+  - 零依赖纯 Node.js LSP + VS Code 扩展 `editors/nblang-0.3.0.vsix`（高亮与自检已同步，修复 `set`/`null`/`Self` 尖括号类型高亮）
+  - 验证：`tools/check_static.py` **747/747 (100.0%)**；fixpoint 自举 PASS（3,536,922 bytes）；全量 v4 回归 **349/349 PASS**（并补入 `vec_combinators`、`main_exit_code`）；`stage1b/seed/nblc.c` 已重封（3,536,922 bytes）。
 - 旧版 VSIX `0.2.1` 已删除；当前跟踪 `editors/nblang-0.3.0.vsix`。
 
 ## 1. 编译链与目录

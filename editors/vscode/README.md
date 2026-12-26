@@ -41,12 +41,12 @@ nblang（`.mud`，v4）的**语法高亮与零依赖 LSP 语言服务器**扩展
 
 | 平台 | 目录 |
 |---|---|
-| Windows | `%USERPROFILE%\.vscode\extensions\nblang.nblang-0.2.2` |
-| macOS / Linux | `~/.vscode/extensions/nblang.nblang-0.2.2` |
+| Windows | `%USERPROFILE%\.vscode\extensions\nblang.nblang-0.3.0` |
+| macOS / Linux | `~/.vscode/extensions/nblang.nblang-0.3.0` |
 
 ```powershell
 # Windows PowerShell，在仓库根目录执行
-Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nblang-0.2.2"
+Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nblang-0.3.0"
 ```
 
 打开任意 `.mud` 文件，右下角语言模式应显示 **nblang**。若没有自动识别，
@@ -58,7 +58,7 @@ Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\nblang.nb
 ```sh
 cd editors/vscode
 npx @vscode/vsce package        # 需要 Node.js
-code --install-extension nblang-0.2.2.vsix
+code --install-extension nblang-0.3.0.vsix
 ```
 
 ### 方式三：用 VS Code 直接调试扩展
@@ -88,13 +88,13 @@ tests/check.py                  静态自检（JSON、include、正则、示例�
 | `"字符串"`、`\n`、`\xNN` | `string.quoted.double.nblang`、`constant.character.escape.nblang` |
 | `42`、`0x1F`、`1.5e-3` | `constant.numeric.integer/hex/float.nblang` |
 | `let` / `var`（及被绑定的名字） | `storage.type.nblang`、`variable.other.*` |
-| `lmb` / `record` / `import` / `export` / `type` / `enum` | `keyword.declaration*.nblang` |
-| `type Name` / `enum Name` 的类型名 | `entity.name.type.nblang` |
-| `new`（newtype 声明） | `keyword.other.new.nblang` |
+| `lmb` / `record` / `trait` / `flow` / `import` / `export` / `enum` | `keyword.declaration*.nblang` |
+| `let Name = ...` / `enum Name` 的类型名 | `entity.name.type.nblang` |
+| `|>` / `<|` / `..` 运算符 | `keyword.operator.nblang` |
 | `defer` | `keyword.control.nblang` |
-| 类型标注里的 `int` `float` `str` `handle` `arr` `vec` `Option` `Result` `map` `fn`，以及大写泛型/用户类型名（`T`、`Numeric`、`Node`） | `support.type.nblang` |
+| 类型标注里的 `int` `float` `str` `handle` `arr` `vec` `Option` `Result` `map` `set` `fn` `Self`，以及大写泛型/用户类型名（`T`、`Numeric`、`Node`） | `support.type.nblang` |
 | `lmb<T:Numeric>` 里的泛型参数与约束 | 尖括号为类型分隔符，`T` / `Numeric` 为 `support.type.nblang` |
-| `type Numeric = <int, float>;` 的类型集合尖括号 | `punctuation.definition.type.begin/end.nblang` |
+| `let Numeric = <int, float>;` 的类型集合尖括号 | `punctuation.definition.type.begin/end.nblang` |
 | `= <int, float>` 的 `=` 与 `<` 类型集合起始 | `keyword.operator.nblang`、`punctuation.definition.type.begin.nblang` |
 | 类型标注的尖括号 `<` `>` | `punctuation.definition.type.begin/end.nblang` |
 | 类型标注里的 `?` `,` `(` `)` 等 | `punctuation.nblang` |
