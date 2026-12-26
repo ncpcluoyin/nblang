@@ -17,6 +17,9 @@
       "include": "#ffi"
     },
     {
+      "include": "#type-annotation-let-type"
+    },
+    {
       "include": "#type-annotation-let"
     },
     {
@@ -209,10 +212,21 @@
     "declarations": {
       "patterns": [
         {
-          "match": "\\b(type|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "match": "\\b(enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {
               "name": "keyword.declaration.nblang"
+            },
+            "2": {
+              "name": "entity.name.type.nblang"
+            }
+          }
+        },
+        {
+          "match": "\\b(let)\\s+([A-Z][A-Za-z0-9_]*)\\b(?=\\s*=)",
+          "captures": {
+            "1": {
+              "name": "storage.type.nblang"
             },
             "2": {
               "name": "entity.name.type.nblang"
@@ -254,8 +268,12 @@
           "name": "keyword.declaration.nblang"
         },
         {
-          "match": "\\b(new)\\b",
-          "name": "keyword.other.new.nblang"
+          "match": "\\b(trait)(?=\\s*\\[)",
+          "name": "keyword.declaration.nblang"
+        },
+        {
+          "match": "\\b(flow)(?=\\s*(?:<|\\[))",
+          "name": "keyword.declaration.nblang"
         }
       ]
     },
@@ -409,6 +427,31 @@
         }
       ]
     },
+    "type-annotation-let-type": {
+      "begin": "\\b(let)\\s+([A-Z][A-Za-z0-9_]*)\\s*(<)",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.nblang"
+        },
+        "2": {
+          "name": "entity.name.type.nblang"
+        },
+        "3": {
+          "name": "punctuation.definition.type.begin.nblang"
+        }
+      },
+      "end": ">",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.type.end.nblang"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#type-content"
+        }
+      ]
+    },
     "type-annotation-let": {
       "begin": "\\b(let)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(<)",
       "beginCaptures": {
@@ -525,7 +568,7 @@
     "type-decl": {
       "patterns": [
         {
-          "match": "\\b(type|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "match": "\\b(enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {
               "name": "keyword.declaration.nblang"

@@ -43,6 +43,19 @@ var __fn_generics<map<str,arr<int>>> = map.new();
 let __hard_seen<map<str,int>> = map.new();
 var __cur_gen_stack<vec<str>> = vec.new();
 let __gen_names<map<str,arr<str>>> = map.new();
+let __trait_decls<map<str,arr<record[name:str, type:NodeType, line:int, col:int]>>> = map.new();
+let __trait_impls<map<str,map<str,int>>> = map.new();
+let __trait_method_index<map<str,arr<str>>> = map.new();
+let __tvar_traits<map<str,arr<str>>> = map.new();
+
+let __trait_str_in = lmb (let xs<arr<str>>, let s<str>)<int> {
+  var i = 0;
+  while i < array.len(xs) {
+    if array.at(xs, i) == s { return 1 };
+    i = i + 1
+  };
+  0
+};
 
 ;; 常量类型 id
 let T_INT = 0;
@@ -853,6 +866,81 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
 };
 
 ;; 分支合并：相同/可合并才合并，否则 unknown（T2a 不建并集）。
+let __unify_join_vars = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let a<int>, let b<int>, let depth<int>)<null> {
+  if depth > 16 { return null };
+  let ra = __resolve(st, a);
+  let rb = __resolve(st, b);
+  if ra == rb { return null };
+  let na = vec.get(st.nodes, ra);
+  let nb = vec.get(st.nodes, rb);
+  if na.kind == K_UNKNOWN or nb.kind == K_UNKNOWN { return null };
+  if na.kind == K_VAR and na.poly == 0 {
+    if nb.kind == K_VAR {
+      if nb.poly == 0 {
+        var m = na.b;
+        if m == 0 { m = nb.b } else if nb.b != 0 { m = m & nb.b };
+        if m != 0 { nb.b = m };
+        na.a = rb
+      }
+    } else if __mask_ok(na.b, nb.kind) == 1 {
+      na.a = rb
+    };
+    return null
+  };
+  if nb.kind == K_VAR and nb.poly == 0 {
+    if __mask_ok(nb.b, na.kind) == 1 {
+      nb.a = ra
+    };
+    return null
+  };
+  if na.kind == K_REC and nb.kind == K_REC {
+    if array.len(na.xs) == array.len(nb.xs) and array.len(na.ys) == array.len(nb.ys) {
+      var fi = 0;
+      var same = 1;
+      while fi < array.len(na.ys) {
+        if array.at(na.ys, fi) != array.at(nb.ys, fi) { same = 0 };
+        fi = fi + 1
+      };
+      if same == 1 {
+        fi = 0;
+        while fi < array.len(na.xs) {
+          __unify_join_vars(st, array.at(na.xs, fi), array.at(nb.xs, fi), depth + 1);
+          fi = fi + 1
+        }
+      }
+    };
+    return null
+  };
+  if na.kind == K_ARR and nb.kind == K_ARR {
+    __unify_join_vars(st, na.a, nb.a, depth + 1);
+    return null
+  };
+  if (na.kind == K_OPTION and nb.kind == K_OPTION)
+     or (na.kind == K_NULLABLE and nb.kind == K_NULLABLE) {
+    __unify_join_vars(st, na.a, nb.a, depth + 1);
+    return null
+  };
+  if na.kind == K_ENUM and nb.kind == K_ENUM {
+    var ei = 0;
+    while ei < array.len(na.xs) {
+      let va = __resolve(st, array.at(na.xs, ei));
+      let van = vec.get(st.nodes, va);
+      var ej = 0;
+      while ej < array.len(nb.xs) {
+        let vb = __resolve(st, array.at(nb.xs, ej));
+        let vbn = vec.get(st.nodes, vb);
+        if van.kind == K_REC and vbn.kind == K_REC and van.a == vbn.a
+           and array.at(na.ys, ei) == array.at(nb.ys, ej) {
+          __unify_join_vars(st, va, vb, depth + 1)
+        };
+        ej = ej + 1
+      };
+      ei = ei + 1
+    }
+  };
+  null
+};
+
 let __join = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let a<int>, let b<int>)<int> {
   if __kind(st, a) == K_NEWTYPE or __kind(st, b) == K_NEWTYPE {
     if __kind(st, a) == K_NEWTYPE and __kind(st, b) == K_NEWTYPE and __resolve(st, a) == __resolve(st, b) { return __resolve(st, a) };
@@ -867,6 +955,7 @@ let __join = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   if na.kind == K_VAR { return ra };
   if nb.kind == K_VAR { return rb };
   if na.kind == K_ENUM and nb.kind == K_ENUM {
+    __unify_join_vars(st, ra, rb, 0);
     return __enum_union(st, na, nb)
   };
   if na.kind == K_ENUM and nb.kind == K_REC {
@@ -1499,6 +1588,35 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
   gid
 };
 
+let __check_known_type_arg = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node<T>, let ty<NodeType>)<null> {
+  let name = ty.name;
+  var known = 0;
+  if name == "int" or name == "float" or name == "str" or name == "null"
+     or name == "handle" or name == "arr" or name == "vec" or name == "map"
+     or name == "Option" or name == "Result" or name == "fn" or name == "record" {
+    known = 1
+  } else if map.has(__gnew_cache, name) == 1 or map.has(__newtype_cache, name) == 1
+     or map.has(__genum_cache, name) == 1 or map.has(__galias_cache, name) == 1
+     or map.has(__alias_cache, name) == 1 {
+    known = 1
+  } else if vec.len(__tparam_active) > 0 {
+    let tpm = vec.get(__tparam_active, vec.len(__tparam_active) - 1);
+    if map.has(tpm, name) == 1 { known = 1 }
+  };
+  if known == 0 and map.has(__tvar_cache, string.format("{}:{}", [st.mod_name, name])) == 1 {
+    known = 1
+  };
+  if known == 0 {
+    __hard(st, node, string.format("unknown type '{}' in explicit type argument", [name]))
+  };
+  var ti = 0;
+  while ti < array.len(ty.args) {
+    __check_known_type_arg(st, node, array.at(ty.args, ti));
+    ti = ti + 1
+  };
+  null
+};
+
 let __ann_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ty<NodeType>)<int> {
   let base = __ann_type_base(st, ty);
   if ty.nullable == 1 { return __nullable(st, base) };
@@ -1655,6 +1773,31 @@ let __module_call_name = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:
   ""
 };
 
+let __rec_call_fn = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let tid<int>)<int> {
+  let r = __resolve(st, tid);
+  let n = vec.get(st.nodes, r);
+  if n.kind != K_REC { return -1 };
+  var i = 0;
+  while i < array.len(n.ys) {
+    if array.at(n.ys, i) == "__call" {
+      let ft = __resolve(st, array.at(n.xs, i));
+      if __kind(st, ft) == K_FN { return ft };
+      return -1
+    };
+    i = i + 1
+  };
+  -1
+};
+
+let __coerce_to_fn = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let expr_node<Node>, let exp_tid<int>, let act_tid<int>)<int> {
+  if __kind(st, exp_tid) != K_FN { return act_tid };
+  if __kind(st, act_tid) != K_REC { return act_tid };
+  let cfn = __rec_call_fn(st, act_tid);
+  if cfn < 0 { return act_tid };
+  map.put(st.auto_types, string.format("fc:{}:{}:{}:{}", [st.mod_name, expr_node.k, expr_node.line, expr_node.col]), [["1"]]);
+  cfn
+};
+
 let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let node<T>,  let a<int>,  let b<int>,  let what<str>)<int> {
   let ka = __kind(st, a);
   let kb = __kind(st, b);
@@ -1748,14 +1891,23 @@ let __make_sig = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
         let bnd = array.at(node.generic_bounds, gi0);
         if array.len(bnd) > 0 {
           var bm = 0;
+          let trv<vec<str>> = vec.new();
           var bi = 0;
           while bi < array.len(bnd) {
-            bm = bm | __bound_mask(array.at(bnd, bi));
+            let bt = array.at(bnd, bi);
+            if map.has(__trait_decls, bt.name) == 1 {
+              vec.push(trv, bt.name)
+            } else {
+              bm = bm | __bound_mask(bt)
+            };
             bi = bi + 1
           };
           let gvn = vec.get(st.nodes, gv);
           gvn.b = bm;
-          gvn.strict = bm
+          gvn.strict = bm;
+          if vec.len(trv) > 0 {
+            map.put(__tvar_traits, string.format("{}", [gv]), vec.to_array(trv))
+          }
         };
         map.put(tp_map, array.at(node.generics, gi0), gv);
         gi0 = gi0 + 1
@@ -3860,6 +4012,32 @@ let __check_required = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   if rp == ra { return null };
   let np = vec.get(st.nodes, rp);
   let na = vec.get(st.nodes, ra);
+  let rpk = string.format("{}", [rp]);
+  if np.kind == K_VAR and map.has(__tvar_traits, rpk) == 1 {
+    let req_trs = map.get(__tvar_traits, rpk);
+    if na.kind == K_VAR {
+      let rak = string.format("{}", [ra]);
+      let act_trs = map.get(__tvar_traits, rak);
+      var ti = 0;
+      while ti < array.len(req_trs) {
+        let tr = array.at(req_trs, ti);
+        if act_trs is null or __trait_str_in(act_trs, tr) == 0 {
+          __hard(st, node, string.format("type mismatch: type parameter does not implement trait '{}'", [tr]))
+        };
+        ti = ti + 1
+      }
+    } else if na.kind != K_UNKNOWN {
+      let tnm = __type_name(st, ra, 0);
+      var ti = 0;
+      while ti < array.len(req_trs) {
+        let tr = array.at(req_trs, ti);
+        if map.has(__trait_impls, string.format("{}:{}", [tr, tnm])) == 0 {
+          __hard(st, node, string.format("type mismatch: type '{}' does not implement trait '{}'", [tnm, tr]))
+        };
+        ti = ti + 1
+      }
+    }
+  };
   if np.kind == K_VAR and np.strict != 0 {
     let req = np.strict;
     if na.kind == K_VAR {
@@ -4039,19 +4217,222 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     let fres = __fs_call(st, ctx, node);
     if fres >= 0 { return fres };
     let gres = __gc_call(st, ctx, node);
-    if gres >= 0 { return gres }
+    if gres >= 0 { return gres };
+    ;; 显式 Trait 调用：Show<Point>.show(p)
+    let cal_r = cal0.recv;
+    if cal_r.k == ast.K_SYM {
+      if array.len(node.type_args) == 1 and map.has(__trait_decls, cal_r.name) == 1 {
+        let tr_name = cal_r.name;
+        let target_t = __ann_type(st, array.at(node.type_args, 0));
+        let tnm = __type_name(st, target_t, 0);
+        let ikey = string.format("{}:{}", [tr_name, tnm]);
+        let imp = map.get(__trait_impls, ikey);
+        if imp is null {
+          __hard(st, node, string.format("type mismatch: type '{}' does not implement trait '{}'", [tnm, tr_name]));
+          return T_UNKNOWN
+        };
+        let fn_tv = map.get(imp, cal0.name);
+        if fn_tv == null {
+          __hard(st, node, string.format("type mismatch: trait '{}' has no method '{}'", [tr_name, cal0.name]));
+          return T_UNKNOWN
+        };
+        let fn_tid<int> = fn_tv;
+        let fn_node = vec.get(st.nodes, __resolve(st, fn_tid));
+        var ai = 0;
+        while ai < array.len(node.args) {
+          let at = __expr(st, ctx, array.at(node.args, ai));
+          if ai < array.len(fn_node.xs) {
+            __unify(st, array.at(node.args, ai), array.at(fn_node.xs, ai), at, "trait call argument")
+          };
+          ai = ai + 1
+        };
+        if array.len(node.args) != array.len(fn_node.xs) {
+          __hard(st, node, string.format("type mismatch: trait method '{}' expects {} args, got {}",
+                                         [cal0.name, array.len(fn_node.xs), array.len(node.args)]))
+        };
+        let td_row<arr<str>> = [tr_name, tnm, cal0.name, "explicit"];
+        map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row]);
+        return fn_node.a
+      }
+    }
+  };
+  ;; 点号 Trait 方法调用：x.show(args)（具体类型或泛型 T: Show）
+  if cal0.k == ast.K_FIELD and array.len(node.type_args) == 0 and map.has(__trait_method_index, cal0.name) == 1 {
+    var is_mod_sym = 0;
+    let rsym = cal0.recv;
+    if rsym.k == ast.K_SYM {
+      let rtid0 = __lookup(ctx, rsym.name);
+      if rtid0 >= 0 {
+        let rn0 = vec.get(st.nodes, __resolve(st, rtid0));
+        if rn0.kind == K_REC and __trait_str_in(rn0.ys, cal0.name) == 1 { is_mod_sym = 1 }
+      }
+    };
+    if is_mod_sym == 0 {
+      let recv_t = __resolve(st, __expr(st, ctx, cal0.recv));
+      let rn = vec.get(st.nodes, recv_t);
+      var has_own_field = 0;
+      if rn.kind == K_REC and __trait_str_in(rn.ys, cal0.name) == 1 { has_own_field = 1 };
+      if has_own_field == 0 {
+        let rtk = string.format("{}", [recv_t]);
+        if rn.kind == K_VAR and map.has(__tvar_traits, rtk) == 1 {
+          let trs = map.get(__tvar_traits, rtk);
+          var ti = 0;
+          while ti < array.len(trs) {
+            let tr = array.at(trs, ti);
+            let tms = map.get(__trait_decls, tr);
+            if tms is not null {
+              var mi = 0;
+              while mi < array.len(tms) {
+                let tm = array.at(tms, mi);
+                if tm.name == cal0.name {
+                  let self_map<map<str,int>> = map.new();
+                  map.put(self_map, "Self", recv_t);
+                  vec.push(__tparam_active, self_map);
+                  let mfn_t = __ann_type(st, tm.type);
+                  vec.pop(__tparam_active);
+                  let mfn = vec.get(st.nodes, __resolve(st, mfn_t));
+                  var ai = 0;
+                  while ai < array.len(node.args) {
+                    let at = __expr(st, ctx, array.at(node.args, ai));
+                    if ai + 1 < array.len(mfn.xs) {
+                      __unify(st, array.at(node.args, ai), array.at(mfn.xs, ai + 1), at, "trait method arg")
+                    };
+                    ai = ai + 1
+                  };
+                  if array.len(node.args) + 1 != array.len(mfn.xs) {
+                    __hard(st, node, string.format("type mismatch: trait method '{}' expects {} args, got {}",
+                                                   [cal0.name, array.len(mfn.xs) - 1, array.len(node.args)]))
+                  };
+                  var gnm = "";
+                  if array.len(rn.ys) > 0 { gnm = array.at(rn.ys, 0) };
+                  let td_row<arr<str>> = [tr, gnm, cal0.name, "dot"];
+                  map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row]);
+                  return mfn.a
+                };
+                mi = mi + 1
+              }
+            };
+            ti = ti + 1
+          }
+        } else if rn.kind != K_VAR and rn.kind != K_UNKNOWN {
+          let tnm = __type_name(st, recv_t, 0);
+          let cand_trs = map.get(__trait_method_index, cal0.name);
+          var ci = 0;
+          while ci < array.len(cand_trs) {
+            let tr = array.at(cand_trs, ci);
+            let ikey = string.format("{}:{}", [tr, tnm]);
+            let imp = map.get(__trait_impls, ikey);
+            if imp is not null {
+              let fn_tv = map.get(imp, cal0.name);
+              if fn_tv != null {
+                let fn_tid<int> = fn_tv;
+                let fn_node = vec.get(st.nodes, __resolve(st, fn_tid));
+                var ai = 0;
+                while ai < array.len(node.args) {
+                  let at = __expr(st, ctx, array.at(node.args, ai));
+                  if ai + 1 < array.len(fn_node.xs) {
+                    __unify(st, array.at(node.args, ai), array.at(fn_node.xs, ai + 1), at, "trait method arg")
+                  };
+                  ai = ai + 1
+                };
+                if array.len(node.args) + 1 != array.len(fn_node.xs) {
+                  __hard(st, node, string.format("type mismatch: trait method '{}' expects {} args, got {}",
+                                                 [cal0.name, array.len(fn_node.xs) - 1, array.len(node.args)]))
+                };
+                let td_row<arr<str>> = [tr, tnm, cal0.name, "dot"];
+                map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row]);
+                return fn_node.a
+              }
+            };
+            ci = ci + 1
+          }
+        }
+      }
+    }
   };
   st.stats.calls = st.stats.calls + 1;
-  let callee = __expr(st, ctx, node.callee);
+  var callee = __expr(st, ctx, node.callee);
   let args<vec<int>> = vec.new();
   var i = 0;
   while i < array.len(node.args) {
     vec.push(args, __expr(st, ctx, array.at(node.args, i)));
     i = i + 1
   };
-  let r = __resolve(st, callee);
-  let n = vec.get(st.nodes, r);
-  let kind = n.kind;
+  ;; 自动提升纯步骤：flow.step(wf, name, f) / flow.step_if(wf, cond, name, f)
+  ;; 当 f 是 fn(Ctx) -> Ctx（或带 __call: fn(Ctx) -> Ctx 的纯工作流）而 wf 返回 Result<Ctx, E> 时，
+  ;; 自动重写为 flow.map_step / flow.map_step_if，省去手动写 result.ok。
+  let cf = node.callee;
+  if cf.k == ast.K_FIELD {
+    var fl_idx = -1;
+    var fl_alt = "";
+    if cf.name == "step" and vec.len(args) == 3 { fl_idx = 2; fl_alt = "map_step" }
+    else if cf.name == "step_if" and vec.len(args) == 4 { fl_idx = 3; fl_alt = "map_step_if" };
+    if fl_idx >= 0 {
+      let wf_rt = __resolve(st, vec.get(args, 0));
+      let wf_cf = __rec_call_fn(st, wf_rt);
+      if wf_cf >= 0 {
+        let wf_cfn = vec.get(st.nodes, wf_cf);
+        if wf_cfn.kind == K_FN and array.len(wf_cfn.xs) == 1 {
+          let ctx_t = array.at(wf_cfn.xs, 0);
+          let ret_r = __resolve(st, wf_cfn.a);
+          let ret_n = vec.get(st.nodes, ret_r);
+          var is_res_wf = 0;
+          if ret_n.kind == K_ENUM and array.len(ret_n.ys) == 2 {
+            if array.at(ret_n.ys, 0) == "Ok" and array.at(ret_n.ys, 1) == "Err" {
+              is_res_wf = 1
+            }
+          };
+          if is_res_wf == 1 {
+            let arg_ft = __resolve(st, vec.get(args, fl_idx));
+            var eff_ft = arg_ft;
+            if __kind(st, eff_ft) == K_REC {
+              let rec_cf = __rec_call_fn(st, eff_ft);
+              if rec_cf >= 0 { eff_ft = rec_cf }
+            };
+            let eff_fn = vec.get(st.nodes, eff_ft);
+            if eff_fn.kind == K_FN and array.len(eff_fn.xs) == 1 {
+              let fre_r = __resolve(st, eff_fn.a);
+              let fre_n = vec.get(st.nodes, fre_r);
+              var is_res_f = 0;
+              if fre_n.kind == K_ENUM and array.len(fre_n.ys) == 2 {
+                if array.at(fre_n.ys, 0) == "Ok" and array.at(fre_n.ys, 1) == "Err" {
+                  is_res_f = 1
+                }
+              };
+              if is_res_f == 0 and __compat(st, eff_fn.a, ctx_t, 0) == 1 {
+                let recv_t = __resolve(st, __expr(st, ctx, cf.recv));
+                let recv_n = vec.get(st.nodes, recv_t);
+                if recv_n.kind == K_REC {
+                  var msi = 0;
+                  var has_ms = 0;
+                  while msi < array.len(recv_n.ys) {
+                    if array.at(recv_n.ys, msi) == fl_alt { has_ms = 1 };
+                    msi = msi + 1
+                  };
+                  if has_ms == 1 {
+                    cf.name = fl_alt;
+                    callee = __expr(st, ctx, node.callee)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+  var r = __resolve(st, callee);
+  var n = vec.get(st.nodes, r);
+  var kind = n.kind;
+  if kind == K_REC {
+    let cfn = __rec_call_fn(st, r);
+    if cfn >= 0 {
+      map.put(st.auto_types, string.format("fc:{}:{}:{}:{}", [st.mod_name, node.callee.k, node.callee.line, node.callee.col]), [["1"]]);
+      r = cfn;
+      n = vec.get(st.nodes, r);
+      kind = n.kind
+    }
+  };
   if kind == K_UNKNOWN { return T_UNKNOWN };
   if kind == K_VAR {
     __constrain(st, r, B_FN, node, "call target");
@@ -4087,7 +4468,9 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         var gi = 0;
         while gi < ta_count {
           let oldn = vec.get(st.nodes, __resolve(st, array.at(old_ids, gi)));
-          let tid = __ann_type(st, array.at(node.type_args, gi));
+          let ta_node = array.at(node.type_args, gi);
+          __check_known_type_arg(st, node, ta_node);
+          let tid = __ann_type(st, ta_node);
           if oldn.b != 0 and __mask_ok(oldn.b, __kind(st, tid)) == 0 {
             __hard(st, node, string.format("type mismatch: type argument {} violates generic bound",
                                            [gi]))
@@ -4142,11 +4525,16 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     let newv<vec<int>> = vec.new();
     var gi = 0;
     while gi < array.len(old_ids) {
-      let oldn = vec.get(st.nodes, __resolve(st, array.at(old_ids, gi)));
+      let old_gid = __resolve(st, array.at(old_ids, gi));
+      let oldn = vec.get(st.nodes, old_gid);
       let nv = __var(st);
       let nvn = vec.get(st.nodes, nv);
       nvn.b = oldn.b;
       nvn.strict = oldn.strict;
+      let ogk = string.format("{}", [old_gid]);
+      if map.has(__tvar_traits, ogk) == 1 {
+        map.put(__tvar_traits, string.format("{}", [nv]), map.get(__tvar_traits, ogk))
+      };
       vec.push(newv, nv);
       gi = gi + 1
     };
@@ -4161,10 +4549,18 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     ps = vec.to_array(psv);
     ret_t = __subst_type(st, n.a, old_ids, new_ids, 0);
     var bci = 0;
-    while bci < array.len(ps) and bci < array.len(args) {
+    while bci < array.len(ps) and bci < vec.len(args) {
+      let coerced_a = __coerce_to_fn(st, array.at(node.args, bci), array.at(ps, bci), vec.get(args, bci));
+      if coerced_a != vec.get(args, bci) { vec.set(args, bci, coerced_a) };
       __check_required(st, node, array.at(ps, bci), vec.get(args, bci), 0);
       bci = bci + 1
     }
+  };
+  var fci = 0;
+  while fci < array.len(ps) and fci < vec.len(args) {
+    let coerced_a = __coerce_to_fn(st, array.at(node.args, fci), array.at(ps, fci), vec.get(args, fci));
+    if coerced_a != vec.get(args, fci) { vec.set(args, fci, coerced_a) };
+    fci = fci + 1
   };
   ;; 泛型函数作为值传递：若实参是泛型函数符号、形参是具体函数类型，
   ;; 按函数类型实例化泛型类型参数并记录值位置的特化请求。
@@ -4434,10 +4830,16 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
           }
         }
       };
+      var tail_body_t = body_t;
+      if array.len(bbody) > 0 {
+        var tailn_fc = array.at(bbody, array.len(bbody) - 1);
+        if tailn_fc.k == ast.K_EXPR_STMT { tailn_fc = tailn_fc.expr };
+        tail_body_t = __coerce_to_fn(st, tailn_fc, rt, body_t)
+      };
       __unify_hard(st, node, n.a, rt, "return annotation");
-      __unify_hard(st, node, n.a, body_t, "return");
+      __unify_hard(st, node, n.a, tail_body_t, "return");
       if lam_generic == 0 {
-        __defer_check(st, node, body_t, "return", [])
+        __defer_check(st, node, tail_body_t, "return", [])
       }
     } else if array.len(lrts) > 1 {
       let bk = __kind(st, body_t);
@@ -4466,6 +4868,23 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
     }
   } else {
     __unify(st, node, n.a, body_t, "return")
+  };
+  ;; 若无显式标注的 lambda 在自身函数体检查完毕后，所有参数都已被约束为具体类型
+  ;; （如 `let g = lmb (x) { f(x) };`），则它不是多态泛型候选，应启用严格调用检查，
+  ;; 避免 `g("bad")` 被 `scalar_mix` 误放行。
+  if n.strict == 0 and array.len(node.generics) == 0 and array.len(n.xs) > 0 {
+    var all_concrete = 1;
+    var pci = 0;
+    while pci < array.len(n.xs) {
+      let pk = __kind(st, array.at(n.xs, pci));
+      if pk == K_VAR or pk == K_UNKNOWN { all_concrete = 0 };
+      pci = pci + 1
+    };
+    if all_concrete == 1 {
+      n.strict = 1;
+      let fnk = string.format("{}", [fn]);
+      if map.has(st.fn_pos, fnk) == 1 { map.remove(st.fn_pos, fnk) }
+    }
   };
   ctx.ret = old_ret;
   if tp_pushed == 1 { vec.pop(__tparam_active) };
@@ -4795,6 +5214,75 @@ let __block_inner = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
 let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let s<Node>)<int> {
   if s.k == ast.K_ENUM_DECL { return T_NULL };
   if s.k == ast.K_TYPE_ALIAS { return T_NULL };
+  if s.k == ast.K_TRAIT_DECL { return T_NULL };
+  if s.k == ast.K_IMPL_DECL {
+    let tms = map.get(__trait_decls, s.trait_name);
+    if tms is null {
+      __hard(st, s, string.format("unknown trait: {}", [s.trait_name]));
+      return T_NULL
+    };
+    let target_t = __ann_type(st, s.target);
+    let tnm = __type_name(st, target_t, 0);
+    let ikey = string.format("{}:{}", [s.trait_name, tnm]);
+    if map.has(__trait_impls, ikey) == 1 {
+      __hard(st, s, string.format("duplicate trait impl: {}<{}>", [s.trait_name, tnm]));
+      return T_NULL
+    };
+    let impl_map<map<str,int>> = map.new();
+    let seen_m<map<str,int>> = map.new();
+    var mi = 0;
+    while mi < array.len(s.methods) {
+      let m = array.at(s.methods, mi);
+      let mval_t = __expr(st, ctx, m.value);
+      map.put(seen_m, m.name, mval_t);
+      var found_tm = 0;
+      var tmi = 0;
+      while tmi < array.len(tms) {
+        let tm = array.at(tms, tmi);
+        if tm.name == m.name {
+          found_tm = 1;
+          let self_map<map<str,int>> = map.new();
+          map.put(self_map, "Self", target_t);
+          vec.push(__tparam_active, self_map);
+          let exp_t = __ann_type(st, tm.type);
+          vec.pop(__tparam_active);
+          let exp_n = vec.get(st.nodes, __resolve(st, exp_t));
+          let act_n = vec.get(st.nodes, __resolve(st, mval_t));
+          if exp_n.kind != K_FN or act_n.kind != K_FN {
+            __hard(st, s, string.format("type mismatch: trait method '{}' must be a function", [m.name]))
+          } else if array.len(exp_n.xs) != array.len(act_n.xs) {
+            __hard(st, s, string.format("type mismatch: trait method '{}' arity {} != {}",
+                                        [m.name, array.len(act_n.xs), array.len(exp_n.xs)]))
+          } else {
+            var pi = 0;
+            while pi < array.len(exp_n.xs) {
+              __unify(st, m.value, array.at(exp_n.xs, pi), array.at(act_n.xs, pi), "trait method param");
+              pi = pi + 1
+            };
+            __unify(st, m.value, exp_n.a, act_n.a, "trait method return")
+          };
+          map.put(impl_map, m.name, mval_t)
+        };
+        tmi = tmi + 1
+      };
+      if found_tm == 0 {
+        __hard(st, s, string.format("unknown method '{}' for trait '{}'", [m.name, s.trait_name]))
+      };
+      mi = mi + 1
+    };
+    var rmi = 0;
+    while rmi < array.len(tms) {
+      let tm = array.at(tms, rmi);
+      if map.has(seen_m, tm.name) == 0 {
+        __hard(st, s, string.format("missing trait method '{}' in {}<{}>", [tm.name, s.trait_name, tnm]))
+      };
+      rmi = rmi + 1
+    };
+    map.put(__trait_impls, ikey, impl_map);
+    let im_row<arr<str>> = [tnm];
+    map.put(st.auto_types, string.format("im:{}:{}:{}", [st.mod_name, s.line, s.col]), [im_row]);
+    return T_NULL
+  };
   if s.k == ast.K_EXPR_STMT {
     __expr(st, ctx, s.expr);
     return T_NULL
@@ -4907,9 +5395,10 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
             }
           }
         };
+        let vt_coerced = __coerce_to_fn(st, s.value, at, vt);
         __unify_hard(st, s, tid, at, string.format("annotation '{}'", [s.name]));
-        __unify_hard(st, s, tid, vt, string.format("binding '{}'", [s.name]));
-        __defer_check(st, s, vt, string.format("binding '{}'", [s.name]), [])
+        __unify_hard(st, s, tid, vt_coerced, string.format("binding '{}'", [s.name]));
+        __defer_check(st, s, vt_coerced, string.format("binding '{}'", [s.name]), [])
       }
     } else if tid >= 0 {
       __unify(st, s, tid, vt, string.format("binding '{}'", [s.name]))
@@ -4975,10 +5464,11 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
             }
           }
         };
+        let vt_asgn = __coerce_to_fn(st, s.value, tid, vt);
         if st.strict > 0 {
-          __unify_hard(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+          __unify_hard(st, s, tid, vt_asgn, string.format("assign '{}'", [target.name]))
         } else {
-          __unify(st, s, tid, vt, string.format("assign '{}'", [target.name]))
+          __unify(st, s, tid, vt_asgn, string.format("assign '{}'", [target.name]))
         }
       }
     } else if target.k == ast.K_FIELD {
@@ -5041,8 +5531,9 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
                 }
               }
             };
+            let vt_fld = __coerce_to_fn(st, s.value, field_tid, vt);
             if st.strict > 0 {
-              __unify_hard(st, s, field_tid, vt,
+              __unify_hard(st, s, field_tid, vt_fld,
                            string.format("field '{}'", [target.name]))
             } else {
               __unify(st, s, field_tid, vt,
@@ -5160,10 +5651,13 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
           }
         };
         };
+        var vt_ret = vt;
+        let sv_r0 = s.value;
+        if sv_r0 is not null { vt_ret = __coerce_to_fn(st, sv_r0, ctx.ret, vt) };
         if st.strict > 0 {
-          __unify_hard(st, s, ctx.ret, vt, "return")
+          __unify_hard(st, s, ctx.ret, vt_ret, "return")
         } else {
-          __unify(st, s, ctx.ret, vt, "return")
+          __unify(st, s, ctx.ret, vt_ret, "return")
         }
       }
     };
@@ -5254,7 +5748,27 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
   pi = 0;
   while pi < array.len(body) {
     let ps = array.at(body, pi);
-    if ps.k == ast.K_TYPE_ALIAS {
+    if ps.k == ast.K_TRAIT_DECL {
+      map.put(__trait_decls, ps.name, ps.methods);
+      var tmi = 0;
+      while tmi < array.len(ps.methods) {
+        let tm = array.at(ps.methods, tmi);
+        let cur_arr = map.get(__trait_method_index, tm.name);
+        if cur_arr is null {
+          map.put(__trait_method_index, tm.name, [ps.name])
+        } else if __trait_str_in(cur_arr, ps.name) == 0 {
+          let nv<vec<str>> = vec.new();
+          var ci2 = 0;
+          while ci2 < array.len(cur_arr) {
+            vec.push(nv, array.at(cur_arr, ci2));
+            ci2 = ci2 + 1
+          };
+          vec.push(nv, ps.name);
+          map.put(__trait_method_index, tm.name, vec.to_array(nv))
+        };
+        tmi = tmi + 1
+      }
+    } else if ps.k == ast.K_TYPE_ALIAS {
       if ps.type.name == "__typeset" {
         var cm = 0;
         var ci = 0;

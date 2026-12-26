@@ -41,6 +41,7 @@ let map         = import("std/core/map");
 
 let __ufcs_names<map<str,int>> = map.new();
 let __ufcs_modules<map<str,int>> = map.new();
+let __flow_used<map<str,int>> = map.new();
 
 let __defer_frames<vec<record[items:vec<Node>, lambda:int, loop:int]>> = vec.new();
 let __lambda_rets<vec<str>> = vec.new();
@@ -913,28 +914,126 @@ let __parse_bitor = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
   left
 };
 
-;; 管道 `x |> f` => `f(x)`；`x |> f(a)` => `f(x, a)`（低优先级、左结合）。
+;; 管道 `x |> f` => `f(x)`；`x |> f(a)` => `f(x, a)`；`x |> f(a, -)` => `f(a, x)`（低优先级、左结合）。
+var __pipe_rhs_depth<int> = 0;
+
+;; 静态纯工作流内联：`x |> flow<Ctx>[ f, g ]`（无 on:/if/...spread）
+;; 直接折叠为 `g(f(x))`，消除 PureFlow record / vec / 包装闭包分配。
+let __try_inline_pure_flow = lmb (let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let right<Node>, let left<Node>)<Node?> {
+  if right.k != ast.K_BLOCK { return null };
+  let stmts = right.body;
+  let sn = array.len(stmts);
+  if sn < 2 { return null };
+  let s0 = array.at(stmts, 0);
+  if s0.k != ast.K_VAR { return null };
+  let wfn = s0.name;
+  if string.find(wfn, "__wf_", 0) != 0 { return null };
+  let v0 = s0.value;
+  if v0.k != ast.K_CALL { return null };
+  let c0 = v0.callee;
+  if c0.k != ast.K_FIELD { return null };
+  let r0 = c0.recv;
+  if r0.k != ast.K_SYM { return null };
+  if r0.name != "__nb_flow" or c0.name != "pure_new" { return null };
+  let slast = array.at(stmts, sn - 1);
+  if slast.k != ast.K_EXPR_STMT { return null };
+  let el = slast.expr;
+  if el.k != ast.K_SYM { return null };
+  if el.name != wfn { return null };
+  let fns<vec<Node>> = vec.new();
+  var si = 1;
+  while si < sn - 1 {
+    let sm = array.at(stmts, si);
+    if sm.k != ast.K_EXPR_STMT { return null };
+    let em = sm.expr;
+    if em.k != ast.K_CALL { return null };
+    let cm = em.callee;
+    if cm.k != ast.K_FIELD { return null };
+    let rm = cm.recv;
+    if rm.k != ast.K_SYM { return null };
+    if rm.name != "__nb_flow" or cm.name != "pure_step" { return null };
+    if array.len(em.args) != 3 { return null };
+    vec.push(fns, array.at(em.args, 2));
+    si = si + 1
+  };
+  var cur = left;
+  var fi = 0;
+  while fi < vec.len(fns) {
+    cur = __call(tok, vec.get(fns, fi), [cur], []);
+    fi = fi + 1
+  };
+  cur
+};
+
 let __parse_pipe = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   var left = __parse_or(st);
   while __peek(st, 0).text == "|" and __peek(st, 1).text == ">" {
     let tok = __peek(st, 0);
     __advance(st);
     __advance(st);
-    var right = __parse_or(st);
+    let prev_pipe = __pipe_rhs_depth;
+    __pipe_rhs_depth = 1;
+    let right = __parse_or(st);
+    __pipe_rhs_depth = prev_pipe;
     if right.k == ast.K_CALL {
       let rc = right;
-      let all<vec<Node>> = vec.new();
-      vec.push(all, left);
-      var ai = 0;
-      while ai < array.len(rc.args) {
-        vec.push(all, array.at(rc.args, ai));
-        ai = ai + 1
+      var ph_count = 0;
+      var pi = 0;
+      while pi < array.len(rc.args) {
+        let pa = array.at(rc.args, pi);
+        if pa.k == ast.K_SYM {
+          if pa.name == "__pipe_ph__" { ph_count = ph_count + 1 }
+        };
+        pi = pi + 1
       };
-      right = __call(tok, rc.callee, vec.to_array(all), rc.type_args)
+      if ph_count == 0 {
+        let all<vec<Node>> = vec.new();
+        vec.push(all, left);
+        var ai = 0;
+        while ai < array.len(rc.args) {
+          vec.push(all, array.at(rc.args, ai));
+          ai = ai + 1
+        };
+        left = __call(tok, rc.callee, vec.to_array(all), rc.type_args)
+      } else if ph_count == 1 {
+        let all<vec<Node>> = vec.new();
+        var ai = 0;
+        while ai < array.len(rc.args) {
+          let pa = array.at(rc.args, ai);
+          var is_ph = 0;
+          if pa.k == ast.K_SYM {
+            if pa.name == "__pipe_ph__" { is_ph = 1 }
+          };
+          if is_ph == 1 { vec.push(all, left) } else { vec.push(all, pa) };
+          ai = ai + 1
+        };
+        left = __call(tok, rc.callee, vec.to_array(all), rc.type_args)
+      } else {
+        let pname = string.format("__pipe_{}_{}", [tok.line, tok.col]);
+        let decl = __let(tok, pname, left, null);
+        let all<vec<Node>> = vec.new();
+        var ai = 0;
+        while ai < array.len(rc.args) {
+          let pa = array.at(rc.args, ai);
+          var is_ph = 0;
+          if pa.k == ast.K_SYM {
+            if pa.name == "__pipe_ph__" { is_ph = 1 }
+          };
+          if is_ph == 1 { vec.push(all, __sym(tok, pname)) } else { vec.push(all, pa) };
+          ai = ai + 1
+        };
+        let call_n = __call(tok, rc.callee, vec.to_array(all), rc.type_args);
+        let tail = __expr_stmt(tok, call_n, 0);
+        let bstmts<vec<Node>> = vec.new();
+        vec.push(bstmts, decl);
+        vec.push(bstmts, tail);
+        left = __block(tok, vec.to_array(bstmts))
+      }
     } else {
-      right = __call(tok, right, [left], [])
-    };
-    left = right
+      let inlined = __try_inline_pure_flow(tok, right, left);
+      if inlined is not null { left = inlined }
+      else { left = __call(tok, right, [left], []) }
+    }
   };
   left
 };
@@ -994,6 +1093,20 @@ let __looks_like_generic_call = lmb (let st<record[tokens:arr<record[kind:int, f
   let c = __scan_cursor(st.tokens, st.pos);
   if __scan_type_list(c) == 0 { return 0 };
   if __cur_text(c) != "(" { return 0 };
+  1
+};
+
+let __looks_like_trait_method_call = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
+  let c = __scan_cursor(st.tokens, st.pos);
+  if __scan_type_list(c) == 0 { return 0 };
+  if __cur_text(c) != "." { return 0 };
+  1
+};
+
+let __looks_like_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
+  let c = __scan_cursor(st.tokens, st.pos + 1);
+  if __scan_type_list(c) == 0 { return 0 };
+  if __cur_text(c) != "[" { return 0 };
   1
 };
 
@@ -1121,6 +1234,12 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
     } else if tok.text == "?" {
       __advance(st);
       node = __try_sugar(st, tok, node)
+    } else if tok.text == "<" and node.k == ast.K_SYM and __looks_like_trait_method_call(st) == 1 {
+      let targs = __parse_typeset(st);
+      __expect_text(st, ".");
+      let mtok = __expect_name(st, "a trait method name");
+      __expect_text(st, "(");
+      node = __call(mtok, __field_node(mtok, node, mtok.text), __parse_arguments(st), targs)
     } else if tok.text == "<" and __looks_like_generic_call(st) == 1 {
       let targs = __parse_typeset(st);
       __expect_text(st, "(");
@@ -1141,9 +1260,17 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
 let __parse_arguments = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<arr<Node>> {
   let args = vec.new();
   if __eat_text(st, ")") is not null { return vec.to_array(args) };
+  let saved_pipe = __pipe_rhs_depth;
   var done = 0;
   while done == 0 {
-    vec.push(args, __parse_expr(st));
+    if saved_pipe > 0 and __peek(st, 0).text == "-" and (__peek(st, 1).text == "," or __peek(st, 1).text == ")") {
+      let mtok = __advance(st);
+      vec.push(args, __sym(mtok, "__pipe_ph__"))
+    } else {
+      __pipe_rhs_depth = 0;
+      vec.push(args, __parse_expr(st));
+      __pipe_rhs_depth = saved_pipe
+    };
     let comma = __eat_text(st, ",");
     if comma is null {
       __expect_text_as(st, ")", "')' or ','");
@@ -1216,6 +1343,9 @@ let __parse_primary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
     if (kw >= 1 and kw <= 24) or kw == 31 {
       __error_at(st, string.format("expected expression, got keyword '{}'",
                                    [text]), tok)
+    };
+    if text == "flow" and __peek(st, 1).text == "<" and __looks_like_flow_literal(st) == 1 {
+      return __parse_flow_literal(st)
     };
     __advance(st);
     return __sym(tok, text)
@@ -1411,6 +1541,86 @@ let __parse_array_literal = lmb (let st<record[tokens:arr<record[kind:int, file_
   __array(tok, vec.to_array(elements))
 };
 
+;; Workflow 语法糖：`flow<Ctx, E>[ s_add, "mul": s_mul if cond, on: hook, ...wf1 ]`
+;; 在 parser 层脱糖为 std/core/flow 的标准块表达式。
+let __parse_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
+  let tok = __advance(st);
+  let targs = __parse_typeset(st);
+  let is_pure = if array.len(targs) == 1 { 1 } else { 0 };
+  if array.len(targs) != 1 and array.len(targs) != 2 {
+    __error(st, "flow<...> expects 1 (Ctx) or 2 (Ctx, E) type arguments")
+  };
+  let m_new = if is_pure == 1 { "pure_new" } else { "new" };
+  let m_step = if is_pure == 1 { "pure_step" } else { "step" };
+  let m_step_if = if is_pure == 1 { "pure_step_if" } else { "step_if" };
+  let m_on_step = if is_pure == 1 { "pure_on_step" } else { "on_step" };
+  let m_compose = if is_pure == 1 { "pure_compose" } else { "compose" };
+  __expect_text(st, "[");
+  let wfname = string.format("__wf_{}_{}", [tok.line, tok.col]);
+  let flow_sym = __sym(tok, "__nb_flow");
+  let wf_sym = __sym(tok, wfname);
+  map.put(__flow_used, "__nb_flow", 1);
+  let stmts<vec<Node>> = vec.new();
+  let new_call = __call(tok, __field_node(tok, flow_sym, m_new), [], targs);
+  vec.push(stmts, __var(tok, wfname, new_call, null));
+  var step_idx = 0;
+  while __at_text(st, "]") == 0 {
+    let t0 = __peek(st, 0);
+    if t0.kind == lexer.TK_EOF {
+      __error(st, "unterminated flow literal")
+    };
+    if t0.text == "." and __peek(st, 1).text == "." and __peek(st, 2).text == "." {
+      __advance(st);
+      __advance(st);
+      __advance(st);
+      let other = __parse_expr(st);
+      let comp = __call(t0, __field_node(t0, flow_sym, m_compose), [wf_sym, other], []);
+      vec.push(stmts, __assign(t0, wf_sym, comp))
+    } else if t0.kind == lexer.TK_IDENT and t0.text == "on" and __peek(st, 1).text == ":" {
+      __advance(st);
+      __advance(st);
+      let hk = __parse_expr(st);
+      let hcall = __call(t0, __field_node(t0, flow_sym, m_on_step), [wf_sym, hk], []);
+      vec.push(stmts, __expr_stmt(t0, hcall, 1))
+    } else {
+      var sname = "";
+      var has_name = 0;
+      if t0.kind == lexer.TK_STR and __peek(st, 1).text == ":" {
+        sname = t0.sval;
+        has_name = 1;
+        __advance(st);
+        __advance(st)
+      };
+      let fn_expr = __parse_expr(st);
+      if has_name == 0 {
+        if fn_expr.k == ast.K_SYM {
+          let fsym = fn_expr;
+          sname = fsym.name
+        } else {
+          sname = string.format("step_{}", [step_idx])
+        }
+      };
+      step_idx = step_idx + 1;
+      let name_node = __str(t0, sname);
+      if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "if" {
+        __advance(st);
+        let cond = __parse_expr(st);
+        let sc = __call(t0, __field_node(t0, flow_sym, m_step_if),
+                        [wf_sym, cond, name_node, fn_expr], []);
+        vec.push(stmts, __expr_stmt(t0, sc, 1))
+      } else {
+        let sc = __call(t0, __field_node(t0, flow_sym, m_step),
+                        [wf_sym, name_node, fn_expr], []);
+        vec.push(stmts, __expr_stmt(t0, sc, 1))
+      }
+    };
+    if __eat_text(st, ",") is null { break }
+  };
+  __expect_text(st, "]");
+  vec.push(stmts, __expr_stmt(tok, wf_sym, 0));
+  __block(tok, vec.to_array(stmts))
+};
+
 ;; 跳过配对的花括号块，不建 AST；返回 } 之后的 token 下标。
 let __skip_block_tokens = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
   var depth = 0;
@@ -1438,14 +1648,14 @@ let __parse_lambda_params = lmb (let st<record[tokens:arr<record[kind:int, file_
     var done = 0;
     while done == 0 {
       let mode_tok = __peek(st, 0);
-      var mode = "";
+      var mode = "let";
       if mode_tok.kind == lexer.TK_IDENT
          and (mode_tok.text == "let" or mode_tok.text == "var") {
-        mode = mode_tok.text;
-        __advance(st)
-      } else {
-        __error_at(st, "parameter needs 'let' or 'var' before its name",
-                   mode_tok)
+        let next_tok = __peek(st, 1);
+        if next_tok.kind == lexer.TK_IDENT {
+          mode = mode_tok.text;
+          __advance(st)
+        }
       };
       let name_tok = __expect_name(st, "a parameter name");
       let name = name_tok.text;
@@ -2043,11 +2253,6 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
     };
     return __parse_enum(st)
   };
-  if top_level == 1 and tok.kind == lexer.TK_IDENT and tok.text == "type"
-     and __peek(st, 1).kind == lexer.TK_IDENT
-     and (__peek(st, 2).text == "=" or __peek(st, 2).text == "<") {
-    return __parse_type_alias(st)
-  };
 
   ;; 其余：表达式语句，或 `target = value` 赋值。
   let expr = __parse_expr(st);
@@ -2064,13 +2269,95 @@ let __parse_statement = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
   __expr_stmt(tok, expr, semi)
 };
 
-;; `type Name = Type;`（顶层类型别名，静态擦除）
-let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
-  let tok = __advance(st);
-  let name_tok = __expect_name(st, "a type alias name");
-  if string.byte_at(name_tok.text, 0) < 65 or string.byte_at(name_tok.text, 0) > 90 {
-    __error_at(st, "type alias name must start with an uppercase letter", name_tok)
+let __is_declared_val = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let name<str>)<int> {
+  var i = vec.len(st.scopes) - 1;
+  while i >= 0 {
+    if map.has(vec.get(st.scopes, i), name) == 1 { return 1 };
+    i = i - 1
   };
+  0
+};
+
+let __looks_like_type_rhs = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let start_pos<int>)<int> {
+  let n = array.len(st.tokens);
+  if start_pos >= n { return 0 };
+  let t = array.at(st.tokens, start_pos);
+  if t.text == "<" { return 1 };
+  if t.kind != lexer.TK_IDENT { return 0 };
+  let nm = t.text;
+  if nm == "record" {
+    if start_pos + 1 >= n or array.at(st.tokens, start_pos + 1).text != "[" { return 0 };
+    if start_pos + 2 < n and array.at(st.tokens, start_pos + 2).text == "]" { return 0 };
+    let c = __scan_cursor(st.tokens, start_pos);
+    if __scan_type(c) == 1 and __cur_text(c) == ";" { return 1 };
+    return 0
+  };
+  var is_ty_kw = 0;
+  if nm == "int" or nm == "float" or nm == "str" or nm == "null" or nm == "handle"
+     or nm == "fn" or nm == "arr" or nm == "vec" or nm == "map" or nm == "Option"
+     or nm == "Result" {
+    is_ty_kw = 1
+  } else if array.len(nm) > 0 {
+    let b0 = string.byte_at(nm, 0);
+    if b0 >= 65 and b0 <= 90 and __is_declared_val(st, nm) == 0 {
+      is_ty_kw = 1
+    }
+  };
+  if is_ty_kw == 0 { return 0 };
+  let c = __scan_cursor(st.tokens, start_pos);
+  if __scan_type(c) == 1 and __cur_text(c) == ";" { return 1 };
+  0
+};
+
+let __parse_trait_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<Node> {
+  __expect_text(st, "=");
+  __advance(st);
+  __expect_text(st, "[");
+  let methods<vec<record[name:str, type:NodeType, line:int, col:int]>> = vec.new();
+  while __at_text(st, "]") == 0 {
+    if __peek(st, 0).kind == lexer.TK_EOF {
+      __error(st, "unterminated trait declaration")
+    };
+    let mtok = __expect_name(st, "a trait method name");
+    __expect_text(st, ":");
+    let mty = __parse_type(st);
+    vec.push(methods, record[ name: mtok.text, type: mty, line: mtok.line, col: mtok.col ]);
+    if __eat_text(st, ",") is null { break }
+  };
+  __expect_text(st, "]");
+  __expect_text_as(st, ";", "';' after trait declaration");
+  record[ k: ast.K_TRAIT_DECL, line: tok.line, col: tok.col,
+          name: name, methods: vec.to_array(methods) ]
+};
+
+let __parse_impl_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let trait_name<str>)<Node> {
+  __expect_text(st, "<");
+  let target = __parse_type(st);
+  __expect_gt(st);
+  __expect_text(st, "=");
+  let rtok = __advance(st);
+  if rtok.text != "record" {
+    __error_at(st, "expected 'record' for trait implementation", rtok)
+  };
+  __expect_text(st, "[");
+  let methods<vec<record[name:str, value:Node, line:int, col:int]>> = vec.new();
+  while __at_text(st, "]") == 0 {
+    if __peek(st, 0).kind == lexer.TK_EOF {
+      __error(st, "unterminated trait implementation")
+    };
+    let mtok = __expect_name(st, "a method name");
+    __expect_text(st, ":");
+    let val = __parse_expr(st);
+    vec.push(methods, record[ name: mtok.text, value: val, line: mtok.line, col: mtok.col ]);
+    if __eat_text(st, ",") is null { break }
+  };
+  __expect_text(st, "]");
+  __expect_text_as(st, ";", "';' after trait implementation");
+  record[ k: ast.K_IMPL_DECL, line: tok.line, col: tok.col,
+          trait_name: trait_name, target: target, methods: vec.to_array(methods) ]
+};
+
+let __parse_let_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<Node> {
   var params<arr<str>> = [];
   var param_bounds<arr<arr<NodeType>>> = [];
   if __at_text(st, "<") == 1 {
@@ -2079,21 +2366,16 @@ let __parse_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:
     param_bounds = gp.bounds
   };
   __expect_text_as(st, "=", "'=' after type alias name");
-  var is_new = 0;
   var ty<NodeType> = __type_node("int", [], [], 0);
   if __at_text(st, "<") == 1 {
     let ts = __parse_typeset(st);
     ty = __type_node("__typeset", ts, [], 0)
   } else {
-    if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "new" {
-      is_new = 1;
-      __advance(st)
-    };
     ty = __parse_type(st)
   };
   __expect_text_as(st, ";", "';' after type alias");
   record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
-          name: name_tok.text, params: params, type: ty, is_new: is_new,
+          name: name, params: params, type: ty, is_new: 0,
           param_bounds: param_bounds ]
 };
 
@@ -2165,6 +2447,57 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
 let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let mode<str>, let top_level<int>)<Node> {
   let tok = __advance(st);
   let name_tok = __expect_name(st, "a binding name");
+  if top_level == 1 and mode == "let" and array.len(name_tok.text) > 0 {
+    let b0 = string.byte_at(name_tok.text, 0);
+    if b0 >= 65 and b0 <= 90 {
+      if __peek(st, 0).text == "=" {
+        if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "trait"
+           and __peek(st, 2).text == "[" {
+          return __parse_trait_decl(st, tok, name_tok.text)
+        };
+        if __looks_like_type_rhs(st, st.pos + 1) == 1 {
+          return __parse_let_type_alias(st, tok, name_tok.text)
+        }
+      } else if __peek(st, 0).text == "<" {
+        let c = __scan_cursor(st.tokens, st.pos);
+        var scanned = 0;
+        if __scan_type_list(c) == 1 and __cur_text(c) == "=" {
+          scanned = 1
+        } else {
+          let c2 = __scan_cursor(st.tokens, st.pos);
+          var gd = 0;
+          let tn = array.len(st.tokens);
+          while c2.pos < tn {
+            let tt = array.at(st.tokens, c2.pos).text;
+            if tt == "<" { gd = gd + 1 }
+            else if tt == ">" {
+              gd = gd - 1;
+              if gd == 0 { c2.pos = c2.pos + 1; break }
+            } else if tt == ">>" {
+              gd = gd - 2;
+              if gd <= 0 { c2.pos = c2.pos + 1; break }
+            };
+            c2.pos = c2.pos + 1
+          };
+          if c2.pos < tn and array.at(st.tokens, c2.pos).text == "=" {
+            c.pos = c2.pos;
+            scanned = 1
+          }
+        };
+        if scanned == 1 {
+          let rhs_pos = c.pos + 1;
+          if __looks_like_type_rhs(st, rhs_pos) == 1 {
+            return __parse_let_type_alias(st, tok, name_tok.text)
+          };
+          if rhs_pos + 1 < array.len(st.tokens)
+             and array.at(st.tokens, rhs_pos).text == "record"
+             and array.at(st.tokens, rhs_pos + 1).text == "[" {
+            return __parse_impl_decl(st, tok, name_tok.text)
+          }
+        }
+      }
+    }
+  };
   __declare(st, name_tok.text, name_tok.line, name_tok.col);
   let types = __parse_optional_typeset(st);
 
@@ -2283,9 +2616,24 @@ let __check_int_literals = lmb (let file<str>, let ints<arr<record[k:int, line:i
 };
 
 ;; 04 §3：parser.parse(tokens, filename) -> 单个模块的 AST。
+let __import_alias = lmb (let mod_path<str>)<str> {
+  var s = mod_path;
+  var last = -1;
+  var pi = 0;
+  let pn = array.len(s);
+  while pi < pn {
+    let ch = array.at(s, pi);
+    if ch == 47 or ch == 92 { last = pi };
+    pi = pi + 1
+  };
+  if last >= 0 { s = array.slice(s, last + 1, pn) };
+  s
+};
+
 let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>)<null> {
   map.clear(__ufcs_names);
   map.clear(__ufcs_modules);
+  map.put(__ufcs_modules, "__nb_flow", 1);
   map.clear(__type_ret_kind);
   var depth = 0;
   var i = 0;
@@ -2309,6 +2657,38 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
            and array.at(tokens, i + 4).text == "(" {
           map.put(__ufcs_modules, nm, 1)
         }
+      } else if depth == 0 and tok.kind == lexer.TK_IDENT and tok.text == "import" {
+        if i + 1 < n and array.at(tokens, i + 1).kind == lexer.TK_STR {
+          let an = __import_alias(array.at(tokens, i + 1).sval);
+          map.put(__ufcs_names, an, 1);
+          map.put(__ufcs_modules, an, 1)
+        } else if i + 3 < n and array.at(tokens, i + 1).kind == lexer.TK_IDENT
+                  and array.at(tokens, i + 2).text == ":"
+                  and array.at(tokens, i + 3).kind == lexer.TK_STR {
+          let an = array.at(tokens, i + 1).text;
+          map.put(__ufcs_names, an, 1);
+          map.put(__ufcs_modules, an, 1)
+        } else if i + 1 < n and array.at(tokens, i + 1).text == "[" {
+          var j = i + 2;
+          while j < n and array.at(tokens, j).text != "]" {
+            let ct = array.at(tokens, j);
+            if ct.kind == lexer.TK_STR {
+              let an = __import_alias(ct.sval);
+              map.put(__ufcs_names, an, 1);
+              map.put(__ufcs_modules, an, 1);
+              j = j + 1
+            } else if ct.kind == lexer.TK_IDENT and j + 2 < n
+                      and array.at(tokens, j + 1).text == ":"
+                      and array.at(tokens, j + 2).kind == lexer.TK_STR {
+              let an = ct.text;
+              map.put(__ufcs_names, an, 1);
+              map.put(__ufcs_modules, an, 1);
+              j = j + 3
+            } else {
+              j = j + 1
+            }
+          }
+        }
       };
       i = i + 1
     }
@@ -2325,7 +2705,7 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
       if td > 0 { td = td - 1 };
       ti = ti + 1
     } else {
-      if td == 0 and tt.kind == lexer.TK_IDENT and tt.text == "type"
+      if td == 0 and tt.kind == lexer.TK_IDENT and tt.text == "let"
          and ti + 1 < n and array.at(tokens, ti + 1).kind == lexer.TK_IDENT {
         let anm = array.at(tokens, ti + 1).text;
         var k = ti + 2;
@@ -2346,17 +2726,95 @@ let __scan_ufcs = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, co
   null
 };
 
+let __parse_import_sugar = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let out<vec<Node>>)<null> {
+  let tok = __advance(st);
+  let t1 = __peek(st, 0);
+  if t1.kind == lexer.TK_STR {
+    let mt = __advance(st);
+    let alias = __import_alias(mt.sval);
+    __declare(st, alias, tok.line, tok.col);
+    vec.push(out, __let(tok, alias, __import_node(mt, mt.sval), null));
+    __expect_text(st, ";");
+    return null
+  };
+  if t1.kind == lexer.TK_IDENT and __peek(st, 1).text == ":" {
+    let atok = __advance(st);
+    __advance(st);
+    let mt = __peek(st, 0);
+    if mt.kind != lexer.TK_STR {
+      __error_at(st, "expected module path string after ':' in import", mt)
+    };
+    __advance(st);
+    __declare(st, atok.text, atok.line, atok.col);
+    vec.push(out, __let(atok, atok.text, __import_node(mt, mt.sval), null));
+    __expect_text(st, ";");
+    return null
+  };
+  if t1.text == "[" {
+    __advance(st);
+    while __at_text(st, "]") == 0 {
+      let cur = __peek(st, 0);
+      if cur.kind == lexer.TK_EOF {
+        __error(st, "unterminated import [...] list")
+      };
+      if cur.kind == lexer.TK_STR {
+        let mt = __advance(st);
+        let alias = __import_alias(mt.sval);
+        __declare(st, alias, mt.line, mt.col);
+        vec.push(out, __let(mt, alias, __import_node(mt, mt.sval), null))
+      } else if cur.kind == lexer.TK_IDENT and __peek(st, 1).text == ":" {
+        let atok = __advance(st);
+        __advance(st);
+        let mt = __peek(st, 0);
+        if mt.kind != lexer.TK_STR {
+          __error_at(st, "expected module path string after ':' in import", mt)
+        };
+        __advance(st);
+        __declare(st, atok.text, atok.line, atok.col);
+        vec.push(out, __let(atok, atok.text, __import_node(mt, mt.sval), null))
+      } else {
+        __error_at(st, "expected module path string or alias: \"path\" in import [...]", cur)
+      };
+      if __eat_text(st, ",") is null { break }
+    };
+    __expect_text(st, "]");
+    __expect_text(st, ";");
+    return null
+  };
+  __error_at(st, "expected string, alias: \"path\", or [...] after import", t1);
+  null
+};
+
 let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>>,  let file<str>)<record[file:str, statements:arr<Node>]> {
   let st = __state(tokens, file);
   __scan_ufcs(tokens);
+  map.clear(__flow_used);
   vec.clear(__lambda_rets);
   __push_scope(st);
   let stmts = vec.new();
   while __peek(st, 0).kind != lexer.TK_EOF {
-    let stmt = __parse_statement(st, 1);
-    if stmt is not null { vec.push(stmts, stmt) }
+    let pt0 = __peek(st, 0);
+    if pt0.kind == lexer.TK_IDENT and pt0.text == "import"
+       and __peek(st, 1).text != "(" {
+      __parse_import_sugar(st, stmts)
+    } else {
+      let stmt = __parse_statement(st, 1);
+      if stmt is not null { vec.push(stmts, stmt) }
+    }
   };
-  let statements = vec.to_array(stmts);
+  var statements = vec.to_array(stmts);
+  if map.has(__flow_used, "__nb_flow") == 1 {
+    ;; flow<...>[...] 字面量用到了 std/core/flow：在模块开头注入隐藏绑定。
+    let t0 = array.at(tokens, 0);
+    let pre<vec<Node>> = vec.new();
+    vec.push(pre, __let(t0, "__nb_flow", __import_node(t0, "std/core/flow"), null));
+    var si = 0;
+    while si < array.len(statements) {
+      vec.push(pre, array.at(statements, si));
+      si = si + 1
+    };
+    statements = vec.to_array(pre)
+  };
   __check_int_literals(file, vec.to_array(st.ints));
   record[ file: file, statements: statements ]
 };
@@ -2684,10 +3142,14 @@ let __fmt_stmt = lmb (let stmt<Node>)<str> {
     if array.len(stmt.params) > 0 {
       ps = string.format("<{}>", [string.join(stmt.params, ", ")])
     };
-    let nn = "";
-    if stmt.is_new == 1 { nn = "new " };
-    return string.format("type {}{} = {}{};", [stmt.name, ps, nn,
-                                               __fmt_type(stmt.type)])
+    return string.format("let {}{} = {};", [stmt.name, ps,
+                                            __fmt_type(stmt.type)])
+  };
+  if stmt.k == ast.K_TRAIT_DECL {
+    return string.format("let {} = trait[...];", [stmt.name])
+  };
+  if stmt.k == ast.K_IMPL_DECL {
+    return string.format("let {}<{}> = record[...];", [stmt.trait_name, __fmt_type(stmt.target)])
   };
   diag.panic(string.format("cannot format statement '{}'", [ast.kind_name(stmt.k)]));
   ""

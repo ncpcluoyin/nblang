@@ -3550,15 +3550,6 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="violates generic bound")
 
-        check("bad_generic_newtype_bound", """
-type NumBox<T: <int,float>> = new record[value: T];
-let main = lmb ()<int> {
-  let raw = record[value: "s"];
-  let b<NumBox<str>> = raw<NumBox<str>>;
-  0
-};
-export main;
-""", 1, want_err="violates generic bound")
 
         check("generic_single_call_specialize", """
 let io = import("std/core/io");
@@ -3755,7 +3746,7 @@ export main;
         check("try_alias", """
 let io = import("std/core/io");
 let result = import("std/core/result");
-type Res = Result<int,str>;
+let Res = Result<int,str>;
 let f = lmb (let ok<int>)<Res> {
   let v<int> = (if ok == 1 { result.ok<int,str>(7) } else { result.err<int,str>("bad") })?;
   result.ok<int,str>(v + 1)
@@ -3839,7 +3830,7 @@ export main;
 
         check("generic_concept_specialize", """
 let io = import("std/core/io");
-type Numeric = <int, float>;
+let Numeric = <int, float>;
 let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
 let main = lmb ()<int> {
   io.say(add(4, 5));
@@ -4096,7 +4087,7 @@ export main;
 let io = import("std/core/io");
 let gc = import("std/core/gc");
 let string = import("std/core/string");
-type Node = record[value: int, next: Node?];
+let Node = record[value: int, next: Node?];
 let main = lmb ()<int> {
   io.say(gc.on());
   gc.limit(32768);
@@ -4122,8 +4113,8 @@ enum Maybe<T> {
   None = 0 { },
   Some = 1 { value: T },
 }
-type Numeric = <int, float>;
-type Boxed<T> = record[value: T, next: Boxed<T>?];
+let Numeric = <int, float>;
+let Boxed<T> = record[value: T, next: Boxed<T>?];
 let id = lmb<T>(let x<T>)<T> { x };
 let add = lmb (let a<int>, let b<int>)<int> { a + b };
 let inc = lmb (let m<Maybe<int>>)<int> {
@@ -4319,9 +4310,9 @@ export main;
 """, 1, want_err="non-exhaustive enum match")
 
         check("concept_type_set", """
-type Numeric = <int, float>;
+let Numeric = <int, float>;
 let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
-type Pair<A, B: Numeric> = record[a: A, b: B];
+let Pair<A, B: Numeric> = record[a: A, b: B];
 let main = lmb ()<int> {
   let x<int> = add(1, 2);
   let y<float> = add(1.5, 2.5);
@@ -4332,43 +4323,20 @@ export main;
 """, 0)
 
         check("bad_concept_type_set", """
-type Numeric = <int, float>;
+let Numeric = <int, float>;
 let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
 let main = lmb ()<int> { add("a", "b"); 0 }; export main;
 """, 1, want_err="type mismatch")
 
-        check("newtype_ops", """
-let io = import("std/core/io");
-type UserId = new int;
-let main = lmb ()<int> {
-  let a<UserId> = 3<UserId>;
-  let b<UserId> = a + a;
-  let c<UserId> = -b;
-  io.say(c<int>);
-  if a == 3<UserId> { io.say(1) } else { io.say(0) };
-  0
-};
-export main;
-""", 0, want_out="-6\n1\n", run_it=True)
 
-        check("bad_newtype_mix", """
-type UserId = new int;
-let main = lmb ()<int> {
-  let a<UserId> = 3<UserId>;
-  let b<int> = a + 1;
-  0
-};
-export main;
-""", 1, want_err="type mismatch")
 
         check("generic_type_bounds", """
-type NumPair<A, B: <int,float>> = record[a: A, b: B];
-type NumBox<T: <int,float>> = new record[value: T];
+let NumPair<A, B: <int,float>> = record[a: A, b: B];
+let NumBox<T: <int,float>> = record[value: T];
 enum MaybeNum<T: <int,float>> { None = 0 { }, Some = 1 { value: T } }
 let main = lmb ()<int> {
   let p<NumPair<str, int>> = record[a: "x", b: 1];
-  let raw = record[value: 2.5];
-  let b<NumBox<float>> = raw<NumBox<float>>;
+  let b<NumBox<float>> = record[value: 2.5];
   let m<MaybeNum<int>> = record[k: 1, value: 3];
   0
 };
@@ -4376,7 +4344,7 @@ export main;
 """, 0)
 
         check("bad_generic_type_bounds", """
-type NumPair<A, B: <int,float>> = record[a: A, b: B];
+let NumPair<A, B: <int,float>> = record[a: A, b: B];
 let main = lmb ()<int> {
   let p<NumPair<str, str>> = record[a: "x", b: "s"];
   0
@@ -4384,52 +4352,10 @@ let main = lmb ()<int> {
 export main;
 """, 1, want_err="type mismatch")
 
-        check("generic_newtype", """
-type Box<T> = new record[value: T];
-let main = lmb ()<int> {
-  let raw_int = record[value: 3];
-  let raw_str = record[value: "s"];
-  let a<Box<int>> = raw_int<Box<int>>;
-  let b<Box<str>> = raw_str<Box<str>>;
-  let r<record[value: int]> = a<record[value: int]>;
-  0
-};
-export main;
-""", 0)
 
-        check("bad_generic_newtype", """
-type Box<T> = new record[value: T];
-let main = lmb ()<int> {
-  let raw = record[value: "s"];
-  let a<Box<int>> = raw<Box<int>>;
-  0
-};
-export main;
-""", 1, want_err="invalid cast")
 
-        check("newtype_basic", """
-let io = import("std/core/io");
-type UserId = new int;
-let main = lmb ()<int> {
-  let u<UserId> = 5<UserId>;
-  let n<int> = u<int>;
-  io.say(n);
-  0
-};
-export main;
-""", 0, want_out="5\n", run_it=True)
 
-        check("bad_newtype_assign", """
-type UserId = new int;
-let main = lmb ()<int> { let u<UserId> = 5; 0 };
-export main;
-""", 1, want_err="type mismatch")
 
-        check("bad_newtype_cast", """
-type UserId = new int;
-let main = lmb ()<int> { let u<UserId> = "s"<UserId>; 0 };
-export main;
-""", 1, want_err="invalid cast")
 
         check("result_std", """
 let io = import("std/core/io");
@@ -4524,20 +4450,20 @@ export main;
 """, 0, want_out="7\n5\n", run_it=True)
 
         check("export_type", """
-type Point = record[x: int, y: int];
+let Point = record[x: int, y: int];
 let make = lmb ()<Point> { record[x: 1, y: 2] };
 let main = lmb ()<int> { let p<Point> = make(); 0 };
 export Point, main;
 """, 0)
 
         check("bad_export_type", """
-type Point = record[x: int, y: int];
+let Point = record[x: int, y: int];
 let main = lmb ()<int> { 0 };
 export Missing, main;
 """, 1, want_err="not a top-level binding")
 
         check("recursive_alias", """
-type Node = record[value: int, next: Node?];
+let Node = record[value: int, next: Node?];
 let sum = lmb (let n<Node>)<int> {
   let nx<Node?> = n.next;
   if nx is null { n.value } else { n.value + sum(nx) }
@@ -4551,7 +4477,7 @@ export main;
 """, 0)
 
         check("recursive_generic_alias", """
-type List<T> = record[value: T, next: List<T>?];
+let List<T> = record[value: T, next: List<T>?];
 let sum = lmb (let l<List<int>>)<int> {
   let next<List<int>?> = l.next;
   if next is null { l.value } else { l.value + sum(next) }
@@ -4614,9 +4540,9 @@ export main;
 """, 1, want_err="type mismatch")
 
         check("generic_type_alias", """
-type Pair<A, B> = record[first: A, second: B];
-type Box<T> = Option<T>;
-type IntPair = Pair<int, str>;
+let Pair<A, B> = record[first: A, second: B];
+let Box<T> = Option<T>;
+let IntPair = Pair<int, str>;
 let option = import("std/core/option");
 let main = lmb ()<int> {
   let p<Pair<int, str>> = record[first: 1, second: "a"];
@@ -4629,7 +4555,7 @@ export main;
 """, 0)
 
         check("bad_generic_type_alias", """
-type Pair<A, B> = record[first: A, second: B];
+let Pair<A, B> = record[first: A, second: B];
 let main = lmb ()<int> {
   let p<Pair<int, str>> = record[first: 1, second: 2];
   0
@@ -4661,8 +4587,8 @@ export main;
 
         check("type_alias", """
 let array = import("std/core/array");
-type NumList = arr<int>;
-type Row = record[x: int, y: str];
+let NumList = arr<int>;
+let Row = record[x: int, y: str];
 let sum = lmb (let a<NumList>)<int> { array.len(a) };
 let main = lmb ()<int> {
   let a<NumList> = [1, 2, 3];
@@ -4674,7 +4600,7 @@ export main;
 """, 0)
 
         check("bad_type_alias", """
-type NumList = arr<int>;
+let NumList = arr<int>;
 let main = lmb ()<int> {
   let a<NumList> = ["x"];
   0
@@ -4704,7 +4630,7 @@ export main;
         check("generic_composite_specialize", """
 let io = import("std/core/io");
 let array = import("std/core/array");
-type Box<T> = record[value: T];
+let Box<T> = record[value: T];
 let first = lmb<T>(let xs<arr<T>>)<T> { array.at(xs, 0) };
 let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
 let main = lmb ()<int> {
@@ -4764,7 +4690,7 @@ export main;
 
         check("generic_transitive_specialize", """
 let io = import("std/core/io");
-type Box<T> = record[value: T];
+let Box<T> = record[value: T];
 let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
 let wrap = lmb<T>(let b<Box<T>>)<T> { getv(b) };
 let down = lmb<T>(let b<Box<T>>, let n<int>)<T> {
@@ -4782,7 +4708,7 @@ export main;
 """, 0, want_out="42\nok\n42\n", run_it=True)
 
         check("bad_generic_bound_op", """
-type Mix = <int, str>;
+let Mix = <int, str>;
 let plus = lmb<T: Mix>(let x<T>, let y<T>)<T> { x + y };
 let main = lmb ()<int> {
   let a<int> = plus(1, 2);
@@ -4850,7 +4776,7 @@ export main;
 """, 1, want_err="cannot infer generic type argument")
 
         check("bad_generic_type_bound_propagation", """
-type Box<T: <int, float>> = record[value: T];
+let Box<T: <int, float>> = record[value: T];
 let f = lmb<T: <int, float, str>>(let x<Box<T>>)<Box<T>> { x };
 let main = lmb ()<int> { 0 };
 export main;
@@ -4884,7 +4810,7 @@ export main;
 
         check("generic_local_method_alias", """
 let io = import("std/core/io");
-type Box<T> = record[value: T];
+let Box<T> = record[value: T];
 let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
 let main = lmb ()<int> {
   let g = getv;
@@ -5116,6 +5042,7 @@ export main;
                     'let result = import("std/core/result");\n'
                     'let sort = import("std/core/sort");\n'
                     'let set = import("std/core/set");\n'
+                    'let flow = import("std/core/flow");\n'
                     'let main = lmb ()<int> { 0 };\n'
                     'export main;\n')
         rc, out, err = run([nblc, os.path.basename(clean_src), "-I",
@@ -5125,6 +5052,385 @@ export main;
                          (rc, out, err))
         else:
             print("PASS v4/strict_std_stage2_clean")
+
+
+        check("trait_impl_dispatch", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let Numeric = <int, float>;
+let Point = record[x: int, y: int];
+let Show = trait[
+  show: fn(Self) -> str
+];
+let Show<Point> = record[
+  show: lmb (let self<Point>)<str> { string.format("({},{})", [self.x, self.y]) }
+];
+let Show<int> = record[
+  show: lmb (let self<int>)<str> { string.format("{}", [self]) }
+];
+let render = lmb<T: Show>(let x<T>)<str> { x.show() };
+let dbl = lmb<T: Numeric>(let v<T>)<T> { v + v };
+let main = lmb ()<int> {
+  let p<Point> = record[x: 3, y: 4];
+  let d = dbl(21);
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}\\n", [
+    p.show(), (99).show(), Show<Point>.show(p), render(p), render(d)
+  ]));
+  0
+};
+export main;
+""", 0, want_out="(3,4)|99|(3,4)|(3,4)|42\n", run_it=True)
+
+        check("bad_trait_missing_method", """
+let Show = trait[ show: fn(Self) -> str, tag: fn(Self) -> int ];
+let Show<int> = record[
+  show: lmb (let self<int>)<str> { "x" }
+];
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="missing trait method")
+
+        check("bad_trait_not_impl", """
+let Show = trait[ show: fn(Self) -> str ];
+let Show<int> = record[
+  show: lmb (let self<int>)<str> { "x" }
+];
+let render = lmb<T: Show>(let x<T>)<str> { x.show() };
+let main = lmb ()<int> { render("nope"); 0 };
+export main;
+""", 1, want_err="does not implement trait")
+
+        check("bad_trait_duplicate_impl", """
+let Show = trait[ show: fn(Self) -> str ];
+let Show<int> = record[ show: lmb (let self<int>)<str> { "a" } ];
+let Show<int> = record[ show: lmb (let self<int>)<str> { "b" } ];
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="duplicate trait impl")
+
+        check("flow_workflow", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let s_add = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x + 10) };
+let s_mul = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x * 2) };
+let s_lim = lmb (let x<int>)<Result<int, str>> {
+  if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+};
+let main = lmb ()<int> {
+  let wf1 = flow.new<int, str>();
+  flow.step(wf1, "add", s_add);
+  flow.step_if(wf1, 1, "mul", s_mul);
+  flow.step_if(wf1, 0, "skip", s_mul);
+  let wf2 = flow.new<int, str>();
+  flow.step(wf2, "lim", s_lim);
+  let wf = flow.compose(wf1, wf2);
+  let r1 = flow.run_trace(wf, 5);
+  let r2 = flow.run_trace(wf, 20);
+  io.write(io.stdout, string.format("{}|{}|{}|{}\\n", [
+    flow.len(wf), result.unwrap_or(r1.res, -1), result.is_err(r2.res), r2.failed_at
+  ]));
+  0
+};
+export main;
+""", 0, want_out="3|30|1|lim\n", run_it=True)
+
+        check("flow_sugar", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let s_add = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x + 10) };
+let s_mul = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x * 2) };
+let s_lim = lmb (let x<int>)<Result<int, str>> {
+  if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+};
+let main = lmb ()<int> {
+  let log<vec<str>> = vec.new();
+  let hk = lmb (let nm<str>, let v<int>)<null> { vec.push(log, nm); null };
+  let base = flow<int, str>[
+    s_add,
+    "mul": s_mul if 1,
+    "skip": s_mul if 0,
+  ];
+  let wf = flow<int, str>[
+    on: hk,
+    ...base,
+    "lim": s_lim,
+  ];
+  let r1 = flow.run_trace(wf, 5);
+  let r2 = flow.run_trace(wf, 20);
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}\\n", [
+    flow.len(wf), result.unwrap_or(r1.res, -1), result.is_err(r2.res), r2.failed_at, vec.len(log)
+  ]));
+  0
+};
+export main;
+""", 0, want_out="3|30|1|lim|6\n", run_it=True)
+
+        check("pipe_placeholder", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let sub = lmb (let a<int>, let b<int>)<int> { a - b };
+let mul_add = lmb (let a<int>, let b<int>, let c<int>)<int> { a * b + c };
+let dbl = lmb (let x<int>)<int> { x * 2 };
+let inc = lmb (let x<int>)<int> { x + 1 };
+let main = lmb ()<int> {
+  var hits = 0;
+  let next = lmb ()<int> { hits = hits + 1; 7 };
+  let r1 = 3 |> sub(10, -);
+  let r2 = 3 |> sub(-, 10);
+  let r3 = 5 |> mul_add(2, -, 1);
+  let r4 = next() |> sub(-, -);
+  let r5 = 4 |> sub(-1);
+  let r6 = 3 |> inc |> dbl;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}|{}\\n", [r1, r2, r3, r4, hits, r5, r6]));
+  0
+};
+export main;
+""", 0, want_out="7|-7|11|0|1|5|8\n", run_it=True)
+
+        check("flow_implicit_fn", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let s_add = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x + 10) };
+let s_mul = lmb (let x<int>)<Result<int, str>> { result.ok<int, str>(x * 2) };
+let s_lim = lmb (let x<int>)<Result<int, str>> {
+  if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+};
+let main = lmb ()<int> {
+  let sub = flow<int, str>[ s_add, "mul": s_mul if 1 ];
+  let r1 = sub(3);
+  let r2 = 3 |> sub;
+  let r3 = 3 |> flow<int, str>[ s_add, s_mul ];
+  let outer = flow<int, str>[ "sub": sub, "lim": s_lim ];
+  let r4 = 5 |> outer;
+  let r5 = r1 |> result.and_then(-, outer);
+  let fn_v<fn(int) -> Result<int, str>> = sub;
+  let r6 = fn_v(4);
+  let xs<vec<int>> = vec.new();
+  vec.push(xs, 1);
+  vec.push(xs, 2);
+  let ys<vec<Result<int, str>>> = vec.map_vec(xs, sub);
+  let y0 = result.unwrap_or(vec.get(ys, 0), -1);
+  let y1 = result.unwrap_or(vec.get(ys, 1), -1);
+  let tr = 5 |> flow.run_trace(outer, -);
+  let adder = record[ bias: 100, __call: lmb (let x<int>)<int> { x + 100 } ];
+  let r7 = 5 |> adder;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\\n", [
+    result.unwrap_or(r1, -1),
+    result.unwrap_or(r2, -1),
+    result.unwrap_or(r3, -1),
+    result.unwrap_or(r4, -1),
+    result.is_err(r5),
+    result.unwrap_or(r6, -1),
+    y0, y1,
+    flow.len(outer),
+    r7
+  ]));
+  0
+};
+export main;
+""", 0, want_out="26|26|26|30|1|28|22|24|2|105\n", run_it=True)
+
+        check("bad_flow_unknown_type", """
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let main = lmb ()<int> {
+  let wk = flow<Ctx, E>[];
+  0
+};
+export main;
+""", 1, want_err="unknown type 'Ctx'")
+
+        check("flow_pure_and_lift", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let add   = lmb (let x<int>)<int> { x + 2 };
+  let times = lmb (let x<int>)<int> { x * 2 };
+  let limit = lmb (let x<int>)<Result<int, str>> {
+    if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+  };
+  let log<vec<str>> = vec.new();
+  let hk = lmb (let nm<str>, let v<int>)<null> { vec.push(log, nm); null };
+  let p_base = flow<int>[ add, times ];
+  let p_wk = flow<int>[ on: hk, ...p_base, "plus1": lmb (let x<int>)<int> { x + 1 } ];
+  let a<int> = 3 |> p_wk;
+  let m_wk = flow<int, str>[
+    add,
+    "mul": times if 1,
+    "skip": times if 0,
+    limit,
+  ];
+  let b = 3 |> m_wk;
+  let c = 30 |> m_wk;
+  let outer = flow<int, str>[ "prep": p_base, "lim": limit ];
+  let d = 5 |> outer;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}\\n", [
+    a, vec.len(log), result.unwrap_or(b, -1), result.is_err(c), result.unwrap_or(d, -1), flow.len(m_wk)
+  ]));
+  0
+};
+export main;
+""", 0, want_out="11|3|10|1|14|3\n", run_it=True)
+
+        check("short_lambda", """
+let io = import("std/core/io");
+let string = import("std/core/string");
+let result = import("std/core/result");
+let flow = import("std/core/flow");
+let vec = import("std/core/vec");
+let main = lmb ()<int> {
+  let f1 = lmb (x<int>)<int> { x + 1 };
+  let f2 = lmb (a<int>, let b<int>, var c<int>)<int> { c = c + a + b; c };
+  let f3<fn(int) -> int> = lmb (x) { x * 3 };
+  let p_wk = flow<int>[
+    lmb (x) { x + 2 },
+    lmb (x) { x * 2 },
+  ];
+  let m_wk = flow<int, str>[
+    lmb (x) { x + 2 },
+    lmb (x) { x * 2 },
+    lmb (x<int>)<Result<int, str>> {
+      if x > 50 { result.err<int, str>("big") } else { result.ok<int, str>(x) }
+    },
+  ];
+  let xs<vec<int>> = vec.new();
+  vec.push(xs, 1);
+  vec.push(xs, 2);
+  let ys<vec<int>> = vec.map_vec(xs, lmb (x) { x * 10 });
+  let r_p = 3 |> p_wk;
+  let r_m = 3 |> m_wk;
+  io.write(io.stdout, string.format("{}|{}|{}|{}|{}|{}|{}\\n", [
+    f1(10), f2(1, 2, 3), f3(4), r_p, result.unwrap_or(r_m, -1), vec.get(ys, 0), vec.get(ys, 1)
+  ]));
+  0
+};
+export main;
+""", 0, want_out="11|6|12|10|10|10|20\n", run_it=True)
+
+        check("bad_inferred_lambda_call", """
+let f = lmb (x<int>)<int> { x + 1 };
+let g = lmb (x) { f(x) };
+let main = lmb ()<int> {
+  g("bad");
+  0
+};
+export main;
+""", 1, want_err="type mismatch: arg 0 (int vs str)")
+
+        check("import_sugar", """
+import "std/core/io";
+import wf: "std/core/flow";
+import [
+  "std/core/string",
+  res: "std/core/result",
+  "std/core/vec",
+];
+let main = lmb ()<int> {
+  let w = wf.pure_new<int>();
+  wf.pure_step(w, "add", lmb (x<int>)<int> { x + 5 });
+  wf.pure_step(w, "mul", lmb (x<int>)<int> { x * 2 });
+  let v = 3 |> w;
+  let r = res.ok<int, str>(v);
+  let xs<vec<int>> = vec.new();
+  vec.push(xs, res.unwrap_or(r, -1));
+  io.write(io.stdout, string.format("OK:{}|{}\\n", [vec.get(xs, 0), vec.len(w.steps)]));
+  0
+};
+export main;
+""", 0, want_out="OK:16|2\n", run_it=True)
+
+        # flow<...>[...] 字面量不依赖用户把 std/core/flow 绑定为 `flow`（隐式依赖）。
+        check("flow_literal_no_import", """
+import io: "std/core/io";
+import "std/core/string";
+let inc = lmb (x<int>)<int> { x + 1 };
+let add_int = lmb (a<int>, b<int>)<int> { a + b };
+let main = lmb ()<int> {
+  let p = flow<int>[ inc, lmb (n) { n * 2 } ];
+  let a<int> = 3 |> add_int(10, -) |> p;
+  let flow = 7;
+  let b<int> = flow |> p;
+  io.write(io.stdout, string.format("OK:{}|{}\\n", [a, b]));
+  0
+};
+export main;
+""", 0, want_out="OK:28|16\n", run_it=True)
+
+        check("flow_pure_helpers", """
+import [ io: "std/core/io", "std/core/string", wf: "std/core/flow" ];
+let inc = lmb (x<int>)<int> { x + 1 };
+let dbl = lmb (x<int>)<int> { x * 2 };
+let main = lmb ()<int> {
+  let p = flow<int>[ inc, "double": dbl ];
+  let names = wf.pure_names(p);
+  let tr = wf.pure_run_trace(p, 4);
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}\\n",
+    [wf.pure_len(p), string.join(names, ","), tr.res, string.join(tr.ran, ">")]));
+  0
+};
+export main;
+""", 0, want_out="OK:2|inc,double|10|inc>double\n", run_it=True)
+
+        check("infer_ctx_result_option", """
+import [ io: "std/core/io", "std/core/string", "std/core/result", "std/core/option", "std/core/vec" ];
+let half = lmb (x<int>)<Result<int, str>> {
+  if x % 2 == 1 { return result.err("odd") };
+  result.ok(x / 2)
+};
+let limit = lmb (x<int>)<Result<int, str>> {
+  if x > 50 { result.err("big") } else { result.ok(x) }
+};
+let find = lmb (x<int>)<Option<int>> {
+  if x < 0 { option.none() } else { option.some(x) }
+};
+let main = lmb ()<int> {
+  let a<Result<int, str>> = result.ok(1);
+  let b<Result<int, str>> = result.err("bad");
+  var c<Option<str>> = option.none();
+  c = option.some("hi");
+  let w = flow<int, str>[ lmb (x<int>)<int> { x + 2 }, limit ];
+  let r1 = 3 |> w;
+  let r2 = 60 |> w;
+  let opts<vec<Option<int>>> = vec.new();
+  vec.push(opts, option.none());
+  vec.push(opts, option.some(4));
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}|{}|{}|{}\\n",
+    [result.unwrap_or(a, 0), result.is_err(b), option.unwrap_or(c, "-"),
+     result.unwrap_or(half(8), -1), result.is_err(half(3)),
+     option.unwrap_or(find(-1), 7),
+     result.unwrap_or(r1, -1), result.is_err(r2)]));
+  0
+};
+export main;
+""", 0, want_out="OK:1|1|hi|4|1|7|5|1\n", run_it=True)
+
+        check("flow_pure_inline", """
+import [ io: "std/core/io", "std/core/string", "std/core/vec" ];
+let inc = lmb (x<int>)<int> { x + 1 };
+let dbl = lmb (x<int>)<int> { x * 2 };
+let main = lmb ()<int> {
+  let a<int> = 3 |> flow<int>[ inc, dbl ];
+  let b<int> = 5 |> flow<int>[ lmb (x<int>)<int> { x + 2 }, lmb (x<int>)<int> { x * 3 } ];
+  let c<int> = 9 |> flow<int>[];
+  let log<vec<str>> = vec.new();
+  let hk = lmb (nm<str>, v<int>)<null> { vec.push(log, nm); null };
+  let d<int> = 3 |> flow<int>[ on: hk, inc, dbl ];
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}\\n", [a, b, c, d, vec.len(log)]));
+  0
+};
+export main;
+""", 0, want_out="OK:8|21|9|8|2\n", run_it=True)
 
     if fails:
         for f in fails:
