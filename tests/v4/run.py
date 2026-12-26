@@ -5367,6 +5367,21 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:28|16\n", run_it=True)
 
+        check("flow_pure_helpers", """
+import [ io: "std/core/io", "std/core/string", wf: "std/core/flow" ];
+let inc = lmb (x<int>)<int> { x + 1 };
+let dbl = lmb (x<int>)<int> { x * 2 };
+let main = lmb ()<int> {
+  let p = flow<int>[ inc, "double": dbl ];
+  let names = wf.pure_names(p);
+  let tr = wf.pure_run_trace(p, 4);
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}\\n",
+    [wf.pure_len(p), string.join(names, ","), tr.res, string.join(tr.ran, ">")]));
+  0
+};
+export main;
+""", 0, want_out="OK:2|inc,double|10|inc>double\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

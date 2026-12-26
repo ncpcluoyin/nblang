@@ -218,4 +218,34 @@ let pure_run = lmb<Ctx>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Ctx>,
   f(init)
 };
 
-export new, step, step_if, map_step, map_step_if, on_step, compose, names, len, run, run_trace, pure_new, pure_step, pure_step_if, pure_on_step, pure_compose, pure_run;
+let pure_names = lmb<Ctx>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Ctx>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Ctx]>)<arr<str>> {
+  vec.to_array(wf.names)
+};
+
+let pure_len = lmb<Ctx>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Ctx>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Ctx]>)<int> {
+  vec.len(wf.steps)
+};
+
+let pure_run_trace = lmb<Ctx>(let wf<record[names:vec<str>, steps:vec<fn(Ctx) -> Ctx>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Ctx]>, let init<Ctx>)<record[res:Ctx, ran:arr<str>]> {
+  var cur<Ctx> = init;
+  let ran<vec<str>> = vec.new();
+  let n = vec.len(wf.steps);
+  let nh = vec.len(wf.hooks);
+  var i = 0;
+  while i < n {
+    let sname = vec.get(wf.names, i);
+    vec.push(ran, sname);
+    var hi = 0;
+    while hi < nh {
+      let hk = vec.get(wf.hooks, hi);
+      hk(sname, cur);
+      hi = hi + 1
+    };
+    let f = vec.get(wf.steps, i);
+    cur = f(cur);
+    i = i + 1
+  };
+  record[ res: cur, ran: vec.to_array(ran) ]
+};
+
+export new, step, step_if, map_step, map_step_if, on_step, compose, names, len, run, run_trace, pure_new, pure_step, pure_step_if, pure_on_step, pure_compose, pure_run, pure_names, pure_len, pure_run_trace;
