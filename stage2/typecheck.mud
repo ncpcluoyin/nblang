@@ -44,6 +44,7 @@ let __hard_seen<map<str,int>> = map.new();
 var __cur_gen_stack<vec<str>> = vec.new();
 let __gen_names<map<str,arr<str>>> = map.new();
 let __trait_decls<map<str,arr<record[name:str, type:NodeType, line:int, col:int]>>> = map.new();
+let __trait_params<map<str,arr<str>>> = map.new();
 let __trait_impls<map<str,map<str,int>>> = map.new();
 let __trait_method_index<map<str,arr<str>>> = map.new();
 let __tvar_traits<map<str,arr<str>>> = map.new();
@@ -5337,6 +5338,22 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
     };
     let target_t = __ann_type(st, s.target);
     let tnm = __type_name(st, target_t, 0);
+    var tparams<arr<str>> = [];
+    if map.has(__trait_params, s.trait_name) == 1 {
+      tparams = map.get(__trait_params, s.trait_name)
+    };
+    if array.len(s.trait_args) != array.len(tparams) {
+      __hard(st, s, string.format("type mismatch: trait '{}' expects {} type argument(s), got {}",
+                                  [s.trait_name, array.len(tparams), array.len(s.trait_args)]));
+      return T_NULL
+    };
+    let tp_map<map<str,int>> = map.new();
+    map.put(tp_map, "Self", target_t);
+    var tpi = 0;
+    while tpi < array.len(tparams) {
+      map.put(tp_map, array.at(tparams, tpi), __ann_type(st, array.at(s.trait_args, tpi)));
+      tpi = tpi + 1
+    };
     let ikey = string.format("{}:{}", [s.trait_name, tnm]);
     if map.has(__trait_impls, ikey) == 1 {
       __hard(st, s, string.format("duplicate trait impl: {}<{}>", [s.trait_name, tnm]));
@@ -5355,9 +5372,7 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         let tm = array.at(tms, tmi);
         if tm.name == m.name {
           found_tm = 1;
-          let self_map<map<str,int>> = map.new();
-          map.put(self_map, "Self", target_t);
-          vec.push(__tparam_active, self_map);
+          vec.push(__tparam_active, tp_map);
           let exp_t = __ann_type(st, tm.type);
           vec.pop(__tparam_active);
           let exp_n = vec.get(st.nodes, __resolve(st, exp_t));
@@ -5864,6 +5879,7 @@ let __analyze_module = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
     let ps = array.at(body, pi);
     if ps.k == ast.K_TRAIT_DECL {
       map.put(__trait_decls, ps.name, ps.methods);
+      map.put(__trait_params, ps.name, ps.params);
       var tmi = 0;
       while tmi < array.len(ps.methods) {
         let tm = array.at(ps.methods, tmi);
