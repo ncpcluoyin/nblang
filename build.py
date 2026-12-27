@@ -38,11 +38,11 @@ import split_c  # noqa: E402
 STAGE0 = os.path.join(ROOT, "stage0")
 DEFAULT_STAGE = "stage2"
 DEFAULT_NBLC_CANDIDATES = (
-    os.path.join(ROOT, "build", "bootstrap",
-                 "nblc.exe" if os.name == "nt" else "nblc"),
     os.path.join(ROOT, DEFAULT_STAGE, "bin",
                  "nblc1.exe" if os.name == "nt" else "nblc1"),
     os.path.join(ROOT, DEFAULT_STAGE, "bin",
+                 "nblc.exe" if os.name == "nt" else "nblc"),
+    os.path.join(ROOT, "build", "bootstrap",
                  "nblc.exe" if os.name == "nt" else "nblc"),
 )
 NBLC = next((p for p in DEFAULT_NBLC_CANDIDATES if os.path.isfile(p)),
@@ -78,7 +78,7 @@ def build_arg_parser():
                     help="write the executable to PATH "
                          "(default: build/<source stem>)")
     ap.add_argument("--nblc", metavar="PATH", default=NBLC,
-                    help="compiler to use (default: build/bootstrap/nblc, fallback stage2/bin/nblc1). "
+                    help="compiler to use (default: stage2/bin/nblc1, fallback build/bootstrap/nblc). "
                          "Pass stage0/nblc.py for legacy stage0 compilation")
     ap.add_argument("--cc", default=os.environ.get("CC", "gcc"),
                     help="C compiler to use (default: $CC or gcc)")

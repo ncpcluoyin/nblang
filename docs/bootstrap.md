@@ -42,16 +42,17 @@ stage1b/seed/nblc.c  ──cc(+ runtime)──►  stage1b/bin/nblc（引导编�
 命令：
 
 ```sh
-python3 bootstrap.py                         # stage1b seed -> stage2 -> 自举产物
-python3 bootstrap.py --from stage1b/bin/nblc  # 指定 stage1b 引导编译器
-python3 bootstrap.py --no-bench               # 跳过性能对比
+python3 bootstrap.py                          # stage1b -> stage2 -> 校验 fixpoint
+python3 bootstrap.py --rebuild-seed           # 强制从 stage1b/seed/nblc.c 重建引导编译器
+python3 bootstrap.py --from stage1b/bin/nblc  # 指定引导编译器
+python3 bootstrap.py --update-seed            # fixpoint 通过后写回 seed 并重建 stage1b
+python3 bootstrap.py --bench                  # 附带自编译计时对比
 
 # 编译普通程序时 build.py 默认优先 build/bootstrap/nblc（可用 --nblc 覆盖）
 python3 build.py examples/hello.mud --run
 python3 build.py examples/hello.mud --nblc stage1b/bin/nblc --run
 
-# 验证脚本（放在 tests/ 下）
-python3 tests/bootstrap_new.py                 # stage2 fixpoint/自举回归
+# 回归验证（放在 tests/ 下）
 python3 tests/v4/run.py stage2/bin/nblc1.exe
 python3 tests/run.py --nblc stage2/bin/nblc1.exe
 ```

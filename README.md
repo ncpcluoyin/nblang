@@ -111,7 +111,8 @@ out <| "count=" <| 42 |> string.to_string <| "\n";
 stage2/          当前主编译器源码（nblang 自举）与自带标准库 stage2/std/core/
 stage1b/         C 种子 stage1b/seed/nblc.c（用于重建自举链）
 runtime/         C11 运行时（nbrt.h + nbrt_*.c）
-tests/           回归测试（tests/v4/run.py、tests/bootstrap_new.py 等）
+tests/           回归测试（tests/v4/run.py 等）
+bootstrap.py     统一自举脚本（重建 seed、编译 stage2、校验 fixpoint、更新 seed）
 tools/           静态检查脚本（tools/check_static.py）
 editors/vscode/  VS Code 扩展与零依赖 Node.js LSP 服务器（含 nblang-0.3.0.vsix）
 docs/            语法冻结基线、自举流程与进度快照
@@ -128,17 +129,20 @@ stage0/          冻结的 Python 历史实现（参考锚点）
 - **Python**：3.9+（用于自举/测试脚本）
 - **Node.js**（可选）：运行 VS Code 内置 LSP 或 stdio LSP 服务器
 
-### 从 C 种子重建并自举验证
+### 自举与重建（统一使用 `bootstrap.py`）
 
 ```powershell
-# 1. 由种子编译 stage1b
-gcc -O2 -w -Iruntime stage1b/seed/nblc.c `
-  runtime/nbrt_core.c runtime/nbrt_data.c runtime/nbrt_ffi.c `
-  runtime/nbrt_gc.c runtime/nbrt_io.c runtime/nbrt_value.c `
-  -lm -o stage1b/bin/nblc.exe
+# 默认自举并校验 fixpoint（stage1b/bin/nblc 缺失时自动从 seed 构建）
+python3 bootstrap.py
 
-# 2. 编译 stage2 并验证 fixpoint（self1.c == self2.c）
-python3 tests/bootstrap_new.py --compiler stage1b/bin/nblc.exe
+# 强制从 stage1b/seed/nblc.c 重建 stage1b 并校验 fixpoint
+python3 bootstrap.py --rebuild-seed
+
+# 使用指定编译器自举
+python3 bootstrap.py --from build/nblc1_prev.exe
+
+# fixpoint 通过后同步更新 stage1b/seed/nblc.c 并重建 stage1b/bin/nblc
+python3 bootstrap.py --update-seed
 ```
 
 ### 编译并运行一个 `.mud` 程序
