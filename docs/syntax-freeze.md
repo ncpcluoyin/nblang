@@ -58,7 +58,8 @@
   - 类型别名 / 泛型别名：`let Point = record[x: int, y: int];`、`let Flow<Ctx, E> = record[...];`
   - 命名类型集：`let Numeric = <int, float>;`
   - Trait 与泛型 Trait：`let Show = trait[ show: fn(Self) -> str ];`、`let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`
-  - 实现（静态派发）：`let Show<Point> = record[...];`、`let Sink<MyBuf, int> = record[...];`（首个类型为 `Self`，其余绑定 trait 泛型参数）
+  - 实现（静态派发，支持泛型目标与 3 档特化优先级）：`let Show<Point> = impl[...];`、`let Show<Option<T: Show>> = impl[...];`、`let Show<T> = impl[...];`、`let Sink<MyBuf, int> = impl[...];`（`record[...]` 实现写法已移除并直接报错；匹配优先级：具体类型 > 复合泛型 > 裸泛型，歧义报错）
+  - 内聚 `record[...]` 聚合糖：支持在同一 `record[...]` 内混合声明数据字段（`x: int`）、固有方法/关联函数（`new: lmb ...`、`dist2: lmb (self)<int> { ... }`）与 trait 实现（`Show: impl[...]`、`Sink<int>: impl[...]`）；在 `impl[...]` 和固有方法中 `lmb (self)` 可省略外层目标类型标注。
 - **短 lambda 与推断**
   - `lmb (x<int>)<int> { ... }`、`lmb (x) { ... }` 可省略 `let`（可变参数仍显式写 `var`）。
   - 受限无标注 lambda 在参数全部具体化后自动升级为严格检查。

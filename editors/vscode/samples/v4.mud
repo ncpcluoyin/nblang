@@ -11,7 +11,7 @@ import [
 let Numeric = <int, float>;
 let Point = record[x: int, y: int];
 let Show = trait[ show: fn(Self) -> str ];
-let Show<Point> = record[
+let Show<Point> = impl[
   show: lmb (self<Point>)<str> { "point" },
 ];
 enum MaybeInt { Some = 1 { value: int }, None = 0 { } }

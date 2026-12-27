@@ -268,7 +268,7 @@
           "name": "keyword.declaration.nblang"
         },
         {
-          "match": "\\b(trait)(?=\\s*\\[)",
+          "match": "\\b(trait|impl)(?=\\s*\\[)",
           "name": "keyword.declaration.nblang"
         },
         {

@@ -135,7 +135,7 @@ enum Node {
   EnumDecl = 40 { line: int, col: int, name: str, variants: arr<record[name:str, tag:int, fields:arr<record[name:str, type:NodeType]>, line:int, col:int]>, params: arr<str>, param_bounds: arr<arr<NodeType>> },
   TypeAlias = 41 { line: int, col: int, name: str, params: arr<str>, type: NodeType, is_new: int, param_bounds: arr<arr<NodeType>> },
   TraitDecl = 42 { line: int, col: int, name: str, params: arr<str>, methods: arr<record[name:str, type:NodeType, line:int, col:int]> },
-  ImplDecl = 43 { line: int, col: int, trait_name: str, target: NodeType, trait_args: arr<NodeType>, methods: arr<record[name:str, value:Node, line:int, col:int]> },
+  ImplDecl = 43 { line: int, col: int, trait_name: str, target: NodeType, trait_args: arr<NodeType>, target_params: arr<str>, target_bounds: arr<arr<str>>, methods: arr<record[name:str, value:Node, line:int, col:int]> },
 }
 
 export K_ARM, K_ARRAY, K_ASSIGN, K_BINARY, K_BIND_ALLOC, K_BIND_DEREF, K_BIND_DEREF_SET, K_BIND_FIELD, K_BIND_FIELD_SET, K_BIND_FUNC, K_BIND_VALUE, K_BLOCK, K_BREAK, K_CALL, K_CAST, K_COMPARE, K_CONTINUE, K_EXPR_STMT, K_FIELD, K_FLOAT, K_FOR, K_IF, K_IMPORT, K_INDEX, K_INT, K_LAMBDA, K_LET, K_LOGICAL, K_MATCH, K_NULL, K_RECORD, K_RETURN, K_STR, K_SYM, K_TYPE, K_UNARY, K_VAR, K_WHILE, K_WILD, K_ENUM_DECL, K_TYPE_ALIAS, K_TRAIT_DECL, K_IMPL_DECL, kind_name;

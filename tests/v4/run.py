@@ -5062,10 +5062,10 @@ let Point = record[x: int, y: int];
 let Show = trait[
   show: fn(Self) -> str
 ];
-let Show<Point> = record[
+let Show<Point> = impl[
   show: lmb (let self<Point>)<str> { string.format("({},{})", [self.x, self.y]) }
 ];
-let Show<int> = record[
+let Show<int> = impl[
   show: lmb (let self<int>)<str> { string.format("{}", [self]) }
 ];
 let render = lmb<T: Show>(let x<T>)<str> { x.show() };
@@ -5083,7 +5083,7 @@ export main;
 
         check("bad_trait_missing_method", """
 let Show = trait[ show: fn(Self) -> str, tag: fn(Self) -> int ];
-let Show<int> = record[
+let Show<int> = impl[
   show: lmb (let self<int>)<str> { "x" }
 ];
 let main = lmb ()<int> { 0 };
@@ -5092,7 +5092,7 @@ export main;
 
         check("bad_trait_not_impl", """
 let Show = trait[ show: fn(Self) -> str ];
-let Show<int> = record[
+let Show<int> = impl[
   show: lmb (let self<int>)<str> { "x" }
 ];
 let render = lmb<T: Show>(let x<T>)<str> { x.show() };
@@ -5102,8 +5102,8 @@ export main;
 
         check("bad_trait_duplicate_impl", """
 let Show = trait[ show: fn(Self) -> str ];
-let Show<int> = record[ show: lmb (let self<int>)<str> { "a" } ];
-let Show<int> = record[ show: lmb (let self<int>)<str> { "b" } ];
+let Show<int> = impl[ show: lmb (let self<int>)<str> { "a" } ];
+let Show<int> = impl[ show: lmb (let self<int>)<str> { "b" } ];
 let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="duplicate trait impl")
@@ -5506,7 +5506,7 @@ export main;
 import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/set", wf: "std/core/flow" ];
 let MyBuf = record[ total: int, count: int ];
 let Sink = trait[ push: fn(Self, int) -> Self ];
-let Sink<MyBuf> = record[
+let Sink<MyBuf> = impl[
   push: lmb (self<MyBuf>, x<int>)<MyBuf> {
     self.total = self.total + x;
     self.count = self.count + 1;
@@ -5570,7 +5570,7 @@ let Sink<Item> = trait[
   push: fn(Self, Item) -> Self,
 ];
 let MyBuf = record[ total: int, count: int ];
-let Sink<MyBuf, int> = record[
+let Sink<MyBuf, int> = impl[
   push: lmb (self<MyBuf>, x<int>)<MyBuf> {
     self.total = self.total + x;
     self.count = self.count + 1;
@@ -5580,7 +5580,7 @@ let Sink<MyBuf, int> = record[
 let Convert<Out> = trait[
   into: fn(Self) -> Out,
 ];
-let Convert<MyBuf, str> = record[
+let Convert<MyBuf, str> = impl[
   into: lmb (self<MyBuf>)<str> {
     string.format("{}/{}", [self.total, self.count])
   },
@@ -5599,12 +5599,114 @@ let Sink<Item> = trait[
   push: fn(Self, Item) -> Self,
 ];
 let MyBuf = record[ total: int ];
-let Sink<MyBuf> = record[
+let Sink<MyBuf> = impl[
   push: lmb (self<MyBuf>, x<int>)<MyBuf> { self },
 ];
 let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="trait 'Sink' expects 1 type argument(s), got 0")
+
+        check("generic_impl_specialization", """
+import [ io: "std/core/io", "std/core/string", opt: "std/core/option" ];
+let Show = trait[ show: fn(Self) -> str ];
+let Show<T> = impl[ show: lmb (x<T>)<str> { "any" } ];
+let Show<Option<T: Show>> = impl[
+  show: lmb (o<Option<T>>)<str> {
+    if opt.is_some(o) { "some(?)" } else { "none" }
+  },
+];
+let Show<int> = impl[ show: lmb (x<int>)<str> { string.format("int({})", [x]) } ];
+let Point = record[ x: int, y: int ];
+let Show<Point> = impl[ show: lmb (p<Point>)<str> { string.format("P({},{})", [p.x, p.y]) } ];
+let main = lmb ()<int> {
+  let n<int> = 42;
+  let s<str> = "hi";
+  let p<Point> = record[ x: 3, y: 4 ];
+  let o1<Option<int>> = opt.some(7);
+  let o2<Option<int>> = opt.none();
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}|{}\\n", [
+    n.show(), s.show(), p.show(), o1.show(), o2.show()
+  ]));
+  0
+};
+export main;
+""", 0, want_out="OK:int(42)|any|P(3,4)|some(?)|none\n", run_it=True)
+
+        check("bad_impl_uses_record", """
+let Point = record[ x: int, y: int ];
+let Show = trait[ show: fn(Self) -> str ];
+let Show<Point> = record[
+  show: lmb (p<Point>)<str> { "p" },
+];
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="must use 'impl[...]', not 'record[...]'")
+
+        check("bad_impl_bound_unsatisfied", """
+import [ opt: "std/core/option" ];
+let Tag = trait[ tag: fn(Self) -> str ];
+let Tag<int> = impl[ tag: lmb (x<int>)<str> { "i" } ];
+let Tag<Option<T: Tag>> = impl[ tag: lmb (o<Option<T>>)<str> { "o" } ];
+let main = lmb ()<int> {
+  let bad<Option<str>> = opt.some("x");
+  bad.tag();
+  0
+};
+export main;
+""", 1, want_err="has no field 'tag'")
+
+        check("cohesive_record", """
+import [ io: "std/core/io", "std/core/string" ];
+let Show = trait[ show: fn(Self) -> str ];
+let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];
+let Point = record[
+  x: int,
+  y: int,
+  new: lmb (x<int>, y<int>)<Point> { record[ x: x, y: y ] },
+  dist2: lmb (self)<int> { self.x * self.x + self.y * self.y },
+  Show: impl[
+    show: lmb (self)<str> { string.format("({},{})", [self.x, self.y]) },
+  ],
+  Sink<int>: impl[
+    push: lmb (self, v<int>)<Point> {
+      self.x = self.x + v;
+      self
+    },
+  ],
+];
+let main = lmb ()<int> {
+  let p = Point.new(3, 4);
+  let d = p.dist2();
+  let s1 = p.show();
+  let s2 = Show<Point>.show(p);
+  p <| 2 <| 5;
+  io.write(io.stdout, string.format("OK:{}|{}|{}|{}\\n", [d, s1, s2, p.show()]));
+  0
+};
+export main;
+""", 0, want_out="OK:25|(3,4)|(3,4)|(10,4)\n", run_it=True)
+
+        check("bad_cohesive_dup_method", """
+let P = record[
+  x: int,
+  f: lmb (self)<int> { self.x },
+  f: lmb (self)<int> { self.x + 1 },
+];
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="duplicate method 'f'")
+
+        check("bad_cohesive_missing_trait_method", """
+let Show = trait[ show: fn(Self) -> str, tag: fn(Self) -> int ];
+let P = record[
+  x: int,
+  Show: impl[
+    show: lmb (self)<str> { "p" },
+  ],
+];
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="missing trait method 'tag'")
 
         check("vec_combinators", """
 import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/option" ];

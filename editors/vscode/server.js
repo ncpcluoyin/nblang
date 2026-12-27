@@ -112,6 +112,7 @@ const KEYWORDS = [
   { label: "lmb", doc: "Lambda expression: `lmb (x<int>)<int> { x + 1 }` (`let` optional, `var` for mutable params)." },
   { label: "record", doc: "Record value or type: `record[ x: 1, y: 2 ]` / `record[ x: int, y: int ]`." },
   { label: "trait", doc: "Trait declaration (supports generics): `let Show = trait[ show: fn(Self) -> str ];` / `let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`." },
+  { label: "impl", doc: "Trait implementation (static dispatch; supports generic targets, specificity, and cohesive `record[ Trait: impl[...] ]`): `let Show<Point> = impl[ ... ];` / `let Show<Option<T: Show>> = impl[ ... ];` / `let Show<T> = impl[ ... ];`. Inside `impl[...]` and inherent record methods, `lmb (self)` may omit the type annotation." },
   { label: "enum", doc: "Tagged enum declaration: `enum Opt { Some(x: int), None }`." },
   { label: "flow", doc: "Workflow literal (no import needed): `flow<Ctx>[ f, g ]` (pure) or `flow<Ctx, E>[ step1, \"name\": step2 if cond, on: hk, ...sub ]`." },
   { label: "match", doc: "Pattern matching expression." },
@@ -170,6 +171,12 @@ const SNIPPETS = [
     detail: "Trait declaration",
     insertText: "let ${1:Name} = trait[\n  ${2:method}: fn(Self) -> ${3:str}\n];",
     doc: "Unified `let` trait declaration",
+  },
+  {
+    label: "impl",
+    detail: "Trait implementation",
+    insertText: "let ${1:Trait}<${2:Type}> = impl[\n  ${3:method}: lmb (self<${2:Type}>)<${4:str}> {\n    ${0}\n  },\n];",
+    doc: "Unified `let` trait implementation (static dispatch)",
   },
   {
     label: "enum",
@@ -247,6 +254,7 @@ function classifyDecl(rhs) {
   const s = rhs.trim();
   if (/^lmb\b/.test(s)) return { kind: SK_FUNCTION, ck: CK_FUNCTION, tag: "fn" };
   if (/^trait\b/.test(s)) return { kind: SK_INTERFACE, ck: CK_INTERFACE, tag: "trait" };
+  if (/^impl\b/.test(s)) return { kind: SK_CLASS, ck: CK_STRUCT, tag: "impl" };
   if (/^record\b/.test(s)) return { kind: SK_STRUCT, ck: CK_STRUCT, tag: "record" };
   if (/^flow\s*</.test(s)) return { kind: SK_VARIABLE, ck: CK_VARIABLE, tag: "flow" };
   if (/^import\s*\(/.test(s)) return { kind: SK_MODULE, ck: CK_MODULE, tag: "module" };

@@ -2,7 +2,7 @@
 ;;
 ;; 自定义类型只需声明并实现 `Sink` trait 的 `push: fn(Self, Item) -> Self`：
 ;;   let Sink = trait[ push: fn(Self, int) -> Self ];
-;;   let Sink<MyBuf> = record[ push: lmb (self<MyBuf>, x<int>)<MyBuf> { ... } ];
+;;   let Sink<MyBuf> = impl[ push: lmb (self<MyBuf>, x<int>)<MyBuf> { ... } ];
 ;;   buf <| 1 <| 2;
 ;;
 ;; 内置直接支持 `<|` 的类型：
