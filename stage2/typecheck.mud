@@ -1021,29 +1021,26 @@ let __unify_d = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
     let names_b = nb.ys;
     let types_a = na.xs;
     let types_b = nb.xs;
-    var short_names = names_a;
-    var short_types = types_a;
-    var long_types = types_b;
     if array.len(names_b) < array.len(names_a) {
-      short_names = names_b;
-      short_types = types_b;
-      long_types = types_a
+      __bump_mismatch(st);
+      __poison(st, oa);
+      __poison(st, ob);
+      return T_UNKNOWN
     };
     let out<vec<int>> = vec.new();
     var i = 0;
-    while i < array.len(short_names) {
-      if array.at(short_names, i) != array.at(names_a, i)
-         or array.at(short_names, i) != array.at(names_b, i) {
+    while i < array.len(names_a) {
+      if array.at(names_a, i) != array.at(names_b, i) {
         __bump_mismatch(st);
         __poison(st, oa);
         __poison(st, ob);
         return T_UNKNOWN
       };
-      vec.push(out, __unify_d(st, node, array.at(short_types, i), array.at(long_types, i),
-                            string.format("{}.{}", [what, array.at(short_names, i)]), depth + 1));
+      vec.push(out, __unify_d(st, node, array.at(types_a, i), array.at(types_b, i),
+                            string.format("{}.{}", [what, array.at(names_a, i)]), depth + 1));
       i = i + 1
     };
-    __rec(st, short_names, vec.to_array(out))
+    __rec(st, names_a, vec.to_array(out))
   } else {
     ra
   }
@@ -5764,6 +5761,13 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
           let vtr0 = __resolve(st, vt);
           let vtn0 = vec.get(st.nodes, vtr0);
           if sv.k == ast.K_RECORD and atn.kind == K_REC and vtn0.kind == K_REC {
+            if array.len(vtn0.ys) > array.len(atn.ys) {
+              __hard(st, s, string.format("type mismatch: binding '{}' has extra field '{}' not in expected record",
+                                          [s.name, array.at(vtn0.ys, array.len(atn.ys))]))
+            } else if array.len(vtn0.ys) < array.len(atn.ys) {
+              __hard(st, s, string.format("type mismatch: binding '{}' is missing field '{}' required by expected record",
+                                          [s.name, array.at(atn.ys, array.len(vtn0.ys))]))
+            };
             var sfi = 0;
             while sfi < array.len(sv.fields) {
               let fld = array.at(sv.fields, sfi);

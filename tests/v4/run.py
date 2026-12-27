@@ -5708,6 +5708,51 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="missing trait method 'tag'")
 
+        check("record_width_subtyping", """
+import [ io: "std/core/io", "std/core/string" ];
+let Man = record[ age: int, name: str ];
+let BigMan = record[ age: int, name: str, pop: int ];
+let show_man = lmb (m<Man>)<str> { string.format("{}:{}", [m.name, m.age]) };
+let main = lmb ()<int> {
+  let full<BigMan> = record[ age: 10, name: "John", pop: 123 ];
+  let m<Man> = full;
+  io.say(string.format("{}|{}", [show_man(full), show_man(m)]));
+  0
+};
+export main;
+""", 0, want_out="John:10|John:10\n", run_it=True)
+
+        check("bad_record_literal_extra_field", """
+let Man = record[ age: int, name: str ];
+let main = lmb ()<int> {
+  let m<Man> = record[ age: 10, name: "John", pop: 123 ];
+  0
+};
+export main;
+""", 1, want_err="has extra field 'pop'")
+
+        check("bad_record_width_narrow_missing", """
+let Man = record[ age: int, name: str ];
+let BigMan = record[ age: int, name: str, pop: int ];
+let main = lmb ()<int> {
+  let m<Man> = record[ age: 10, name: "John" ];
+  let bad<BigMan> = m;
+  0
+};
+export main;
+""", 1, want_err="mismatch")
+
+        check("bad_parse_before_entry_check", """
+import "std/core/io";
+let Man = record[
+  age: int,
+  name: str,
+  show: lmb(self){io.say(self.name}
+];
+let main = lmb()<int> { 0 };
+export main;
+""", 1, want_err="expected ')' or ','")
+
         check("vec_combinators", """
 import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/option" ];
 let main = lmb ()<int> {

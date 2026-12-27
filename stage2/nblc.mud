@@ -342,13 +342,6 @@ let dump_deps = lmb (let source<str>, let includes<arr<str>>)<null> {
 let run_frontend = lmb (let source<str>, let includes<arr<str>>, let need_main<int>, let strict<int>)<record[order:arr<record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int]>, entry:record[name:str, display:str, path:str, file_id:int, exports:arr<str>, deps:arr<str>, tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, ast:record[file:str, statements:arr<Node>], headers:arr<str>, links:arr<str>, top_bindings:arr<str>, dep_locs:map<str,record[line:int, col:int]>, import_bindings:map<str,str>, dep_infos:map<str,str>, alias_names:arr<str>, has_export:int], types:record[node_count:int, concrete_nodes:int, full_nodes:int, fn_all:int, fn_full:int, errors:int, exprs:int, binds:int, calls:int, fields:int, lams:int, mismatches:int, hard_errors:int, hard_lines:arr<str>, auto_types:map<str,arr<arr<str>>>, error_lines:arr<str>, field_types:map<str,int>]]> {
   let graph = modules.scan(source, includes);
   let order = modules.resolve(graph);
-  let entry = if need_main == 1 {
-    modules.require_entry(graph)
-  } else {
-    array.at(order, array.len(order) - 1)
-  };
-  diag.debug(string.format("scan: {} reachable module(s), entry={}",
-                           [array.len(order), entry.display]));
   var i = 0;
   while i < array.len(order) {
     let m = array.at(order, i);
@@ -359,6 +352,13 @@ let run_frontend = lmb (let source<str>, let includes<arr<str>>, let need_main<i
                              [m.display, array.len(m.ast.statements)]));
     i = i + 1
   };
+  let entry = if need_main == 1 {
+    modules.require_entry(graph)
+  } else {
+    array.at(order, array.len(order) - 1)
+  };
+  diag.debug(string.format("scan: {} reachable module(s), entry={}",
+                           [array.len(order), entry.display]));
   modules.validate(graph, order, entry);
   let tinfo = typecheck.analyze(order, strict);
   diag.debug(string.format("types: {} nodes, {} concrete, {} fn {}/{}",
