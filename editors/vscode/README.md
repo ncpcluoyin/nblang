@@ -88,12 +88,12 @@ tests/check.py                  静态自检（JSON、include、正则、示例�
 | `"字符串"`、`\n`、`\xNN` | `string.quoted.double.nblang`、`constant.character.escape.nblang` |
 | `42`、`0x1F`、`1.5e-3` | `constant.numeric.integer/hex/float.nblang` |
 | `let` / `var`（及被绑定的名字） | `storage.type.nblang`、`variable.other.*` |
-| `lmb` / `record` / `trait` / `flow` / `import` / `export` / `enum` | `keyword.declaration*.nblang` |
+| `lmb` / `record` / `trait` / `impl` / `flow` / `import` / `export` / `enum` | `keyword.declaration*.nblang` |
 | `let Name = ...` / `enum Name` 的类型名 | `entity.name.type.nblang` |
 | `|>` / `<|` / `..` 运算符 | `keyword.operator.nblang` |
 | `defer` | `keyword.control.nblang` |
-| 类型标注里的 `int` `float` `str` `handle` `arr` `vec` `Option` `Result` `map` `set` `fn` `Self`，以及大写泛型/用户类型名（`T`、`Numeric`、`Node`） | `support.type.nblang` |
-| `lmb<T:Numeric>` 里的泛型参数与约束 | 尖括号为类型分隔符，`T` / `Numeric` 为 `support.type.nblang` |
+| 类型标注里的 `int` `float` `str` `handle` `arr` `vec` `Option` `Result` `map` `set` `fn` `Self` `null`，以及大写泛型/用户类型名（`T`、`Numeric`、`Node`） | `entity.name.type.nblang` |
+| `lmb<T:Numeric>` 里的泛型参数与约束 | 尖括号为类型分隔符，`T` / `Numeric` 为 `entity.name.type.nblang` |
 | `let Numeric = <int, float>;` 的类型集合尖括号 | `punctuation.definition.type.begin/end.nblang` |
 | `= <int, float>` 的 `=` 与 `<` 类型集合起始 | `keyword.operator.nblang`、`punctuation.definition.type.begin.nblang` |
 | 类型标注的尖括号 `<` `>` | `punctuation.definition.type.begin/end.nblang` |
@@ -108,8 +108,8 @@ tests/check.py                  静态自检（JSON、include、正则、示例�
 | FFI 方括号里的角色名、`handle!` | `support.type.ffi.nblang` |
 
 `int` / `str` 等不是旧语法保留字，但 v4 静态语法会把它们作为类型名使用；
-扩展在词法层把常见类型名和**大写开头的类型/泛型名**标成 `support.type.nblang`
-（FFI 角色仍是 `support.type.ffi.nblang`），不做完整类型上下文分析。
+扩展在词法层把常见类型名和**大写开头的类型/泛型名**标成 `entity.name.type.nblang`
+（FFI 角色仍是 `support.type.ffi.nblang`），确保在多数 VS Code 主题下 `<int>` 等尖括号类型均有着色。
 
 ## 修改与自检
 
@@ -138,8 +138,7 @@ grammar 刻意只用两者的交集语法，所以静态检查足以覆盖绝大
 
 ## 已知限制
 
-- 只有高亮：没有补全、定义跳转、错误下划线、格式化、重命名。
-- 不做语义分析：`std.say` 和普通变量一样按位置高亮，不区分是不是模块导出。
+- LSP 依赖本地 `nblc`（`stage2/bin/nblc1` 或 `stage1b/bin/nblc`）提供实时诊断；未配置且找不到编译器时仅提供补全、悬停、跳转与大纲。
 - 只支持行注释 `;;`（语言本身没有块注释）。
-- 缩进规则只按 `{ [ (` / `} ] )` 判断；语言其实不依赖缩进，缩进纯属给人看。
-- 关键字与类型名集合对应 v4 Library Syntax 1.0；规范若再改，记得同步 grammar。
+- 缩进规则只按 `{ [ (` / `} ] )` 判断；语言不依赖缩进。
+- 语法规则与 LSP 说明对应当前 `main`（含 `trait` / `impl[...]`、内聚 `record[...]`、`flow`、`<|` / `|>`、`for` 区间与下标迭代）。
