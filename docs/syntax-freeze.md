@@ -27,7 +27,7 @@ let box<T><type> = record[ val: T ];
 
 ;; 可选：<trait> 与 <impl>（写了则强制校验右侧）
 let show<trait> = trait[
-  show: fn(Self) -> str,
+  show: fn(Self)<str>,
 ];
 let show<point><impl> = impl[
   show: lmb (self)<str> { string.format("({},{})", [self.x, self.y]) },
@@ -78,8 +78,8 @@ let point<type> = record[
 ## 4. Trait 与泛型特化
 
 ```nblang
-let Show = trait[ show: fn(Self) -> str ];
-let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];
+let Show = trait[ show: fn(Self)<str> ];
+let Sink<Item> = trait[ push: fn(Self, Item)<Self> ];
 
 let Show<int> = impl[
   show: lmb (self)<str> { string.format("{}", [self]) },
@@ -105,7 +105,9 @@ let Show<T> = impl[
 - `()`、`{}`、`<>` 三段任意顺序、各最多一次。
 - 显式泛型参数：`lmb<T, U: <int, float>>(...)`；调用点支持推断与显式实参 `f<int, str>(...)`。
 - 类型集合：`<int, float>`；可空仅限引用类型：`T?`。
-- 枚举：`enum Name { Variant = tag { field: Type, ... }, ... }`（支持泛型与递归，match 检查穷尽性）。
+- 函数类型：`fn(A, B)<R>`（已彻底移除 `->` 运算符）。
+- 枚举：`enum Name [ Variant = tag [ field: Type, ... ], ... ]`（外层与字段列表统一用 `[]`，支持泛型与递归，match 检查穷尽性）。
+- `match`：`match subject [ pattern: expr, pattern if guard: expr, ... ]`（支持 `match arr[0] [ 1: "a", _: "b" ]` 无歧义解析）。
 - 受限无标注 lambda 在参数全部具体化后自动升级为严格检查。
 
 ## 6. 表达式、管道与 Workflow
@@ -115,12 +117,12 @@ let Show<T> = impl[
   - 可省略 `let`：`for x in xs { ... }`（可变仍写 `var`）。
   - 左闭右开整数区间：`for i in a..b { ... }`、`for i in a..b:step { ... }`（负步长从 `b - 1` 倒序至 `>= a`；步长为 0 不执行）。
   - 带下标迭代：`for i, x in expr { ... }`（兼容数组 / `vec` / 字符串 / `map`、整数区间以及任意实现 `Source<Item>` trait 的类型）。
-  - `Source<Item>` trait（`next: fn(Self) -> Option<Item>`）：非内置可迭代对象若实现 `Source<Item>`，`for` 自动脱糖为 `src.next()` 循环（遇到 `option.none()` 退出）。
+  - `Source<Item>` trait（`next: fn(Self)<Option<Item>>`）：非内置可迭代对象若实现 `Source<Item>`，`for` 自动脱糖为 `src.next()` 循环（遇到 `option.none()` 退出）。
 - 错误传播与空值：`?`（Result / Option 注解函数内）；`is null` / `is not null`。
 - UFCS：`x.f(args)` / `x.f<T>(args)`。
 - 管道 `|>`（左结合）：右侧接函数/方法（如 `raw |> parse |> format |> io.stdout.write`），支持占位符 `-`（单 `-` 替位，多 `-` 绑定临时变量防重复求值）。
 - 写入 `<|`（优先级低于 `|>`、高于 `=`、左结合）：左侧接 `Sink<Item>` 目标（如 `io.stdout <| (raw |> parse |> format)`）。`io.stdout` / `io.stderr` / `io.stdin` 均为 `io.Stream` (`record[fd: int]`)，提供固有方法 `write(self, s<str>)<Stream>`、`read(self)<str>`、`read_line(self)<str?>`，并通过纯 `record + trait + impl` 实现 `Sink<str>` 与 `Source<str>`（无编译器内置小灶）。注：单向流（如只读 stdin、只写 stdout/stderr）允许将另一方向的方法保持悬空（do-nothing / 返回空或 `option.none()`）。`vec<T>`、`set<T>`（`map<T, int>`）、`Flow<Ctx, E>` / `PureFlow<Ctx>` 保留快速路径。
-- 拉取 `Source<Item>`（`std/core/source.mud`）：与 `Sink<Item>` 对称，定义 `next: fn(Self) -> Option<Item>`，提供 `RangeSource`、`VecSource<T>`、`ArrSource<T>`、`StrSource`、`StreamLineSource`。
+- 拉取 `Source<Item>`（`std/core/source.mud`）：与 `Sink<Item>` 对称，定义 `next: fn(Self)<Option<Item>>`，提供 `RangeSource`、`VecSource<T>`、`ArrSource<T>`、`StrSource`、`StreamLineSource`。
 - Workflow 字面量（无需手动 `import`）：
   - `flow<Ctx>[ f, g ]`（纯链）
   - `flow<Ctx, E>[ step1, "name": step2 if cond, on: hook, ...sub ]`（Result 链，自动提升纯步骤）

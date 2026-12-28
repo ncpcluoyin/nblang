@@ -120,7 +120,7 @@ export main;
 let main = lmb () {
   let a<arr<int>> = [1, 2];
   let r<record[x: int, y: str]> = record[x: 1, y: "ok"];
-  let f<fn(int) -> int> = lmb(let z<int>)<int> { z + 1 };
+  let f<fn(int)<int>> = lmb(let z<int>)<int> { z + 1 };
   0
 };
 export main;
@@ -1709,8 +1709,8 @@ export main;
 
     check("match_ops", """
 let main = lmb ()<int> {
-  let s = match 2 { 1 -> "a", _ -> "b" };
-  let n = match 1.5 { 1 -> 1, _ -> 2 };
+  let s = match 2 [ 1: "a", _: "b" ];
+  let n = match 1.5 [ 1: 1, _: 2 ];
   n
 };
 export main;
@@ -1718,7 +1718,7 @@ export main;
 
     check("bad_match_pattern", """
 let main = lmb ()<int> {
-  match 1 { "x" -> 1, _ -> 0 }
+  match 1 [ "x": 1, _: 0 ]
 };
 export main;
 """, 1, want_err="type mismatch")
@@ -1846,8 +1846,8 @@ export main;
     check("match_neg_literal", """
 let io = import("std/core/io");
 let main = lmb ()<int> {
-  let a = match -1 { -1 -> "neg", _ -> "no" };
-  let b = match 1.5 { -1.5 -> "nf", _ -> "ok" };
+  let a = match -1 [ -1: "neg", _: "no" ];
+  let b = match 1.5 [ -1.5: "nf", _: "ok" ];
   io.say(a);
   io.say(b);
   0
@@ -1858,11 +1858,11 @@ export main;
     check("match_scalars_runtime", """
 let io = import("std/core/io");
 let main = lmb ()<int> {
-  io.say(match 1 { 1 -> "int", _ -> "x" });
-  io.say(match 2.5 { 2.5 -> "flt", _ -> "x" });
-  io.say(match "a" { "a" -> "str", _ -> "x" });
-  io.say(match null { null -> "null", _ -> "x" });
-  io.say(match 3 { 1 -> "int", _ -> "wild" });
+  io.say(match 1 [ 1: "int", _: "x" ]);
+  io.say(match 2.5 [ 2.5: "flt", _: "x" ]);
+  io.say(match "a" [ "a": "str", _: "x" ]);
+  io.say(match null [ null: "null", _: "x" ]);
+  io.say(match 3 [ 1: "int", _: "wild" ]);
   0
 };
 export main;
@@ -3451,10 +3451,10 @@ export main;
 
         check("enum_tag_narrow", """
 let io = import("std/core/io");
-enum Shape {
-  Circle = 0 { radius: int },
-  Square = 1 { side: int },
-}
+enum Shape [
+  Circle = 0 [ radius: int ],
+  Square = 1 [ side: int ],
+]
 let area = lmb (let s<Shape>)<int> {
   if s.k == 0 { return s.radius * s.radius * 3 };
   s.side * s.side
@@ -3481,10 +3481,10 @@ export main;
 """, 0, want_out="12\n25\n2\n5\n0\n0\n", run_it=True)
 
         check("bad_enum_field", """
-enum Shape {
-  Circle = 0 { radius: int },
-  Square = 1 { side: int },
-}
+enum Shape [
+  Circle = 0 [ radius: int ],
+  Square = 1 [ side: int ],
+]
 let area = lmb (let s<Shape>)<int> {
   s.radius
 };
@@ -3493,10 +3493,10 @@ export main;
 """, 1, want_err="no field 'radius'")
 
         check("bad_enum_ctor_mismatch", """
-enum Shape {
-  Circle = 0 { radius: int },
-  Square = 1 { side: int },
-}
+enum Shape [
+  Circle = 0 [ radius: int ],
+  Square = 1 [ side: int ],
+]
 let main = lmb ()<int> {
   let s<Shape> = record[k: 0, side: 3];
   0
@@ -3543,7 +3543,7 @@ export main;
 """, 1, want_err="type mismatch")
 
         check("bad_generic_enum_bound", """
-enum MaybeNum<T: <int,float>> { None = 0 { }, Some = 1 { value: T } }
+enum MaybeNum<T: <int,float>> [ None = 0 [ ], Some = 1 [ value: T ] ]
 let main = lmb ()<int> {
   let m<MaybeNum<str>> = record[k: 0];
   0
@@ -4110,10 +4110,10 @@ export main;
 let io = import("std/core/io");
 let result = import("std/core/result");
 let option = import("std/core/option");
-enum Maybe<T> {
-  None = 0 { },
-  Some = 1 { value: T },
-}
+enum Maybe<T> [
+  None = 0 [ ],
+  Some = 1 [ value: T ],
+]
 let Numeric<type> = <int, float>;
 let Boxed<T><type> = record[value: T, next: Boxed<T>?];
 let id = lmb<T>(let x<T>)<T> { x };
@@ -4290,21 +4290,21 @@ export main;
 
         check("enum_match", """
 let io = import("std/core/io");
-enum Color { Red = 0 { }, Blue = 1 { } }
+enum Color [ Red = 0 [ ], Blue = 1 [ ] ]
 let main = lmb ()<int> {
   let c<Color> = record[k: 1];
-  io.say(match c { 0 -> 10, 1 -> 20 });
-  io.say(match c { 0 -> 10, _ -> 30 });
+  io.say(match c [ 0: 10, 1: 20 ]);
+  io.say(match c [ 0: 10, _: 30 ]);
   0
 };
 export main;
 """, 0, want_out="20\n30\n", run_it=True)
 
         check("bad_enum_match_exhaustive", """
-enum Color { Red = 0 { }, Blue = 1 { } }
+enum Color [ Red = 0 [ ], Blue = 1 [ ] ]
 let main = lmb ()<int> {
   let c<Color> = record[k: 1];
-  match c { 0 -> 10 };
+  match c [ 0: 10 ];
   0
 };
 export main;
@@ -4334,7 +4334,7 @@ let main = lmb ()<int> { add("a", "b"); 0 }; export main;
         check("generic_type_bounds", """
 let NumPair<A, B: <int,float>><type> = record[a: A, b: B];
 let NumBox<T: <int,float>><type> = record[value: T];
-enum MaybeNum<T: <int,float>> { None = 0 { }, Some = 1 { value: T } }
+enum MaybeNum<T: <int,float>> [ None = 0 [ ], Some = 1 [ value: T ] ]
 let main = lmb ()<int> {
   let p<NumPair<str, int>> = record[a: "x", b: 1];
   let b<NumBox<float>> = record[value: 2.5];
@@ -4493,10 +4493,10 @@ export main;
 """, 0)
 
         check("recursive_generic_enum", """
-enum Tree<T> {
-  Leaf = 0 { value: T },
-  Branch = 1 { left: Tree<T>, right: Tree<T> },
-}
+enum Tree<T> [
+  Leaf = 0 [ value: T ],
+  Branch = 1 [ left: Tree<T>, right: Tree<T> ],
+]
 let sum = lmb (let t<Tree<int>>)<int> {
   if t.k == 0 { t.value } else { sum(t.left) + sum(t.right) }
 };
@@ -4511,10 +4511,10 @@ export main;
 """, 0)
 
         check("generic_enum", """
-enum Maybe<T> {
-  None = 0 { },
-  Some = 1 { value: T },
-}
+enum Maybe<T> [
+  None = 0 [ ],
+  Some = 1 [ value: T ],
+]
 let unwrap_or = lmb (let m<Maybe<int>>, let d<int>)<int> {
   if m.k == 1 { m.value } else { d }
 };
@@ -4529,10 +4529,10 @@ export main;
 """, 0)
 
         check("bad_generic_enum", """
-enum Maybe<T> {
-  None = 0 { },
-  Some = 1 { value: T },
-}
+enum Maybe<T> [
+  None = 0 [ ],
+  Some = 1 [ value: T ],
+]
 let main = lmb ()<int> {
   let a<Maybe<int>> = record[k: 1, value: "s"];
   0
@@ -4756,8 +4756,8 @@ export main;
 """, 1, want_err="type argument violates generic bound")
 
         check("bad_generic_fn_bound", """
-let call = lmb<T: <int, float>>(let f<fn(T)->T>)<T> { f(1<T>) };
-let outer = lmb<T: <int, float, str>>(let f<fn(T)->T>)<T> { call(f) };
+let call = lmb<T: <int, float>>(let f<fn(T)<T>>)<T> { f(1<T>) };
+let outer = lmb<T: <int, float, str>>(let f<fn(T)<T>>)<T> { call(f) };
 let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="type argument violates generic bound")
@@ -4825,7 +4825,7 @@ export main;
         check("generic_function_value_specialize", """
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
-let call = lmb (let f<fn()->int>)<int> { f() };
+let call = lmb (let f<fn()<int>>)<int> { f() };
 let main = lmb ()<int> {
   let a<int> = call(make);
   io.say(a);
@@ -4837,7 +4837,7 @@ export main;
         check("generic_function_value_generic_callback", """
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
-let call = lmb<U>(let f<fn()->U>)<U> { f() };
+let call = lmb<U>(let f<fn()<U>>)<U> { f() };
 let main = lmb ()<int> {
   let a<int> = call(make);
   io.say(a);
@@ -4851,7 +4851,7 @@ export main;
         check("generic_module_callback", """
 let io = import("std/core/io");
 let m = import("callback_mod");
-let call = lmb (let f<fn()->int>)<int> { f() };
+let call = lmb (let f<fn()<int>>)<int> { f() };
 let main = lmb ()<int> {
   let a<int> = call(m.make);
   io.say(a);
@@ -4864,7 +4864,7 @@ export main;
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
 let main = lmb ()<int> {
-  let f<fn()->int> = make;
+  let f<fn()<int>> = make;
   let a<int> = f();
   io.say(a);
   0
@@ -4875,7 +4875,7 @@ export main;
         check("generic_tail_callback_return", """
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
-let pick = lmb ()<fn()->int> { make };
+let pick = lmb ()<fn()<int>> { make };
 let main = lmb ()<int> {
   let f = pick();
   let a<int> = f();
@@ -4889,7 +4889,7 @@ export main;
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
 let main = lmb ()<int> {
-  var f<fn()->int> = lmb ()<int> { 0 };
+  var f<fn()<int>> = lmb ()<int> { 0 };
   f = make;
   let a<int> = f();
   io.say(a);
@@ -4901,7 +4901,7 @@ export main;
         check("generic_return_stmt_callback", """
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
-let pick = lmb ()<fn()->int> {
+let pick = lmb ()<fn()<int>> {
   if 1 == 1 { return make; };
   lmb ()<int> { 0 }
 };
@@ -4918,7 +4918,7 @@ export main;
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
 let main = lmb ()<int> {
-  var r<record[f: fn()->int]> = record[f: lmb ()<int> { 0 }];
+  var r<record[f: fn()<int>]> = record[f: lmb ()<int> { 0 }];
   r.f = make;
   let a<int> = r.f();
   io.say(a);
@@ -4932,9 +4932,9 @@ let io = import("std/core/io");
 let array = import("std/core/array");
 let make = lmb<T>()<T> { 1.5<T> };
 let main = lmb ()<int> {
-  let r<record[f: fn()->int]> = record[f: make];
+  let r<record[f: fn()<int>]> = record[f: make];
   let a<int> = r.f();
-  let xs<arr<fn()->int>> = [make, make];
+  let xs<arr<fn()<int>>> = [make, make];
   let b<int> = array.at(xs, 1)();
   io.say(a);
   io.say(b);
@@ -4947,8 +4947,8 @@ export main;
 let io = import("std/core/io");
 let array = import("std/core/array");
 let make = lmb<T>()<T> { 1.5<T> };
-let call_rec = lmb (let r<record[f: fn()->int]>)<int> { r.f() };
-let call_arr = lmb (let xs<arr<fn()->int>>)<int> { array.at(xs, 0)() };
+let call_rec = lmb (let r<record[f: fn()<int>]>)<int> { r.f() };
+let call_arr = lmb (let xs<arr<fn()<int>>>)<int> { array.at(xs, 0)() };
 let main = lmb ()<int> {
   let a<int> = call_rec(record[f: make]);
   let b<int> = call_arr([make]);
@@ -4963,8 +4963,8 @@ export main;
 let io = import("std/core/io");
 let array = import("std/core/array");
 let make = lmb<T>()<T> { 1.5<T> };
-let pick_rec = lmb ()<record[f: fn()->int]> { record[f: make] };
-let pick_arr = lmb ()<arr<fn()->int>> { [make, make] };
+let pick_rec = lmb ()<record[f: fn()<int>]> { record[f: make] };
+let pick_arr = lmb ()<arr<fn()<int>>> { [make, make] };
 let main = lmb ()<int> {
   let r = pick_rec();
   let xs = pick_arr();
@@ -4981,7 +4981,7 @@ export main;
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
 let main = lmb ()<int> {
-  var r<record[f: fn()->int]> = record[f: lmb ()<int> { 0 }];
+  var r<record[f: fn()<int>]> = record[f: lmb ()<int> { 0 }];
   r = record[f: make];
   let a<int> = r.f();
   io.say(a);
@@ -4993,7 +4993,7 @@ export main;
         check("generic_return_literal_callback", """
 let io = import("std/core/io");
 let make = lmb<T>()<T> { 1.5<T> };
-let pick = lmb ()<record[f: fn()->int]> {
+let pick = lmb ()<record[f: fn()<int>]> {
   if 1 == 1 { return record[f: make]; };
   record[f: lmb ()<int> { 0 }]
 };
@@ -5061,7 +5061,7 @@ let string = import("std/core/string");
 let Numeric<type> = <int, float>;
 let Point<type> = record[x: int, y: int];
 let Show = trait[
-  show: fn(Self) -> str
+  show: fn(Self)<str>
 ];
 let Show<Point> = impl[
   show: lmb (let self<Point>)<str> { string.format("({},{})", [self.x, self.y]) }
@@ -5083,7 +5083,7 @@ export main;
 """, 0, want_out="(3,4)|99|(3,4)|(3,4)|42\n", run_it=True)
 
         check("bad_trait_missing_method", """
-let Show = trait[ show: fn(Self) -> str, tag: fn(Self) -> int ];
+let Show = trait[ show: fn(Self)<str>, tag: fn(Self)<int> ];
 let Show<int> = impl[
   show: lmb (let self<int>)<str> { "x" }
 ];
@@ -5092,7 +5092,7 @@ export main;
 """, 1, want_err="missing trait method")
 
         check("bad_trait_not_impl", """
-let Show = trait[ show: fn(Self) -> str ];
+let Show = trait[ show: fn(Self)<str> ];
 let Show<int> = impl[
   show: lmb (let self<int>)<str> { "x" }
 ];
@@ -5102,7 +5102,7 @@ export main;
 """, 1, want_err="does not implement trait")
 
         check("bad_trait_duplicate_impl", """
-let Show = trait[ show: fn(Self) -> str ];
+let Show = trait[ show: fn(Self)<str> ];
 let Show<int> = impl[ show: lmb (let self<int>)<str> { "a" } ];
 let Show<int> = impl[ show: lmb (let self<int>)<str> { "b" } ];
 let main = lmb ()<int> { 0 };
@@ -5212,7 +5212,7 @@ let main = lmb ()<int> {
   let outer = flow<int, str>[ "sub": sub, "lim": s_lim ];
   let r4 = 5 |> outer;
   let r5 = r1 |> result.and_then(-, outer);
-  let fn_v<fn(int) -> Result<int, str>> = sub;
+  let fn_v<fn(int)<Result<int, str>>> = sub;
   let r6 = fn_v(4);
   let xs<vec<int>> = vec.new();
   vec.push(xs, 1);
@@ -5293,7 +5293,7 @@ let vec = import("std/core/vec");
 let main = lmb ()<int> {
   let f1 = lmb (x<int>)<int> { x + 1 };
   let f2 = lmb (a<int>, let b<int>, var c<int>)<int> { c = c + a + b; c };
-  let f3<fn(int) -> int> = lmb (x) { x * 3 };
+  let f3<fn(int)<int>> = lmb (x) { x * 3 };
   let p_wk = flow<int>[
     lmb (x) { x + 2 },
     lmb (x) { x * 2 },
@@ -5506,7 +5506,7 @@ export main;
         check("sink_op", """
 import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/set", wf: "std/core/flow" ];
 let MyBuf<type> = record[ total: int, count: int ];
-let Sink = trait[ push: fn(Self, int) -> Self ];
+let Sink = trait[ push: fn(Self, int)<Self> ];
 let Sink<MyBuf> = impl[
   push: lmb (self<MyBuf>, x<int>)<MyBuf> {
     self.total = self.total + x;
@@ -5567,7 +5567,7 @@ export main;
         check("generic_trait", """
 import [ io: "std/core/io", "std/core/string" ];
 let Sink<Item> = trait[
-  push: fn(Self, Item) -> Self,
+  push: fn(Self, Item)<Self>,
 ];
 let MyBuf<type> = record[ total: int, count: int ];
 let Sink<MyBuf, int> = impl[
@@ -5578,7 +5578,7 @@ let Sink<MyBuf, int> = impl[
   },
 ];
 let Convert<Out> = trait[
-  into: fn(Self) -> Out,
+  into: fn(Self)<Out>,
 ];
 let Convert<MyBuf, str> = impl[
   into: lmb (self<MyBuf>)<str> {
@@ -5596,7 +5596,7 @@ export main;
 
         check("bad_generic_trait_arity", """
 let Sink<Item> = trait[
-  push: fn(Self, Item) -> Self,
+  push: fn(Self, Item)<Self>,
 ];
 let MyBuf<type> = record[ total: int ];
 let Sink<MyBuf> = impl[
@@ -5608,7 +5608,7 @@ export main;
 
         check("generic_impl_specialization", """
 import [ io: "std/core/io", "std/core/string", opt: "std/core/option" ];
-let Show = trait[ show: fn(Self) -> str ];
+let Show = trait[ show: fn(Self)<str> ];
 let Show<T> = impl[ show: lmb (x<T>)<str> { "any" } ];
 let Show<Option<T: Show>> = impl[
   show: lmb (o<Option<T>>)<str> {
@@ -5634,7 +5634,7 @@ export main;
 
         check("bad_impl_uses_record", """
 let Point<type> = record[ x: int, y: int ];
-let Show = trait[ show: fn(Self) -> str ];
+let Show = trait[ show: fn(Self)<str> ];
 let Show<Point> = record[
   show: lmb (p<Point>)<str> { "p" },
 ];
@@ -5644,7 +5644,7 @@ export main;
 
         check("bad_impl_bound_unsatisfied", """
 import [ opt: "std/core/option" ];
-let Tag = trait[ tag: fn(Self) -> str ];
+let Tag = trait[ tag: fn(Self)<str> ];
 let Tag<int> = impl[ tag: lmb (x<int>)<str> { "i" } ];
 let Tag<Option<T: Tag>> = impl[ tag: lmb (o<Option<T>>)<str> { "o" } ];
 let main = lmb ()<int> {
@@ -5657,8 +5657,8 @@ export main;
 
         check("cohesive_record", """
 import [ io: "std/core/io", "std/core/string" ];
-let Show = trait[ show: fn(Self) -> str ];
-let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];
+let Show = trait[ show: fn(Self)<str> ];
+let Sink<Item> = trait[ push: fn(Self, Item)<Self> ];
 let Point<type> = record[
   x: int,
   y: int,
@@ -5697,7 +5697,7 @@ export main;
 """, 1, want_err="duplicate method 'f'")
 
         check("bad_cohesive_missing_trait_method", """
-let Show = trait[ show: fn(Self) -> str, tag: fn(Self) -> int ];
+let Show = trait[ show: fn(Self)<str>, tag: fn(Self)<int> ];
 let P<type> = record[
   x: int,
   Show: impl[
@@ -5785,7 +5785,7 @@ let numeric<type> = <int, float>;
 let point<type> = record[ x: int, y: int ];
 let box<T><type> = record[ val: T ];
 let show<trait> = trait[
-  render: fn(Self) -> str,
+  render: fn(Self)<str>,
 ];
 let show<point><impl> = impl[
   render: lmb (self)<str> { string.format("({},{})", [self.x, self.y]) },
@@ -5851,7 +5851,7 @@ export main;
         check("generic_impl_bounded_monomorph", """
 import [ io: "std/core/io", "std/core/string", "std/core/option" ];
 let Show = trait[
-  show: fn(Self) -> str,
+  show: fn(Self)<str>,
 ];
 let Show<int> = impl[
   show: lmb (self)<str> { string.format("int({})", [self]) },
@@ -5978,7 +5978,7 @@ export main;
         check("for_source_trait", """
 import [ io: "std/core/io", "std/core/option", "std/core/string" ];
 let Source<Item> = trait[
-  next: fn(Self) -> Option<Item>,
+  next: fn(Self)<Option<Item>>,
 ];
 let Range<type> = record[
   cur: int,
@@ -6011,7 +6011,7 @@ export main;
         check("bad_undeclared_type_and_impl", """
 let man<type> = record[ age: int, name: str ];
 let woman<type> = record[ age: int, name: str ];
-let show_trait = trait[ show: fn(Self) -> null ];
+let show_trait = trait[ show: fn(Self)<null> ];
 let show_trait<Woman> = impl[
   show: lmb (self)<null> { null },
 ];
@@ -6022,6 +6022,84 @@ let main = lmb ()<int> {
 };
 export main;
 """, 1, want_err="unknown type")
+
+        check("match_bracket_and_guard", """
+import [ io: "std/core/io", "std/core/string" ];
+let main = lmb ()<int> {
+  let xs<arr<int>> = [1, 2, 3];
+  let s = match xs[0] [
+    1: "a",
+    _: "b",
+  ];
+  let x = 5;
+  let g = match x [
+    _ if x > 0: 1,
+    _: 0,
+  ];
+  io.stdout <| string.format("OK:{}|{}\\n", [s, g]);
+  0
+};
+export main;
+""", 0, want_out="OK:a|1\n", run_it=True)
+
+        check("enum_bracket_and_exhaustive", """
+import [ io: "std/core/io", "std/core/string" ];
+enum BoxOpt<T> [
+  None = 0 [ ],
+  Some = 1 [ val: T ],
+]
+let get_or = lmb (o<BoxOpt<int>>, d<int>)<int> {
+  match o [
+    0: d,
+    1: if o.k == 1 { o.val } else { d },
+  ]
+};
+let main = lmb ()<int> {
+  let a<BoxOpt<int>> = record[ k: 1, val: 9 ];
+  let b<BoxOpt<int>> = record[ k: 0 ];
+  io.stdout <| string.format("OK:{}|{}\\n", [get_or(a, -1), get_or(b, 7)]);
+  0
+};
+export main;
+""", 0, want_out="OK:9|7\n", run_it=True)
+
+        check("fn_angle_return_nested", """
+import [ io: "std/core/io", "std/core/string" ];
+let apply = lmb (f<fn(int, str)<int>>, a<int>, b<str>)<int> { f(a, b) };
+let apply2 = lmb (h<fn(fn(int)<str>)<int>>, g<fn(int)<str>>)<int> { h(g) };
+let main = lmb ()<int> {
+  let r1 = apply(lmb (n<int>, s<str>)<int> { n + 1 }, 4, "x");
+  let r2 = apply2(lmb (g<fn(int)<str>>)<int> { 10 }, lmb (n<int>)<str> { "ok" });
+  io.stdout <| string.format("OK:{}|{}\\n", [r1, r2]);
+  0
+};
+export main;
+""", 0, want_out="OK:5|10\n", run_it=True)
+
+        check("bad_old_match_brace", """
+let main = lmb ()<int> {
+  let x = 1;
+  match x {
+    1: 1,
+    _: 0,
+  }
+};
+export main;
+""", 1, want_err="match")
+
+        check("bad_old_enum_brace", """
+enum OldE {
+  A = 0 { },
+}
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="[")
+
+        check("bad_old_fn_arrow", """
+let f = lmb (g<fn(int) -> int>)<int> { g(1) };
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="<")
 
     if fails:
         for f in fails:

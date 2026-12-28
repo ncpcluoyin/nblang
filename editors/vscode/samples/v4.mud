@@ -11,14 +11,14 @@ import [
 
 let Numeric<type> = <int, float>;
 let Point<type> = record[x: int, y: int];
-let Show = trait[ show: fn(Self) -> str ];
+let Show = trait[ show: fn(Self)<str> ];
 let Show<Point> = impl[
   show: lmb (self<Point>)<str> { "point" },
 ];
-enum MaybeInt { Some = 1 { value: int }, None = 0 { } }
+enum MaybeInt [ Some = 1 [ value: int ], None = 0 [ ] ]
 
 let add = lmb<T:Numeric>(let a<T>, let b<T>)<T> { a + b };
-let apply = lmb<T>(let f<fn(T) -> T>, let x<T>)<T> { f(x) };
+let apply = lmb<T>(let f<fn(T)<T>>, let x<T>)<T> { f(x) };
 let add_int = lmb (let a<int>, let b<int>)<int> { a + b };
 let identity = lmb (let x<str>)<str> { x };
 let make_pair = lmb (let n<int>)<record[n:int, name:str]> {
@@ -36,7 +36,7 @@ let main = lmb ()<int> {
   let m<map<str, int>> = map.new();
   let o<Option<int>> = option.some(x);
   let r<record[n:int, name:str]> = make_pair(x);
-  let f<fn(int) -> int> = lmb (let z<int>)<int> { z + 1 };
+  let f<fn(int)<int>> = lmb (let z<int>)<int> { z + 1 };
   let g<int> = apply<int>(f, 4);
   let res<Result<int, str>> = result.ok<int, str>(x);
   let casted<int> = 3.5<int>;
@@ -46,10 +46,10 @@ let main = lmb ()<int> {
   let piped<int> = 3 |> add_int(10, -) |> pipeline;
   io.stdout <| "stream ok\n";
   "pipe write\n" |> io.stdout.write;
-  match x {
-    1 -> io.say("one"),
-    _ -> io.say(s),
-  };
+  match x [
+    1: io.say("one"),
+    _: io.say(s),
+  ];
   f(casted);
   0
 };

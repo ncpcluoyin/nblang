@@ -112,7 +112,7 @@ const KEYWORDS = [
   { label: "lmb", doc: "Lambda expression: `lmb (x<int>)<int> { x + 1 }` (`let` optional, `var` for mutable params)." },
   { label: "record", doc: "Record value or type: `record[ x: 1, y: 2 ]` / `record[ x: int, y: int ]`." },
   { label: "type", doc: "Declaration meta-annotation (not a reserved keyword): `let point<type> = record[...];`, `let user_id<type> = int;`, `let box<T><type> = record[val: T];`. Only valid on top-level `let`." },
-  { label: "trait", doc: "Trait declaration (optional `<trait>` meta-annotation, supports generics): `let Show = trait[ show: fn(Self) -> str ];` / `let show<trait> = trait[ ... ];` / `let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`." },
+  { label: "trait", doc: "Trait declaration (optional `<trait>` meta-annotation, supports generics): `let Show = trait[ show: fn(Self)<str> ];` / `let show<trait> = trait[ ... ];` / `let Sink<Item> = trait[ push: fn(Self, Item)<Self> ];`." },
   { label: "impl", doc: "Trait implementation (optional `<impl>` meta-annotation, static dispatch; supports generic targets, 3-tier specificity, bounded method monomorphization, and cohesive `record[ Trait: impl[...] ]`): `let Show<Point> = impl[ ... ];` / `let show<point><impl> = impl[ ... ];`." },
   { label: "enum", doc: "Tagged enum declaration: `enum Opt { Some(x: int), None }`." },
   { label: "flow", doc: "Workflow literal (no import needed): `flow<Ctx>[ f, g ]` (pure) or `flow<Ctx, E>[ step1, \"name\": step2 if cond, on: hk, ...sub ]`." },
@@ -146,12 +146,12 @@ const BUILTIN_TYPES = [
   { label: "set", doc: "Hash set type: `set<T>`." },
   { label: "Option", doc: "Optional value type: `Option<T>`." },
   { label: "Result", doc: "Success/error value type: `Result<T, E>`." },
-  { label: "fn", doc: "Function type: `fn(A, B) -> R`." },
+  { label: "fn", doc: "Function type: `fn(A, B)<R>`." },
   { label: "Self", doc: "Implementing type placeholder inside `trait[...]`." },
-  { label: "Sink", doc: "Sink trait for `<|` operator: `let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`." },
-  { label: "Stream", doc: "Chainable IO stream wrapper (`io.stdout_stream()`, `io.stderr_stream()`, `io.stream(fd)`) for `<|`." },
-  { label: "Flow", doc: "Fallible workflow record `record[names, steps, hooks, __call: fn(Ctx) -> Result<Ctx, E>]`." },
-  { label: "PureFlow", doc: "Pure workflow record `record[names, steps, hooks, __call: fn(Ctx) -> Ctx]`." },
+  { label: "Sink", doc: "Sink trait for `<|` operator: `let Sink<Item> = trait[ push: fn(Self, Item)<Self> ];`." },
+  { label: "Stream", doc: "IO stream (`io.stdout`, `io.stderr`, `io.stdin`, `io.stream(fd)`) implementing `Sink<str>` and `Source<str>` with `write`, `read`, `read_line` methods." },
+  { label: "Flow", doc: "Fallible workflow record `record[names, steps, hooks, __call: fn(Ctx)<Result<Ctx, E>>]`." },
+  { label: "PureFlow", doc: "Pure workflow record `record[names, steps, hooks, __call: fn(Ctx)<Ctx>]`." },
 ];
 
 const SNIPPETS = [
@@ -170,7 +170,7 @@ const SNIPPETS = [
   {
     label: "trait",
     detail: "Trait declaration",
-    insertText: "let ${1:Name} = trait[\n  ${2:method}: fn(Self) -> ${3:str}\n];",
+    insertText: "let ${1:Name} = trait[\n  ${2:method}: fn(Self)<${3:str}>\n];",
     doc: "Unified `let` trait declaration",
   },
   {

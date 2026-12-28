@@ -416,7 +416,7 @@ let unique = lmb (let v<vec<T>>)<vec<T>> {
   out
 };
 
-let map_vec = lmb (let v<vec<T>>, let f<fn(T) -> U>)<vec<U>> {
+let map_vec = lmb (let v<vec<T>>, let f<fn(T)<U>>)<vec<U>> {
   let out<vec<U>> = new();
   let n = len(v);
   var i = 0;
@@ -427,7 +427,7 @@ let map_vec = lmb (let v<vec<T>>, let f<fn(T) -> U>)<vec<U>> {
   out
 };
 
-let filter_vec = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<vec<T>> {
+let filter_vec = lmb (let v<vec<T>>, let pred<fn(T)<int>>)<vec<T>> {
   let out<vec<T>> = new();
   let n = len(v);
   var i = 0;
@@ -439,7 +439,7 @@ let filter_vec = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<vec<T>> {
   out
 };
 
-let reduce_vec = lmb (let v<vec<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
+let reduce_vec = lmb (let v<vec<T>>, let init<U>, let f<fn(U, T)<U>>)<U> {
   var acc<U> = init;
   let n = len(v);
   var i = 0;
@@ -450,7 +450,7 @@ let reduce_vec = lmb (let v<vec<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
   acc
 };
 
-let for_each_vec = lmb (let v<vec<T>>, let f<fn(T) -> null>)<null> {
+let for_each_vec = lmb (let v<vec<T>>, let f<fn(T)<null>>)<null> {
   let n = len(v);
   var i = 0;
   while i < n {
@@ -460,7 +460,7 @@ let for_each_vec = lmb (let v<vec<T>>, let f<fn(T) -> null>)<null> {
   null
 };
 
-let any = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<int> {
+let any = lmb (let v<vec<T>>, let pred<fn(T)<int>>)<int> {
   let n = len(v);
   var i = 0;
   while i < n {
@@ -470,7 +470,7 @@ let any = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<int> {
   0
 };
 
-let all = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<int> {
+let all = lmb (let v<vec<T>>, let pred<fn(T)<int>>)<int> {
   let n = len(v);
   var i = 0;
   while i < n {
@@ -480,7 +480,7 @@ let all = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<int> {
   1
 };
 
-let find_index = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<int> {
+let find_index = lmb (let v<vec<T>>, let pred<fn(T)<int>>)<int> {
   let n = len(v);
   var i = 0;
   while i < n {
@@ -501,15 +501,15 @@ let from_arr = lmb (let xs<arr<T>>)<vec<T>> {
   out
 };
 
-let filter = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<vec<T>> {
+let filter = lmb (let v<vec<T>>, let pred<fn(T)<int>>)<vec<T>> {
   filter_vec(v, pred)
 };
 
-let fold = lmb (let v<vec<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
+let fold = lmb (let v<vec<T>>, let init<U>, let f<fn(U, T)<U>>)<U> {
   reduce_vec(v, init, f)
 };
 
-let find = lmb (let v<vec<T>>, let pred<fn(T) -> int>)<Option<T>> {
+let find = lmb (let v<vec<T>>, let pred<fn(T)<int>>)<Option<T>> {
   let n = len(v);
   var i = 0;
   while i < n {

@@ -5,7 +5,7 @@ let vec = import("std/core/vec");
 
 ;; 返回新数组；cmp(a, b) < 0 表示 a 在 b 前，> 0 表示 a 在 b 后。
 ;; 稳定自底向上归并排序：不修改输入数组。
-let sorted_by = lmb<T>(let xs<arr<T>>, let cmp<fn(T, T) -> int>)<arr<T>> {
+let sorted_by = lmb<T>(let xs<arr<T>>, let cmp<fn(T, T)<int>>)<arr<T>> {
   let n = array.len(xs);
   var out<arr<T>> = array.copy(xs);
   if n <= 1 { return out };
@@ -70,7 +70,7 @@ let floats = lmb (let xs<arr<float>>)<arr<float>> {
   })
 };
 
-let sorted_vec = lmb<T>(let v<vec<T>>, let cmp<fn(T, T) -> int>)<vec<T>> {
+let sorted_vec = lmb<T>(let v<vec<T>>, let cmp<fn(T, T)<int>>)<vec<T>> {
   let xs = vec.to_array(v);
   let ys = sorted_by<T>(xs, cmp);
   vec.from_arr(ys)

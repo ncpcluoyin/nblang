@@ -88,7 +88,7 @@ let equals = lmb (let a<map<T, int>>, let b<map<T, int>>)<int> {
   is_subset(a, b)
 };
 
-let filter = lmb (let s<map<T, int>>, let pred<fn(T) -> int>)<map<T, int>> {
+let filter = lmb (let s<map<T, int>>, let pred<fn(T)<int>>)<map<T, int>> {
   let out = new();
   for let k in s {
     if pred(k) != 0 { map.put(out, k, 1) }
@@ -96,7 +96,7 @@ let filter = lmb (let s<map<T, int>>, let pred<fn(T) -> int>)<map<T, int>> {
   out
 };
 
-let for_each = lmb (let s<map<T, int>>, let f<fn(T) -> null>)<null> {
+let for_each = lmb (let s<map<T, int>>, let f<fn(T)<null>>)<null> {
   for let k in s {
     f(k)
   };

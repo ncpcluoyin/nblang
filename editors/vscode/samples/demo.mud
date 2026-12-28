@@ -27,14 +27,14 @@ point.x = point.x + 1;
 
 ;; 控制流与 match：模式只有字面量、null、_，可以带守卫
 let describe = lmb (let v) {
-  match v {
-    0            -> "zero",
-    "hi"         -> "greeting",
-    null         -> "nothing",
-    2.5          -> "two and a half",
-    _ if v != v  -> "nan",
-    _            -> "other",
-  }
+  match v [
+    0            : "zero",
+    "hi"         : "greeting",
+    null         : "nothing",
+    2.5          : "two and a half",
+    _ if v != v  : "nan",
+    _            : "other",
+  ]
 };
 
 ;; 运算符：符号与词化两种；is / in 只收引用类型与数组

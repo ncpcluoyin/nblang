@@ -718,7 +718,7 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
     } else if is_close == 1 {
       depth = depth - 1;
       if depth < 0 { depth = 0 };
-      if depth == 0 and tok.text == "}" { at_statement_start = 1 };
+      if depth == 0 and (tok.text == "}" or tok.text == "]") { at_statement_start = 1 };
       index = index + 1
     } else {
       let text = __tok_text(tok);

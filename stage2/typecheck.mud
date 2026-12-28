@@ -6398,7 +6398,7 @@ let __type_name = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
     };
     let rt = __type_name(st, n.a, depth + 1);
     if rt == "" { return "" };
-    return string.format("fn({})->{}", [string.join(vec.to_array(parts), ","), rt])
+    return string.format("fn({})<{}>", [string.join(vec.to_array(parts), ","), rt])
   };
   if n.kind == K_REC {
     let parts<vec<str>> = vec.new();
@@ -6422,7 +6422,7 @@ let __type_name = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
       vec.push(parts, e);
       ei = ei + 1
     };
-    return string.format("enum{{{}}}", [string.join(vec.to_array(parts), ";")])
+    return string.format("enum[{}]", [string.join(vec.to_array(parts), ";")])
   };
   if n.kind == K_NEWTYPE {
     let e = __type_name(st, n.a, depth + 1);

@@ -16,7 +16,7 @@ import [
 ];
 
 let Source<Item> = trait[
-  next: fn(Self) -> Option<Item>,
+  next: fn(Self)<Option<Item>>,
 ];
 
 let RangeSource<type> = record[

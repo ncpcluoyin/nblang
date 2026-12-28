@@ -65,7 +65,7 @@ let product = c_bind_func("nb_array_product", [value], value);
 let unique = c_bind_func("nb_array_unique", [value], value);
 
 ;; map_arr：对每个元素应用 f，返回新数组。
-let map_arr = lmb (let xs<arr<T>>, let f<fn(T) -> U>)<arr<U>> {
+let map_arr = lmb (let xs<arr<T>>, let f<fn(T)<U>>)<arr<U>> {
   let n = len(xs);
   if n == 0 { return [] };
   let out<arr<U>> = filled(n, f(at(xs, 0)));
@@ -78,7 +78,7 @@ let map_arr = lmb (let xs<arr<T>>, let f<fn(T) -> U>)<arr<U>> {
 };
 
 ;; filter：保留 pred 为真的元素，返回新数组。
-let filter = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<arr<T>> {
+let filter = lmb (let xs<arr<T>>, let pred<fn(T)<int>>)<arr<T>> {
   let n = len(xs);
   var count_ok = 0;
   var i = 0;
@@ -100,7 +100,7 @@ let filter = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<arr<T>> {
 };
 
 ;; reduce：从左到右累积。
-let reduce = lmb (let xs<arr<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
+let reduce = lmb (let xs<arr<T>>, let init<U>, let f<fn(U, T)<U>>)<U> {
   var acc<U> = init;
   let n = len(xs);
   var i = 0;
@@ -112,7 +112,7 @@ let reduce = lmb (let xs<arr<T>>, let init<U>, let f<fn(U, T) -> U>)<U> {
 };
 
 ;; for_each：依次调用 f，返回 null。
-let for_each = lmb (let xs<arr<T>>, let f<fn(T) -> null>)<null> {
+let for_each = lmb (let xs<arr<T>>, let f<fn(T)<null>>)<null> {
   let n = len(xs);
   var i = 0;
   while i < n {
@@ -122,7 +122,7 @@ let for_each = lmb (let xs<arr<T>>, let f<fn(T) -> null>)<null> {
   null
 };
 
-let any = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<int> {
+let any = lmb (let xs<arr<T>>, let pred<fn(T)<int>>)<int> {
   let n = len(xs);
   var i = 0;
   while i < n {
@@ -132,7 +132,7 @@ let any = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<int> {
   0
 };
 
-let all = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<int> {
+let all = lmb (let xs<arr<T>>, let pred<fn(T)<int>>)<int> {
   let n = len(xs);
   var i = 0;
   while i < n {
@@ -142,7 +142,7 @@ let all = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<int> {
   1
 };
 
-let find_index = lmb (let xs<arr<T>>, let pred<fn(T) -> int>)<int> {
+let find_index = lmb (let xs<arr<T>>, let pred<fn(T)<int>>)<int> {
   let n = len(xs);
   var i = 0;
   while i < n {

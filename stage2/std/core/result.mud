@@ -1,10 +1,10 @@
 let panic = c_bind_func("nb_panic", [value], none);
 let option = import("std/core/option");
 ;; Result<T, E>：泛型标签联合 Ok/Err 及其基础组合子。
-enum Result<T, E> {
-  Ok = 0 { value: T },
-  Err = 1 { error: E },
-}
+enum Result<T, E> [
+  Ok = 0 [ value: T ],
+  Err = 1 [ error: E ],
+]
 
 let ok = lmb<T, E>(let value<T>)<Result<T, E>> {
   record[k: 0, value: value]
@@ -26,11 +26,11 @@ let unwrap_or = lmb<T, E>(let r<Result<T, E>>, let default<T>)<T> {
   if r.k == 0 { r.value } else { default }
 };
 
-let unwrap_or_else = lmb<T, E>(let r<Result<T, E>>, let f<fn() -> T>)<T> {
+let unwrap_or_else = lmb<T, E>(let r<Result<T, E>>, let f<fn()<T>>)<T> {
   if r.k == 0 { r.value } else { f() }
 };
 
-let map = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T) -> U>)<Result<U, E>> {
+let map = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T)<U>>)<Result<U, E>> {
   if r.k == 0 {
     ok<U, E>(f(r.value))
   } else {
@@ -38,7 +38,7 @@ let map = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T) -> U>)<Result<U, E>> {
   }
 };
 
-let map_err = lmb<T, E, F>(let r<Result<T, E>>, let f<fn(E) -> F>)<Result<T, F>> {
+let map_err = lmb<T, E, F>(let r<Result<T, E>>, let f<fn(E)<F>>)<Result<T, F>> {
   if r.k == 0 {
     ok<T, F>(r.value)
   } else {
@@ -46,11 +46,11 @@ let map_err = lmb<T, E, F>(let r<Result<T, E>>, let f<fn(E) -> F>)<Result<T, F>>
   }
 };
 
-let and_then = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T) -> Result<U, E>>)<Result<U, E>> {
+let and_then = lmb<T, E, U>(let r<Result<T, E>>, let f<fn(T)<Result<U, E>>>)<Result<U, E>> {
   if r.k == 0 { f(r.value) } else { err<U, E>(r.error) }
 };
 
-let or_else = lmb<T, E>(let r<Result<T, E>>, let f<fn(E) -> Result<T, E>>)<Result<T, E>> {
+let or_else = lmb<T, E>(let r<Result<T, E>>, let f<fn(E)<Result<T, E>>>)<Result<T, E>> {
   if r.k == 0 { r } else { f(r.error) }
 };
 
@@ -78,11 +78,11 @@ let from_option = lmb<T, E>(let o<Option<T>>, let error<E>)<Result<T, E>> {
   if o.has == 0 { err<T, E>(error) } else { ok<T, E>(o.value) }
 };
 
-let map_or = lmb<T, E, U>(let r<Result<T, E>>, let default<U>, let f<fn(T) -> U>)<U> {
+let map_or = lmb<T, E, U>(let r<Result<T, E>>, let default<U>, let f<fn(T)<U>>)<U> {
   if r.k == 0 { f(r.value) } else { default }
 };
 
-let map_or_else = lmb<T, E, U>(let r<Result<T, E>>, let on_err<fn(E) -> U>, let f<fn(T) -> U>)<U> {
+let map_or_else = lmb<T, E, U>(let r<Result<T, E>>, let on_err<fn(E)<U>>, let f<fn(T)<U>>)<U> {
   if r.k == 0 { f(r.value) } else { on_err(r.error) }
 };
 

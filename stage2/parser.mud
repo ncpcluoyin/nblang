@@ -45,6 +45,27 @@ let __flow_used<map<str,int>> = map.new();
 let __extra_stmts<vec<Node>> = vec.new();
 let __trait_names<map<str,int>> = map.new();
 let __type_names<map<str,int>> = map.new();
+var __in_match_subject<int> = 0;
+
+let __looks_like_match_arms = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let start_pos<int>)<int> {
+  let toks = st.tokens;
+  let n = array.len(toks);
+  if start_pos >= n or array.at(toks, start_pos).text != "[" { return 0 };
+  var depth = 0;
+  var i = start_pos;
+  while i < n {
+    let t = array.at(toks, i).text;
+    if t == "[" or t == "(" or t == "{" { depth = depth + 1 }
+    else if t == "]" or t == ")" or t == "}" {
+      depth = depth - 1;
+      if depth == 0 { return 0 }
+    } else if t == ":" and depth == 1 {
+      return 1
+    };
+    i = i + 1
+  };
+  0
+};
 
 let __defer_frames<vec<record[items:vec<Node>, lambda:int, loop:int]>> = vec.new();
 let __lambda_rets<vec<str>> = vec.new();
@@ -120,29 +141,29 @@ let __is_keyword = lmb (let name<str>)<int> {
 
 ;; 07 §2 的参数角色（封闭集合）。
 let __is_param_role = lmb (let role<str>)<int> {
-  match role {
-    "int" -> 1, "float" -> 1, "str" -> 1, "cstr" -> 1, "value" -> 1,
-    "handle" -> 1, "out_bytes" -> 1, "out_buf" -> 1, "int_ptr" -> 1,
-    "float_ptr" -> 1, "rest" -> 1,
-    _ -> 0,
-  }
+  match role [
+    "int": 1, "float": 1, "str": 1, "cstr": 1, "value": 1,
+    "handle": 1, "out_bytes": 1, "out_buf": 1, "int_ptr": 1,
+    "float_ptr": 1, "rest": 1,
+    _: 0,
+  ]
 };
 
 ;; 07 §3 的返回角色（"handle!" 单独表示，见 __parse_return_role）。
 let __is_return_role = lmb (let role<str>)<int> {
-  match role {
-    "value" -> 1, "int" -> 1, "float" -> 1, "str" -> 1, "handle" -> 1,
-    "handle!" -> 1, "status" -> 1, "bytes" -> 1, "none" -> 1,
-    _ -> 0,
-  }
+  match role [
+    "value": 1, "int": 1, "float": 1, "str": 1, "handle": 1,
+    "handle!": 1, "status": 1, "bytes": 1, "none": 1,
+    _: 0,
+  ]
 };
 
 ;; c_bind_field 的读角色（07 §8）：标量 int/float，指针 handle，char[N] str。
 let __is_field_role = lmb (let role<str>)<int> {
-  match role {
-    "int" -> 1, "float" -> 1, "handle" -> 1, "str" -> 1,
-    _ -> 0,
-  }
+  match role [
+    "int": 1, "float": 1, "handle": 1, "str": 1,
+    _: 0,
+  ]
 };
 
 ;; 写字段 / 写解引用目标只收标量（07 §8.2）。
@@ -603,6 +624,17 @@ let __scan_type = lmb (let c<record[tokens:arr<record[kind:int, file_id:int, lin
     if __scan_type(c) == 0 { return 0 };
     if __scan_expect(c, ">") == 0 { return 0 }
   } else if name == "fn" {
+    if __cur_text(c) == "<" {
+      if __scan_expect(c, "<") == 0 { return 0 };
+      if __cur_kind(c) != lexer.TK_IDENT { return 0 };
+      __cur_advance(c);
+      while __cur_text(c) == "," {
+        __cur_advance(c);
+        if __cur_kind(c) != lexer.TK_IDENT { return 0 };
+        __cur_advance(c)
+      };
+      if __scan_expect(c, ">") == 0 { return 0 }
+    };
     if __scan_expect(c, "(") == 0 { return 0 };
     if __cur_text(c) != ")" {
       if __scan_type(c) == 0 { return 0 };
@@ -612,8 +644,9 @@ let __scan_type = lmb (let c<record[tokens:arr<record[kind:int, file_id:int, lin
       }
     };
     if __scan_expect(c, ")") == 0 { return 0 };
-    if __scan_expect(c, "->") == 0 { return 0 };
-    if __scan_type(c) == 0 { return 0 }
+    if __scan_expect(c, "<") == 0 { return 0 };
+    if __scan_type(c) == 0 { return 0 };
+    if __scan_expect(c, ">") == 0 { return 0 }
   } else if name == "record" {
     if __scan_expect(c, "[") == 0 { return 0 };
     if __cur_text(c) != "]" {
@@ -719,6 +752,11 @@ let __parse_type = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
     __expect_gt(st);
     args = [k, v]
   } else if name == "fn" {
+    if __at_text(st, "<") == 1 {
+      let gtok = __peek(st, 0);
+      __parse_generic_params(st);
+      __error_at(st, "polymorphic 'fn<T>(...)<R>' type annotations are not supported yet", gtok)
+    };
     __expect_text_as(st, "(", "'(' after fn");
     let ps = vec.new();
     if __eat_text(st, ")") is null {
@@ -732,8 +770,9 @@ let __parse_type = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
         }
       }
     };
-    __expect_text_as(st, "->", "'->' in function type");
+    __expect_text_as(st, "<", "'<' for return type in fn(...)<R>");
     let ret = __parse_type(st);
+    __expect_gt(st);
     vec.push(ps, ret);
     args = vec.to_array(ps)
   } else if name == "record" {
@@ -808,7 +847,7 @@ let __parse_optional_typeset = lmb (let st<record[tokens:arr<record[kind:int, fi
 
 ;; 6 个"同形"的左结合二元层共用一个循环：每层只差子层函数与运算符集合。
 ;; 这样加一个运算符只改一行；也避免把同一段 while 抄六遍抄出笔误。
-let __parse_binary_level = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let sub<fn(record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]) -> Node>, let ops<arr<str>>)<Node> {
+let __parse_binary_level = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let sub<fn(record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int])<Node>>, let ops<arr<str>>)<Node> {
   var left = sub(st);
   var looping = 1;
   while looping == 1 {
@@ -833,10 +872,10 @@ let __parse_binary_level = lmb (let st<record[tokens:arr<record[kind:int, file_i
 
 ;; 比较层的运算符集合，给 __parse_comparison 与"链式比较"检查共用。
 let __is_cmp_op = lmb (let text<str>)<int> {
-  match text {
-    "<" -> 1, "<=" -> 1, ">" -> 1, ">=" -> 1, "==" -> 1, "!=" -> 1,
-    _ -> 0,
-  }
+  match text [
+    "<": 1, "<=": 1, ">": 1, ">=": 1, "==": 1, "!=": 1,
+    _: 0,
+  ]
 };
 
 let __parse_or = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
@@ -1215,10 +1254,14 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
       __advance(st);
       node = __call(tok, node, __parse_arguments(st), [])
     } else if tok.text == "[" {
-      __advance(st);
-      let index = __parse_expr(st);
-      __expect_text(st, "]");
-      node = __index_node(tok, node, index)
+      if __in_match_subject > 0 and __looks_like_match_arms(st, st.pos) == 1 {
+        looping = 0
+      } else {
+        __advance(st);
+        let index = __parse_expr(st);
+        __expect_text(st, "]");
+        node = __index_node(tok, node, index)
+      }
     } else if tok.text == "." {
       if __peek(st, 1).text == "." { return node };
       __advance(st);
@@ -1568,37 +1611,34 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
   loop_expr
 };
 
-;; `match subject { pattern (if guard)? -> expr, … }`
+;; `match subject [ pattern (if guard)? : expr, … ]`
 let __parse_match = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   let tok = __advance(st);
+  let saved_ms = __in_match_subject;
+  __in_match_subject = 1;
   let subject = __parse_expr(st);
-  __expect_text_as(st, "{", "'{' after match subject");
+  __in_match_subject = saved_ms;
+  __expect_text_as(st, "[", "'[' after match subject");
   let arms = vec.new();
   var unreachable_after_wild = 0;
-  while __at_text(st, "}") == 0 {
+  while __at_text(st, "]") == 0 {
     if __peek(st, 0).kind == lexer.TK_EOF {
       __error(st, "unterminated match block")
     };
     let pattern = __parse_pattern(st);
     if unreachable_after_wild == 1 {
-      ;; `_` 之后的分支永远到不了：01 §4.3 规定只 warning、不报错。
-      ;; stage0 只会警告紧随 `_` 的**一条**，这里保持一致。
       diag.warning_at(st.file, pattern.line, pattern.col,
                       "unreachable match arm after '_'");
       unreachable_after_wild = 0
     };
     let guard = __parse_match_guard(st);
-    ;;
-    ;;
-    ;;
-    __expect_text_as(st, "->", "'->' after match pattern");
+    __expect_text_as(st, ":", "':' after match pattern");
     let body = __parse_expr(st);
     vec.push(arms, __arm(pattern, guard, body));
-    ;; 只有"无守卫的 _" 才让后面的分支必然不可达；`_ if g` 的守卫可能为假。
     if pattern.k == ast.K_WILD and guard is null { unreachable_after_wild = 1 };
-    __eat_text(st, ",")            ;; 分支末尾逗号可选
+    __eat_text(st, ",")
   };
-  __expect_text(st, "}");
+  __expect_text(st, "]");
   if vec.len(arms) == 0 { __error(st, "match needs at least one arm") };
   __match(tok, subject, vec.to_array(arms))
 };
@@ -2738,12 +2778,12 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
     params = gp.names;
     param_bounds = gp.bounds
   };
-  __expect_text(st, "{");
+  __expect_text_as(st, "[", "'[' after enum name");
   let variants = vec.new();
   var next_tag = 0;
   var done = 0;
   while done == 0 {
-    if __eat_text(st, "}") is not null {
+    if __eat_text(st, "]") is not null {
       done = 1
     } else {
       let vtok = __expect_name(st, "a variant name");
@@ -2757,11 +2797,11 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
         tag = ntok.ival
       };
       next_tag = tag + 1;
-      __expect_text(st, "{");
+      __expect_text_as(st, "[", "'[' after enum variant tag");
       let fields = vec.new();
       var fdone = 0;
       while fdone == 0 {
-        if __eat_text(st, "}") is not null {
+        if __eat_text(st, "]") is not null {
           fdone = 1
         } else {
           let fname = __expect_name(st, "a variant field name");
@@ -2769,7 +2809,7 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
           let ft = __parse_type(st);
           vec.push(fields, record[ name: fname.text, type: ft ]);
           if __eat_text(st, ",") is null {
-            __expect_text(st, "}");
+            __expect_text(st, "]");
             fdone = 1
           }
         }
@@ -2778,7 +2818,7 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
                                  fields: vec.to_array(fields),
                                  line: vtok.line, col: vtok.col ]);
       if __eat_text(st, ",") is null {
-        __expect_text(st, "}");
+        __expect_text(st, "]");
         done = 1
       }
     }
@@ -3329,7 +3369,7 @@ let __fmt_type = lmb (let ty<NodeType>)<str> {
       i = i + 1
     };
     let ret = array.at(ty.args, array.len(ty.args) - 1);
-    text = string.format("fn({}) -> {}", [string.join(vec.to_array(parts), ", "),
+    text = string.format("fn({})<{}>", [string.join(vec.to_array(parts), ", "),
                                          __fmt_type(ret)])
   } else if ty.name == "__typeset" {
     let parts = vec.new();
@@ -3451,7 +3491,7 @@ let __fmt = lmb (let node<Node>)<str> {
                           __fmt(node.iter), __fmt(node.body)])
   };
   if node.k == ast.K_MATCH {
-    return string.format("match {} {{ {} }}",
+    return string.format("match {} [ {} ]",
                          [__fmt(node.subject), __fmt_arms(node.arms)])
   };
   if node.k == ast.K_LAMBDA {
@@ -3526,7 +3566,7 @@ let __fmt_arms = lmb (let arms<arr<record[k:int, pattern:Node, guard:Node?, body
       text = string.format("{} if {}", [text, __fmt(arm.guard)])
     };
     array.set_at(parts, i,
-                 string.format("{} -> {}", [text, __fmt(arm.body)]));
+                 string.format("{}: {}", [text, __fmt(arm.body)]));
     i = i + 1
   };
   string.join(parts, ", ")
@@ -3591,7 +3631,7 @@ let __fmt_stmt = lmb (let stmt<Node>)<str> {
         vec.push(fparts, string.format("{}: {}", [ff.name, __fmt_type(ff.type)]));
         fi = fi + 1
       };
-      vec.push(parts, string.format("{} = {} {{ {} }}",
+      vec.push(parts, string.format("{} = {} [ {} ]",
         [vr.name, vr.tag, string.join(vec.to_array(fparts), ", ")]));
       vi = vi + 1
     };
@@ -3599,7 +3639,7 @@ let __fmt_stmt = lmb (let stmt<Node>)<str> {
     if array.len(stmt.params) > 0 {
       eps = string.format("<{}>", [string.join(stmt.params, ", ")])
     };
-    return string.format("enum {}{} {{ {} }}", [stmt.name, eps,
+    return string.format("enum {}{} [ {} ]", [stmt.name, eps,
       string.join(vec.to_array(parts), ", ")])
   };
   if stmt.k == ast.K_TYPE_ALIAS {

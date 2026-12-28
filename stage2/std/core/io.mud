@@ -40,11 +40,11 @@ let STDERR_FD = 2;
 ;; 注：流在概念上同时实现了读（Source<str>）与写（Sink<str>）；实际单向流
 ;;（如只读 stdin、只写 stdout/stderr）允许将另一方向的方法保持悬空（do-nothing / 返回空或 none）。
 let Sink<Item> = trait[
-  push: fn(Self, Item) -> Self,
+  push: fn(Self, Item)<Self>,
 ];
 
 let Source<Item> = trait[
-  next: fn(Self) -> Option<Item>,
+  next: fn(Self)<Option<Item>>,
 ];
 
 let __stream_read_line_fd = lmb (let fd<int>)<str?> {

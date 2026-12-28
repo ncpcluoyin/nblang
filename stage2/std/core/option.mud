@@ -32,11 +32,11 @@ let unwrap_or = lmb (let o<Option<T>>, let d<T>)<T> {
   if o.has == 0 { d } else { o.value }
 };
 
-let map = lmb (let o<Option<T>>, let f<fn(T) -> U>)<Option<U>> {
+let map = lmb (let o<Option<T>>, let f<fn(T)<U>>)<Option<U>> {
   if o.has == 0 { record[has: 0] } else { record[has: 1, value: f(o.value)] }
 };
 
-let filter = lmb (let o<Option<T>>, let f<fn(T) -> int>)<Option<T>> {
+let filter = lmb (let o<Option<T>>, let f<fn(T)<int>>)<Option<T>> {
   if o.has == 0 { record[has: 0] } else {
     if f(o.value) == 0 { record[has: 0] } else { record[has: 1, value: o.value] }
   }
@@ -47,11 +47,11 @@ let expect = lmb (let o<Option<T>>, let msg<str>)<T> {
   o.value
 };
 
-let and_then = lmb (let o<Option<T>>, let f<fn(T) -> Option<U>>)<Option<U>> {
+let and_then = lmb (let o<Option<T>>, let f<fn(T)<Option<U>>>)<Option<U>> {
   if o.has == 0 { record[has: 0] } else { f(o.value) }
 };
 
-let or_else = lmb (let o<Option<T>>, let f<fn() -> Option<T>>)<Option<T>> {
+let or_else = lmb (let o<Option<T>>, let f<fn()<Option<T>>>)<Option<T>> {
   if o.has == 0 { f() } else { o }
 };
 
@@ -65,15 +65,15 @@ let flatten = lmb (let o<Option<Option<T>>>)<Option<T>> {
 
 export some, none, is_some, is_none, unwrap, unwrap_or, unwrap_or_else, map_or, map_or_else, map, filter, expect, and_then, or_else, or_with, xor, flatten, zip, to_array, contains;
 
-let unwrap_or_else = lmb (let o<Option<T>>, let f<fn() -> T>)<T> {
+let unwrap_or_else = lmb (let o<Option<T>>, let f<fn()<T>>)<T> {
   if o.has == 0 { f() } else { o.value }
 };
 
-let map_or = lmb (let o<Option<T>>, let d<U>, let f<fn(T) -> U>)<U> {
+let map_or = lmb (let o<Option<T>>, let d<U>, let f<fn(T)<U>>)<U> {
   if o.has == 0 { d } else { f(o.value) }
 };
 
-let zip = lmb (let a<Option<A>>, let b<Option<B>>, let f<fn(A, B) -> C>)<Option<C>> {
+let zip = lmb (let a<Option<A>>, let b<Option<B>>, let f<fn(A, B)<C>>)<Option<C>> {
   if a.has == 0 or b.has == 0 { record[has: 0] } else {
     record[has: 1, value: f(a.value, b.value)]
   }
@@ -87,7 +87,7 @@ let xor = lmb (let a<Option<T>>, let b<Option<T>>)<Option<T>> {
   }
 };
 
-let map_or_else = lmb (let o<Option<T>>, let d<fn() -> U>, let f<fn(T) -> U>)<U> {
+let map_or_else = lmb (let o<Option<T>>, let d<fn()<U>>, let f<fn(T)<U>>)<U> {
   if o.has == 0 { d() } else { f(o.value) }
 };
 

@@ -264,12 +264,6 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
         advance(2);
         add_plain(TK_OP, start, pos);
         return 1
-      };
-      if two == "->" {
-        let start = pos;
-        advance(2);
-        add_plain(TK_PUNCT, start, pos);
-        return 1
       }
     };
     let kind = symbol_kind(peek(0));

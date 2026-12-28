@@ -337,7 +337,7 @@ let __hash_key = lmb (let k<K>)<int> {
   }
 };
 
-let map_values = lmb (let m<map<K,T>>, let f<fn(T) -> U>)<map<K,U>> {
+let map_values = lmb (let m<map<K,T>>, let f<fn(T)<U>>)<map<K,U>> {
   let out<map<K,U>> = new();
   let ks = keys(m);
   var i = 0;
@@ -349,7 +349,7 @@ let map_values = lmb (let m<map<K,T>>, let f<fn(T) -> U>)<map<K,U>> {
   out
 };
 
-let filter_keys = lmb (let m<map<K,T>>, let pred<fn(K) -> int>)<map<K,T>> {
+let filter_keys = lmb (let m<map<K,T>>, let pred<fn(K)<int>>)<map<K,T>> {
   let out<map<K,T>> = new();
   let ks = keys(m);
   var i = 0;
@@ -361,7 +361,7 @@ let filter_keys = lmb (let m<map<K,T>>, let pred<fn(K) -> int>)<map<K,T>> {
   out
 };
 
-let for_each = lmb (let m<map<K,T>>, let f<fn(K, T) -> null>)<null> {
+let for_each = lmb (let m<map<K,T>>, let f<fn(K, T)<null>>)<null> {
   let ks = keys(m);
   var i = 0;
   while i < array.len(ks) {

@@ -5,13 +5,13 @@ let vec = import("std/core/vec");
 let array = import("std/core/array");
 let result = import("std/core/result");
 
-let Flow<Ctx, E><type> = record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>];
-let PureFlow<Ctx><type> = record[names:vec<str>, steps:vec<fn(Ctx) -> Ctx>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Ctx];
+let Flow<Ctx, E><type> = record[names:vec<str>, steps:vec<fn(Ctx)<Result<Ctx, E>>>, hooks:vec<fn(str, Ctx)<null>>, __call:fn(Ctx)<Result<Ctx, E>>];
+let PureFlow<Ctx><type> = record[names:vec<str>, steps:vec<fn(Ctx)<Ctx>>, hooks:vec<fn(str, Ctx)<null>>, __call:fn(Ctx)<Ctx>];
 
 let new = lmb<Ctx, E>()<Flow<Ctx, E>> {
   let ns<vec<str>> = vec.new();
-  let ss<vec<fn(Ctx) -> Result<Ctx, E>>> = vec.new();
-  let hs<vec<fn(str, Ctx) -> null>> = vec.new();
+  let ss<vec<fn(Ctx)<Result<Ctx, E>>>> = vec.new();
+  let hs<vec<fn(str, Ctx)<null>>> = vec.new();
   let call_fn = lmb (let init<Ctx>)<Result<Ctx, E>> {
     var cur<Ctx> = init;
     let n = vec.len(ss);
@@ -38,13 +38,13 @@ let new = lmb<Ctx, E>()<Flow<Ctx, E>> {
   record[ names: ns, steps: ss, hooks: hs, __call: call_fn ]
 };
 
-let step = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<Flow<Ctx, E>> {
+let step = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let name<str>, let f<fn(Ctx)<Result<Ctx, E>>>)<Flow<Ctx, E>> {
   vec.push(wf.names, name);
   vec.push(wf.steps, f);
   wf
 };
 
-let step_if = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let cond<int>, let name<str>, let f<fn(Ctx) -> Result<Ctx, E>>)<Flow<Ctx, E>> {
+let step_if = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let cond<int>, let name<str>, let f<fn(Ctx)<Result<Ctx, E>>>)<Flow<Ctx, E>> {
   if cond != 0 {
     vec.push(wf.names, name);
     vec.push(wf.steps, f)
@@ -52,7 +52,7 @@ let step_if = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let cond<int>, let name<str>, le
   wf
 };
 
-let on_step = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let hook<fn(str, Ctx) -> null>)<Flow<Ctx, E>> {
+let on_step = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let hook<fn(str, Ctx)<null>>)<Flow<Ctx, E>> {
   vec.push(wf.hooks, hook);
   wf
 };
@@ -127,12 +127,12 @@ let run_trace = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let init<Ctx>)<record[res:Resu
   record[ res: result.ok<Ctx, E>(cur), ran: vec.to_array(ran), failed_at: "" ]
 };
 
-let map_step = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let name<str>, let f<fn(Ctx) -> Ctx>)<Flow<Ctx, E>> {
+let map_step = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let name<str>, let f<fn(Ctx)<Ctx>>)<Flow<Ctx, E>> {
   let wrapped = lmb (let x<Ctx>)<Result<Ctx, E>> { result.ok<Ctx, E>(f(x)) };
   step<Ctx, E>(wf, name, wrapped)
 };
 
-let map_step_if = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let cond<int>, let name<str>, let f<fn(Ctx) -> Ctx>)<Flow<Ctx, E>> {
+let map_step_if = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let cond<int>, let name<str>, let f<fn(Ctx)<Ctx>>)<Flow<Ctx, E>> {
   if cond != 0 {
     let wrapped = lmb (let x<Ctx>)<Result<Ctx, E>> { result.ok<Ctx, E>(f(x)) };
     step<Ctx, E>(wf, name, wrapped)
@@ -142,8 +142,8 @@ let map_step_if = lmb<Ctx, E>(let wf<Flow<Ctx, E>>, let cond<int>, let name<str>
 
 let pure_new = lmb<Ctx>()<PureFlow<Ctx>> {
   let ns<vec<str>> = vec.new();
-  let ss<vec<fn(Ctx) -> Ctx>> = vec.new();
-  let hs<vec<fn(str, Ctx) -> null>> = vec.new();
+  let ss<vec<fn(Ctx)<Ctx>>> = vec.new();
+  let hs<vec<fn(str, Ctx)<null>>> = vec.new();
   let call_fn = lmb (let init<Ctx>)<Ctx> {
     var cur<Ctx> = init;
     let n = vec.len(ss);
@@ -166,13 +166,13 @@ let pure_new = lmb<Ctx>()<PureFlow<Ctx>> {
   record[ names: ns, steps: ss, hooks: hs, __call: call_fn ]
 };
 
-let pure_step = lmb<Ctx>(let wf<PureFlow<Ctx>>, let name<str>, let f<fn(Ctx) -> Ctx>)<PureFlow<Ctx>> {
+let pure_step = lmb<Ctx>(let wf<PureFlow<Ctx>>, let name<str>, let f<fn(Ctx)<Ctx>>)<PureFlow<Ctx>> {
   vec.push(wf.names, name);
   vec.push(wf.steps, f);
   wf
 };
 
-let pure_step_if = lmb<Ctx>(let wf<PureFlow<Ctx>>, let cond<int>, let name<str>, let f<fn(Ctx) -> Ctx>)<PureFlow<Ctx>> {
+let pure_step_if = lmb<Ctx>(let wf<PureFlow<Ctx>>, let cond<int>, let name<str>, let f<fn(Ctx)<Ctx>>)<PureFlow<Ctx>> {
   if cond != 0 {
     vec.push(wf.names, name);
     vec.push(wf.steps, f)
@@ -180,7 +180,7 @@ let pure_step_if = lmb<Ctx>(let wf<PureFlow<Ctx>>, let cond<int>, let name<str>,
   wf
 };
 
-let pure_on_step = lmb<Ctx>(let wf<PureFlow<Ctx>>, let hook<fn(str, Ctx) -> null>)<PureFlow<Ctx>> {
+let pure_on_step = lmb<Ctx>(let wf<PureFlow<Ctx>>, let hook<fn(str, Ctx)<null>>)<PureFlow<Ctx>> {
   vec.push(wf.hooks, hook);
   wf
 };

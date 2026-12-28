@@ -55,8 +55,8 @@ export main;
 ### 2. Trait、`impl[...]`、泛型特化与内聚 `record[...]`
 
 ```nblang
-let Show = trait[ show: fn(Self) -> str ];
-let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];
+let Show = trait[ show: fn(Self)<str> ];
+let Sink<Item> = trait[ push: fn(Self, Item)<Self> ];
 
 ;; 开放式外部实现 + 3 档特化优先级（具体类型 > 复合泛型 > 裸泛型，歧义报错）
 let Show<T> = impl[ show: lmb (x<T>)<str> { "any" } ];
@@ -112,7 +112,7 @@ io.stdout <| (v |> string.to_string) <| "\n";
 ```
 
 - `flow<Ctx>[...]`（纯链）与 `flow<Ctx, E>[...]`（`Result` 链，自动提升纯步骤）无需手动 `import`。
-- 任何包含 `__call: fn(...) -> R` 的 `record` 可直接调用、接入 `|>` 或隐式转为 `fn`。
+- 任何包含 `__call: fn(...)<R>` 的 `record` 可直接调用、接入 `|>` 或隐式转为 `fn`。
 - `if` / `match` 分支合并自动统一枚举变体类型变量，支持上下文推断 `result.ok` / `result.err` / `option.none`。
 
 ### 4. 标准库与 FFI
