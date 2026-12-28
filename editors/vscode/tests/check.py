@@ -348,7 +348,7 @@ def check_tokenization(grammar):
             ("3.5<int>", 7, "punctuation.definition.type.end.nblang"),
             ("let Numeric", 0, "storage.type.nblang"),
             ("let Numeric", 4, "entity.name.type.nblang"),
-            ("let Point =", 4, "entity.name.type.nblang"),
+            ("let Point<type> =", 4, "entity.name.type.nblang"),
             ("let Show =", 4, "entity.name.type.nblang"),
             ("trait[", 0, "keyword.declaration.nblang"),
             ("let Show<Point>", 4, "entity.name.type.nblang"),

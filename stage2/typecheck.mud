@@ -76,7 +76,7 @@ let __impl_is_tvar = lmb (let ty<NodeType>, let explicit_params<arr<str>>)<int> 
   if map.has(__newtype_cache, nm) == 1 { return 0 };
   if map.has(__concept_mask, nm) == 1 { return 0 };
   if map.has(__trait_decls, nm) == 1 { return 0 };
-  if array.len(nm) > 0 {
+  if array.len(nm) == 1 {
     let b0 = string.byte_at(nm, 0);
     if b0 >= 65 and b0 <= 90 { return 1 }
   };
@@ -5619,7 +5619,8 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
       };
       tvi = tvi + 1
     };
-    if is_gen { vec.push(__tparam_active, tp_map) };
+    if is_gen { vec.push(__tparam_active, tp_map) }
+    else { __check_known_type_arg(st, s, s.target) };
     let target_t = __ann_type(st, s.target);
     let tnm = __type_name(st, target_t, 0);
     var tparams<arr<str>> = [];
@@ -5767,6 +5768,7 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
       if array.len(stypes) != 1 {
         __hard(st, s, string.format("local binding '{}' needs one type, not a type set", [s.name]))
       } else if tid >= 0 {
+        __check_known_type_arg(st, s, array.at(stypes, 0));
         let at = __ann_type(st, array.at(stypes, 0));
         let sv = s.value;
         if sv.k == ast.K_RECORD or sv.k == ast.K_ARRAY {

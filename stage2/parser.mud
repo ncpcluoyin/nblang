@@ -1866,9 +1866,6 @@ let __parse_generic_params = lmb (let st<record[tokens:arr<record[kind:int, file
   var done = 0;
   while done == 0 {
     let tok = __expect_name(st, "a type parameter name");
-    if string.byte_at(tok.text, 0) < 65 or string.byte_at(tok.text, 0) > 90 {
-      __error_at(st, string.format("generic parameter '{}' must be an uppercase identifier", [tok.text]), tok)
-    };
     if map.has(seen, tok.text) == 1 {
       __error_at(st, string.format("duplicate generic parameter: {}", [tok.text]), tok)
     };
@@ -2733,9 +2730,7 @@ let __parse_let_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file
 let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
   let tok = __advance(st);
   let name_tok = __expect_name(st, "an enum name");
-  if string.byte_at(name_tok.text, 0) < 65 or string.byte_at(name_tok.text, 0) > 90 {
-    __error_at(st, "enum name must start with an uppercase letter", name_tok)
-  };
+  map.put(__type_names, name_tok.text, 1);
   var params<arr<str>> = [];
   var param_bounds<arr<arr<NodeType>>> = [];
   if __at_text(st, "<") == 1 {
@@ -2900,73 +2895,61 @@ let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
       }
     }
   };
-  ;; 3) 兼容旧写法：无元标注时首字母大写按类型/trait/impl 推断，或已声明 trait 后跟 impl[...]
+  ;; 3) 不区分大小写、不做大写类型猜测：
+  ;;    - 类型声明（record / alias / type set）必须显式使用 <type> 元标注；
+  ;;    - 右侧为 trait[...] 或 impl[...] 时可省略 <trait> / <impl>（语法无歧义）。
   if top_level == 1 and mode == "let" and array.len(name_tok.text) > 0 {
-    let b0 = string.byte_at(name_tok.text, 0);
-    if b0 >= 65 and b0 <= 90 {
-      if __peek(st, 0).text == "=" {
-        if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "trait"
-           and __peek(st, 2).text == "[" {
+    if __peek(st, 0).text == "=" {
+      if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "trait"
+         and __peek(st, 2).text == "[" {
+        return __parse_trait_decl(st, tok, name_tok.text, "")
+      }
+    } else if __peek(st, 0).text == "<" {
+      let c = __scan_cursor(st.tokens, st.pos);
+      var scanned = 0;
+      if __scan_type_list(c) == 1 and __cur_text(c) == "=" {
+        scanned = 1
+      } else {
+        let c2 = __scan_cursor(st.tokens, st.pos);
+        var gd = 0;
+        let tn = array.len(st.tokens);
+        while c2.pos < tn {
+          let tt = array.at(st.tokens, c2.pos).text;
+          if tt == "<" { gd = gd + 1 }
+          else if tt == ">" {
+            gd = gd - 1;
+            if gd == 0 { c2.pos = c2.pos + 1; break }
+          } else if tt == ">>" {
+            gd = gd - 2;
+            if gd <= 0 { c2.pos = c2.pos + 1; break }
+          };
+          c2.pos = c2.pos + 1
+        };
+        if c2.pos < tn and array.at(st.tokens, c2.pos).text == "=" {
+          c.pos = c2.pos;
+          scanned = 1
+        }
+      };
+      if scanned == 1 {
+        let rhs_pos = c.pos + 1;
+        if rhs_pos + 1 < array.len(st.tokens)
+           and array.at(st.tokens, rhs_pos).kind == lexer.TK_IDENT
+           and array.at(st.tokens, rhs_pos).text == "trait"
+           and array.at(st.tokens, rhs_pos + 1).text == "[" {
           return __parse_trait_decl(st, tok, name_tok.text, "")
         };
-        if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "record"
-           and __peek(st, 2).text == "[" {
-          return __parse_cohesive_record(st, tok, name_tok.text, "")
-        };
-        if __looks_like_type_rhs(st, st.pos + 1) == 1 {
-          return __parse_let_type_alias(st, tok, name_tok.text, "")
-        }
-      } else if __peek(st, 0).text == "<" {
-        let c = __scan_cursor(st.tokens, st.pos);
-        var scanned = 0;
-        if __scan_type_list(c) == 1 and __cur_text(c) == "=" {
-          scanned = 1
-        } else {
-          let c2 = __scan_cursor(st.tokens, st.pos);
-          var gd = 0;
-          let tn = array.len(st.tokens);
-          while c2.pos < tn {
-            let tt = array.at(st.tokens, c2.pos).text;
-            if tt == "<" { gd = gd + 1 }
-            else if tt == ">" {
-              gd = gd - 1;
-              if gd == 0 { c2.pos = c2.pos + 1; break }
-            } else if tt == ">>" {
-              gd = gd - 2;
-              if gd <= 0 { c2.pos = c2.pos + 1; break }
-            };
-            c2.pos = c2.pos + 1
-          };
-          if c2.pos < tn and array.at(st.tokens, c2.pos).text == "=" {
-            c.pos = c2.pos;
-            scanned = 1
+        if rhs_pos + 1 < array.len(st.tokens)
+           and array.at(st.tokens, rhs_pos).kind == lexer.TK_IDENT
+           and array.at(st.tokens, rhs_pos).text == "record"
+           and array.at(st.tokens, rhs_pos + 1).text == "[" {
+          if map.has(__trait_names, name_tok.text) == 1 {
+            __error_at(st, "trait implementation must use 'impl[...]', not 'record[...]'", array.at(st.tokens, rhs_pos))
           }
         };
-        if scanned == 1 {
-          let rhs_pos = c.pos + 1;
-          if rhs_pos + 1 < array.len(st.tokens)
-             and array.at(st.tokens, rhs_pos).kind == lexer.TK_IDENT
-             and array.at(st.tokens, rhs_pos).text == "trait"
-             and array.at(st.tokens, rhs_pos + 1).text == "[" {
-            return __parse_trait_decl(st, tok, name_tok.text, "")
-          };
-          if rhs_pos + 1 < array.len(st.tokens)
-             and array.at(st.tokens, rhs_pos).kind == lexer.TK_IDENT
-             and array.at(st.tokens, rhs_pos).text == "record"
-             and array.at(st.tokens, rhs_pos + 1).text == "[" {
-            if map.has(__trait_names, name_tok.text) == 1 {
-              __error_at(st, "trait implementation must use 'impl[...]', not 'record[...]'", array.at(st.tokens, rhs_pos))
-            };
-            return __parse_cohesive_record(st, tok, name_tok.text, "")
-          };
-          if __looks_like_type_rhs(st, rhs_pos) == 1 {
-            return __parse_let_type_alias(st, tok, name_tok.text, "")
-          };
-          if rhs_pos + 1 < array.len(st.tokens)
-             and array.at(st.tokens, rhs_pos).text == "impl"
-             and array.at(st.tokens, rhs_pos + 1).text == "[" {
-            return __parse_impl_decl(st, tok, name_tok.text, "")
-          }
+        if rhs_pos + 1 < array.len(st.tokens)
+           and array.at(st.tokens, rhs_pos).text == "impl"
+           and array.at(st.tokens, rhs_pos + 1).text == "[" {
+          return __parse_impl_decl(st, tok, name_tok.text, "")
         }
       }
     }

@@ -8,7 +8,7 @@ import [
   "std/core/vec",
 ];
 
-let Args = record[
+let Args<type> = record[
   pos: vec<str>,
   flags: map<str, int>,
   opts: map<str, str>,

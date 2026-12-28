@@ -75,7 +75,7 @@ let __stream_read_line_fd = lmb (let fd<int>)<str?> {
 };
 
 ;; 可链式写入 / 读取的流对象（纯 record + trait + impl）。
-let Stream = record[
+let Stream<type> = record[
   fd: int,
 
   ;; 固有方法：支持 `xxx |> io.stdout.write`、`io.stdin.read() |> ...`、`s.read_line()`

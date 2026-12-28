@@ -19,7 +19,7 @@ let Source<Item> = trait[
   next: fn(Self) -> Option<Item>,
 ];
 
-let RangeSource = record[
+let RangeSource<type> = record[
   cur: int,
   end: int,
   step: int,
@@ -51,7 +51,7 @@ let range_step = lmb (let start<int>, let end<int>, let step<int>)<RangeSource> 
   record[ cur: start, end: end, step: step ]
 };
 
-let VecSource<T> = record[
+let VecSource<T><type> = record[
   data: vec<T>,
   idx: int,
 ];
@@ -67,7 +67,7 @@ let next_vec = lmb<T>(let self<VecSource<T>>)<Option<T>> {
   option.some(v)
 };
 
-let ArrSource<T> = record[
+let ArrSource<T><type> = record[
   data: arr<T>,
   idx: int,
 ];
@@ -83,7 +83,7 @@ let from_arr = lmb<T>(let data<arr<T>>)<ArrSource<T>> {
   record[ data: data, idx: 0 ]
 };
 
-let StrSource = record[
+let StrSource<type> = record[
   text: str,
   idx: int,
   len: int,
@@ -101,7 +101,7 @@ let from_str = lmb (let text<str>)<StrSource> {
   record[ text: text, idx: 0, len: array.len(text) ]
 };
 
-let StreamLineSource = record[
+let StreamLineSource<type> = record[
   stream: record[fd: int],
   Source<str>: impl[
     next: lmb (self)<Option<str>> {

@@ -9,8 +9,8 @@ import [
   wf: "std/core/flow",
 ];
 
-let Numeric = <int, float>;
-let Point = record[x: int, y: int];
+let Numeric<type> = <int, float>;
+let Point<type> = record[x: int, y: int];
 let Show = trait[ show: fn(Self) -> str ];
 let Show<Point> = impl[
   show: lmb (self<Point>)<str> { "point" },

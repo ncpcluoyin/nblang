@@ -5,8 +5,8 @@ let vec = import("std/core/vec");
 let array = import("std/core/array");
 let result = import("std/core/result");
 
-let Flow<Ctx, E> = record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>];
-let PureFlow<Ctx> = record[names:vec<str>, steps:vec<fn(Ctx) -> Ctx>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Ctx];
+let Flow<Ctx, E><type> = record[names:vec<str>, steps:vec<fn(Ctx) -> Result<Ctx, E>>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Result<Ctx, E>];
+let PureFlow<Ctx><type> = record[names:vec<str>, steps:vec<fn(Ctx) -> Ctx>, hooks:vec<fn(str, Ctx) -> null>, __call:fn(Ctx) -> Ctx];
 
 let new = lmb<Ctx, E>()<Flow<Ctx, E>> {
   let ns<vec<str>> = vec.new();

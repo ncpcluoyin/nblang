@@ -3747,7 +3747,7 @@ export main;
         check("try_alias", """
 let io = import("std/core/io");
 let result = import("std/core/result");
-let Res = Result<int,str>;
+let Res<type> = Result<int,str>;
 let f = lmb (let ok<int>)<Res> {
   let v<int> = (if ok == 1 { result.ok<int,str>(7) } else { result.err<int,str>("bad") })?;
   result.ok<int,str>(v + 1)
@@ -3831,7 +3831,7 @@ export main;
 
         check("generic_concept_specialize", """
 let io = import("std/core/io");
-let Numeric = <int, float>;
+let Numeric<type> = <int, float>;
 let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
 let main = lmb ()<int> {
   io.say(add(4, 5));
@@ -4088,7 +4088,7 @@ export main;
 let io = import("std/core/io");
 let gc = import("std/core/gc");
 let string = import("std/core/string");
-let Node = record[value: int, next: Node?];
+let Node<type> = record[value: int, next: Node?];
 let main = lmb ()<int> {
   io.say(gc.on());
   gc.limit(32768);
@@ -4114,8 +4114,8 @@ enum Maybe<T> {
   None = 0 { },
   Some = 1 { value: T },
 }
-let Numeric = <int, float>;
-let Boxed<T> = record[value: T, next: Boxed<T>?];
+let Numeric<type> = <int, float>;
+let Boxed<T><type> = record[value: T, next: Boxed<T>?];
 let id = lmb<T>(let x<T>)<T> { x };
 let add = lmb (let a<int>, let b<int>)<int> { a + b };
 let inc = lmb (let m<Maybe<int>>)<int> {
@@ -4311,9 +4311,9 @@ export main;
 """, 1, want_err="non-exhaustive enum match")
 
         check("concept_type_set", """
-let Numeric = <int, float>;
+let Numeric<type> = <int, float>;
 let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
-let Pair<A, B: Numeric> = record[a: A, b: B];
+let Pair<A, B: Numeric><type> = record[a: A, b: B];
 let main = lmb ()<int> {
   let x<int> = add(1, 2);
   let y<float> = add(1.5, 2.5);
@@ -4324,7 +4324,7 @@ export main;
 """, 0)
 
         check("bad_concept_type_set", """
-let Numeric = <int, float>;
+let Numeric<type> = <int, float>;
 let add = lmb<T: Numeric>(let a<T>, let b<T>)<T> { a + b };
 let main = lmb ()<int> { add("a", "b"); 0 }; export main;
 """, 1, want_err="type mismatch")
@@ -4332,8 +4332,8 @@ let main = lmb ()<int> { add("a", "b"); 0 }; export main;
 
 
         check("generic_type_bounds", """
-let NumPair<A, B: <int,float>> = record[a: A, b: B];
-let NumBox<T: <int,float>> = record[value: T];
+let NumPair<A, B: <int,float>><type> = record[a: A, b: B];
+let NumBox<T: <int,float>><type> = record[value: T];
 enum MaybeNum<T: <int,float>> { None = 0 { }, Some = 1 { value: T } }
 let main = lmb ()<int> {
   let p<NumPair<str, int>> = record[a: "x", b: 1];
@@ -4345,7 +4345,7 @@ export main;
 """, 0)
 
         check("bad_generic_type_bounds", """
-let NumPair<A, B: <int,float>> = record[a: A, b: B];
+let NumPair<A, B: <int,float>><type> = record[a: A, b: B];
 let main = lmb ()<int> {
   let p<NumPair<str, str>> = record[a: "x", b: "s"];
   0
@@ -4451,20 +4451,20 @@ export main;
 """, 0, want_out="7\n5\n", run_it=True)
 
         check("export_type", """
-let Point = record[x: int, y: int];
+let Point<type> = record[x: int, y: int];
 let make = lmb ()<Point> { record[x: 1, y: 2] };
 let main = lmb ()<int> { let p<Point> = make(); 0 };
 export Point, main;
 """, 0)
 
         check("bad_export_type", """
-let Point = record[x: int, y: int];
+let Point<type> = record[x: int, y: int];
 let main = lmb ()<int> { 0 };
 export Missing, main;
 """, 1, want_err="not a top-level binding")
 
         check("recursive_alias", """
-let Node = record[value: int, next: Node?];
+let Node<type> = record[value: int, next: Node?];
 let sum = lmb (let n<Node>)<int> {
   let nx<Node?> = n.next;
   if nx is null { n.value } else { n.value + sum(nx) }
@@ -4478,7 +4478,7 @@ export main;
 """, 0)
 
         check("recursive_generic_alias", """
-let List<T> = record[value: T, next: List<T>?];
+let List<T><type> = record[value: T, next: List<T>?];
 let sum = lmb (let l<List<int>>)<int> {
   let next<List<int>?> = l.next;
   if next is null { l.value } else { l.value + sum(next) }
@@ -4541,9 +4541,9 @@ export main;
 """, 1, want_err="type mismatch")
 
         check("generic_type_alias", """
-let Pair<A, B> = record[first: A, second: B];
-let Box<T> = Option<T>;
-let IntPair = Pair<int, str>;
+let Pair<A, B><type> = record[first: A, second: B];
+let Box<T><type> = Option<T>;
+let IntPair<type> = Pair<int, str>;
 let option = import("std/core/option");
 let main = lmb ()<int> {
   let p<Pair<int, str>> = record[first: 1, second: "a"];
@@ -4556,7 +4556,7 @@ export main;
 """, 0)
 
         check("bad_generic_type_alias", """
-let Pair<A, B> = record[first: A, second: B];
+let Pair<A, B><type> = record[first: A, second: B];
 let main = lmb ()<int> {
   let p<Pair<int, str>> = record[first: 1, second: 2];
   0
@@ -4588,8 +4588,8 @@ export main;
 
         check("type_alias", """
 let array = import("std/core/array");
-let NumList = arr<int>;
-let Row = record[x: int, y: str];
+let NumList<type> = arr<int>;
+let Row<type> = record[x: int, y: str];
 let sum = lmb (let a<NumList>)<int> { array.len(a) };
 let main = lmb ()<int> {
   let a<NumList> = [1, 2, 3];
@@ -4601,7 +4601,7 @@ export main;
 """, 0)
 
         check("bad_type_alias", """
-let NumList = arr<int>;
+let NumList<type> = arr<int>;
 let main = lmb ()<int> {
   let a<NumList> = ["x"];
   0
@@ -4631,7 +4631,7 @@ export main;
         check("generic_composite_specialize", """
 let io = import("std/core/io");
 let array = import("std/core/array");
-let Box<T> = record[value: T];
+let Box<T><type> = record[value: T];
 let first = lmb<T>(let xs<arr<T>>)<T> { array.at(xs, 0) };
 let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
 let main = lmb ()<int> {
@@ -4691,7 +4691,7 @@ export main;
 
         check("generic_transitive_specialize", """
 let io = import("std/core/io");
-let Box<T> = record[value: T];
+let Box<T><type> = record[value: T];
 let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
 let wrap = lmb<T>(let b<Box<T>>)<T> { getv(b) };
 let down = lmb<T>(let b<Box<T>>, let n<int>)<T> {
@@ -4709,7 +4709,7 @@ export main;
 """, 0, want_out="42\nok\n42\n", run_it=True)
 
         check("bad_generic_bound_op", """
-let Mix = <int, str>;
+let Mix<type> = <int, str>;
 let plus = lmb<T: Mix>(let x<T>, let y<T>)<T> { x + y };
 let main = lmb ()<int> {
   let a<int> = plus(1, 2);
@@ -4777,7 +4777,7 @@ export main;
 """, 1, want_err="cannot infer generic type argument")
 
         check("bad_generic_type_bound_propagation", """
-let Box<T: <int, float>> = record[value: T];
+let Box<T: <int, float>><type> = record[value: T];
 let f = lmb<T: <int, float, str>>(let x<Box<T>>)<Box<T>> { x };
 let main = lmb ()<int> { 0 };
 export main;
@@ -4811,7 +4811,7 @@ export main;
 
         check("generic_local_method_alias", """
 let io = import("std/core/io");
-let Box<T> = record[value: T];
+let Box<T><type> = record[value: T];
 let getv = lmb<T>(let b<Box<T>>)<T> { b.value };
 let main = lmb ()<int> {
   let g = getv;
@@ -5058,8 +5058,8 @@ export main;
         check("trait_impl_dispatch", """
 let io = import("std/core/io");
 let string = import("std/core/string");
-let Numeric = <int, float>;
-let Point = record[x: int, y: int];
+let Numeric<type> = <int, float>;
+let Point<type> = record[x: int, y: int];
 let Show = trait[
   show: fn(Self) -> str
 ];
@@ -5505,7 +5505,7 @@ export main;
 
         check("sink_op", """
 import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/set", wf: "std/core/flow" ];
-let MyBuf = record[ total: int, count: int ];
+let MyBuf<type> = record[ total: int, count: int ];
 let Sink = trait[ push: fn(Self, int) -> Self ];
 let Sink<MyBuf> = impl[
   push: lmb (self<MyBuf>, x<int>)<MyBuf> {
@@ -5569,7 +5569,7 @@ import [ io: "std/core/io", "std/core/string" ];
 let Sink<Item> = trait[
   push: fn(Self, Item) -> Self,
 ];
-let MyBuf = record[ total: int, count: int ];
+let MyBuf<type> = record[ total: int, count: int ];
 let Sink<MyBuf, int> = impl[
   push: lmb (self<MyBuf>, x<int>)<MyBuf> {
     self.total = self.total + x;
@@ -5598,7 +5598,7 @@ export main;
 let Sink<Item> = trait[
   push: fn(Self, Item) -> Self,
 ];
-let MyBuf = record[ total: int ];
+let MyBuf<type> = record[ total: int ];
 let Sink<MyBuf> = impl[
   push: lmb (self<MyBuf>, x<int>)<MyBuf> { self },
 ];
@@ -5616,7 +5616,7 @@ let Show<Option<T: Show>> = impl[
   },
 ];
 let Show<int> = impl[ show: lmb (x<int>)<str> { string.format("int({})", [x]) } ];
-let Point = record[ x: int, y: int ];
+let Point<type> = record[ x: int, y: int ];
 let Show<Point> = impl[ show: lmb (p<Point>)<str> { string.format("P({},{})", [p.x, p.y]) } ];
 let main = lmb ()<int> {
   let n<int> = 42;
@@ -5633,7 +5633,7 @@ export main;
 """, 0, want_out="OK:int(42)|any|P(3,4)|some(?)|none\n", run_it=True)
 
         check("bad_impl_uses_record", """
-let Point = record[ x: int, y: int ];
+let Point<type> = record[ x: int, y: int ];
 let Show = trait[ show: fn(Self) -> str ];
 let Show<Point> = record[
   show: lmb (p<Point>)<str> { "p" },
@@ -5659,7 +5659,7 @@ export main;
 import [ io: "std/core/io", "std/core/string" ];
 let Show = trait[ show: fn(Self) -> str ];
 let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];
-let Point = record[
+let Point<type> = record[
   x: int,
   y: int,
   new: lmb (x<int>, y<int>)<Point> { record[ x: x, y: y ] },
@@ -5687,7 +5687,7 @@ export main;
 """, 0, want_out="OK:25|(3,4)|(3,4)|(10,4)\n", run_it=True)
 
         check("bad_cohesive_dup_method", """
-let P = record[
+let P<type> = record[
   x: int,
   f: lmb (self)<int> { self.x },
   f: lmb (self)<int> { self.x + 1 },
@@ -5698,7 +5698,7 @@ export main;
 
         check("bad_cohesive_missing_trait_method", """
 let Show = trait[ show: fn(Self) -> str, tag: fn(Self) -> int ];
-let P = record[
+let P<type> = record[
   x: int,
   Show: impl[
     show: lmb (self)<str> { "p" },
@@ -5710,8 +5710,8 @@ export main;
 
         check("record_width_subtyping", """
 import [ io: "std/core/io", "std/core/string" ];
-let Man = record[ age: int, name: str ];
-let BigMan = record[ age: int, name: str, pop: int ];
+let Man<type> = record[ age: int, name: str ];
+let BigMan<type> = record[ age: int, name: str, pop: int ];
 let show_man = lmb (m<Man>)<str> { string.format("{}:{}", [m.name, m.age]) };
 let main = lmb ()<int> {
   let full<BigMan> = record[ age: 10, name: "John", pop: 123 ];
@@ -5723,7 +5723,7 @@ export main;
 """, 0, want_out="John:10|John:10\n", run_it=True)
 
         check("bad_record_literal_extra_field", """
-let Man = record[ age: int, name: str ];
+let Man<type> = record[ age: int, name: str ];
 let main = lmb ()<int> {
   let m<Man> = record[ age: 10, name: "John", pop: 123 ];
   0
@@ -5732,8 +5732,8 @@ export main;
 """, 1, want_err="has extra field 'pop'")
 
         check("bad_record_width_narrow_missing", """
-let Man = record[ age: int, name: str ];
-let BigMan = record[ age: int, name: str, pop: int ];
+let Man<type> = record[ age: int, name: str ];
+let BigMan<type> = record[ age: int, name: str, pop: int ];
 let main = lmb ()<int> {
   let m<Man> = record[ age: 10, name: "John" ];
   let bad<BigMan> = m;
@@ -5744,7 +5744,7 @@ export main;
 
         check("bad_parse_before_entry_check", """
 import "std/core/io";
-let Man = record[
+let Man<type> = record[
   age: int,
   name: str,
   show: lmb(self){io.say(self.name}
@@ -5828,7 +5828,7 @@ export main;
 """, 1, want_err="declaration meta-annotation")
 
         check("bad_record_call_extra_field", """
-let Man = record[ age: int, name: str ];
+let Man<type> = record[ age: int, name: str ];
 let show_man = lmb (m<Man>)<int> { m.age };
 let main = lmb ()<int> {
   show_man(record[ age: 10, name: "John", pop: 123 ])
@@ -5837,7 +5837,7 @@ export main;
 """, 1, want_err="extra field 'pop'")
 
         check("bad_record_return_extra_field", """
-let Man = record[ age: int, name: str ];
+let Man<type> = record[ age: int, name: str ];
 let make_man = lmb ()<Man> {
   return record[ age: 10, name: "John", pop: 123 ];
 };
@@ -5980,7 +5980,7 @@ import [ io: "std/core/io", "std/core/option", "std/core/string" ];
 let Source<Item> = trait[
   next: fn(Self) -> Option<Item>,
 ];
-let Range = record[
+let Range<type> = record[
   cur: int,
   end: int,
   new: lmb (a<int>, b<int>)<Range> { record[ cur: a, end: b ] },
@@ -6007,6 +6007,21 @@ let main = lmb ()<int> {
 };
 export main;
 """, 0, want_out="OK:3|333\n", run_it=True)
+
+        check("bad_undeclared_type_and_impl", """
+let man<type> = record[ age: int, name: str ];
+let woman<type> = record[ age: int, name: str ];
+let show_trait = trait[ show: fn(Self) -> null ];
+let show_trait<Woman> = impl[
+  show: lmb (self)<null> { null },
+];
+let main = lmb ()<int> {
+  let m = record[ age: 10, name: "John", pop: 1 ];
+  let bad<Man> = m;
+  0
+};
+export main;
+""", 1, want_err="unknown type")
 
     if fails:
         for f in fails:

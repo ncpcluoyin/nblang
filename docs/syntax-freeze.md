@@ -39,10 +39,11 @@ let show<point><impl> = impl[
 - `<type>` / `<trait>` / `<impl>` **不是运行时值类型**，不能用于变量/参数/返回值标注。
 - 标注与右侧不匹配（如 `let x<type> = 1;`、`let s<trait> = record[...];`、`let s<point><impl> = record[...];`）直接编译期报错。
 
-### 2.2 兼容无标注写法
+### 2.2 命名大小写与无歧义简化
 
-- 首字母大写且右侧为类型表达式或 `record[...]`：`let Point = record[ x: int, y: int ];`、`let Numeric = <int, float>;`、`let UserId = int;`。
-- 右侧为 `trait[...]` 或 `impl[...]`：`let Show = trait[ ... ];`、`let Show<Point> = impl[ ... ];`。
+- 语言**不区分大小写约定**，不做“首字母大写即类型声明”的猜测；类型、trait、impl、enum、泛型参数均允许任意大小写。
+- 类型声明（`record[...]`、别名、类型集）一律显式写 `<type>`（如 `let point<type> = record[...];`、`let Point<type> = record[...];`）。
+- 右侧为 `trait[...]` 或 `impl[...]` 时语法无歧义，`<trait>` / `<impl>` 可选。
 - Trait 实现**禁止**使用旧 `record[...]` 写法（会直接编译期报错）。
 
 ## 3. Record、宽度子类型与内聚聚合糖

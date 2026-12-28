@@ -16,7 +16,7 @@ let J_STR   = 4;
 let J_ARR   = 5;
 let J_OBJ   = 6;
 
-let Json = record[
+let Json<type> = record[
   k: int,
   bval: int,
   ival: int,
@@ -105,7 +105,7 @@ let stringify = lmb (let v<Json>)<str> {
   string.format("{{{}}}", [string.join(vec.to_array(parts), ",")])
 };
 
-let Parser = record[
+let Parser<type> = record[
   s: str,
   pos: int,
   n: int,
