@@ -3319,6 +3319,45 @@ let __lower_for = lmb (let st<record[module_name:str, module_file_id:int, module
   __capture_end(ctx, body_cap);
   vec.pop(ctx.loops);
 
+  let fr_rows = map.get(st.auto_types, string.format("fr:{}:{}:{}", [st.module_name, node.line, node.col]));
+  if fr_rows is not null and array.len(fr_rows) > 0 {
+    let fr_row = array.at(fr_rows, 0);
+    let tr_name = array.at(fr_row, 0);
+    let concrete_t = __lt_subst(array.at(fr_row, 1));
+    let fn_t = map.get(__impl_fns, string.format("{}:{}:next", [tr_name, concrete_t]));
+    if fn_t != null {
+      let fn_target<str> = fn_t;
+      let result = __new_temp(ctx);
+      let opt_tmp = __new_temp(ctx);
+      let slot = __new_argv_slot(ctx, 1);
+      __emit(ctx, string.format("{} = nb_null();", [result]),
+             string.format("{} = null", [result]));
+      __emit(ctx, string.format("{}:;", [l_start]),
+             string.format("{}:", [l_start]));
+      __emit(ctx, string.format("{}[0] = {};", [slot, __c_of(iter_value)]),
+             string.format("{}[0] = {}", [slot, __ir_of(iter_value)]));
+      __emit(ctx, string.format("{} = {}(NULL, {}, 1);", [opt_tmp, fn_target, slot]),
+             string.format("{} = tcall {} 1", [opt_tmp, fn_target]));
+      __emit(ctx,
+             string.format("if (nbx_unbox_i(nb_field({}, \"has\", 3)) == 0) goto {};",
+                           [opt_tmp, l_end]),
+             string.format("br_opt_none {} {}", [opt_tmp, l_end]));
+      __emit(ctx,
+             string.format("{} = nb_field({}, \"value\", 5);", [item, opt_tmp]),
+             string.format("{} = opt_val {}", [item, opt_tmp]));
+      __replay(ctx, body_cap);
+      __emit(ctx, string.format("{}:;", [l_cont]),
+             string.format("{}:", [l_cont]));
+      __emit(ctx, string.format("goto {};", [l_start]),
+             string.format("goto {}", [l_start]));
+      __emit(ctx, string.format("{}:;", [l_end]),
+             string.format("{}:", [l_end]));
+      __emit(ctx, string.format("{}:;", [l_break]),
+             string.format("{}:", [l_break]));
+      return __temp_value(result)
+    }
+  };
+
   let result = __new_temp(ctx);
   __emit(ctx,
          string.format("{} = nb_iter_len({});", [length, __c_of(iter_value)]),

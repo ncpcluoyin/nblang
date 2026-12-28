@@ -5395,6 +5395,25 @@ let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<i
       }
     };
     if iter_ok == 0 {
+      let src_res = __find_trait_impl_d(st, "Source", rid, 0);
+      if src_res.ok == 1 and map.has(src_res.imp, "next") == 1 {
+        let fn_tv = map.get(src_res.imp, "next");
+        let fn_tid<int> = fn_tv;
+        let fn_node = vec.get(st.nodes, __resolve(st, fn_tid));
+        if fn_node.kind == K_FN and array.len(fn_node.xs) == 1 {
+          let ret_id = __resolve(st, fn_node.a);
+          let ret_n = vec.get(st.nodes, ret_id);
+          if ret_n.kind == K_REC and array.len(ret_n.ys) == 2 {
+            elem = __rec_field_type(st, ret_id, "value")
+          };
+          let fr_key = string.format("fr:{}:{}:{}", [st.mod_name, node.line, node.col]);
+          let fr_row<arr<str>> = ["Source", src_res.key_suffix];
+          map.put(st.auto_types, fr_key, [fr_row]);
+          iter_ok = 1
+        }
+      }
+    };
+    if iter_ok == 0 {
       __hard(st, node, "type mismatch: for iterable (rec)")
     }
   } else {

@@ -84,6 +84,10 @@ let Point = record[
 
 ### 3. 数据流主线：`Source -> |> / flow -> <| Sink`
 
+运算符分工明确：
+- **`|>`（右接函数 / 方法）**：数据变换，`raw |> parse |> format |> io.stdout.write`
+- **`<|`（左接 `Sink` 目标）**：数据写入，`io.stdout <| (raw |> parse |> format)`
+
 ```nblang
 import [
   io: "std/core/io",
@@ -91,8 +95,15 @@ import [
   "std/core/string",
 ];
 
-;; io.stdout / io.stderr / io.stdin 直接是 Stream (record[fd:int]) 并实现 Sink<str>（纯 trait 静态派发）
+;; io.stdout / io.stderr / io.stdin 是 Stream (record[fd:int])
+;; 同时实现 Sink<str> 与 Source<str>（单向流允许另一方向的方法保持悬空 / do-nothing）
 io.stdout <| "hello" <| " " <| "nblang\n";
+"from pipe\n" |> io.stdout.write;
+
+;; Source<Item> 直接接入 for 循环（支持带下标 for i, x）
+for line in io.stdin {
+  line |> io.stdout.write;
+};
 
 ;; Source -> |> / flow -> <| Sink
 let xs = src.range(0, 5) |> src.collect_int;

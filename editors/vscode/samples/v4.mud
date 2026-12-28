@@ -45,6 +45,7 @@ let main = lmb ()<int> {
   let pipeline = flow<int>[ inc, lmb (n) { n * 2 }, ];
   let piped<int> = 3 |> add_int(10, -) |> pipeline;
   io.stdout <| "stream ok\n";
+  "pipe write\n" |> io.stdout.write;
   match x {
     1 -> io.say("one"),
     _ -> io.say(s),

@@ -5951,6 +5951,63 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out='OK:a/c/app.mud|a/c|app.mud|.mud|1|bin/app|{"k":42,"ok":true,"arr":[1,2]}\n', run_it=True)
 
+        check("stream_methods_and_pipe", """
+import [ io: "std/core/io", "std/core/fs", "std/core/string" ];
+let main = lmb ()<int> {
+  "PIPE:" |> io.stdout.write;
+  io.stdout.write("OK\\n");
+  fs.write_file("build/tmp_stream_read.txt", "line1\\nline2\\n");
+  let fd = io.open("build/tmp_stream_read.txt", 0, 0);
+  let s = io.stream(fd);
+  let all = s.read();
+  io.close(fd);
+  let fd2 = io.open("build/tmp_stream_read.txt", 0, 0);
+  let s2 = io.stream(fd2);
+  var lines = "";
+  for line in s2 {
+    lines = string.format("{}{},", [lines, line])
+  };
+  io.close(fd2);
+  fs.remove_file("build/tmp_stream_read.txt");
+  io.stdout <| string.format("READ:{}|LINES:{}\\n", [string.trim(all), lines]);
+  0
+};
+export main;
+""", 0, want_out="PIPE:OK\nREAD:line1\nline2|LINES:line1,line2,\n", run_it=True)
+
+        check("for_source_trait", """
+import [ io: "std/core/io", "std/core/option", "std/core/string" ];
+let Source<Item> = trait[
+  next: fn(Self) -> Option<Item>,
+];
+let Range = record[
+  cur: int,
+  end: int,
+  new: lmb (a<int>, b<int>)<Range> { record[ cur: a, end: b ] },
+  Source<int>: impl[
+    next: lmb (self)<Option<int>> {
+      if self.cur >= self.end { return option.none() };
+      let v = self.cur;
+      self.cur = self.cur + 1;
+      option.some(v)
+    },
+  ],
+];
+let main = lmb ()<int> {
+  var sum = 0;
+  for x in Range.new(0, 3) {
+    sum = sum + x
+  };
+  var idx_sum = 0;
+  for i, x in Range.new(10, 13) {
+    idx_sum = idx_sum + i * 100 + x
+  };
+  io.stdout <| string.format("OK:{}|{}\\n", [sum, idx_sum]);
+  0
+};
+export main;
+""", 0, want_out="OK:3|333\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

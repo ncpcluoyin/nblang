@@ -117,6 +117,9 @@ static int nbx_is_space(char c) {
 /* is：只接受 arr/rec/function/handle/null；值类型出现即 panic
  * "is needs reference values"。null 只与 null 同一。 */
 NbVal nb_is(NbVal a, NbVal b) {
+    if ((a.tag == NB_TAG_NULL && b.tag == NB_TAG_STR)
+        || (b.tag == NB_TAG_NULL && a.tag == NB_TAG_STR))
+        return nb_int(0);
     if (!nbx_is_ref(a.tag) && a.tag != NB_TAG_NULL)
         nb_panic_msg("is needs reference values");
     if (!nbx_is_ref(b.tag) && b.tag != NB_TAG_NULL)
