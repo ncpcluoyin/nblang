@@ -5778,6 +5778,106 @@ let main = lmb ()<int> { 42 };
 export main;
 """, 42, run_it=True)
 
+        check("meta_type_lowercase", """
+import [ io: "std/core/io", "std/core/string" ];
+let user_id<type> = int;
+let numeric<type> = <int, float>;
+let point<type> = record[ x: int, y: int ];
+let box<T><type> = record[ val: T ];
+let show<trait> = trait[
+  render: fn(Self) -> str,
+];
+let show<point><impl> = impl[
+  render: lmb (self)<str> { string.format("({},{})", [self.x, self.y]) },
+];
+let add_num = lmb<T: numeric>(a<T>, b<T>)<T> { a + b };
+let main = lmb ()<int> {
+  let uid<user_id> = 7;
+  let p<point> = record[ x: 3, y: 4 ];
+  let b<box<int>> = record[ val: add_num(uid, 5) ];
+  io.write(io.stdout, string.format("OK:{}|{}\\n", [p.render(), b.val]));
+  0
+};
+export main;
+""", 0, want_out="OK:(3,4)|12\n", run_it=True)
+
+        check("bad_meta_type_var", """
+var x<type> = int;
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="only allowed on top-level 'let'")
+
+        check("bad_meta_type_non_type_rhs", """
+let x<type> = 1;
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="expected a type expression after '<type>'")
+
+        check("bad_meta_type_local", """
+let main = lmb ()<int> {
+  let x<type> = int;
+  0
+};
+export main;
+""", 1, want_err="only allowed on top-level 'let'")
+
+        check("bad_meta_type_runtime", """
+let f = lmb (x<type>)<int> { 0 };
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="declaration meta-annotation")
+
+        check("bad_record_call_extra_field", """
+let Man = record[ age: int, name: str ];
+let show_man = lmb (m<Man>)<int> { m.age };
+let main = lmb ()<int> {
+  show_man(record[ age: 10, name: "John", pop: 123 ])
+};
+export main;
+""", 1, want_err="extra field 'pop'")
+
+        check("bad_record_return_extra_field", """
+let Man = record[ age: int, name: str ];
+let make_man = lmb ()<Man> {
+  return record[ age: 10, name: "John", pop: 123 ];
+};
+let main = lmb ()<int> {
+  let m = make_man();
+  m.age
+};
+export main;
+""", 1, want_err="extra field 'pop'")
+
+        check("generic_impl_bounded_monomorph", """
+import [ io: "std/core/io", "std/core/string", "std/core/option" ];
+let Show = trait[
+  show: fn(Self) -> str,
+];
+let Show<int> = impl[
+  show: lmb (self)<str> { string.format("int({})", [self]) },
+];
+let Show<str> = impl[
+  show: lmb (self)<str> { string.format("str({})", [self]) },
+];
+let Show<Option<T: Show>> = impl[
+  show: lmb (self)<str> {
+    if option.is_none(self) { "none" }
+    else {
+      let v = option.unwrap(self);
+      string.format("some({})", [v.show()])
+    }
+  },
+];
+let main = lmb ()<int> {
+  let a<Option<int>> = option.some(42);
+  let b<Option<int>> = option.none();
+  let c<Option<str>> = option.some("hi");
+  io.write(io.stdout, string.format("OK:{}|{}|{}\\n", [a.show(), b.show(), c.show()]));
+  0
+};
+export main;
+""", 0, want_out="OK:some(int(42))|none|some(str(hi))\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

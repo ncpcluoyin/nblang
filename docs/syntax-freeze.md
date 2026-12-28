@@ -1,82 +1,142 @@
-# nblang v4 静态语法冻结基线（Library Syntax 1.0）
+# nblang 语法规范（统一 `let` 版）
 
-状态：**冻结**（自 v4.94 起）。冻结期内不再修改现有语法语义、优先级或保留字；
-后续只允许：
+状态：**当前主线规范**（零新增 `type` / `new` / `trait` / `impl` / `as` / `template` / `comptime` 保留字）。
 
-- 修复严重语法/类型检查 bug；
-- 不改变已有源码写法的内部实现（GC、单态化、性能）；
-- 明确标注为增量的可选糖，且不得破坏已有源码。
+核心设计哲学：**统一（Unity）** —— 凡是语义上属于“声明一个绑定”的东西都统一使用 `let`，通过上下文元标注或表达式结构区分值、类型、Trait 与实现。
 
-## 核心类型与声明
+## 1. 保留字（不可作为绑定 / 参数 / 字段名）
 
-- `record[field: Type, ...]`
-- `type Name = Type;`
-- `type Name<T: Bound, ...> = record[...]`（支持递归与泛型递归）
-- `type Name = new Underlying;` / `type Name<T> = new ...`（名义 newtype）
-- `enum Name { Variant = tag { field: Type, ... }, ... }`
-- `enum Name<T: Bound> { ... }`（支持递归泛型枚举）
-- 命名类型集约束：`type Numeric = <int, float>;`
-- 顶层 `export name, TypeName;`（类型名可导出）
+`lmb let var return break continue if else while for in match record and or not is null import export c_header c_link c_bind_func c_bind_value c_bind_field c_bind_field_set c_bind_deref c_bind_deref_set c_bind_alloc enum defer`
 
-## 函数与泛型
+> `type`、`trait`、`impl`、`flow` 均为**上下文词**，不是保留字：
+> - `type` / `trait` / `impl` 仅在顶层 `let` 的声明期元标注 `<type>` / `<trait>` / `<impl>` 中识别；
+> - `trait[...]` / `impl[...]` 仅在右值位置识别；
+> - `flow<...>[...]` / `flow[...]` 仅在 workflow 字面量位置识别；
+> - 它们仍可正常用作普通变量名、参数名或字段名。
 
-- lambda：`lmb (let p<T>, var q<T>)<T,...> { ... }`
-- `()`, `{}`, `<>` 三段任意顺序、各最多一次
-- 显式泛型参数：`lmb<T, U: <int,float>>(...)`
-- 调用点推断与显式类型实参：`f<int, str>(...)`
-- 类型集合：`<int, float>`；可空仅引用类型：`T?`
+## 2. 统一 `let` 与声明期元标注
 
-## 表达式与语句
+### 2.1 显式元标注（推荐，支持任意大小写命名）
 
-- 控制流：`if/else`、`while`、`for let/var x in iter`、`match`
-- 模式：整数字面量、浮点、字符串、`null`、`_`；枚举按整数 tag 匹配并检查穷尽性
-- 运算符/优先级/比较/逻辑保持 00 §2；不引入链式比较
-- 字段赋值：`r.f = v`；可空收窄：`is null` / `is not null`，比较必须用 `is`
-- `?` 错误传播（Result/Option 注解函数内）
-- `defer expr;`：块作用域 LIFO，return/break/continue 前执行
-- UFCS 糖：`x.f(args)` / `x.f<T>(args)` => 顶层 `f(x, args)` / `f<T>(x, args)`
-- 管道糖：`x |> f` / `x |> f(a)` 低优先级左结合
-- FFI：`c_bind_func/value/field/field_set/deref/deref_set/alloc`
-- 模块：`import("...")` 仅顶层 `let x = import(...)`；`export` 每模块一条
+```nblang
+;; 类型别名、record、类型集、泛型类型
+let user_id<type> = int;
+let numeric<type> = <int, float>;
+let point<type> = record[ x: int, y: int ];
+let box<T><type> = record[ val: T ];
 
-## 保留字（不可作为绑定/参数/字段名）
+;; 可选：<trait> 与 <impl>（写了则强制校验右侧）
+let show<trait> = trait[
+  show: fn(Self) -> str,
+];
+let show<point><impl> = impl[
+  show: lmb (self)<str> { string.format("({},{})", [self.x, self.y]) },
+];
+```
 
-`lmb let var return break continue if else while for in match record and or not is null import export c_header c_link c_bind_func c_bind_value c_bind_field c_bind_field_set c_bind_deref c_bind_deref_set c_bind_alloc enum type defer`
+边界规则：
+- `<type>` / `<trait>` / `<impl>` **仅允许用于顶层 `let`**；`var x<type> = ...` 或函数/块内使用直接编译期报错。
+- `<type>` / `<trait>` / `<impl>` **不是运行时值类型**，不能用于变量/参数/返回值标注。
+- 标注与右侧不匹配（如 `let x<type> = 1;`、`let s<trait> = record[...];`、`let s<point><impl> = record[...];`）直接编译期报错。
 
-## 标准库语法约定
+### 2.2 兼容无标注写法
 
-- `Option<T>`：`some/none/is_some/is_none/unwrap/...`
-- `Result<T,E>`：`ok/err/is_ok/is_err/unwrap/.../map/and_then/or_else/...`
-- `gc`：`enable/limit/collect/on/live/count`
-- 后续新增 std 函数追加在文件末尾，不改变已有 panic 行号。
+- 首字母大写且右侧为类型表达式或 `record[...]`：`let Point = record[ x: int, y: int ];`、`let Numeric = <int, float>;`、`let UserId = int;`。
+- 右侧为 `trait[...]` 或 `impl[...]`：`let Show = trait[ ... ];`、`let Show<Point> = impl[ ... ];`。
+- Trait 实现**禁止**使用旧 `record[...]` 写法（会直接编译期报错）。
 
-## 增量语法与约定（已落地至 `main`）
+## 3. Record、宽度子类型与内聚聚合糖
 
-以下变更均保持与现有核心语义兼容（无新增 `as` / `impl` / `for` 关键字，移除已废弃的 `type` / `new`）：
+### 3.1 新鲜字面量 vs 已有值
+- **新鲜 `record[...]` 字面量**在 `let`/`var` 绑定、函数调用实参、`return` 与 lambda 尾表达式处做**精确字段检查**：多余或缺失字段均硬报错。
+- **已有值（变量/参数/返回值）**保持**单向宽度子类型**：字段更多的记录可传给字段更少的期望类型；字段缺失则报错。
 
-- **统一 `let` 声明**
-  - 类型别名 / 泛型别名：`let Point = record[x: int, y: int];`、`let Flow<Ctx, E> = record[...];`
-  - 命名类型集：`let Numeric = <int, float>;`
-  - Trait 与泛型 Trait：`let Show = trait[ show: fn(Self) -> str ];`、`let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`
-  - 实现（静态派发，支持泛型目标与 3 档特化优先级）：`let Show<Point> = impl[...];`、`let Show<Option<T: Show>> = impl[...];`、`let Show<T> = impl[...];`、`let Sink<MyBuf, int> = impl[...];`（`record[...]` 实现写法已移除并直接报错；匹配优先级：具体类型 > 复合泛型 > 裸泛型，歧义报错）
-  - 内聚 `record[...]` 聚合糖：支持在同一 `record[...]` 内混合声明数据字段（`x: int`）、固有方法/关联函数（`new: lmb ...`、`dist2: lmb (self)<int> { ... }`）与 trait 实现（`Show: impl[...]`、`Sink<int>: impl[...]`）；在 `impl[...]` 和固有方法中 `lmb (self)` 可省略外层目标类型标注。
-- **短 lambda 与推断**
-  - `lmb (x<int>)<int> { ... }`、`lmb (x) { ... }` 可省略 `let`（可变参数仍显式写 `var`）。
-  - 受限无标注 lambda 在参数全部具体化后自动升级为严格检查。
-  - `if` / `match` 分支合并统一枚举变体类型变量，支持上下文推断 `result.ok` / `result.err` / `option.none`。
-- **管道 `|>` 与写入 `<|`**
-  - `|>` 支持占位符 `-`（单 `-` 替位，多 `-` 绑定临时变量防重复求值）。
-  - `<|` 优先级低于 `|>`、高于 `=`、左结合：支持 `vec<T>`、`set<T>`（`map<T, int>`）、`Flow<Ctx, E>` / `PureFlow<Ctx>`、`io.Stream` 与自定义 `Sink` trait（`std/core/sink.mud`）。
-  - 任何含 `__call: fn(...) -> R` 的 record 可直接调用、接入 `|>` 或隐式转为 `fn`。
-- **Workflow 字面量**
-  - `flow<Ctx>[...]`（纯链）与 `flow<Ctx, E>[...]`（Result 链，自动提升纯步骤），无需手动 `import`。
-  - 支持 `on: hook`、`...sub`、`step if cond` 与 `"name": fn`；纯静态 `x |> flow<Ctx>[...]` 零分配内联展开。
-  - `std/core/flow.mud` 提供 `pure_names`、`pure_len`、`pure_run_trace` 与 `Flow<Ctx, E>` / `PureFlow<Ctx>` 别名。
-- **`for` 循环增强**
-  - 可省略 `let`：`for x in xs { ... }`（可变仍显式写 `var`）。
-  - 左闭右开整数区间：`for i in a..b { ... }`、`for i in a..b:step { ... }`（负步长从 `b - 1` 倒着走到 `>= a`；步长为 0 不执行）。
+### 3.2 内聚 `record[...]` 聚合糖
+
+可在同一个 `record[...]` 内混合声明数据字段、固有方法/关联函数与 trait 实现（纯前端脱糖，零虚表、零额外开销）：
+
+```nblang
+let point<type> = record[
+  x: int,
+  y: int,
+
+  ;; 关联函数 / 固有方法
+  new: lmb (x<int>, y<int>)<point> { record[ x: x, y: y ] },
+  dist2: lmb (self)<int> { self.x * self.x + self.y * self.y },
+
+  ;; 内聚 trait 实现（也支持泛型 trait，如 Sink<int>: impl[...]）
+  Show: impl[
+    show: lmb (self)<str> { string.format("({},{})", [self.x, self.y]) },
+  ],
+];
+```
+
+- 在 `impl[...]` 与固有方法中，`lmb (self)` 可省略外层目标类型标注，由编译器按 `Self` 自动补齐。
+- 仍保留外部顶层 `let Trait<Target> = impl[...];` 写法，用于给 `int`、`str`、`vec<T>`、`Option<T>` 等类型做开放式扩展。
+
+## 4. Trait 与泛型特化
+
+```nblang
+let Show = trait[ show: fn(Self) -> str ];
+let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];
+
+let Show<int> = impl[
+  show: lmb (self)<str> { string.format("{}", [self]) },
+];
+let Show<Option<T: Show>> = impl[
+  show: lmb (self)<str> {
+    if self.has == 0 { "none" }
+    else { string.format("some({})", [self.value.show()]) }
+  },
+];
+let Show<T> = impl[
+  show: lmb (self)<str> { "<any>" },
+];
+```
+
+- **3 档特化优先级**：具体类型（`int`） > 复合泛型（`Option<T: Show>`） > 裸泛型（`T`）；同档歧义直接编译期报错。
+- 泛型 `impl` 体内调用带约束的 trait 方法（如 `x.show()`）在降低阶段按具体类型单态化为直接静态 C 调用。
+
+## 5. 函数与泛型
+
+- 完整写法：`lmb (let p<T>, var q<T>)<R> { ... }`
+- 短 lambda：可省略 `let`，写成 `lmb (x<int>)<int> { ... }` 或 `lmb (x) { f(x) }`（可变参数仍显式写 `var`）。
+- `()`、`{}`、`<>` 三段任意顺序、各最多一次。
+- 显式泛型参数：`lmb<T, U: <int, float>>(...)`；调用点支持推断与显式实参 `f<int, str>(...)`。
+- 类型集合：`<int, float>`；可空仅限引用类型：`T?`。
+- 枚举：`enum Name { Variant = tag { field: Type, ... }, ... }`（支持泛型与递归，match 检查穷尽性）。
+- 受限无标注 lambda 在参数全部具体化后自动升级为严格检查。
+
+## 6. 表达式、管道与 Workflow
+
+- 控制流：`if/else`、`while`、`for`、`match`、`defer`（块作用域 LIFO）。
+- `for` 循环：
+  - 可省略 `let`：`for x in xs { ... }`（可变仍写 `var`）。
+  - 左闭右开整数区间：`for i in a..b { ... }`、`for i in a..b:step { ... }`（负步长从 `b - 1` 倒序至 `>= a`；步长为 0 不执行）。
   - 带下标迭代：`for i, x in expr { ... }`（兼容数组 / `vec` / 字符串 / `map` 与整数区间）。
-- **模块导入糖**
-  - `import "std/core/io";`、`import wf: "std/core/flow";`、`import [ "std/core/vec", res: "std/core/result", ];`（无 `as` 关键字）。
-- **进程退出码**
-  - `main` 返回 `int` 时透传为系统进程退出码；返回 `null` 或非 `int` 时返回 `0`。
+- 错误传播与空值：`?`（Result / Option 注解函数内）；`is null` / `is not null`。
+- UFCS：`x.f(args)` / `x.f<T>(args)`。
+- 管道 `|>`（左结合）：支持占位符 `-`（单 `-` 替位，多 `-` 绑定临时变量防重复求值）。
+- 写入 `<|`（优先级低于 `|>`、高于 `=`、左结合）：基于 `Sink<Item>` trait（`std/core/sink.mud`），支持 `vec<T>`、`set<T>`（`map<T, int>`）、`Flow<Ctx, E>` / `PureFlow<Ctx>`、`io.Stream` 及自定义类型。
+- Workflow 字面量（无需手动 `import`）：
+  - `flow<Ctx>[ f, g ]`（纯链）
+  - `flow<Ctx, E>[ step1, "name": step2 if cond, on: hook, ...sub ]`（Result 链，自动提升纯步骤）
+  - 含 `__call: fn(...) -> R` 的 record 可直接调用、接入 `|>` 或隐式转为 `fn`。
+
+## 7. 模块、FFI 与退出码
+
+- 模块导入糖（无 `as` 关键字）：
+  - `import "std/core/io";`
+  - `import wf: "std/core/flow";`
+  - `import [ "std/core/vec", res: "std/core/result", ];`
+- 导出：`export name, TypeName;`（每模块一条）。
+- FFI：`c_header`、`c_link`、`c_bind_func`、`c_bind_value`、`c_bind_field`、`c_bind_field_set`、`c_bind_deref`、`c_bind_deref_set`、`c_bind_alloc`。
+- 进程退出码：`main` 返回 `int` 时透传为系统进程退出码；返回 `null` 或非 `int` 时返回 `0`。
+
+## 8. 标准库约定
+
+- `Option<T>`：`some` / `none` / `is_some` / `is_none` / `unwrap` / ...
+- `Result<T, E>`：`ok` / `err` / `is_ok` / `is_err` / `unwrap` / `map` / `and_then` / `or_else` / ...
+- `Sink<Item>`：`std/core/sink.mud`
+- `Flow<Ctx, E>` / `PureFlow<Ctx>`：`std/core/flow.mud`
+- `gc`：`enable` / `limit` / `collect` / `on` / `live` / `count`

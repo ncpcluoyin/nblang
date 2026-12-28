@@ -44,6 +44,7 @@ let __ufcs_modules<map<str,int>> = map.new();
 let __flow_used<map<str,int>> = map.new();
 let __extra_stmts<vec<Node>> = vec.new();
 let __trait_names<map<str,int>> = map.new();
+let __type_names<map<str,int>> = map.new();
 
 let __defer_frames<vec<record[items:vec<Node>, lambda:int, loop:int]>> = vec.new();
 let __lambda_rets<vec<str>> = vec.new();
@@ -629,7 +630,7 @@ let __scan_type = lmb (let c<record[tokens:arr<record[kind:int, file_id:int, lin
       }
     };
     if __scan_expect(c, "]") == 0 { return 0 }
-  } else if string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90 {
+  } else if (string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90) or map.has(__type_names, name) == 1 {
     ;; 泛型类型变量/命名类型；命名类型可带 <T1,...> 实参。
     if __cur_text(c) == "<" {
       if __scan_expect(c, "<") == 0 { return 0 };
@@ -753,7 +754,9 @@ let __parse_type = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
       }
     };
     fields = vec.to_array(fs)
-  } else if string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90 {
+  } else if name == "type" or name == "trait" or name == "impl" {
+    __error_at(st, string.format("'{}' is a declaration meta-annotation and cannot be used as a runtime type", [name]), tok)
+  } else if (string.byte_at(name, 0) >= 65 and string.byte_at(name, 0) <= 90) or map.has(__type_names, name) == 1 {
     args = [];
     fields = [];
     if __at_text(st, "<") == 1 {
@@ -2440,6 +2443,8 @@ let __looks_like_type_rhs = lmb (let st<record[tokens:arr<record[kind:int, file_
      or nm == "fn" or nm == "arr" or nm == "vec" or nm == "map" or nm == "Option"
      or nm == "Result" {
     is_ty_kw = 1
+  } else if map.has(__type_names, nm) == 1 {
+    is_ty_kw = 1
   } else if array.len(nm) > 0 {
     let b0 = string.byte_at(nm, 0);
     if b0 >= 65 and b0 <= 90 and __is_declared_val(st, nm) == 0 {
@@ -2452,12 +2457,22 @@ let __looks_like_type_rhs = lmb (let st<record[tokens:arr<record[kind:int, file_
   0
 };
 
-let __parse_trait_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<Node> {
+let __eat_meta_tag = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let meta<str>)<null> {
+  if meta != "" {
+    __expect_text(st, "<");
+    __expect_text(st, meta);
+    __expect_gt(st)
+  };
+  null
+};
+
+let __parse_trait_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let meta<str>)<Node> {
   var params<arr<str>> = [];
   if __at_text(st, "<") == 1 {
     let gp = __parse_generic_params(st);
     params = gp.names
   };
+  __eat_meta_tag(st, meta);
   __expect_text(st, "=");
   __advance(st);
   __expect_text(st, "[");
@@ -2519,7 +2534,7 @@ let __impl_parse_target = lmb (let st<record[tokens:arr<record[kind:int, file_id
   __type_node(name, [], [], 0)
 };
 
-let __parse_impl_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let trait_name<str>)<Node> {
+let __parse_impl_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let trait_name<str>, let meta<str>)<Node> {
   __expect_text(st, "<");
   let t_params<vec<str>> = vec.new();
   let t_bounds<vec<arr<str>>> = vec.new();
@@ -2529,6 +2544,7 @@ let __parse_impl_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
     vec.push(targs, __parse_type(st))
   };
   __expect_gt(st);
+  __eat_meta_tag(st, meta);
   __expect_text(st, "=");
   let rtok = __advance(st);
   if rtok.text != "impl" {
@@ -2554,7 +2570,7 @@ let __parse_impl_decl = lmb (let st<record[tokens:arr<record[kind:int, file_id:i
           methods: vec.to_array(methods) ]
 };
 
-let __parse_cohesive_record = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<Node> {
+let __parse_cohesive_record = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let meta<str>)<Node> {
   var params<arr<str>> = [];
   var param_bounds<arr<arr<NodeType>>> = [];
   if __at_text(st, "<") == 1 {
@@ -2562,6 +2578,7 @@ let __parse_cohesive_record = lmb (let st<record[tokens:arr<record[kind:int, fil
     params = gp.names;
     param_bounds = gp.bounds
   };
+  __eat_meta_tag(st, meta);
   __expect_text_as(st, "=", "'=' after type alias name");
   __expect_text(st, "record");
   __expect_text(st, "[");
@@ -2681,13 +2698,14 @@ let __parse_cohesive_record = lmb (let st<record[tokens:arr<record[kind:int, fil
     vec.push(__extra_stmts, vec.get(trait_impls, ti));
     ti = ti + 1
   };
+  map.put(__type_names, name, 1);
   let rec_ty = __type_node("record", [], vec.to_array(fields), 0);
   record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
           name: name, params: params, type: rec_ty, is_new: 0,
           param_bounds: param_bounds ]
 };
 
-let __parse_let_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>)<Node> {
+let __parse_let_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let tok<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, let name<str>, let meta<str>)<Node> {
   var params<arr<str>> = [];
   var param_bounds<arr<arr<NodeType>>> = [];
   if __at_text(st, "<") == 1 {
@@ -2695,6 +2713,7 @@ let __parse_let_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file
     params = gp.names;
     param_bounds = gp.bounds
   };
+  __eat_meta_tag(st, meta);
   __expect_text_as(st, "=", "'=' after type alias name");
   var ty<NodeType> = __type_node("int", [], [], 0);
   if __at_text(st, "<") == 1 {
@@ -2704,6 +2723,7 @@ let __parse_let_type_alias = lmb (let st<record[tokens:arr<record[kind:int, file
     ty = __parse_type(st)
   };
   __expect_text_as(st, ";", "';' after type alias");
+  map.put(__type_names, name, 1);
   record[ k: ast.K_TYPE_ALIAS, line: tok.line, col: tok.col,
           name: name, params: params, type: ty, is_new: 0,
           param_bounds: param_bounds ]
@@ -2777,20 +2797,124 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
 let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let mode<str>, let top_level<int>)<Node> {
   let tok = __advance(st);
   let name_tok = __expect_name(st, "a binding name");
+  ;; 1) 检查显式声明期元标注：<type> / <trait> / <impl>（无首字母大写限制，仅允许顶层 let）
+  if __peek(st, 0).text == "<" and __peek(st, 1).kind == lexer.TK_IDENT
+     and __peek(st, 2).text == ">" {
+    let m0 = __peek(st, 1).text;
+    if m0 == "type" or m0 == "trait" or m0 == "impl" {
+      if top_level != 1 or mode != "let" {
+        __error_at(st, string.format("meta-annotation '<{}>' is only allowed on top-level 'let' declarations", [m0]), __peek(st, 1))
+      };
+      let mtok = __peek(st, 1);
+      __advance(st);
+      __advance(st);
+      __expect_gt(st);
+      if __peek(st, 0).text != "=" {
+        __error_at(st, string.format("expected '=' after '<{}>'", [m0]), __peek(st, 0))
+      };
+      if m0 == "type" {
+        if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "record"
+           and __peek(st, 2).text == "[" {
+          return __parse_cohesive_record(st, tok, name_tok.text, "")
+        };
+        if __peek(st, 1).kind == lexer.TK_IDENT
+           and (__peek(st, 1).text == "trait" or __peek(st, 1).text == "impl")
+           and __peek(st, 2).text == "[" {
+          __error_at(st, string.format("meta-annotation '<type>' cannot declare a '{}'", [__peek(st, 1).text]), __peek(st, 1))
+        };
+        if __looks_like_type_rhs(st, st.pos + 1) == 1 {
+          return __parse_let_type_alias(st, tok, name_tok.text, "")
+        };
+        __error_at(st, "expected a type expression after '<type>'", __peek(st, 1))
+      } else if m0 == "trait" {
+        if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "trait"
+           and __peek(st, 2).text == "[" {
+          return __parse_trait_decl(st, tok, name_tok.text, "")
+        };
+        __error_at(st, "expected 'trait[...]' after '<trait>'", __peek(st, 1))
+      } else {
+        __error_at(st, "'<impl>' requires a trait target like 'let show<point><impl> = impl[...];'", mtok)
+      }
+    }
+  };
+  ;; 2) 检查带泛型/目标参数列表后的显式元标注：<...><type|trait|impl> = ...
+  if __peek(st, 0).text == "<" {
+    let cm = __scan_cursor(st.tokens, st.pos);
+    var gdm = 0;
+    let tnm_len = array.len(st.tokens);
+    var found_end = 0;
+    while cm.pos < tnm_len {
+      let ttm = array.at(st.tokens, cm.pos).text;
+      if ttm == "<" { gdm = gdm + 1 }
+      else if ttm == ">" {
+        gdm = gdm - 1;
+        if gdm == 0 { cm.pos = cm.pos + 1; found_end = 1; break }
+      } else if ttm == ">>" {
+        gdm = gdm - 2;
+        if gdm <= 0 { cm.pos = cm.pos + 1; found_end = 1; break }
+      };
+      cm.pos = cm.pos + 1
+    };
+    if found_end == 1 and cm.pos + 3 < tnm_len
+       and array.at(st.tokens, cm.pos).text == "<"
+       and array.at(st.tokens, cm.pos + 1).kind == lexer.TK_IDENT
+       and array.at(st.tokens, cm.pos + 2).text == ">" {
+      let mk = array.at(st.tokens, cm.pos + 1).text;
+      if mk == "type" or mk == "trait" or mk == "impl" {
+        if top_level != 1 or mode != "let" {
+          __error_at(st, string.format("meta-annotation '<{}>' is only allowed on top-level 'let' declarations", [mk]), array.at(st.tokens, cm.pos + 1))
+        };
+        if array.at(st.tokens, cm.pos + 3).text != "=" {
+          __error_at(st, string.format("expected '=' after '<{}>'", [mk]), array.at(st.tokens, cm.pos + 3))
+        };
+        let mrhs = cm.pos + 4;
+        if mk == "type" {
+          if mrhs + 1 < tnm_len and array.at(st.tokens, mrhs).kind == lexer.TK_IDENT
+             and array.at(st.tokens, mrhs).text == "record"
+             and array.at(st.tokens, mrhs + 1).text == "[" {
+            return __parse_cohesive_record(st, tok, name_tok.text, "type")
+          };
+          if mrhs + 1 < tnm_len and array.at(st.tokens, mrhs).kind == lexer.TK_IDENT
+             and (array.at(st.tokens, mrhs).text == "trait" or array.at(st.tokens, mrhs).text == "impl")
+             and array.at(st.tokens, mrhs + 1).text == "[" {
+            __error_at(st, string.format("meta-annotation '<type>' cannot declare a '{}'", [array.at(st.tokens, mrhs).text]), array.at(st.tokens, mrhs))
+          };
+          if __looks_like_type_rhs(st, mrhs) == 1 {
+            return __parse_let_type_alias(st, tok, name_tok.text, "type")
+          };
+          __error_at(st, "expected a type expression after '<type>'", array.at(st.tokens, mrhs))
+        } else if mk == "trait" {
+          if mrhs + 1 < tnm_len and array.at(st.tokens, mrhs).kind == lexer.TK_IDENT
+             and array.at(st.tokens, mrhs).text == "trait"
+             and array.at(st.tokens, mrhs + 1).text == "[" {
+            return __parse_trait_decl(st, tok, name_tok.text, "trait")
+          };
+          __error_at(st, "expected 'trait[...]' after '<trait>'", array.at(st.tokens, mrhs))
+        } else {
+          if mrhs + 1 < tnm_len and array.at(st.tokens, mrhs).text == "impl"
+             and array.at(st.tokens, mrhs + 1).text == "[" {
+            return __parse_impl_decl(st, tok, name_tok.text, "impl")
+          };
+          __error_at(st, "expected 'impl[...]' after '<impl>'", array.at(st.tokens, mrhs))
+        }
+      }
+    }
+  };
+  ;; 3) 兼容旧写法：无元标注时首字母大写按类型/trait/impl 推断，或已声明 trait 后跟 impl[...]
   if top_level == 1 and mode == "let" and array.len(name_tok.text) > 0 {
     let b0 = string.byte_at(name_tok.text, 0);
     if b0 >= 65 and b0 <= 90 {
       if __peek(st, 0).text == "=" {
         if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "trait"
            and __peek(st, 2).text == "[" {
-          return __parse_trait_decl(st, tok, name_tok.text)
+          return __parse_trait_decl(st, tok, name_tok.text, "")
         };
         if __peek(st, 1).kind == lexer.TK_IDENT and __peek(st, 1).text == "record"
            and __peek(st, 2).text == "[" {
-          return __parse_cohesive_record(st, tok, name_tok.text)
+          return __parse_cohesive_record(st, tok, name_tok.text, "")
         };
         if __looks_like_type_rhs(st, st.pos + 1) == 1 {
-          return __parse_let_type_alias(st, tok, name_tok.text)
+          return __parse_let_type_alias(st, tok, name_tok.text, "")
         }
       } else if __peek(st, 0).text == "<" {
         let c = __scan_cursor(st.tokens, st.pos);
@@ -2824,7 +2948,7 @@ let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
              and array.at(st.tokens, rhs_pos).kind == lexer.TK_IDENT
              and array.at(st.tokens, rhs_pos).text == "trait"
              and array.at(st.tokens, rhs_pos + 1).text == "[" {
-            return __parse_trait_decl(st, tok, name_tok.text)
+            return __parse_trait_decl(st, tok, name_tok.text, "")
           };
           if rhs_pos + 1 < array.len(st.tokens)
              and array.at(st.tokens, rhs_pos).kind == lexer.TK_IDENT
@@ -2833,15 +2957,15 @@ let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
             if map.has(__trait_names, name_tok.text) == 1 {
               __error_at(st, "trait implementation must use 'impl[...]', not 'record[...]'", array.at(st.tokens, rhs_pos))
             };
-            return __parse_cohesive_record(st, tok, name_tok.text)
+            return __parse_cohesive_record(st, tok, name_tok.text, "")
           };
           if __looks_like_type_rhs(st, rhs_pos) == 1 {
-            return __parse_let_type_alias(st, tok, name_tok.text)
+            return __parse_let_type_alias(st, tok, name_tok.text, "")
           };
           if rhs_pos + 1 < array.len(st.tokens)
              and array.at(st.tokens, rhs_pos).text == "impl"
              and array.at(st.tokens, rhs_pos + 1).text == "[" {
-            return __parse_impl_decl(st, tok, name_tok.text)
+            return __parse_impl_decl(st, tok, name_tok.text, "")
           }
         }
       }
@@ -3140,6 +3264,7 @@ let parse = lmb (let tokens<arr<record[kind:int, file_id:int, line:int, col:int,
   map.clear(__flow_used);
   vec.clear(__extra_stmts);
   map.clear(__trait_names);
+  map.clear(__type_names);
   vec.clear(__lambda_rets);
   __push_scope(st);
   let stmts = vec.new();

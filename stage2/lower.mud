@@ -65,7 +65,70 @@ let __concept_dom<map<str,arr<str>>> = map.new();
 let __raw_sigs<map<str,arr<int>>> = map.new();
 let __raw_ret<map<str,int>> = map.new();
 let __impl_fns<map<str,str>> = map.new();
+let __gen_impl_defs<map<str,record[trait_name:str, t_params:arr<str>, target:NodeType, mv:Node]>> = map.new();
 var __cur_ret_unbox<int> = 0;
+
+let __split_top_commas = lmb (let s<str>)<arr<str>> {
+  let out<vec<str>> = vec.new();
+  let n = array.len(string.bytes(s));
+  var depth = 0;
+  var start = 0;
+  var i = 0;
+  while i < n {
+    let b = string.byte_at(s, i);
+    if b == 60 { depth = depth + 1 }
+    else if b == 62 { if depth > 0 { depth = depth - 1 } }
+    else if b == 44 and depth == 0 {
+      var a = start;
+      while a < i and string.byte_at(s, a) == 32 { a = a + 1 };
+      var e = i;
+      while e > a and string.byte_at(s, e - 1) == 32 { e = e - 1 };
+      vec.push(out, string.slice(s, a, e));
+      start = i + 1
+    };
+    i = i + 1
+  };
+  var a2 = start;
+  while a2 < n and string.byte_at(s, a2) == 32 { a2 = a2 + 1 };
+  var e2 = n;
+  while e2 > a2 and string.byte_at(s, e2 - 1) == 32 { e2 = e2 - 1 };
+  if e2 > a2 { vec.push(out, string.slice(s, a2, e2)) };
+  vec.to_array(out)
+};
+
+let __gen_impl_bind = lmb (let pat<NodeType>, let concrete<str>, let t_params<arr<str>>, let out<map<str,str>>)<null> {
+  if array.len(pat.args) == 0 {
+    var pi = 0;
+    while pi < array.len(t_params) {
+      if array.at(t_params, pi) == pat.name {
+        map.put(out, pat.name, concrete);
+        return null
+      };
+      pi = pi + 1
+    };
+    return null
+  };
+  let n = array.len(string.bytes(concrete));
+  var lt = -1;
+  var gt = -1;
+  var i = 0;
+  while i < n {
+    let b = string.byte_at(concrete, i);
+    if b == 60 and lt < 0 { lt = i }
+    else if b == 62 { gt = i };
+    i = i + 1
+  };
+  if lt >= 0 and gt > lt {
+    let inner = string.slice(concrete, lt + 1, gt);
+    let parts = __split_top_commas(inner);
+    var ai = 0;
+    while ai < array.len(pat.args) and ai < array.len(parts) {
+      __gen_impl_bind(array.at(pat.args, ai), array.at(parts, ai), t_params, out);
+      ai = ai + 1
+    }
+  };
+  null
+};
 
 ;; 当前正在生成的泛型单态实例：类型参数名 -> 具体类型名（如 T -> float）。
 var __lt_params<map<str,str>> = map.new();
@@ -1184,14 +1247,24 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
     let im_rows = map.get(st.auto_types, string.format("im:{}:{}:{}", [st.module_name, stmt.line, stmt.col]));
     if im_rows is not null and array.len(im_rows) > 0 {
       let tnm = array.at(array.at(im_rows, 0), 0);
+      let is_gen_im = array.len(string.bytes(tnm)) >= 3 and string.slice(tnm, 0, 3) == "@g:";
       var mi = 0;
       while mi < array.len(stmt.methods) {
         let m = array.at(stmt.methods, mi);
         let mv = m.value;
         if mv.k == ast.K_LAMBDA {
-          let made = __lower_lambda_one(st, ctx, mv, [], 0);
           let ikey = string.format("{}:{}:{}", [stmt.trait_name, tnm, m.name]);
-          map.put(__impl_fns, ikey, string.format("fn_{}", [made.id]))
+          if is_gen_im {
+            map.put(__gen_impl_defs, ikey, record[
+              trait_name: stmt.trait_name,
+              t_params: stmt.target_params,
+              target: stmt.target,
+              mv: mv
+            ])
+          } else {
+            let made = __lower_lambda_one(st, ctx, mv, [], 0);
+            map.put(__impl_fns, ikey, string.format("fn_{}", [made.id]))
+          }
         };
         mi = mi + 1
       }
@@ -2463,7 +2536,25 @@ let __lower_call = lmb (let st<record[module_name:str, module_file_id:int, modul
     let concrete_t = __lt_subst(array.at(row, 1));
     let mname = array.at(row, 2);
     let mode = array.at(row, 3);
-    let fn_t = map.get(__impl_fns, string.format("{}:{}:{}", [tr_name, concrete_t, mname]));
+    let ikey = string.format("{}:{}:{}", [tr_name, concrete_t, mname]);
+    var fn_t = map.get(__impl_fns, ikey);
+    if fn_t == null and array.len(row) >= 5 {
+      let gkey_suf = array.at(row, 4);
+      let gkey = string.format("{}:{}:{}", [tr_name, gkey_suf, mname]);
+      let gdef_opt = map.get(__gen_impl_defs, gkey);
+      if gdef_opt is not null {
+        let gdef = gdef_opt;
+        let new_lt<map<str,str>> = map.new();
+        __gen_impl_bind(gdef.target, concrete_t, gdef.t_params, new_lt);
+        let prev_lt = __lt_params;
+        __lt_params = new_lt;
+        let made = __lower_lambda_one(st, ctx, gdef.mv, [], 0);
+        __lt_params = prev_lt;
+        let spec_fn = string.format("fn_{}", [made.id]);
+        map.put(__impl_fns, ikey, spec_fn);
+        fn_t = spec_fn
+      }
+    };
     if fn_t != null {
       let fn_target<str> = fn_t;
       let all_nodes<vec<Node>> = vec.new();

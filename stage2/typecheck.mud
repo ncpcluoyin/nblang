@@ -4447,6 +4447,37 @@ let __prop_lit_gv = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
     let vtr = __resolve(st, actual_tid);
     let vtn = vec.get(st.nodes, vtr);
     if atn.kind == K_REC and vtn.kind == K_REC {
+      if array.len(vtn.ys) > array.len(atn.ys) {
+        var extra_nm = array.at(vtn.ys, array.len(atn.ys));
+        var ei = 0;
+        while ei < array.len(vtn.ys) {
+          let fnm = array.at(vtn.ys, ei);
+          var found = 0;
+          var ej = 0;
+          while ej < array.len(atn.ys) {
+            if array.at(atn.ys, ej) == fnm { found = 1; break };
+            ej = ej + 1
+          };
+          if found == 0 { extra_nm = fnm; break };
+          ei = ei + 1
+        };
+        __hard(st, val_node, string.format("type mismatch: record literal has extra field '{}' not in expected record", [extra_nm]))
+      } else if array.len(vtn.ys) < array.len(atn.ys) {
+        var miss_nm = array.at(atn.ys, array.len(vtn.ys));
+        var mi = 0;
+        while mi < array.len(atn.ys) {
+          let mnm = array.at(atn.ys, mi);
+          var found2 = 0;
+          var mj = 0;
+          while mj < array.len(vtn.ys) {
+            if array.at(vtn.ys, mj) == mnm { found2 = 1; break };
+            mj = mj + 1
+          };
+          if found2 == 0 { miss_nm = mnm; break };
+          mi = mi + 1
+        };
+        __hard(st, val_node, string.format("type mismatch: record literal is missing field '{}' required by expected record", [miss_nm]))
+      };
       var sfi = 0;
       while sfi < array.len(val_node.fields) {
         let fld = array.at(val_node.fields, sfi);
@@ -4663,8 +4694,14 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
               __hard(st, node, string.format("type mismatch: method '{}' expects {} args, got {}",
                                              [cal0.name, array.len(fn_node.xs) - 1, array.len(node.args)]))
             };
-            let td_row<arr<str>> = ["__inherent", inh_res.key_suffix, cal0.name, "dot"];
-            map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row]);
+            let inh_ks = inh_res.key_suffix;
+            if array.len(inh_ks) >= 3 and string.slice(inh_ks, 0, 3) == "@g:" {
+              let td_row<arr<str>> = ["__inherent", tnm, cal0.name, "dot", inh_ks];
+              map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row])
+            } else {
+              let td_row<arr<str>> = ["__inherent", inh_ks, cal0.name, "dot"];
+              map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row])
+            };
             return fn_node.a
           };
           let cand_trs = map.get(__trait_method_index, cal0.name);
@@ -4694,8 +4731,14 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
                   __hard(st, node, string.format("type mismatch: trait method '{}' expects {} args, got {}",
                                                  [cal0.name, array.len(fn_node.xs) - 1, array.len(node.args)]))
                 };
-                let td_row<arr<str>> = [tr, tr_res.key_suffix, cal0.name, "dot"];
-                map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row]);
+                let tr_ks = tr_res.key_suffix;
+                if array.len(tr_ks) >= 3 and string.slice(tr_ks, 0, 3) == "@g:" {
+                  let td_row<arr<str>> = [tr, tnm, cal0.name, "dot", tr_ks];
+                  map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row])
+                } else {
+                  let td_row<arr<str>> = [tr, tr_ks, cal0.name, "dot"];
+                  map.put(st.auto_types, string.format("td:{}:{}:{}", [st.mod_name, node.line, node.col]), [td_row])
+                };
                 return fn_node.a
               }
             };
@@ -5595,6 +5638,7 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
       let tv_id = __var(st);
       let tv_n = vec.get(st.nodes, tv_id);
       tv_n.poly = 1;
+      tv_n.ys = [tv_nm];
       map.put(tp_map, tv_nm, tv_id);
       var bpi = 0;
       while bpi < array.len(s.target_params) {
@@ -5762,11 +5806,37 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
           let vtn0 = vec.get(st.nodes, vtr0);
           if sv.k == ast.K_RECORD and atn.kind == K_REC and vtn0.kind == K_REC {
             if array.len(vtn0.ys) > array.len(atn.ys) {
+              var extra_nm = array.at(vtn0.ys, array.len(atn.ys));
+              var ei = 0;
+              while ei < array.len(vtn0.ys) {
+                let fnm = array.at(vtn0.ys, ei);
+                var found = 0;
+                var ej = 0;
+                while ej < array.len(atn.ys) {
+                  if array.at(atn.ys, ej) == fnm { found = 1; break };
+                  ej = ej + 1
+                };
+                if found == 0 { extra_nm = fnm; break };
+                ei = ei + 1
+              };
               __hard(st, s, string.format("type mismatch: binding '{}' has extra field '{}' not in expected record",
-                                          [s.name, array.at(vtn0.ys, array.len(atn.ys))]))
+                                          [s.name, extra_nm]))
             } else if array.len(vtn0.ys) < array.len(atn.ys) {
+              var miss_nm = array.at(atn.ys, array.len(vtn0.ys));
+              var mi = 0;
+              while mi < array.len(atn.ys) {
+                let mnm = array.at(atn.ys, mi);
+                var found2 = 0;
+                var mj = 0;
+                while mj < array.len(vtn0.ys) {
+                  if array.at(vtn0.ys, mj) == mnm { found2 = 1; break };
+                  mj = mj + 1
+                };
+                if found2 == 0 { miss_nm = mnm; break };
+                mi = mi + 1
+              };
               __hard(st, s, string.format("type mismatch: binding '{}' is missing field '{}' required by expected record",
-                                          [s.name, array.at(atn.ys, array.len(vtn0.ys))]))
+                                          [s.name, miss_nm]))
             };
             var sfi = 0;
             while sfi < array.len(sv.fields) {

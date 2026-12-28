@@ -107,12 +107,13 @@ class RpcTransport {
 // ---------------------------------------------------------------------------
 
 const KEYWORDS = [
-  { label: "let", doc: "Bind an immutable value, function, type alias, type set, or trait/impl." },
+  { label: "let", doc: "Bind an immutable value, function, type (`let point<type> = record[...];`), type set, trait (`let show<trait> = trait[...];`), or impl (`let show<point><impl> = impl[...];`)." },
   { label: "var", doc: "Bind a mutable local or module variable." },
   { label: "lmb", doc: "Lambda expression: `lmb (x<int>)<int> { x + 1 }` (`let` optional, `var` for mutable params)." },
   { label: "record", doc: "Record value or type: `record[ x: 1, y: 2 ]` / `record[ x: int, y: int ]`." },
-  { label: "trait", doc: "Trait declaration (supports generics): `let Show = trait[ show: fn(Self) -> str ];` / `let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`." },
-  { label: "impl", doc: "Trait implementation (static dispatch; supports generic targets, specificity, and cohesive `record[ Trait: impl[...] ]`): `let Show<Point> = impl[ ... ];` / `let Show<Option<T: Show>> = impl[ ... ];` / `let Show<T> = impl[ ... ];`. Inside `impl[...]` and inherent record methods, `lmb (self)` may omit the type annotation." },
+  { label: "type", doc: "Declaration meta-annotation (not a reserved keyword): `let point<type> = record[...];`, `let user_id<type> = int;`, `let box<T><type> = record[val: T];`. Only valid on top-level `let`." },
+  { label: "trait", doc: "Trait declaration (optional `<trait>` meta-annotation, supports generics): `let Show = trait[ show: fn(Self) -> str ];` / `let show<trait> = trait[ ... ];` / `let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];`." },
+  { label: "impl", doc: "Trait implementation (optional `<impl>` meta-annotation, static dispatch; supports generic targets, 3-tier specificity, bounded method monomorphization, and cohesive `record[ Trait: impl[...] ]`): `let Show<Point> = impl[ ... ];` / `let show<point><impl> = impl[ ... ];`." },
   { label: "enum", doc: "Tagged enum declaration: `enum Opt { Some(x: int), None }`." },
   { label: "flow", doc: "Workflow literal (no import needed): `flow<Ctx>[ f, g ]` (pure) or `flow<Ctx, E>[ step1, \"name\": step2 if cond, on: hk, ...sub ]`." },
   { label: "match", doc: "Pattern matching expression." },
