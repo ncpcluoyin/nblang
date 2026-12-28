@@ -23,17 +23,24 @@
 let io = import("std/core/io");
 let string = import("std/core/string");
 let option = import("std/core/option");
+let array = import("std/core/array");
+let vec = import("std/core/vec");
 
 ;; 可读且存在给 1，否则 0（02 §3.1：唯一可预期失败的通道）。
 ;; 返回角色用 value：runtime 的 nb_file_exists 返回 NbVal。
 let file_exists = c_bind_func("nb_file_exists", [value], value);
 
-;; 整个文件：open + read_all + close。打不开由 nb_open panic。
+;; 整个文件：open + read_fd 循环 + close。打不开由 nb_open panic。
 let read_file = lmb (let path<str>)<str> {
   let fd<int> = io.open(path, 0, 0);        ;; O_RDONLY, mode 无意义
-  let text<str> = io.read_all(fd);
+  let buf<vec<str>> = vec.new();
+  var chunk<str> = io.read_fd(fd, 4096);
+  while array.len(chunk) > 0 {
+    vec.push(buf, chunk);
+    chunk = io.read_fd(fd, 4096)
+  };
   io.close(fd);
-  text
+  string.join(vec.to_array(buf), "")
 };
 
 ;; 覆盖写整个文件：O_WRONLY|O_CREAT|O_TRUNC, mode 0666。

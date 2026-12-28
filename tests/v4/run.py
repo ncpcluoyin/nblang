@@ -175,14 +175,14 @@ let main = lmb ()<int> {
   let path<str> = io.executable_path();
   let exists<int> = fs.file_exists("README.md");
   let ropt<Option<str>> = fs.read_file_opt("README.md");
-  let sin<int> = io.stdin;
-  let sout<int> = io.stdout;
-  let serr<int> = io.stderr;
+  let sin<record[fd: int]> = io.stdin;
+  let sout<record[fd: int]> = io.stdout;
+  let serr<record[fd: int]> = io.stderr;
   let raw<str> = io.read_fd(0, 1);
-  let line<str?> = io.read_line(0);
-  let lineopt<Option<str>> = io.read_line_opt(0);
-  let byteopt<Option<int>> = io.read_byte_opt(0);
-  let all<str> = io.read_all(0);
+  let line<str?> = io.read_line(io.stdin);
+  let lineopt<Option<str>> = io.read_line_opt(io.stdin);
+  let byteopt<Option<int>> = io.read_byte_opt(io.stdin);
+  let all<str> = io.read_all(io.stdin);
   let go<int> = gc.on();
   gc.enable();
   gc.limit(1000000);
@@ -1615,9 +1615,10 @@ let fs = import("std/core/fs");
 let main = lmb ()<int> {
   fs.write_file("build/tmp_bytes.txt", "AZ");
   let h<int> = io.open("build/tmp_bytes.txt", 0, 0);
-  io.say(io.read_byte(h));
-  io.say(io.read_byte(h));
-  io.say(io.read_byte(h));
+  let hs<record[fd: int]> = io.stream(h);
+  io.say(io.read_byte(hs));
+  io.say(io.read_byte(hs));
+  io.say(io.read_byte(hs));
   io.close(h);
   fs.remove_file("build/tmp_bytes.txt");
   0
@@ -1629,7 +1630,7 @@ export main;
 let io = import("std/core/io");
 let option = import("std/core/option");
 let main = lmb ()<int> {
-  let o<Option<int>> = io.read_byte_opt(0);
+  let o<Option<int>> = io.read_byte_opt(io.stdin);
   let n<int> = option.unwrap_or(o, 65);
   n
 };
@@ -5554,11 +5555,10 @@ export main;
         check("sink_stream", """
 import [ io: "std/core/io", "std/core/string", "std/core/sink", "std/core/vec" ];
 let main = lmb ()<int> {
-  let out = io.stdout_stream();
-  out <| "count=" <| 42 |> string.to_string <| "\\n";
+  io.stdout <| "count=" <| 42 |> string.to_string <| "\\n";
   let xs<vec<int>> = vec.new();
   sink.push_vec(xs, 7);
-  out <| "v=" <| vec.get(xs, 0) |> string.to_string <| "\\n";
+  io.stdout <| "v=" <| vec.get(xs, 0) |> string.to_string <| "\\n";
   0
 };
 export main;
@@ -5877,6 +5877,79 @@ let main = lmb ()<int> {
 };
 export main;
 """, 0, want_out="OK:some(int(42))|none|some(str(hi))\n", run_it=True)
+
+        check("io_stream_pure_trait", """
+import [ io: "std/core/io", "std/core/string" ];
+let main = lmb ()<int> {
+  io.stdout <| "S:" <| string.to_string(io.STDIN_FD) <| "," <| string.to_string(io.STDOUT_FD) <| "," <| string.to_string(io.STDERR_FD) <| "\\n";
+  0
+};
+export main;
+""", 0, want_out="S:0,1,2\n", run_it=True)
+
+        check("source_sink_pipeline", """
+import [
+  io: "std/core/io",
+  src: "std/core/source",
+  "std/core/string",
+  "std/core/vec",
+  "std/core/option",
+];
+let inc = lmb (x<int>)<int> { x + 1 };
+let dbl = lmb (x<int>)<int> { x * 2 };
+let main = lmb ()<int> {
+  let r = src.range_step(0, 6, 2) |> src.collect_int;
+  let vs = src.from_vec(r);
+  let v0 = src.next_vec(vs);
+  let as = src.from_arr([10, 20]);
+  let a0 = src.next_arr(as);
+  let ss = src.from_str("xy");
+  let c0 = ss.next();
+  let piped = 3 |> flow<int>[ inc, dbl ];
+  io.stdout <| string.format("OK:{}|{}|{}|{}|{}\\n", [
+    vec.len(r),
+    option.unwrap_or(v0, -1),
+    option.unwrap_or(a0, -1),
+    option.unwrap_or(c0, "?"),
+    piped,
+  ]);
+  0
+};
+export main;
+""", 0, want_out="OK:3|0|10|x|8\n", run_it=True)
+
+        check("stdlib_path_cli_json", """
+import [
+  io: "std/core/io",
+  "std/core/path",
+  "std/core/cli",
+  "std/core/json",
+  "std/core/option",
+  "std/core/result",
+  "std/core/string",
+];
+let main = lmb ()<int> {
+  let p = path.join("a/b/../c", "app.mud");
+  let args = cli.parse(["run", "app.mud", "--release", "--out=bin/app"]);
+  let parsed = json.parse("{\\"k\\":42,\\"ok\\":true,\\"arr\\":[1,2]}");
+  var jtxt = "err";
+  if result.is_ok(parsed) {
+    let j = result.unwrap(parsed);
+    jtxt = json.stringify(j)
+  };
+  io.stdout <| string.format("OK:{}|{}|{}|{}|{}|{}|{}\\n", [
+    p,
+    path.dirname(p),
+    path.basename(p),
+    path.ext(p),
+    cli.has_flag(args, "release"),
+    cli.get_opt_or(args, "out", ""),
+    jtxt,
+  ]);
+  0
+};
+export main;
+""", 0, want_out='OK:a/c/app.mud|a/c|app.mud|.mud|1|bin/app|{"k":42,"ok":true,"arr":[1,2]}\n', run_it=True)
 
     if fails:
         for f in fails:

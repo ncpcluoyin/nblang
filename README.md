@@ -17,12 +17,11 @@ nblang 是一门小而统一、可自举的静态类型语言：编译到确定�
 
 ## 当前状态
 
-- **主编译器**：[`stage2/`](stage2/)（完全用 nblang 编写的自举编译器，二进制 `stage2/bin/nblc1(.exe)`），当前自举不动点 **3,645,207 bytes**。
-- **C 种子**：[`stage1b/seed/nblc.c`](stage1b/seed/nblc.c) 已与 `stage2` 同步重封，可独立重建自举链。
-- **静态注解覆盖率**：`tools/check_static.py` **756/756 (100.0%)**。
-- **回归测试**：`tests/v4/run.py` **357 项**（含 trait/impl、泛型特化、内聚 record、`flow`、`<|`/`|>`、`for` 区间与下标迭代、`vec` 组合子、`main` 退出码等）。
+- **主编译器**：[`stage2/`](stage2/)（完全用 nblang 编写的自举编译器，二进制 `stage2/bin/nblc1(.exe)`），可通过 `python3 bootstrap.py` 验证 fixpoint。
+- **一键驱动**：[`tools/nbl.py`](tools/nbl.py)（支持 `nbl run` / `nbl build` / `nbl check`，自动链接 `runtime/nbrt_*.c` 并透传 `main` 退出码）。
+- **C 种子**：[`stage1b/seed/nblc.c`](stage1b/seed/nblc.c)。
 - **编辑器支持**：零依赖纯 Node.js LSP + VS Code 扩展 [`editors/nblang-0.3.0.vsix`](editors/nblang-0.3.0.vsix)（详见 [`editors/vscode/README.md`](editors/vscode/README.md)）。
-- **冻结规范与进度**：[`docs/syntax-freeze.md`](docs/syntax-freeze.md)、[`docs/progress.md`](docs/progress.md)、[`docs/bootstrap.md`](docs/bootstrap.md)。
+- **语法规范与进度**：[`docs/syntax-freeze.md`](docs/syntax-freeze.md)、[`docs/progress.md`](docs/progress.md)、[`docs/bootstrap.md`](docs/bootstrap.md)。
 
 > `stage0/`（Python）与 `stage1/`/`stage1a/` 仅作为历史冻结锚点保留，不再接受新功能。
 
@@ -83,15 +82,22 @@ let Point = record[
 - 在 `impl[...]` 与固有方法中，首个 `self` 参数可省略类型标注（自动按外层 `Self` 补齐推断）。
 - 全部采用编译期静态单态化派发，零虚表、零额外运行时开销。
 
-### 3. 管道 `|>`、写入 `<|` 与 `flow` 工作流
+### 3. 数据流主线：`Source -> |> / flow -> <| Sink`
 
 ```nblang
-;; |> 左 -> 右变换，支持占位符 -（多 - 自动绑定临时变量避免重复求值）
-let v = 3 |> flow<int>[ inc, dbl ];              ;; 纯静态 flow 零分配内联展开为 dbl(inc(3))
+import [
+  io: "std/core/io",
+  src: "std/core/source",
+  "std/core/string",
+];
 
-;; <| 右 -> 左写入（优先级低于 |>、高于 =、左结合），支持 vec / set / Flow / io.Stream / Sink
-xs <| 1 <| 2 <| 10 |> inc |> dbl;
-out <| "count=" <| 42 |> string.to_string <| "\n";
+;; io.stdout / io.stderr / io.stdin 直接是 Stream (record[fd:int]) 并实现 Sink<str>（纯 trait 静态派发）
+io.stdout <| "hello" <| " " <| "nblang\n";
+
+;; Source -> |> / flow -> <| Sink
+let xs = src.range(0, 5) |> src.collect_int;
+let v = 3 |> flow<int>[ inc, dbl ];              ;; 纯静态 flow 零分配内联展开为 dbl(inc(3))
+io.stdout <| (v |> string.to_string) <| "\n";
 ```
 
 - `flow<Ctx>[...]`（纯链）与 `flow<Ctx, E>[...]`（`Result` 链，自动提升纯步骤）无需手动 `import`。
@@ -100,7 +106,7 @@ out <| "count=" <| 42 |> string.to_string <| "\n";
 
 ### 4. 标准库与 FFI
 
-- `stage2/std/core/`：`array`、`vec`（含 `filter`/`fold`/`find`/`zip`/`take`/`skip` 等组合子）、`map`、`set`、`string`、`option`、`result`、`flow`、`sink`、`sort`、`io`（含 `Stream`/`stdout_stream`/`stderr_stream`）、`fs`、`gc`。
+- `stage2/std/core/`：`array`、`vec`（含 `filter`/`fold`/`find`/`zip`/`take`/`skip`）、`map`、`set`、`string`、`option`、`result`、`flow`、`sink`、`source`、`sort`、`io`（`Stream`/`stdin`/`stdout`/`stderr` 纯 `record + trait + impl`）、`fs`、`gc`、`path`、`cli`、`json`。
 - FFI：`c_header` / `c_link` / `c_bind_func` / `c_bind_value` / `c_bind_field` / `c_bind_field_set` / `c_bind_deref` / `c_bind_deref_set` / `c_bind_alloc`。
 
 ---
@@ -145,19 +151,29 @@ python3 bootstrap.py --from build/nblc1_prev.exe
 python3 bootstrap.py --update-seed
 ```
 
-### 编译并运行一个 `.mud` 程序
+### 编译并运行一个 `.mud` 程序（推荐使用 `tools/nbl.py`）
 
 ```powershell
-# 仅类型检查
-stage2\bin\nblc1.exe -I stage2 -c app.mud
+# 一键类型检查
+python3 tools/nbl.py check app.mud
 
-# 生成 C 并链接运行
+# 一键编译并运行（自动链接 runtime/nbrt_*.c，透传 main 退出码）
+python3 tools/nbl.py run app.mud -- --flag --name=nblang
+
+# 一键编译为可执行文件
+python3 tools/nbl.py build app.mud -o build\app.exe --release
+```
+
+高级用法（手动调用 `nblc1` 与 `gcc`）：
+
+```powershell
 stage2\bin\nblc1.exe -I stage2 -o build\app.c app.mud
 gcc -O2 -w -Iruntime build\app.c `
   runtime/nbrt_core.c runtime/nbrt_data.c runtime/nbrt_ffi.c `
   runtime/nbrt_gc.c runtime/nbrt_io.c runtime/nbrt_value.c `
   -lm -o build\app.exe
 .\build\app.exe
+```
 ```
 
 ### 常用检查与测试

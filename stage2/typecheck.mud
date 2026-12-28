@@ -2391,19 +2391,6 @@ let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
           return lr
         }
       };
-      ;; io.Stream: record[ fd: int ]
-      if array.len(ln.ys) == 1
-         and array.at(ln.ys, 0) == "fd"
-         and __kind(st, array.at(ln.xs, 0)) == K_INT {
-        if st.strict > 0 {
-          __unify_hard(st, node, T_STR, rt, "stream '<|' item")
-        } else {
-          __unify(st, node, T_STR, rt, "stream '<|' item")
-        };
-        let r0<arr<str>> = ["stream"];
-        map.put(st.auto_types, sk_key, [r0]);
-        return lr
-      };
       ;; Flow<Ctx, E> / PureFlow<Ctx>: names + steps + hooks + __call
       if array.len(ln.ys) == 4
          and array.at(ln.ys, 0) == "names" and array.at(ln.ys, 1) == "steps"
@@ -2568,17 +2555,6 @@ let __index = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr
 
 let __field = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, recv:Node, name:str]>)<int> {
   st.stats.fields = st.stats.fields + 1;
-  if st.io_mod_tid >= 0 {
-    let r0 = node.recv;
-    if r0.k == ast.K_SYM {
-      let mrt = __lookup(ctx, r0.name);
-      if mrt >= 0 and __resolve(st, mrt) == __resolve(st, st.io_mod_tid) {
-        if node.name == "stdin" or node.name == "stdout" or node.name == "stderr" {
-          return T_INT
-        }
-      }
-    }
-  };
   let recv = __expr(st, ctx, node.recv);
   let r = __resolve(st, recv);
   let n = vec.get(st.nodes, r);
@@ -4146,31 +4122,6 @@ let __io_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:a
     return T_NULL
   };
   if name == "panic" and argc == 1 { return T_NULL };
-  if name == "read_byte" and argc == 1 {
-    __need_mask(st, node, vec.get(av, 0), B_INT, "read_byte fd");
-    return T_UNKNOWN
-  };
-  if name == "read_byte_opt" and argc == 1 {
-    __need_mask(st, node, vec.get(av, 0), B_INT, "read_byte_opt fd");
-    return __option(st, T_INT)
-  };
-  if name == "read_line" and argc == 1 {
-    __need_mask(st, node, vec.get(av, 0), B_INT, "read_line fd");
-    return __nullable(st, T_STR)
-  };
-  if name == "read_line_opt" and argc == 1 {
-    __need_mask(st, node, vec.get(av, 0), B_INT, "read_line_opt fd");
-    return __option(st, T_STR)
-  };
-  if name == "read_all" and argc == 1 {
-    __need_mask(st, node, vec.get(av, 0), B_INT, "read_all fd");
-    return T_STR
-  };
-  if name == "write" and argc == 2 {
-    __need_mask(st, node, vec.get(av, 0), B_INT, "write fd");
-    __need_mask(st, node, vec.get(av, 1), B_STR, "write string");
-    return T_NULL
-  };
   if (name == "say" or name == "print") and argc == 1 { return T_NULL };
   if name == "executable_path" and argc == 0 { return T_STR };
   -1

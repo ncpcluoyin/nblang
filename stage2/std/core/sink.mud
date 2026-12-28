@@ -1,16 +1,18 @@
 ;; std/core/sink.mud — `<|` 容器写入 / Sink 约定与统一辅助函数（v4）
 ;;
+;; `io.Stream` 已在 `std/core/io.mud` 中通过纯 `record + trait + impl` 实现
+;; `Sink<str>`，直接走标准 trait 静态派发（编译器无 `io.Stream` 内置特判）。
+;;
 ;; 自定义类型只需声明并实现 `Sink` trait 的 `push: fn(Self, Item) -> Self`：
-;;   let Sink = trait[ push: fn(Self, int) -> Self ];
-;;   let Sink<MyBuf> = impl[ push: lmb (self<MyBuf>, x<int>)<MyBuf> { ... } ];
+;;   let Sink<Item> = trait[ push: fn(Self, Item) -> Self ];
+;;   let Sink<MyBuf, int> = impl[ push: lmb (self, x<int>)<MyBuf> { ... } ];
 ;;   buf <| 1 <| 2;
 ;;
-;; 内置直接支持 `<|` 的类型：
+;; 仍保留编译器内置快速路径的容器类型：
 ;;   - `vec<T>`            ：追加元素（内联 `nb_vec_push`）
 ;;   - `map<T, int>` (set) ：加入集合（`set.add` / `map.put_if_absent`）
 ;;   - `Flow<Ctx, E>`      ：追加步骤（`flow.step`）
 ;;   - `PureFlow<Ctx>`     ：追加步骤（`flow.pure_step`）
-;;   - `io.Stream`         ：写入字符串（`nb_write_fd`）
 
 import [
   "std/core/vec",
@@ -29,7 +31,7 @@ let push_set = lmb<T>(let s<map<T, int>>, let x<T>)<map<T, int>> {
 };
 
 let push_stream = lmb (let out<record[fd: int]>, let s<str>)<record[fd: int]> {
-  io.write_fd(out.fd, s);
+  io.write(out, s);
   out
 };
 

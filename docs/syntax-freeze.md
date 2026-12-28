@@ -117,7 +117,8 @@ let Show<T> = impl[
 - 错误传播与空值：`?`（Result / Option 注解函数内）；`is null` / `is not null`。
 - UFCS：`x.f(args)` / `x.f<T>(args)`。
 - 管道 `|>`（左结合）：支持占位符 `-`（单 `-` 替位，多 `-` 绑定临时变量防重复求值）。
-- 写入 `<|`（优先级低于 `|>`、高于 `=`、左结合）：基于 `Sink<Item>` trait（`std/core/sink.mud`），支持 `vec<T>`、`set<T>`（`map<T, int>`）、`Flow<Ctx, E>` / `PureFlow<Ctx>`、`io.Stream` 及自定义类型。
+- 写入 `<|`（优先级低于 `|>`、高于 `=`、左结合）：基于 `Sink<Item>` trait（`std/core/sink.mud`）；`io.stdout` / `io.stderr` / `io.stdin` 均为 `io.Stream` (`record[fd: int]`)，通过纯 `record + trait + impl` 实现 `Sink<str>`（无编译器内置小灶）。`vec<T>`、`set<T>`（`map<T, int>`）、`Flow<Ctx, E>` / `PureFlow<Ctx>` 保留快速路径。
+- 拉取 `Source<Item>`（`std/core/source.mud`）：与 `Sink<Item>` 对称，提供 `RangeSource`、`VecSource<T>`、`ArrSource<T>`、`StrSource`、`StreamLineSource`。
 - Workflow 字面量（无需手动 `import`）：
   - `flow<Ctx>[ f, g ]`（纯链）
   - `flow<Ctx, E>[ step1, "name": step2 if cond, on: hook, ...sub ]`（Result 链，自动提升纯步骤）
@@ -137,6 +138,8 @@ let Show<T> = impl[
 
 - `Option<T>`：`some` / `none` / `is_some` / `is_none` / `unwrap` / ...
 - `Result<T, E>`：`ok` / `err` / `is_ok` / `is_err` / `unwrap` / `map` / `and_then` / `or_else` / ...
-- `Sink<Item>`：`std/core/sink.mud`
+- `Sink<Item>`：`std/core/sink.mud`（`io.Stream` 在 `std/core/io.mud` 内直接实现 `Sink<str>`）
+- `Source<Item>`：`std/core/source.mud`
 - `Flow<Ctx, E>` / `PureFlow<Ctx>`：`std/core/flow.mud`
+- 日常工具：`std/core/path.mud`、`std/core/cli.mud`、`std/core/json.mud`
 - `gc`：`enable` / `limit` / `collect` / `on` / `live` / `count`

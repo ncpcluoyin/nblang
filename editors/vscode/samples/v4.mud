@@ -5,6 +5,7 @@ import [
   "std/core/map",
   "std/core/vec",
   "std/core/result",
+  src: "std/core/source",
   wf: "std/core/flow",
 ];
 
@@ -40,8 +41,10 @@ let main = lmb ()<int> {
   let res<Result<int, str>> = result.ok<int, str>(x);
   let casted<int> = 3.5<int>;
   let ok<int> = 1 < 2;
+  let xs<vec<int>> = src.range(0, 5) |> src.collect_int;
   let pipeline = flow<int>[ inc, lmb (n) { n * 2 }, ];
   let piped<int> = 3 |> add_int(10, -) |> pipeline;
+  io.stdout <| "stream ok\n";
   match x {
     1 -> io.say("one"),
     _ -> io.say(s),

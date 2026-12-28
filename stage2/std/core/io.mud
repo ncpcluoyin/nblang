@@ -31,40 +31,57 @@ let executable_path = c_bind_func("nb_executable_path", [], value);
 let exit        = c_bind_func("nb_exit",        [value], none);
 let panic       = c_bind_func("nb_panic",       [value], none);
 
-;; 句柄名字（02 §3.3 末尾写死的三个值）。
-let stdin  = 0;
-let stdout = 1;
-let stderr = 2;
+;; 句柄常量（底层薄绑定 write_fd/read_fd 使用）。
+let STDIN_FD  = 0;
+let STDOUT_FD = 1;
+let STDERR_FD = 2;
+
+;; Sink trait（与 std/core/sink 约定一致，支持 `io.stdout <| "hello\n"` 纯 trait 静态派发）。
+let Sink<Item> = trait[
+  push: fn(Self, Item) -> Self,
+];
+
+;; 可链式写入 / 读取的流对象（纯 record + trait + impl）。
+let Stream = record[
+  fd: int,
+  Sink<str>: impl[
+    push: lmb (self, s<str>)<Stream> {
+      write_fd(self.fd, s);
+      self
+    },
+  ],
+];
+
+let stream = lmb (let fd<int>)<Stream> {
+  record[ fd: fd ]
+};
+
+let stdin<Stream>  = record[ fd: STDIN_FD ];
+let stdout<Stream> = record[ fd: STDOUT_FD ];
+let stderr<Stream> = record[ fd: STDERR_FD ];
 
 ;; ── 便利层：读（02 §3.1）───────────────────────────────────────────────
 
 ;; 一个字节的码位；EOF 给 null。
-let read_byte = lmb (let fd<int>)<int,null> {
-  let chunk = read_fd(fd, 1);
+let read_byte = lmb (let s<Stream>)<int,null> {
+  let chunk = read_fd(s.fd, 1);
   if array.len(chunk) == 0 { null } else { string.character_code(chunk) }
 };
 
 ;; v4：Option<int> 版本的逐字节读；EOF 给 none()。
-let read_byte_opt = lmb (let fd<int>)<Option<int>> {
-  let chunk<str> = read_fd(fd, 1);
+let read_byte_opt = lmb (let s<Stream>)<Option<int>> {
+  let chunk<str> = read_fd(s.fd, 1);
   if array.len(chunk) == 0 { option.none() } else { option.some(string.character_code(chunk)) }
 };
 
 ;; 一行，不含行尾换行；EOF 且无残留给 null；末行没有换行也算一行。
-;;
-;; 02 §3.3 的注记说 read_line "需要跨调用保存读到一半的缓冲"，那是给
-;; **按大块缓冲**的实现准备的。这里每次只 read_fd(fd, 1)，一次 read(2)
-;; 恰好停在换行处，不会多读，因此不需要模块级 var，也就没有跨调用状态。
-;;
-;; seen 记录"读到了非换行字节"：空行（首字节就是 \n）应给 ""，而一来就
-;; EOF 才给 null，两者靠 seen 与 eof 区分。行尾 \r 去掉。
-let read_line = lmb (let fd<int>)<str?> {
+let read_line = lmb (let s<Stream>)<str?> {
   let buf<vec<str>> = vec.new();
   var ended = 0;
   var eof = 0;
   var seen = 0;
   while ended == 0 and eof == 0 {
-    let chunk<str> = read_fd(fd, 1);
+    let chunk<str> = read_fd(s.fd, 1);
     if array.len(chunk) == 0 {
       eof = 1
     } else {
@@ -77,8 +94,6 @@ let read_line = lmb (let fd<int>)<str?> {
       }
     }
   };
-  ;; 去掉行尾 \r（Windows 文本行）。只剩一个 \r 时 buf 变空但 seen 仍是 1，
-  ;; 所以那是"空行"而不是 EOF。
   if vec.len(buf) > 0 {
     if string.character_code(vec.get(buf, vec.len(buf) - 1)) == 13 {
       vec.pop(buf);
@@ -88,12 +103,12 @@ let read_line = lmb (let fd<int>)<str?> {
 };
 
 ;; 读到 EOF 的全部字节：按块攒，最后一次 join（O(n) 而非 O(n^2)）。
-let read_all = lmb (let fd<int>)<str> {
+let read_all = lmb (let s<Stream>)<str> {
   let buf<vec<str>> = vec.new();
-  var chunk<str> = read_fd(fd, 4096);
+  var chunk<str> = read_fd(s.fd, 4096);
   while array.len(chunk) > 0 {
     vec.push(buf, chunk);
-    chunk = read_fd(fd, 4096)
+    chunk = read_fd(s.fd, 4096)
   };
   string.join(vec.to_array(buf), "")
 };
@@ -101,13 +116,11 @@ let read_all = lmb (let fd<int>)<str> {
 ;; ── 便利层：写（02 §3.1）───────────────────────────────────────────────
 
 ;; 写字符串，不追加换行。
-let write = lmb (let fd<int>, let s<str>)<null> {
-  write_fd(fd, s)
+let write = lmb (let s<Stream>, let text<str>)<null> {
+  write_fd(s.fd, text)
 };
 
-;; 先 to_string 再补一个换行。02 §3.1 的语义写作
-;; `write(stdout, to_string(x)) 再补 "\n"`；这里就是两次 write，避免依赖
-;; string.format 的变参形态（规范缺口见 string.mud 文件头）。
+;; 先 to_string 再补一个换行。
 let say = lmb (let x<int,float,str,null>)<null> {
   write(stdout, string.to_string(x));
   write(stdout, "\n")
@@ -118,27 +131,16 @@ let print = lmb (let x<int,float,str,null>)<null> {
   write(stdout, string.to_string(x))
 };
 
-;; 可链式写入的流句柄（配合 `<|` 运算符，避免与普通 int 冲突）。
-let Stream = record[ fd: int ];
-
-let stream = lmb (let fd<int>)<Stream> {
-  record[ fd: fd ]
-};
-
-let stdout_stream = lmb ()<Stream> {
-  record[ fd: stdout ]
-};
-
-let stderr_stream = lmb ()<Stream> {
-  record[ fd: stderr ]
-};
+let stdout_stream = lmb ()<Stream> { stdout };
+let stderr_stream = lmb ()<Stream> { stderr };
 
 export read_fd, write_fd, open, close, isatty, environment, arguments, exit,
        panic, read_byte, read_byte_opt, read_line, read_line_opt, read_all,
-       write, say, print, executable_path, stdin, stdout, stderr,
-       Stream, stream, stdout_stream, stderr_stream;
+       write, say, print, executable_path,
+       STDIN_FD, STDOUT_FD, STDERR_FD, stdin, stdout, stderr,
+       Stream, stream, stdout_stream, stderr_stream, Sink;
 
-let read_line_opt = lmb (let fd<int>)<Option<str>> {
-  let s<str?> = read_line(fd);
-  if s is null { option.none() } else { option.some(s) }
+let read_line_opt = lmb (let s<Stream>)<Option<str>> {
+  let line<str?> = read_line(s);
+  if line is null { option.none() } else { option.some(line) }
 };
