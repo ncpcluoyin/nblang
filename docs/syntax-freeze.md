@@ -110,6 +110,12 @@ let Show<T> = impl[
 - `match`：`match subject [ pattern: expr, pattern if guard: expr, ... ]`（支持 `match arr[0] [ 1: "a", _: "b" ]` 无歧义解析）。
 - 受限无标注 lambda 在参数全部具体化后自动升级为严格检查。
 
+- `let _ = expr;`：显式丢弃表达式返回值（同一作用域允许多次，不进入符号表，不可读取；禁止 `var _ = ...`）。
+- 函数/lambda 参数允许 `_`：`lmb (_, y<int>)<int> { y }`、`lmb (_<int>, _<str>, y<int>)<int> { y }`（可重复；禁止 `var _`）。
+- `for` 循环变量允许 `_`：`for _ in 0..5 { ... }`、`for _, x in xs { ... }`、`for i, _ in xs { ... }`（覆盖区间、内置容器与 `Source<Item>`；禁止 `var _`）。
+- 表达式位置读取 `_` 直接报错（`'_' is only a wildcard pattern, not an expression`）。
+- 管道占位符仍统一使用 `-`，不与 `_` 混用。
+
 ## 6. 表达式、管道与 Workflow
 
 - 控制流：`if/else`、`while`、`for`、`match`、`defer`（块作用域 LIFO）。
@@ -126,7 +132,8 @@ let Show<T> = impl[
 - Workflow 字面量（无需手动 `import`）：
   - `flow<Ctx>[ f, g ]`（纯链）
   - `flow<Ctx, E>[ step1, "name": step2 if cond, on: hook, ...sub ]`（Result 链，自动提升纯步骤）
-  - 含 `__call: fn(...) -> R` 的 record 可直接调用、接入 `|>` 或隐式转为 `fn`。
+  - 含 `__call: fn(...)<R>` 的 record 可直接调用、接入 `|>` 或隐式转为 `fn`。
+  - 预绑定 I/O 执行流（`IoFlow<Ctx, In, Out, E>`，`std/core/flow.mud`）：通过强类型函数字段 `read: fn()<Option<In>>` 与 `write: fn(Out)<null>` 预先绑定输入/输出端（支持 `io_new` / `bind_in` / `bind_out` / `with_io` 与 `stream_reader` / `stream_writer` 适配器）；步骤签名为 `fn(Ctx, IoHandle<In, Out>)<Result<Ctx, E>>`，执行到具体步骤时按需显式读写并返回下一步的显式状态 `Result<Ctx, E>`（支持 `Option<T>` 或构造新 `Ctx` 清空字段，兼容 `Result` 短路与 `io_run_trace`）。
 
 ## 7. 模块、FFI 与退出码
 

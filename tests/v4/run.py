@@ -6101,6 +6101,147 @@ let main = lmb ()<int> { 0 };
 export main;
 """, 1, want_err="<")
 
+        check("discard_binding_let_param_for", """
+import [ io: "std/core/io", "std/core/string", "std/core/option", "std/core/source" ];
+
+let _ = 1;
+let _ = "ignored"; let _ = 2;
+
+let pick_last = lmb (_, y<int>)<int> { y };
+let pick_mid = lmb (_<int>, y<int>, _<str>)<int> { y };
+
+let counter_src<type> = record[
+  cur: int,
+  end: int,
+  Source<int>: impl[
+    next: lmb (self)<Option<int>> {
+      if self.cur >= self.end { return option.none<int>() };
+      let v = self.cur;
+      self.cur = self.cur + 1;
+      option.some<int>(v)
+    },
+  ],
+];
+
+let main = lmb ()<int> {
+  let _ = 10;
+  let _ = "again";
+  let a = pick_last(99, 7);
+  let b = pick_mid(1, 5, "x");
+  var c = 0;
+  for _ in 0..3 { c = c + 1 };
+  let xs = [10, 20, 30];
+  var s = 0;
+  for _, x in xs { s = s + x };
+  var idx_sum = 0;
+  for i, _ in xs { idx_sum = idx_sum + i };
+  var sc = 0;
+  let cs<counter_src> = record[ cur: 0, end: 4 ];
+  for _ in cs { sc = sc + 1 };
+  io.stdout <| string.format("OK:{}|{}|{}|{}|{}|{}\\n", [a, b, c, s, idx_sum, sc]);
+  0
+};
+export main;
+""", 0, want_out="OK:7|5|3|60|3|4\n", run_it=True)
+
+        check("bad_discard_read_expr", """
+let main = lmb ()<int> {
+  let _ = 1;
+  _
+};
+export main;
+""", 1, want_err="wildcard pattern")
+
+        check("bad_discard_var_let", """
+let main = lmb ()<int> {
+  var _ = 1;
+  0
+};
+export main;
+""", 1, want_err="mutable")
+
+        check("bad_discard_var_param", """
+let f = lmb (var _)<int> { 0 };
+let main = lmb ()<int> { f(1) };
+export main;
+""", 1, want_err="mutable")
+
+        check("bad_discard_var_for", """
+let main = lmb ()<int> {
+  for var _ in 0..3 {
+  };
+  0
+};
+export main;
+""", 1, want_err="mutable")
+
+        check("flow_io_bound_steps_and_short_circuit", """
+import [ io: "std/core/io", "std/core/string", "std/core/vec", "std/core/option", "std/core/result", flow: "std/core/flow" ];
+
+let job_ctx<type> = record[
+  raw: Option<str>,
+  out: Option<str>,
+  fail: int,
+];
+
+let io_h<type> = record[
+  read: fn()<Option<str>>,
+  write: fn(str)<null>,
+];
+
+let main = lmb ()<int> {
+  let inbox<vec<str>> = vec.new();
+  vec.push(inbox, "alpha");
+  vec.push(inbox, "beta");
+  var pos = 0;
+  let outbox<vec<str>> = vec.new();
+
+  let reader = lmb ()<Option<str>> {
+    if pos >= vec.len(inbox) { return option.none<str>() };
+    let v = vec.get(inbox, pos);
+    pos = pos + 1;
+    option.some<str>(v)
+  };
+  let writer = lmb (s<str>)<null> {
+    vec.push(outbox, s);
+    null
+  };
+
+  let init_r = lmb ()<Option<str>> { option.none<str>() };
+  let init_w = lmb (_<str>)<null> { null };
+  let wf = flow.io_new<job_ctx, str, str, str>(init_r, init_w);
+  let _ = flow.io_step<job_ctx, str, str, str>(wf, "read", lmb (ctx<job_ctx>, h<io_h>)<Result<job_ctx, str>> {
+    let rf = h.read;
+    let m = rf();
+    if option.is_none(m) == 1 { return result.err<job_ctx, str>("eof") };
+    result.ok<job_ctx, str>(record[ raw: m, out: option.none<str>(), fail: ctx.fail ])
+  });
+  let _ = flow.io_step<job_ctx, str, str, str>(wf, "transform", lmb (ctx<job_ctx>, _)<Result<job_ctx, str>> {
+    if ctx.fail != 0 { return result.err<job_ctx, str>("boom") };
+    let v = option.unwrap(ctx.raw);
+    result.ok<job_ctx, str>(record[ raw: option.none<str>(), out: option.some<str>(string.format("{}!", [v])), fail: ctx.fail ])
+  });
+  let _ = flow.io_step<job_ctx, str, str, str>(wf, "write", lmb (ctx<job_ctx>, h<io_h>)<Result<job_ctx, str>> {
+    if option.is_some(ctx.out) == 1 {
+      let wf_fn = h.write;
+      wf_fn(option.unwrap(ctx.out))
+    };
+    result.ok<job_ctx, str>(record[ raw: option.none<str>(), out: option.none<str>(), fail: ctx.fail ])
+  });
+
+  let bound = flow.bind_out<job_ctx, str, str, str>(flow.bind_in<job_ctx, str, str, str>(wf, reader), writer);
+  let r1 = flow.io_run<job_ctx, str, str, str>(bound, record[ raw: option.none<str>(), out: option.none<str>(), fail: 0 ]);
+  let tr2 = flow.io_run_trace<job_ctx, str, str, str>(bound, record[ raw: option.none<str>(), out: option.none<str>(), fail: 1 ]);
+  let ok1 = result.is_ok(r1);
+  let err2 = result.is_err(tr2.res);
+  let out0 = vec.get(outbox, 0);
+  let outn = vec.len(outbox);
+  io.stdout <| string.format("OK:{}|{}|{}|{}|{}\\n", [ok1, err2, tr2.failed_at, out0, outn]);
+  0
+};
+export main;
+""", 0, want_out="OK:1|1|transform|alpha!|1\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

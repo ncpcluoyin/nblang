@@ -563,7 +563,9 @@ let scan_top_level = lmb (let info<record[name:str, display:str, path:str, file_
     };
     let name_tok = array.at(tokens, cursor);
     let name = name_tok.text;
-    if __vec_contains(top_bindings, name) == 0 { vec.push(top_bindings, name) };
+    if name != "_" and __vec_contains(top_bindings, name) == 0 {
+      vec.push(top_bindings, name)
+    };
 
     ;; 形状：let NAME = import ( STR ) —— 偏移相对 name_tok（cursor）。
     if kind_tok.text == "let"

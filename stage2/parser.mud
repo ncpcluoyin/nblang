@@ -528,6 +528,24 @@ let __expect_name = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, 
   __advance(st)
 };
 
+;; 与 __expect_name 相同，但允许丢弃绑定 `_`（用于 let/for/lmb 参数位置）。
+let __expect_binding_name = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let what<str>)<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]> {
+  let tok = __peek(st, 0);
+  if tok.kind != lexer.TK_IDENT {
+    __error(st, string.format("expected {}, got {}",
+                              [what, __describe(tok)]))
+  };
+  let text = tok.text;
+  if __is_keyword(text) == 1 {
+    __error_at(st, string.format("reserved keyword '{}' cannot be used as {}",
+                                 [text, what]), tok)
+  };
+  if __is_ascii(text) == 0 {
+    __error_at(st, "identifier must be ascii", tok)
+  };
+  __advance(st)
+};
+
 ;; ═══════════════════════════════════════════════════════════════════════
 ;; 作用域（只管重复绑定，不管 unbound）
 ;; ═══════════════════════════════════════════════════════════════════════
@@ -1504,7 +1522,7 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
       __advance(st)
     }
   };
-  var name_tok = __expect_name(st, "a loop variable name");
+  var name_tok = __expect_binding_name(st, "a loop variable name");
   var types = __parse_optional_typeset(st);
   var has_idx = 0;
   var idx_mode = "let";
@@ -1524,8 +1542,14 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
         __advance(st)
       }
     };
-    name_tok = __expect_name(st, "a loop value variable name");
+    name_tok = __expect_binding_name(st, "a loop value variable name");
     types = __parse_optional_typeset(st)
+  };
+  if has_idx == 1 and idx_name == "_" and idx_mode == "var" {
+    __error_at(st, "'_' discard binding cannot be mutable", tok)
+  };
+  if name_tok.text == "_" and mode == "var" {
+    __error_at(st, "'_' discard binding cannot be mutable", name_tok)
   };
   __expect_text_as(st, "in", "'in' after the loop variable");
   let iter = __parse_expr(st);
@@ -1544,9 +1568,18 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
 
   __push_scope(st);
   if has_idx == 1 {
-    __declare(st, idx_name, name_tok.line, name_tok.col)
+    if idx_name == "_" {
+      idx_name = string.format("__wild_fi_{}_{}_{}", [tok.line, tok.col, st.pos])
+    } else {
+      __declare(st, idx_name, name_tok.line, name_tok.col)
+    }
   };
-  __declare(st, name_tok.text, name_tok.line, name_tok.col);
+  var val_name = name_tok.text;
+  if val_name == "_" {
+    val_name = string.format("__wild_fv_{}_{}_{}", [name_tok.line, name_tok.col, st.pos])
+  } else {
+    __declare(st, val_name, name_tok.line, name_tok.col)
+  };
   st.loop_depth = st.loop_depth + 1;
   var body = __parse_block_no_scope(st);
   st.loop_depth = st.loop_depth - 1;
@@ -1572,7 +1605,7 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
     body = __block(tok, vec.to_array(bstmts))
   };
 
-  var loop_expr<Node> = __for(tok, mode, name_tok.text, iter, body, types);
+  var loop_expr<Node> = __for(tok, mode, val_name, iter, body, types);
   if is_range == 1 and end_expr is not null {
     let rn_s = string.format("__rs_{}_{}", [tok.line, tok.col]);
     let rn_e = string.format("__re_{}_{}", [tok.line, tok.col]);
@@ -1580,7 +1613,7 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
     let sym_e = __sym(tok, rn_e);
     if step_expr is null {
       let one = __int(tok, 1, 0);
-      let br = __build_range_branch(tok, mode, name_tok.text, types, sym_s, one, ">=", sym_e, body);
+      let br = __build_range_branch(tok, mode, val_name, types, sym_s, one, ">=", sym_e, body);
       loop_expr = __block(tok, [
         __let(tok, rn_s, iter, null),
         __let(tok, rn_e, end_expr, null),
@@ -1591,8 +1624,8 @@ let __parse_for = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, li
       let sym_st = __sym(tok, rn_st);
       let zero = __int(tok, 0, 0);
       let one = __int(tok, 1, 0);
-      let pos_br = __build_range_branch(tok, mode, name_tok.text, types, sym_s, sym_st, ">=", sym_e, body);
-      let neg_br = __build_range_branch(tok, mode, name_tok.text, types, __binary(tok, "-", sym_e, one), sym_st, "<", sym_s, body);
+      let pos_br = __build_range_branch(tok, mode, val_name, types, sym_s, sym_st, ">=", sym_e, body);
+      let neg_br = __build_range_branch(tok, mode, val_name, types, __binary(tok, "-", sym_e, one), sym_st, "<", sym_s, body);
       loop_expr = __block(tok, [
         __let(tok, rn_s, iter, null),
         __let(tok, rn_e, end_expr, null),
@@ -1843,13 +1876,20 @@ let __parse_lambda_params = lmb (let st<record[tokens:arr<record[kind:int, file_
           __advance(st)
         }
       };
-      let name_tok = __expect_name(st, "a parameter name");
-      let name = name_tok.text;
-      if map.has(seen, name) == 1 {
-        __error_at(st, string.format("duplicate parameter: {}", [name]),
-                   name_tok)
+      let name_tok = __expect_binding_name(st, "a parameter name");
+      var name = name_tok.text;
+      if name == "_" {
+        if mode == "var" {
+          __error_at(st, "'_' discard binding cannot be mutable", name_tok)
+        };
+        name = string.format("__wild_p_{}_{}_{}", [name_tok.line, name_tok.col, st.pos])
+      } else {
+        if map.has(seen, name) == 1 {
+          __error_at(st, string.format("duplicate parameter: {}", [name]),
+                     name_tok)
+        };
+        map.put(seen, name, 1)
       };
-      map.put(seen, name, 1);
       let types = __parse_optional_typeset(st);
       vec.push(params, __param(mode, name, name_tok.line, name_tok.col,
                                types));
@@ -2831,7 +2871,29 @@ let __parse_enum = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
 ;; `let NAME = expr;` / `var NAME = expr;`
 let __parse_binding = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let mode<str>, let top_level<int>)<Node> {
   let tok = __advance(st);
-  let name_tok = __expect_name(st, "a binding name");
+  let name_tok = __expect_binding_name(st, "a binding name");
+  if name_tok.text == "_" {
+    if mode != "let" {
+      __error_at(st, "'_' discard binding cannot be mutable; use 'let _ = ...;'", name_tok)
+    };
+    if __peek(st, 0).text == "<" and __peek(st, 1).kind == lexer.TK_IDENT
+       and __peek(st, 2).text == ">" {
+      let dm = __peek(st, 1).text;
+      if dm == "type" or dm == "trait" or dm == "impl" {
+        __error_at(st, string.format("'_' cannot be used as a '{}' declaration name", [dm]), __peek(st, 1))
+      }
+    };
+    let dtypes = __parse_optional_typeset(st);
+    __expect_text(st, "=");
+    let dsaved = st.import_ok;
+    st.import_ok = 0;
+    if top_level == 1 { st.import_ok = 1 };
+    let dval = __parse_expr(st);
+    st.import_ok = dsaved;
+    __expect_text_as(st, ";", "';' after binding");
+    let dname = string.format("__wild_b_{}_{}_{}", [name_tok.line, name_tok.col, st.pos]);
+    return __let(tok, dname, dval, dtypes)
+  };
   ;; 1) 检查显式声明期元标注：<type> / <trait> / <impl>（无首字母大写限制，仅允许顶层 let）
   if __peek(st, 0).text == "<" and __peek(st, 1).kind == lexer.TK_IDENT
      and __peek(st, 2).text == ">" {
