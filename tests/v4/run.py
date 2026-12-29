@@ -6242,6 +6242,129 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:1|1|transform|alpha!|1\n", run_it=True)
 
+        check("wire_fifo_and_sink", """
+import [ io: "std/core/io", "std/core/string", "std/core/option", wire: "std/core/wire" ];
+let main = lmb ()<int> {
+  let w<wire<str>> = wire.new();
+  w <| "a" <| "b";
+  let p1 = option.unwrap(wire.next(w));
+  let p2 = option.unwrap(wire.next(w));
+  let e = option.is_none(wire.next(w));
+  io.stdout <| string.format("OK:{}|{}|{}\\n", [p1, p2, e]);
+  0
+};
+export main;
+""", 0, want_out="OK:a|b|1\n", run_it=True)
+
+        check("err_sugar_bang_ok_coalesce", """
+import [ io: "std/core/io", "std/core/string", "std/core/option", "std/core/result" ];
+let parse_pos = lmb (x<int>)<int!str> {
+  if x <= 0 { return err("nonpos") };
+  x + 1
+};
+let use_coalesce = lmb (o<Option<int>>, r<int!str>, n<str?>)<str> {
+  let a = o ?? 10;
+  let b = r ?? 20;
+  let c = n ?? "none";
+  string.format("{}|{}|{}", [a, b, c])
+};
+let unwrap_or_ret = lmb (o<Option<int>>)<int!str> {
+  let v = o ?? return err("eof");
+  v * 2
+};
+let main = lmb ()<int> {
+  let r1 = parse_pos(5);
+  let r2 = parse_pos(-1);
+  let s = use_coalesce(option.none<int>(), result.err<int, str>("bad"), null);
+  let r3 = unwrap_or_ret(option.some<int>(3));
+  let r4 = unwrap_or_ret(option.none<int>());
+  io.stdout <| string.format("OK:{}|{}|{}|{}|{}\\n", [
+    result.unwrap(r1),
+    result.unwrap_err(r2),
+    s,
+    result.unwrap(r3),
+    result.unwrap_err(r4),
+  ]);
+  0
+};
+export main;
+""", 0, want_out="OK:6|nonpos|10|20|none|6|eof\n", run_it=True)
+
+        check("bad_coalesce_err_without_return", """
+import [ "std/core/option" ];
+let f = lmb (o<Option<str>>)<str!str> {
+  let x = o ?? err("eof");
+  x
+};
+let main = lmb ()<int> { 0 };
+export main;
+""", 1, want_err="type mismatch")
+
+        check("bad_step_call_outside_flow", """
+let double = step (x<int>)<int!str> { x * 2 };
+let main = lmb ()<int> {
+  let _ = double(3);
+  0
+};
+export main;
+""", 1, want_err="cannot be called directly outside a 'flow' block")
+
+        check("flow_block_orchestration", """
+import [ io: "std/core/io", "std/core/string", "std/core/option", "std/core/result", "std/core/vec", wire: "std/core/wire" ];
+
+let fetch = step (src<wire<str>>)<str!str> {
+  let line = wire.next(src) ?? return err("eof");
+  line
+};
+let validate = step (s<str>)<str!str> {
+  string.format("[{}]", [s])
+};
+let emit_fast = step (s<str>)<str!str> {
+  string.format("FAST:{}", [s])
+};
+let emit_strict = step (s<str>)<str!str> {
+  string.format("STRICT:{}", [s])
+};
+let flush_log = step (buf<wire<str>>)<str!str> {
+  let v = wire.next(buf) ?? return err("no_log");
+  string.format("LOG:{}", [v])
+};
+let main = lmb ()<int> {
+  let inbox<wire<str>> = wire.new();
+  inbox <| "hello";
+  let audit_buf<wire<str>> = wire.new();
+  let out_buf<wire<str>> = wire.new();
+  let log_buf<wire<str>> = wire.new();
+  let hooks<vec<str>> = vec.new();
+  let trace = lmb (name<str>)<null> {
+    vec.push(hooks, name);
+    null
+  };
+  let strict = 0;
+  let sub_flow = flow<str> {
+    inbox -> fetch -> -;
+    - -> emit_strict -> out_buf;
+  };
+  let job = flow<str> {
+    hook trace;
+    inbox -> fetch -> -;
+    - -> validate -> -, audit_buf;
+    if strict == 1 {
+      sub_flow;
+    } else {
+      - -> emit_fast -> out_buf;
+    };
+    audit_buf -> flush_log -> log_buf;
+  };
+  let res = job();
+  let o1 = option.unwrap(wire.next(out_buf));
+  let l1 = option.unwrap(wire.next(log_buf));
+  io.stdout <| string.format("OK:{}|{}|{}|{}\\n", [result.is_ok(res), o1, l1, vec.len(hooks)]);
+  0
+};
+export main;
+""", 0, want_out="OK:1|FAST:[hello]|LOG:[hello]|4\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

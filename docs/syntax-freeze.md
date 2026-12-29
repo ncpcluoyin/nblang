@@ -104,8 +104,13 @@ let Show<T> = impl[
 - 短 lambda：可省略 `let`，写成 `lmb (x<int>)<int> { ... }` 或 `lmb (x) { f(x) }`（可变参数仍显式写 `var`）。
 - `()`、`{}`、`<>` 三段任意顺序、各最多一次。
 - 显式泛型参数：`lmb<T, U: <int, float>>(...)`；调用点支持推断与显式实参 `f<int, str>(...)`。
-- 类型集合：`<int, float>`；可空仅限引用类型：`T?`。
-- 函数类型：`fn(A, B)<R>`（已彻底移除 `->` 运算符）。
+- 类型集合：`<int, float>`；可空仅限引用类型：`T?`；错误类型糖：`T!E`（等价于 `Result<T, E>`，底层兼容 `std/core/result`）。
+- 自动 `Ok` 提升与 `err(e)`：在返回类型为 `T!E` 的函数或 `step` 内，正常 `return x` 与尾表达式 `x` 自动提升为 `Ok(x)`；失败写 `return err(e)`（局部未绑定 `err` 时脱糖为 `record[k: 1, error: e]`）。
+- `??` 恢复运算符（通用于 `Option<T>`、`T!E` 与 `T?`）：
+  - `expr ?? default_val`（右侧类型须与解包后的 `T` 一致）；
+  - `expr ?? return err("eof")`（为空/出错时提前返回）。
+  - 严格区分 `src.next() ?? err("eof")`（类型不匹配报错）与 `src.next() ?? return err("eof")`（合法早返回）。
+- 函数类型：`fn(A, B)<R>`（`fn` / `match` / `enum` 仍禁用 `->`；`->` 仅在 `flow { ... }` 编排语境使用）。
 - 枚举：`enum Name [ Variant = tag [ field: Type, ... ], ... ]`（外层与字段列表统一用 `[]`，支持泛型与递归，match 检查穷尽性）。
 - `match`：`match subject [ pattern: expr, pattern if guard: expr, ... ]`（支持 `match arr[0] [ 1: "a", _: "b" ]` 无歧义解析）。
 - 受限无标注 lambda 在参数全部具体化后自动升级为严格检查。
@@ -134,6 +139,15 @@ let Show<T> = impl[
   - `flow<Ctx, E>[ step1, "name": step2 if cond, on: hook, ...sub ]`（Result 链，自动提升纯步骤）
   - 含 `__call: fn(...)<R>` 的 record 可直接调用、接入 `|>` 或隐式转为 `fn`。
   - 预绑定 I/O 执行流（`IoFlow<Ctx, In, Out, E>`，`std/core/flow.mud`）：通过强类型函数字段 `read: fn()<Option<In>>` 与 `write: fn(Out)<null>` 预先绑定输入/输出端（支持 `io_new` / `bind_in` / `bind_out` / `with_io` 与 `stream_reader` / `stream_writer` 适配器）；步骤签名为 `fn(Ctx, IoHandle<In, Out>)<Result<Ctx, E>>`，执行到具体步骤时按需显式读写并返回下一步的显式状态 `Result<Ctx, E>`（支持 `Option<T>` 或构造新 `Ctx` 清空字段，兼容 `Result` 短路与 `io_run_trace`）。
+- 内存 FIFO 流 `wire<T>`（`std/core/wire.mud`）：
+  - 显式构造 `let buf<wire<str>> = wire.new();`，支持 `buf <| x`、`wire.push`、`wire.next`。
+- 专属 `step` 语法与类型：
+  - `let fetch = step (src<wire<str>>)<str!str> { ... };`（`step` 为上下文词）。
+  - 类型为专属 `Step`，**禁止在 `flow { ... }` 外当普通 `lmb` 直接调用**（编译期报错）。
+- `flow<E> { ... }` 编排体（无 `<>` 为纯流 `flow { ... }`；`flow`、`hook` 为上下文词）：
+  - `;` 分隔语句，`->` 仅在 `flow` 语境表示流注入，支持多进多出（`,` 分隔）与 `-` 匿名直连槽。
+  - 支持具名子流嵌套 `sub_flow;`、`if/else` 与 `match [...]` 分支以及 `hook fn;` 观测钩子。
+  - 保留原有 `flow<Ctx, E>[...]`、`std/core/flow` API 与 `<|` 末尾线性追加能力完全兼容。
 
 ## 7. 模块、FFI 与退出码
 
@@ -152,5 +166,6 @@ let Show<T> = impl[
 - `Sink<Item>`：`std/core/sink.mud`（`io.Stream` 在 `std/core/io.mud` 内直接实现 `Sink<str>`）
 - `Source<Item>`：`std/core/source.mud`
 - `Flow<Ctx, E>` / `PureFlow<Ctx>`：`std/core/flow.mud`
+- `wire<T>`（`Wire<T>`）：`std/core/wire.mud`
 - 日常工具：`std/core/path.mud`、`std/core/cli.mud`、`std/core/json.mud`
 - `gc`：`enable` / `limit` / `collect` / `on` / `live` / `count`

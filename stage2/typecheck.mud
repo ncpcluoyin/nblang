@@ -128,6 +128,10 @@ let __impl_type_head = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
      and array.at(n.ys, 0) == "blocks" and array.at(n.ys, 1) == "size" {
     return "vec"
   };
+  if n.kind == K_REC and array.len(n.ys) == 2
+     and array.at(n.ys, 0) == "data" and array.at(n.ys, 1) == "head" {
+    return "Wire"
+  };
   var li = 0;
   let ln_tnm = array.len(tnm);
   while li < ln_tnm {
@@ -150,6 +154,18 @@ let __impl_type_args = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
     if b0.kind == K_ARR {
       let b1 = vec.get(st.nodes, __resolve(st, b0.a));
       if b1.kind == K_ARR { return [b1.a] }
+    }
+  };
+  if n.kind == K_REC and array.len(n.ys) == 2
+     and array.at(n.ys, 0) == "data" and array.at(n.ys, 1) == "head" {
+    let dn = vec.get(st.nodes, __resolve(st, array.at(n.xs, 0)));
+    if dn.kind == K_REC and array.len(dn.ys) == 2
+       and array.at(dn.ys, 0) == "blocks" and array.at(dn.ys, 1) == "size" {
+      let b0 = vec.get(st.nodes, __resolve(st, array.at(dn.xs, 0)));
+      if b0.kind == K_ARR {
+        let b1 = vec.get(st.nodes, __resolve(st, b0.a));
+        if b1.kind == K_ARR { return [b1.a] }
+      }
     }
   };
   []
@@ -1587,6 +1603,13 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
     let types = [__arr(st, __arr(st, et)), T_INT];
     return __rec(st, names, types)
   };
+  if ty.name == "wire" {
+    let et = __ann_type(st, array.at(ty.args, 0));
+    let vnames = ["blocks", "size"];
+    let vtypes = [__arr(st, __arr(st, et)), T_INT];
+    let vt = __rec(st, vnames, vtypes);
+    return __rec(st, ["data", "head"], [vt, T_INT])
+  };
   if ty.name == "Option" {
     return __option(st, __ann_type(st, array.at(ty.args, 0)))
   };
@@ -1773,7 +1796,7 @@ let __check_known_type_arg = lmb (let st<record[nodes:vec<record[kind:int, a:int
   let name = ty.name;
   var known = 0;
   if name == "int" or name == "float" or name == "str" or name == "null"
-     or name == "handle" or name == "arr" or name == "vec" or name == "map"
+     or name == "handle" or name == "arr" or name == "vec" or name == "wire" or name == "map"
      or name == "Option" or name == "Result" or name == "fn" or name == "record" {
     known = 1
   } else if map.has(__gnew_cache, name) == 1 or map.has(__newtype_cache, name) == 1
@@ -2049,6 +2072,7 @@ let __bound_mask = lmb (let ty<NodeType>)<int> {
   if ty.name == "handle" { return B_HANDLE };
   if ty.name == "arr" { return B_ARR };
   if ty.name == "vec" { return B_REC };
+  if ty.name == "wire" { return B_REC };
   if ty.name == "map" { return B_REC };
   if ty.name == "record" { return B_REC };
   if ty.name == "Option" { return B_OPTION };
@@ -2320,15 +2344,136 @@ let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   T_UNKNOWN
 };
 
+let __result_parts = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let tid<int>)<record[ok:int, val_t:int, err_t:int]> {
+  let r = __resolve(st, tid);
+  let n = vec.get(st.nodes, r);
+  if n.kind == K_ENUM {
+    var has_ok = 0;
+    var has_err = 0;
+    var vt_e = -1;
+    var et_e = -1;
+    var vi = 0;
+    while vi < array.len(n.ys) {
+      let vnm = array.at(n.ys, vi);
+      if vi < array.len(n.xs) {
+        let vr = vec.get(st.nodes, __resolve(st, array.at(n.xs, vi)));
+        if vnm == "Ok" and vr.kind == K_REC {
+          has_ok = 1;
+          var fi = 0;
+          while fi < array.len(vr.ys) {
+            if array.at(vr.ys, fi) == "value" { vt_e = array.at(vr.xs, fi) };
+            fi = fi + 1
+          }
+        } else if vnm == "Err" and vr.kind == K_REC {
+          has_err = 1;
+          var fi = 0;
+          while fi < array.len(vr.ys) {
+            if array.at(vr.ys, fi) == "error" { et_e = array.at(vr.xs, fi) };
+            fi = fi + 1
+          }
+        }
+      };
+      vi = vi + 1
+    };
+    if has_ok == 1 and has_err == 1 {
+      return record[ok: 1, val_t: vt_e, err_t: et_e]
+    };
+    return record[ok: 0, val_t: -1, err_t: -1]
+  };
+  if n.kind != K_REC { return record[ok: 0, val_t: -1, err_t: -1] };
+  var has_k = 0;
+  var vt = -1;
+  var et = -1;
+  var i = 0;
+  let ny = array.len(n.ys);
+  while i < ny {
+    let fnm = array.at(n.ys, i);
+    if fnm == "k" { has_k = 1 }
+    else if fnm == "value" { vt = array.at(n.xs, i) }
+    else if fnm == "error" { et = array.at(n.xs, i) }
+    else { return record[ok: 0, val_t: -1, err_t: -1] };
+    i = i + 1
+  };
+  if has_k == 1 and (vt >= 0 or et >= 0) {
+    return record[ok: 1, val_t: vt, err_t: et]
+  };
+  record[ok: 0, val_t: -1, err_t: -1]
+};
+
 let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ctx<record[scopes:vec<map<str,int>>, ret:int]>,  let node<record[k:int, line:int, col:int, op:str, l:Node, r:Node]>)<int> {
+  let op = node.op;
+  if op == "??" {
+    let lt = __expr(st, ctx, node.l);
+    let lr = __resolve(st, lt);
+    let ln = vec.get(st.nodes, lr);
+    let co_key = string.format("co:{}:{}:{}", [st.mod_name, node.line, node.col]);
+    var unwrapped = T_UNKNOWN;
+    var mode = "";
+    let rp = __result_parts(st, lr);
+    if ln.kind == K_OPTION {
+      unwrapped = ln.a;
+      mode = "opt"
+    } else if rp.ok == 1 {
+      unwrapped = if rp.val_t >= 0 { rp.val_t } else { T_UNKNOWN };
+      mode = "res"
+    } else if ln.kind == K_NULLABLE {
+      unwrapped = ln.a;
+      mode = "null"
+    } else if ln.b != 0 and (ln.b & B_NULL) != 0 {
+      unwrapped = lr;
+      mode = "null"
+    } else if ln.kind == K_UNKNOWN or ln.kind == K_VAR {
+      unwrapped = T_UNKNOWN;
+      mode = "opt"
+    } else {
+      __hard(st, node, "type mismatch: coalesce operator requires Option<T>, T!E (Result), or nullable T?");
+      return T_UNKNOWN
+    };
+    let cr<arr<str>> = [mode];
+    map.put(st.auto_types, co_key, [cr]);
+    if node.r.k == ast.K_RETURN {
+      __stmt(st, ctx, node.r);
+      return unwrapped
+    };
+    let rt = __expr(st, ctx, node.r);
+    if unwrapped != T_UNKNOWN {
+      if st.strict > 0 {
+        __unify_hard(st, node, unwrapped, rt, "coalesce fallback")
+      } else {
+        __unify(st, node, unwrapped, rt, "coalesce fallback")
+      }
+    };
+    return unwrapped
+  };
   let lt = __expr(st, ctx, node.l);
   let rt = __expr(st, ctx, node.r);
-  let op = node.op;
   if op == "<|" {
     let lr = __resolve(st, lt);
     let ln = vec.get(st.nodes, lr);
     let tnm = __type_name(st, lr, 0);
     let sk_key = string.format("sk:{}:{}:{}", [st.mod_name, node.line, node.col]);
+    ;; wire<T>: data (vec<T>) + head (int) — direct fast path
+    if ln.kind == K_REC and array.len(ln.ys) == 2
+       and array.at(ln.ys, 0) == "data" and array.at(ln.ys, 1) == "head" {
+      let dn = vec.get(st.nodes, __resolve(st, array.at(ln.xs, 0)));
+      if dn.kind == K_REC and array.len(dn.ys) == 2
+         and array.at(dn.ys, 0) == "blocks" and array.at(dn.ys, 1) == "size" {
+        let b0 = vec.get(st.nodes, __resolve(st, array.at(dn.xs, 0)));
+        if b0.kind == K_ARR {
+          let b1 = vec.get(st.nodes, __resolve(st, b0.a));
+          if b1.kind == K_ARR {
+            if st.strict > 0 {
+              __unify_hard(st, node, b1.a, rt, "wire '<|' item")
+            } else {
+              __unify(st, node, b1.a, rt, "wire '<|' item")
+            }
+          }
+        }
+      };
+      let r0<arr<str>> = ["wire"];
+      map.put(st.auto_types, sk_key, [r0]);
+      return lr
+    };
     let sk_res = __find_trait_impl_d(st, "Sink", lr, 0);
     if sk_res.ok == 1 {
       let imp = sk_res.imp;
@@ -4798,7 +4943,16 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
   var ret_t = n.a;
   let rest = n.b;
   let gk = string.format("{}", [r]);
-  let ta_count = array.len(node.type_args);
+  var is_flow_call = 0;
+  var real_targs<arr<NodeType>> = node.type_args;
+  if array.len(node.type_args) == 1 and array.at(node.type_args, 0).name == "__nb_flow_call__" {
+    is_flow_call = 1;
+    real_targs = []
+  };
+  if array.len(n.ys) == 1 and array.at(n.ys, 0) == "__nb_step__" and is_flow_call == 0 {
+    __hard(st, node, "'step' cannot be called directly outside a 'flow' block")
+  };
+  let ta_count = array.len(real_targs);
   var call_gids<arr<int>> = [];
   if ta_count > 0 {
     if map.has(__fn_generics, gk) == 0 {
@@ -4817,7 +4971,7 @@ let __call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         var gi = 0;
         while gi < ta_count {
           let oldn = vec.get(st.nodes, __resolve(st, array.at(old_ids, gi)));
-          let ta_node = array.at(node.type_args, gi);
+          let ta_node = array.at(real_targs, gi);
           __check_known_type_arg(st, node, ta_node);
           let tid = __ann_type(st, ta_node);
           if oldn.b != 0 and __mask_ok(oldn.b, __kind(st, tid)) == 0 {
@@ -5110,6 +5264,9 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
     let lrts = lrts_v;
     if array.len(lrts) > 1 { lam_generic = 1 }
   };
+  if node.has_lmb >= 2 {
+    n.ys = ["__nb_step__"]
+  };
   if lam_ann == 1 { st.strict = st.strict + 1 };
   var gen_frame_pushed = 0;
   if array.len(node.generics) > 0 {
@@ -5189,7 +5346,15 @@ let __lambda = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
         tail_body_t = __coerce_to_fn(st, tailn_fc, rt, body_t)
       };
       __unify_hard(st, node, n.a, rt, "return annotation");
-      __unify_hard(st, node, n.a, tail_body_t, "return");
+      let ret_rp = __result_parts(st, rt);
+      let body_rp = __result_parts(st, tail_body_t);
+      if ret_rp.ok == 1 and ret_rp.val_t >= 0 and body_rp.ok == 0 {
+        let ok_row<arr<str>> = ["1"];
+        map.put(st.auto_types, string.format("okt:{}:{}:{}", [st.mod_name, node.line, node.col]), [ok_row]);
+        __unify_hard(st, node, ret_rp.val_t, tail_body_t, "return")
+      } else {
+        __unify_hard(st, node, n.a, tail_body_t, "return")
+      };
       if lam_generic == 0 {
         __defer_check(st, node, tail_body_t, "return", [])
       }
@@ -5897,7 +6062,11 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         __defer_check(st, s, vt_coerced, string.format("binding '{}'", [s.name]), [])
       }
     } else if tid >= 0 {
-      __unify(st, s, tid, vt, string.format("binding '{}'", [s.name]))
+      if array.len(s.name) > 9 and string.slice(s.name, 0, 9) == "__fl_cur_" {
+        null
+      } else {
+        __unify(st, s, tid, vt, string.format("binding '{}'", [s.name]))
+      }
     };
     return T_NULL
   };
@@ -6150,7 +6319,17 @@ let __stmt = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
         var vt_ret = vt;
         let sv_r0 = s.value;
         if sv_r0 is not null { vt_ret = __coerce_to_fn(st, sv_r0, ctx.ret, vt) };
-        if st.strict > 0 {
+        let cr_rp = __result_parts(st, ctx.ret);
+        let vr_rp = __result_parts(st, vt_ret);
+        if cr_rp.ok == 1 and cr_rp.val_t >= 0 and vr_rp.ok == 0 {
+          let ok_row<arr<str>> = ["1"];
+          map.put(st.auto_types, string.format("ok:{}:{}:{}", [st.mod_name, s.line, s.col]), [ok_row]);
+          if st.strict > 0 {
+            __unify_hard(st, s, cr_rp.val_t, vt_ret, "return")
+          } else {
+            __unify(st, s, cr_rp.val_t, vt_ret, "return")
+          }
+        } else if st.strict > 0 {
           __unify_hard(st, s, ctx.ret, vt_ret, "return")
         } else {
           __unify(st, s, ctx.ret, vt_ret, "return")

@@ -259,7 +259,7 @@ let tokenize = lmb (let text<str>, let file<str>, let file_id<int>)
     if pos + 1 < n {
       let two = string.slice(text, pos, pos + 2);
       if two == "<<" or two == ">>" or two == "<=" or two == ">="
-         or two == "==" or two == "!=" {
+         or two == "==" or two == "!=" or two == "??" or two == "->" {
         let start = pos;
         advance(2);
         add_plain(TK_OP, start, pos);

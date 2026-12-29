@@ -46,6 +46,7 @@ let __extra_stmts<vec<Node>> = vec.new();
 let __trait_names<map<str,int>> = map.new();
 let __type_names<map<str,int>> = map.new();
 var __in_match_subject<int> = 0;
+var __next_is_step<int> = 0;
 
 let __looks_like_match_arms = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let start_pos<int>)<int> {
   let toks = st.tokens;
@@ -564,6 +565,15 @@ let __current_scope = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
   vec.get(st.scopes, vec.len(st.scopes) - 1)
 };
 
+let __is_bound = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let name<str>)<int> {
+  var si = vec.len(st.scopes) - 1;
+  while si >= 0 {
+    if map.has(vec.get(st.scopes, si), name) == 1 { return 1 };
+    si = si - 1
+  };
+  0
+};
+
 ;; 在当前作用域声明 name；同层重复是编译错误（00 §5）。
 ;; 位置用调用方给的 line/col —— 参数与 record 字段没有"名字 token"可传
 ;; （stage0 为此专门造了 _FakeTok）。
@@ -631,7 +641,7 @@ let __scan_type = lmb (let c<record[tokens:arr<record[kind:int, file_id:int, lin
   __cur_advance(c);
   if __is_type_builtin(name) == 1 {
     ;; scalar
-  } else if name == "arr" or name == "vec" or name == "Option" {
+  } else if name == "arr" or name == "vec" or name == "wire" or name == "Option" {
     if __scan_expect(c, "<") == 0 { return 0 };
     if __scan_type(c) == 0 { return 0 };
     if __scan_expect(c, ">") == 0 { return 0 }
@@ -697,6 +707,10 @@ let __scan_type = lmb (let c<record[tokens:arr<record[kind:int, file_id:int, lin
   };
 
   if __cur_text(c) == "?" { __cur_advance(c) };
+  if __cur_text(c) == "!" {
+    __cur_advance(c);
+    if __scan_type(c) == 0 { return 0 }
+  };
   1
 };
 
@@ -757,7 +771,7 @@ let __parse_type = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
   if __is_type_builtin(name) == 1 {
     args = [];
     fields = []
-  } else if name == "arr" or name == "vec" or name == "Option" {
+  } else if name == "arr" or name == "vec" or name == "wire" or name == "Option" {
     __expect_text_as(st, "<", string.format("'<' after {}", [name]));
     let t = __parse_type(st);
     __expect_gt(st);
@@ -830,7 +844,13 @@ let __parse_type = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, l
       __error_at(st, "only reference types can be nullable", tok)
     }
   };
-  __type_node(name, args, fields, nullable)
+  let base_tn = __type_node(name, args, fields, nullable);
+  if __at_text(st, "!") == 1 {
+    __advance(st);
+    let err_tn = __parse_type(st);
+    return __type_node("Result", [base_tn, err_tn], [], 0)
+  };
+  base_tn
 };
 
 ;; <T1, T2, ...>；返回类型数组。
@@ -1028,15 +1048,34 @@ let __try_inline_pure_flow = lmb (let tok<record[kind:int, file_id:int, line:int
   cur
 };
 
+let __parse_coalesce = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
+  let left = __parse_or(st);
+  if __peek(st, 0).text == "??" {
+    let tok = __advance(st);
+    var right<Node> = __null(tok);
+    if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "return" {
+      let rtok = __advance(st);
+      if st.lambda_depth <= 0 {
+        __error_at(st, "return outside function", rtok)
+      };
+      right = __return(rtok, __parse_return_value(st))
+    } else {
+      right = __parse_coalesce(st)
+    };
+    return __binary(tok, "??", left, right)
+  };
+  left
+};
+
 let __parse_pipe = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
-  var left = __parse_or(st);
+  var left = __parse_coalesce(st);
   while __peek(st, 0).text == "|" and __peek(st, 1).text == ">" {
     let tok = __peek(st, 0);
     __advance(st);
     __advance(st);
     let prev_pipe = __pipe_rhs_depth;
     __pipe_rhs_depth = 1;
-    let right = __parse_or(st);
+    let right = __parse_coalesce(st);
     __pipe_rhs_depth = prev_pipe;
     if right.k == ast.K_CALL {
       let rc = right;
@@ -1270,7 +1309,22 @@ let __parse_postfix = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
     let tok = __peek(st, 0);
     if tok.text == "(" {
       __advance(st);
-      node = __call(tok, node, __parse_arguments(st), [])
+      let args = __parse_arguments(st);
+      if node.k == ast.K_SYM and array.len(args) == 1 and vec.len(__lambda_rets) > 0 {
+        let ns = node;
+        if ns.name == "err"
+           and vec.get(__lambda_rets, vec.len(__lambda_rets) - 1) == "result"
+           and __is_bound(st, "err") == 0 {
+          node = __record(tok, [
+            record[ name: "k", value: __int(tok, 1, 0), line: tok.line, col: tok.col ],
+            record[ name: "error", value: array.at(args, 0), line: tok.line, col: tok.col ],
+          ])
+        } else {
+          node = __call(tok, node, args, [])
+        }
+      } else {
+        node = __call(tok, node, args, [])
+      }
     } else if tok.text == "[" {
       if __in_match_subject > 0 and __looks_like_match_arms(st, st.pos) == 1 {
         looping = 0
@@ -1427,8 +1481,15 @@ let __parse_primary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
       __error_at(st, string.format("expected expression, got keyword '{}'",
                                    [text]), tok)
     };
+    if text == "step" and __looks_like_step_expr(st) == 1 {
+      __next_is_step = 1;
+      return __parse_lambda(st)
+    };
     if text == "flow" and __peek(st, 1).text == "<" and __looks_like_flow_literal(st) == 1 {
       return __parse_flow_literal(st)
+    };
+    if text == "flow" and __looks_like_flow_block(st) == 1 {
+      return __parse_flow_block(st)
     };
     __advance(st);
     return __sym(tok, text)
@@ -1840,6 +1901,252 @@ let __parse_flow_literal = lmb (let st<record[tokens:arr<record[kind:int, file_i
   __block(tok, vec.to_array(stmts))
 };
 
+let __looks_like_step_expr = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
+  let c = __scan_cursor(st.tokens, st.pos + 1);
+  if __cur_text(c) == "<" {
+    if __scan_type_list(c) == 0 { return 0 }
+  };
+  if __cur_text(c) != "(" { return 0 };
+  var depth = 0;
+  let tn = array.len(st.tokens);
+  var p = c.pos;
+  var closed = 0;
+  while p < tn and closed == 0 {
+    let tt = array.at(st.tokens, p).text;
+    if tt == "(" { depth = depth + 1 }
+    else if tt == ")" {
+      depth = depth - 1;
+      if depth == 0 { p = p + 1; closed = 1 }
+    };
+    if closed == 0 { p = p + 1 }
+  };
+  if closed == 0 { return 0 };
+  if p >= tn { return 0 };
+  if array.at(st.tokens, p).text == "{" { return 1 };
+  if array.at(st.tokens, p).text == "<" {
+    let c2 = __scan_cursor(st.tokens, p);
+    if __scan_type_list(c2) == 1 and __cur_text(c2) == "{" { return 1 }
+  };
+  0
+};
+
+let __looks_like_flow_block = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
+  if __peek(st, 1).text == "{" { return 1 };
+  if __peek(st, 1).text == "<" {
+    let c = __scan_cursor(st.tokens, st.pos + 1);
+    if __scan_type_list(c) == 1 and __cur_text(c) == "{" { return 1 }
+  };
+  0
+};
+
+let __parse_flow_operand = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>, let cur_name<str>)<Node> {
+  if __peek(st, 0).text == "-" and (__peek(st, 1).text == "," or __peek(st, 1).text == "->" or __peek(st, 1).text == ";" or __peek(st, 1).text == "}") {
+    let mt = __advance(st);
+    return __sym(mt, cur_name)
+  };
+  __parse_postfix(st)
+};
+
+let __parse_flow_one_stmt = lmb (
+  let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>,
+  let cur_name<str>,
+  let is_err_flow<int>,
+  let hooks<vec<Node>>,
+  let out_stmts<vec<Node>>
+)<null> {
+  let t0 = __peek(st, 0);
+  if t0.kind == lexer.TK_IDENT and t0.text == "hook" {
+    __advance(st);
+    let hk = __parse_expr(st);
+    vec.push(hooks, hk);
+    __expect_text_as(st, ";", "';' after hook");
+    return null
+  };
+  if t0.kind == lexer.TK_IDENT and t0.text == "if" {
+    __advance(st);
+    let cond = __parse_expr(st);
+    __expect_text(st, "{");
+    let then_stmts<vec<Node>> = vec.new();
+    while __at_text(st, "}") == 0 {
+      if __peek(st, 0).kind == lexer.TK_EOF { __error(st, "unterminated if branch in flow") };
+      __parse_flow_one_stmt(st, cur_name, is_err_flow, hooks, then_stmts)
+    };
+    __expect_text(st, "}");
+    var els_node<Node?> = null;
+    if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "else" {
+      __advance(st);
+      if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "if" {
+        let ei_stmts<vec<Node>> = vec.new();
+        __parse_flow_one_stmt(st, cur_name, is_err_flow, hooks, ei_stmts);
+        els_node = __block(t0, vec.to_array(ei_stmts))
+      } else {
+        __expect_text(st, "{");
+        let els_stmts<vec<Node>> = vec.new();
+        while __at_text(st, "}") == 0 {
+          if __peek(st, 0).kind == lexer.TK_EOF { __error(st, "unterminated else branch in flow") };
+          __parse_flow_one_stmt(st, cur_name, is_err_flow, hooks, els_stmts)
+        };
+        __expect_text(st, "}");
+        els_node = __block(t0, vec.to_array(els_stmts))
+      }
+    };
+    __eat_text(st, ";");
+    vec.push(out_stmts, __expr_stmt(t0, __if(t0, cond, __block(t0, vec.to_array(then_stmts)), els_node), 1));
+    return null
+  };
+  if t0.kind == lexer.TK_IDENT and t0.text == "match" {
+    __advance(st);
+    __in_match_subject = __in_match_subject + 1;
+    let subj = __parse_expr(st);
+    __in_match_subject = __in_match_subject - 1;
+    __expect_text_as(st, "[", "'[' after match subject");
+    let arms<vec<record[k:int, pattern:Node, guard:Node?, body:Node]>> = vec.new();
+    while __at_text(st, "]") == 0 {
+      if __peek(st, 0).kind == lexer.TK_EOF { __error(st, "unterminated match in flow") };
+      let ptok = __peek(st, 0);
+      let pat = __parse_pattern(st);
+      var guard<Node?> = null;
+      if __peek(st, 0).kind == lexer.TK_IDENT and __peek(st, 0).text == "if" {
+        __advance(st);
+        guard = __parse_expr(st)
+      };
+      __expect_text_as(st, ":", "':' after match pattern");
+      let arm_stmts<vec<Node>> = vec.new();
+      if __at_text(st, "{") == 1 {
+        __advance(st);
+        while __at_text(st, "}") == 0 {
+          if __peek(st, 0).kind == lexer.TK_EOF { __error(st, "unterminated match arm in flow") };
+          __parse_flow_one_stmt(st, cur_name, is_err_flow, hooks, arm_stmts)
+        };
+        __expect_text(st, "}")
+      } else {
+        __parse_flow_one_stmt(st, cur_name, is_err_flow, hooks, arm_stmts)
+      };
+      vec.push(arms, __arm(pat, guard, __block(ptok, vec.to_array(arm_stmts))));
+      if __eat_text(st, ",") is null { break }
+    };
+    __expect_text(st, "]");
+    __eat_text(st, ";");
+    vec.push(out_stmts, __expr_stmt(t0, __match(t0, subj, vec.to_array(arms)), 1));
+    return null
+  };
+  ;; 流注入语句：`a, b -> step_fn -> c, d;` 或具名子流 `sub_flow;`
+  let ins<vec<Node>> = vec.new();
+  vec.push(ins, __parse_flow_operand(st, cur_name));
+  while __eat_text(st, ",") is not null {
+    vec.push(ins, __parse_flow_operand(st, cur_name))
+  };
+  if __peek(st, 0).text != "->" {
+    if vec.len(ins) != 1 {
+      __error_at(st, "expected '->' after multiple flow inputs", __peek(st, 0))
+    };
+    let sub_e = vec.get(ins, 0);
+    __expect_text_as(st, ";", "';' after flow statement");
+    let sub_call = __call(t0, sub_e, [], []);
+    if is_err_flow == 1 {
+      let sfn = string.format("__fsf_{}_{}_{}", [t0.line, t0.col, st.pos]);
+      let sfs = __sym(t0, sfn);
+      vec.push(out_stmts, __let(t0, sfn, sub_call, null));
+      let cond = __compare(t0, "==", __field_node(t0, sfs, "k"), __int(t0, 1, 0));
+      let ret_err = __return(t0, sfs);
+      vec.push(out_stmts, __expr_stmt(t0, __if(t0, cond, __block(t0, [ret_err]), null), 1))
+    } else {
+      vec.push(out_stmts, __expr_stmt(t0, sub_call, 1))
+    };
+    return null
+  };
+  __advance(st);
+  let step_expr = __parse_postfix(st);
+  var sname = "step";
+  if step_expr.k == ast.K_SYM {
+    let ss = step_expr;
+    sname = ss.name
+  };
+  var hi = 0;
+  while hi < vec.len(hooks) {
+    let hk_expr = vec.get(hooks, hi);
+    vec.push(out_stmts, __expr_stmt(t0, __call(t0, hk_expr, [__str(t0, sname)], []), 1));
+    hi = hi + 1
+  };
+  let outs<vec<Node>> = vec.new();
+  if __peek(st, 0).text == "->" {
+    __advance(st);
+    vec.push(outs, __parse_flow_operand(st, cur_name));
+    while __eat_text(st, ",") is not null {
+      vec.push(outs, __parse_flow_operand(st, cur_name))
+    }
+  };
+  __expect_text_as(st, ";", "';' after flow step");
+  let fc_mark<arr<NodeType>> = [__type_node("__nb_flow_call__", [], [], 0)];
+  let scall = __call(t0, step_expr, vec.to_array(ins), fc_mark);
+  let val_name = string.format("__fv_{}_{}_{}", [t0.line, t0.col, st.pos]);
+  let val_sym = __sym(t0, val_name);
+  if is_err_flow == 1 {
+    let res_name = string.format("__fr_{}_{}_{}", [t0.line, t0.col, st.pos]);
+    let res_sym = __sym(t0, res_name);
+    vec.push(out_stmts, __let(t0, res_name, scall, null));
+    let cond = __compare(t0, "==", __field_node(t0, res_sym, "k"), __int(t0, 1, 0));
+    let ret_err = __return(t0, res_sym);
+    vec.push(out_stmts, __expr_stmt(t0, __if(t0, cond, __block(t0, [ret_err]), null), 1));
+    vec.push(out_stmts, __let(t0, val_name, __field_node(t0, res_sym, "value"), null))
+  } else {
+    vec.push(out_stmts, __let(t0, val_name, scall, null))
+  };
+  var oi = 0;
+  while oi < vec.len(outs) {
+    let out_t = vec.get(outs, oi);
+    var is_dash = 0;
+    if out_t.k == ast.K_SYM {
+      let os = out_t;
+      if os.name == cur_name { is_dash = 1 }
+    };
+    if is_dash == 1 {
+      vec.push(out_stmts, __assign(t0, __sym(t0, cur_name), val_sym))
+    } else {
+      vec.push(out_stmts, __expr_stmt(t0, __binary(t0, "<|", out_t, val_sym), 1))
+    };
+    oi = oi + 1
+  };
+  null
+};
+
+let __parse_flow_block = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<Node> {
+  let tok = __advance(st);
+  var is_err_flow = 0;
+  var err_t<NodeType> = __type_node("str", [], [], 0);
+  if __at_text(st, "<") == 1 {
+    let targs = __parse_typeset(st);
+    if array.len(targs) != 1 {
+      __error_at(st, "flow<E> { ... } expects exactly 1 error type argument", tok)
+    };
+    is_err_flow = 1;
+    err_t = array.at(targs, 0)
+  };
+  __expect_text(st, "{");
+  let cur_name = string.format("__fl_cur_{}_{}", [tok.line, tok.col]);
+  let hooks<vec<Node>> = vec.new();
+  let stmts<vec<Node>> = vec.new();
+  vec.push(stmts, __var(tok, cur_name, __null(tok), null));
+  while __at_text(st, "}") == 0 {
+    if __peek(st, 0).kind == lexer.TK_EOF { __error(st, "unterminated flow block") };
+    __parse_flow_one_stmt(st, cur_name, is_err_flow, hooks, stmts)
+  };
+  __expect_text(st, "}");
+  let ret_null_t = __type_node("null", [], [], 0);
+  var ret_ts<arr<NodeType>> = [ret_null_t];
+  if is_err_flow == 1 {
+    let ok_rec = __record(tok, [
+      record[ name: "k", value: __int(tok, 0, 0), line: tok.line, col: tok.col ],
+      record[ name: "value", value: __null(tok), line: tok.line, col: tok.col ],
+    ]);
+    vec.push(stmts, __expr_stmt(tok, ok_rec, 0));
+    ret_ts = [__type_node("Result", [ret_null_t, err_t], [], 0)]
+  } else {
+    vec.push(stmts, __expr_stmt(tok, __null(tok), 0))
+  };
+  __lambda(tok, [], __block(tok, vec.to_array(stmts)), 0, ret_ts, [], [])
+};
+
 ;; 跳过配对的花括号块，不建 AST；返回 } 之后的 token 下标。
 let __skip_block_tokens = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line:int, col:int, text:str, ival:int, fval:float, sval:str, big:int]>, file:str, pos:int, scopes:vec<map<str,int>>, loop_depth:int, lambda_depth:int, import_ok:int, depth:int, ints:vec<record[k:int, line:int, col:int, val:int, big:int]>, lmb_seen:int]>)<int> {
   var depth = 0;
@@ -2042,8 +2349,11 @@ let __parse_lambda = lmb (let st<record[tokens:arr<record[kind:int, file_id:int,
   let body = __parse_block_no_scope(st);
   vec.pop(__lambda_rets);
   st.pos = after_parts;
+  let is_step_lmb = __next_is_step;
+  __next_is_step = 0;
   var has_lmb = 0;
   if st.lmb_seen > before_lmb + 1 { has_lmb = 1 };
+  if is_step_lmb == 1 { has_lmb = has_lmb + 2 };
   st.import_ok = saved_import;
   st.lambda_depth = st.lambda_depth - 1;
   __pop_scope(st);

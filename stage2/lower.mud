@@ -1507,14 +1507,35 @@ let __lower_stmt = lmb (let st<record[module_name:str, module_file_id:int, modul
     return null
   };
   if stmt.k == ast.K_RETURN {
+    let ok_key = string.format("ok:{}:{}:{}", [st.module_name, stmt.line, stmt.col]);
+    let ok_rows = map.get(st.auto_types, ok_key);
+    let lift_ok = if ok_rows is not null and array.len(ok_rows) > 0 { 1 } else { 0 };
     if stmt.value is null {
-      if __cur_ret_unbox == 1 {
+      if lift_ok == 1 {
+        let rt_ok = __new_temp(ctx);
+        __emit(ctx, string.format("{} = nb_rec_new(2);", [rt_ok]), "rec_new 2");
+        __emit(ctx, string.format("nb_rec_key({}, 0, \"k\", 1);", [rt_ok]), "rec_key k");
+        __emit(ctx, string.format("nb_rec_put({}, 0, nb_int(0LL));", [rt_ok]), "rec_put k 0");
+        __emit(ctx, string.format("nb_rec_key({}, 1, \"value\", 5);", [rt_ok]), "rec_key value");
+        __emit(ctx, string.format("nb_rec_put({}, 1, nb_null());", [rt_ok]), "rec_put value null");
+        __emit(ctx, string.format("return {};", [rt_ok]), string.format("ret {}", [rt_ok]))
+      } else if __cur_ret_unbox == 1 {
         __emit(ctx, "return 0LL;", "ret 0")
       } else if __cur_ret_unbox == 2 {
         __emit(ctx, "return 0.0;", "ret 0.0")
       } else {
         __emit(ctx, "return nb_null();", "ret null")
       }
+    } else if lift_ok == 1 {
+      let value = __lower_expr(st, ctx, stmt.value);
+      let rt_ok = __new_temp(ctx);
+      __emit(ctx, string.format("{} = nb_rec_new(2);", [rt_ok]), "rec_new 2");
+      __emit(ctx, string.format("nb_rec_key({}, 0, \"k\", 1);", [rt_ok]), "rec_key k");
+      __emit(ctx, string.format("nb_rec_put({}, 0, nb_int(0LL));", [rt_ok]), "rec_put k 0");
+      __emit(ctx, string.format("nb_rec_key({}, 1, \"value\", 5);", [rt_ok]), "rec_key value");
+      __emit(ctx, string.format("nb_rec_put({}, 1, {});", [rt_ok, __c_of(value)]),
+             string.format("rec_put value {}", [__ir_of(value)]));
+      __emit(ctx, string.format("return {};", [rt_ok]), string.format("ret {}", [rt_ok]))
     } else if __cur_ret_unbox == 1 {
       let tv = __lower_typed(st, ctx, stmt.value);
       __emit(ctx, string.format("return {};", [__coerce_i(tv)]),
@@ -1978,6 +1999,45 @@ let __lower_typed_inner = lmb (let st<record[module_name:str, module_file_id:int
                        string.format("negate {}", [__ir_of(xb)]))
   };
   if node.k == ast.K_BINARY {
+    if node.op == "??" {
+      let left = __lower_expr(st, ctx, node.l);
+      let lval = __c_of(left);
+      let co_key = string.format("co:{}:{}:{}", [st.module_name, node.line, node.col]);
+      let co_rows = map.get(st.auto_types, co_key);
+      var mode = "opt";
+      if co_rows is not null and array.len(co_rows) > 0 {
+        let r0 = array.at(co_rows, 0);
+        if array.len(r0) > 0 { mode = array.at(r0, 0) }
+      };
+      let res = __new_temp(ctx);
+      let lbl_else = __new_label(ctx);
+      let lbl_end = __new_label(ctx);
+      if mode == "res" {
+        let kt = __new_temp(ctx);
+        __emit(ctx, string.format("{} = nb_field({}, \"k\", 1);", [kt, lval]), "co_k");
+        __emit(ctx, string.format("if ({}.u.i != 0LL) goto {};", [kt, lbl_else]), "co_br");
+        __emit(ctx, string.format("{} = nb_field({}, \"value\", 5);", [res, lval]), "co_val")
+      } else if mode == "null" {
+        __emit(ctx, string.format("if ({}.tag == NB_TAG_NULL) goto {};", [lval, lbl_else]), "co_br");
+        __emit(ctx, string.format("{} = {};", [res, lval]), "co_val")
+      } else {
+        let ht = __new_temp(ctx);
+        __emit(ctx, string.format("{} = nb_field({}, \"has\", 3);", [ht, lval]), "co_has");
+        __emit(ctx, string.format("if ({}.u.i == 0LL) goto {};", [ht, lbl_else]), "co_br");
+        __emit(ctx, string.format("{} = nb_field({}, \"value\", 5);", [res, lval]), "co_val")
+      };
+      __emit(ctx, string.format("goto {};", [lbl_end]), "co_end");
+      __emit(ctx, string.format("{}: ;", [lbl_else]), "co_else");
+      if node.r.k == ast.K_RETURN {
+        __lower_stmt(st, ctx, node.r)
+      } else {
+        let right = __lower_expr(st, ctx, node.r);
+        __emit(ctx, string.format("{} = {};", [res, __c_of(right)]),
+               string.format("{} = {}", [res, __ir_of(right)]))
+      };
+      __emit(ctx, string.format("{}: ;", [lbl_end]), "co_join");
+      return __temp_value(res)
+    };
     if node.op == "<|" {
       let left = __lower_expr(st, ctx, node.l);
       let right = __lower_expr(st, ctx, node.r);
@@ -1990,6 +2050,14 @@ let __lower_typed_inner = lmb (let st<record[module_name:str, module_file_id:int
         if sk_mode == "vec" {
           __emit(ctx, string.format("nb_vec_push({}, {});", [lval, rval]),
                  string.format("vec_push {} {}", [__ir_of(left), __ir_of(right)]));
+          return left
+        };
+        if sk_mode == "wire" {
+          let wd = __new_temp(ctx);
+          __emit(ctx, string.format("{} = nb_field({}, \"data\", 4);", [wd, lval]),
+                 string.format("{} = wire_data {}", [wd, __ir_of(left)]));
+          __emit(ctx, string.format("nb_vec_push({}, {});", [wd, rval]),
+                 string.format("wire_push {} {}", [__ir_of(left), __ir_of(right)]));
           return left
         };
         if sk_mode == "trait" and array.len(sk_row) >= 2 {
@@ -3885,10 +3953,23 @@ let __lower_lambda_one = lmb (let st<record[module_name:str, module_file_id:int,
   } else {
     let result = __new_temp(fn_ctx);
     let value = __block_tail(st, fn_ctx, node.body);
-    __emit(fn_ctx, string.format("{} = {};", [result, __c_of(value)]),
-           string.format("{} = {}", [result, __ir_of(value)]));
-    __emit(fn_ctx, string.format("return {};", [result]),
-           string.format("ret {}", [result]))
+    let okt_key = string.format("okt:{}:{}:{}", [st.module_name, node.line, node.col]);
+    let okt_rows = map.get(st.auto_types, okt_key);
+    if okt_rows is not null and array.len(okt_rows) > 0 {
+      __emit(fn_ctx, string.format("{} = nb_rec_new(2);", [result]), "rec_new 2");
+      __emit(fn_ctx, string.format("nb_rec_key({}, 0, \"k\", 1);", [result]), "rec_key k");
+      __emit(fn_ctx, string.format("nb_rec_put({}, 0, nb_int(0LL));", [result]), "rec_put k 0");
+      __emit(fn_ctx, string.format("nb_rec_key({}, 1, \"value\", 5);", [result]), "rec_key value");
+      __emit(fn_ctx, string.format("nb_rec_put({}, 1, {});", [result, __c_of(value)]),
+             string.format("rec_put value {}", [__ir_of(value)]));
+      __emit(fn_ctx, string.format("return {};", [result]),
+             string.format("ret {}", [result]))
+    } else {
+      __emit(fn_ctx, string.format("{} = {};", [result, __c_of(value)]),
+             string.format("{} = {}", [result, __ir_of(value)]));
+      __emit(fn_ctx, string.format("return {};", [result]),
+             string.format("ret {}", [result]))
+    }
   };
   __cur_ret_unbox = saved_ret_unbox;
   __capture_end(fn_ctx, body_cap);
