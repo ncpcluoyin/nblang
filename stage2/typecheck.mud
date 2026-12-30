@@ -128,8 +128,9 @@ let __impl_type_head = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
      and array.at(n.ys, 0) == "blocks" and array.at(n.ys, 1) == "size" {
     return "vec"
   };
-  if n.kind == K_REC and array.len(n.ys) == 2
-     and array.at(n.ys, 0) == "data" and array.at(n.ys, 1) == "head" {
+  if n.kind == K_REC and array.len(n.ys) == 3
+     and array.at(n.ys, 0) == "buf" and array.at(n.ys, 1) == "head"
+     and array.at(n.ys, 2) == "len" {
     return "Wire"
   };
   var li = 0;
@@ -156,17 +157,11 @@ let __impl_type_args = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:in
       if b1.kind == K_ARR { return [b1.a] }
     }
   };
-  if n.kind == K_REC and array.len(n.ys) == 2
-     and array.at(n.ys, 0) == "data" and array.at(n.ys, 1) == "head" {
-    let dn = vec.get(st.nodes, __resolve(st, array.at(n.xs, 0)));
-    if dn.kind == K_REC and array.len(dn.ys) == 2
-       and array.at(dn.ys, 0) == "blocks" and array.at(dn.ys, 1) == "size" {
-      let b0 = vec.get(st.nodes, __resolve(st, array.at(dn.xs, 0)));
-      if b0.kind == K_ARR {
-        let b1 = vec.get(st.nodes, __resolve(st, b0.a));
-        if b1.kind == K_ARR { return [b1.a] }
-      }
-    }
+  if n.kind == K_REC and array.len(n.ys) == 3
+     and array.at(n.ys, 0) == "buf" and array.at(n.ys, 1) == "head"
+     and array.at(n.ys, 2) == "len" {
+    let bn = vec.get(st.nodes, __resolve(st, array.at(n.xs, 0)));
+    if bn.kind == K_ARR { return [bn.a] }
   };
   []
 };
@@ -1605,10 +1600,7 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
   };
   if ty.name == "wire" {
     let et = __ann_type(st, array.at(ty.args, 0));
-    let vnames = ["blocks", "size"];
-    let vtypes = [__arr(st, __arr(st, et)), T_INT];
-    let vt = __rec(st, vnames, vtypes);
-    return __rec(st, ["data", "head"], [vt, T_INT])
+    return __rec(st, ["buf", "head", "len"], [__arr(st, et), T_INT, T_INT])
   };
   if ty.name == "Option" {
     return __option(st, __ann_type(st, array.at(ty.args, 0)))
@@ -2452,22 +2444,16 @@ let __binary = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
     let ln = vec.get(st.nodes, lr);
     let tnm = __type_name(st, lr, 0);
     let sk_key = string.format("sk:{}:{}:{}", [st.mod_name, node.line, node.col]);
-    ;; wire<T>: data (vec<T>) + head (int) — direct fast path
-    if ln.kind == K_REC and array.len(ln.ys) == 2
-       and array.at(ln.ys, 0) == "data" and array.at(ln.ys, 1) == "head" {
-      let dn = vec.get(st.nodes, __resolve(st, array.at(ln.xs, 0)));
-      if dn.kind == K_REC and array.len(dn.ys) == 2
-         and array.at(dn.ys, 0) == "blocks" and array.at(dn.ys, 1) == "size" {
-        let b0 = vec.get(st.nodes, __resolve(st, array.at(dn.xs, 0)));
-        if b0.kind == K_ARR {
-          let b1 = vec.get(st.nodes, __resolve(st, b0.a));
-          if b1.kind == K_ARR {
-            if st.strict > 0 {
-              __unify_hard(st, node, b1.a, rt, "wire '<|' item")
-            } else {
-              __unify(st, node, b1.a, rt, "wire '<|' item")
-            }
-          }
+    ;; wire<T>: ring buffer buf (arr<T>) + head (int) + len (int)
+    if ln.kind == K_REC and array.len(ln.ys) == 3
+       and array.at(ln.ys, 0) == "buf" and array.at(ln.ys, 1) == "head"
+       and array.at(ln.ys, 2) == "len" {
+      let bn = vec.get(st.nodes, __resolve(st, array.at(ln.xs, 0)));
+      if bn.kind == K_ARR {
+        if st.strict > 0 {
+          __unify_hard(st, node, bn.a, rt, "wire '<|' item")
+        } else {
+          __unify(st, node, bn.a, rt, "wire '<|' item")
         }
       };
       let r0<arr<str>> = ["wire"];
@@ -3537,7 +3523,13 @@ let __vec_call = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:
   let name = __module_call_name(st, ctx, node.callee, st.vec_mod_tid);
   if name == "" { return -1 };
   let argc = array.len(node.args);
-  if name == "new" and argc == 0 { return __vec_new_type(st) };
+  if name == "new" and argc == 0 {
+    if array.len(node.type_args) == 1 {
+      let et = __ann_type(st, array.at(node.type_args, 0));
+      return __rec(st, ["blocks", "size"], [__arr(st, __arr(st, et)), T_INT])
+    };
+    return __vec_new_type(st)
+  };
   if name == "len" and argc == 1 {
     __expr(st, ctx, array.at(node.args, 0));
     return T_INT
@@ -5532,6 +5524,9 @@ let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<i
     var has_slots = 0;
     var has_blocks = 0;
     var has_size = 0;
+    var has_buf = 0;
+    var has_head = 0;
+    var has_len = 0;
     var ni = 0;
     while ni < array.len(names) {
       let nm = array.at(names, ni);
@@ -5539,11 +5534,22 @@ let __for = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<i
       else if nm == "vals" { has_vals = 1 }
       else if nm == "slots" { has_slots = 1 }
       else if nm == "blocks" { has_blocks = 1 }
-      else if nm == "size" { has_size = 1 };
+      else if nm == "size" { has_size = 1 }
+      else if nm == "buf" { has_buf = 1 }
+      else if nm == "head" { has_head = 1 }
+      else if nm == "len" { has_len = 1 };
       ni = ni + 1
     };
     var iter_ok = 0;
-    if has_keys == 1 and has_vals == 1 and has_slots == 1 and has_size == 1 {
+    if has_buf == 1 and has_head == 1 and has_len == 1 {
+      let bt = __rec_field_type(st, rid, "buf");
+      if __kind(st, bt) == K_ARR {
+        elem = __elem_type(st, bt);
+        iter_ok = 1;
+        let fr_row<arr<str>> = ["wire", ""];
+        map.put(st.auto_types, string.format("fr:{}:{}:{}", [st.mod_name, node.line, node.col]), [fr_row])
+      }
+    } else if has_keys == 1 and has_vals == 1 and has_slots == 1 and has_size == 1 {
       let kt = __rec_field_type(st, rid, "keys");
       if __kind(st, kt) == K_ARR {
         elem = __elem_type(st, kt);

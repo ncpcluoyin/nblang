@@ -2053,10 +2053,7 @@ let __lower_typed_inner = lmb (let st<record[module_name:str, module_file_id:int
           return left
         };
         if sk_mode == "wire" {
-          let wd = __new_temp(ctx);
-          __emit(ctx, string.format("{} = nb_field({}, \"data\", 4);", [wd, lval]),
-                 string.format("{} = wire_data {}", [wd, __ir_of(left)]));
-          __emit(ctx, string.format("nb_vec_push({}, {});", [wd, rval]),
+          __emit(ctx, string.format("nb_wire_push({}, {});", [lval, rval]),
                  string.format("wire_push {} {}", [__ir_of(left), __ir_of(right)]));
           return left
         };
@@ -3391,6 +3388,31 @@ let __lower_for = lmb (let st<record[module_name:str, module_file_id:int, module
   if fr_rows is not null and array.len(fr_rows) > 0 {
     let fr_row = array.at(fr_rows, 0);
     let tr_name = array.at(fr_row, 0);
+    if tr_name == "wire" {
+      let wl = __new_temp(ctx);
+      let result = __new_temp(ctx);
+      __emit(ctx, string.format("{} = nb_null();", [result]),
+             string.format("{} = null", [result]));
+      __emit(ctx, string.format("{}:;", [l_start]),
+             string.format("{}:", [l_start]));
+      __emit(ctx, string.format("{} = nb_field({}, \"len\", 3);", [wl, __c_of(iter_value)]),
+             string.format("{} = wire_len {}", [wl, __ir_of(iter_value)]));
+      __emit(ctx,
+             string.format("if ({}.u.i <= 0LL) goto {};", [wl, l_end]),
+             string.format("br_le {} 0 {}", [wl, l_end]));
+      __emit(ctx, string.format("{} = nb_wire_pop({});", [item, __c_of(iter_value)]),
+             string.format("{} = wire_pop {}", [item, __ir_of(iter_value)]));
+      __replay(ctx, body_cap);
+      __emit(ctx, string.format("{}:;", [l_cont]),
+             string.format("{}:", [l_cont]));
+      __emit(ctx, string.format("goto {};", [l_start]),
+             string.format("goto {}", [l_start]));
+      __emit(ctx, string.format("{}:;", [l_end]),
+             string.format("{}:", [l_end]));
+      __emit(ctx, string.format("{}:;", [l_break]),
+             string.format("{}:", [l_break]));
+      return __temp_value(result)
+    };
     let concrete_t = __lt_subst(array.at(fr_row, 1));
     let fn_t = map.get(__impl_fns, string.format("{}:{}:next", [tr_name, concrete_t]));
     if fn_t != null {

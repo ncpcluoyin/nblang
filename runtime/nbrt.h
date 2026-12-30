@@ -931,6 +931,60 @@ NBX_LEAF void nb_set_field(NbVal rec, const char *key, int64_t klen, NbVal v) {
     nbx_gc_wb(r, v);
 }
 
+static inline NBX_UNUSED void nb_wire_push(NbVal w, NbVal x) {
+    NbVal bufv = nb_field(w, "buf", 3);
+    NbVal headv = nb_field(w, "head", 4);
+    NbVal lenv = nb_field(w, "len", 3);
+    if (NBX_UNLIKELY(bufv.tag != NB_TAG_ARR || headv.tag != NB_TAG_INT || lenv.tag != NB_TAG_INT))
+        nb_panic_msg("wire.push: invalid wire state");
+    NbArr *buf = (NbArr *)bufv.u.p;
+    int64_t cap = buf->len;
+    int64_t head = headv.u.i;
+    int64_t len = lenv.u.i;
+    if (NBX_UNLIKELY(len >= cap)) {
+        int64_t ncap = cap < 8 ? 8 : cap * 2;
+        NbVal nbufv = nb_filled(nb_int(ncap), nb_null());
+        NbArr *nbuf = (NbArr *)nbufv.u.p;
+        int64_t i;
+        for (i = 0; i < len; i++) {
+            int64_t idx = head + i;
+            if (idx >= cap) idx -= cap;
+            nbuf->items[i] = buf->items[idx];
+        }
+        nbx_gc_wb(nbuf, nbuf->items[0]);
+        nb_set_field(w, "buf", 3, nbufv);
+        nb_set_field(w, "head", 4, nb_int(0));
+        buf = nbuf;
+        cap = ncap;
+        head = 0;
+    }
+    int64_t tail = head + len;
+    if (tail >= cap) tail -= cap;
+    buf->items[tail] = x;
+    nbx_gc_wb(buf, x);
+    nb_set_field(w, "len", 3, nb_int(len + 1));
+}
+
+static inline NBX_UNUSED NbVal nb_wire_pop(NbVal w) {
+    NbVal bufv = nb_field(w, "buf", 3);
+    NbVal headv = nb_field(w, "head", 4);
+    NbVal lenv = nb_field(w, "len", 3);
+    if (NBX_UNLIKELY(bufv.tag != NB_TAG_ARR || headv.tag != NB_TAG_INT || lenv.tag != NB_TAG_INT))
+        nb_panic_msg("wire.next: invalid wire state");
+    int64_t len = lenv.u.i;
+    if (NBX_UNLIKELY(len <= 0)) nb_panic_msg("wire: pop from empty");
+    NbArr *buf = (NbArr *)bufv.u.p;
+    int64_t cap = buf->len;
+    int64_t head = headv.u.i;
+    NbVal val = buf->items[head];
+    buf->items[head] = nb_null();
+    int64_t nhead = head + 1;
+    if (nhead >= cap) nhead = 0;
+    nb_set_field(w, "head", 4, nb_int(nhead));
+    nb_set_field(w, "len", 3, nb_int(len - 1));
+    return val;
+}
+
 static inline NBX_UNUSED NbVal nb_slot_get(NScope *s, int64_t depth, int64_t idx) {
     NbVal slot;
 
