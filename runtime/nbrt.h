@@ -26,6 +26,7 @@ struct NbVal {
     int64_t tag;
     union {
         int64_t i;
+        uint64_t u;
         double f;
         void *p;
     } u;
@@ -421,6 +422,243 @@ NBX_LEAF NbVal nb_int(int64_t i) {
     v.tag = NB_TAG_INT;
     v.u.i = i;
     return v;
+}
+static inline NBX_UNUSED int64_t nbx_trunc_i8(int64_t v) { return (int64_t)(int8_t)v; }
+static inline NBX_UNUSED int64_t nbx_trunc_i16(int64_t v) { return (int64_t)(int16_t)v; }
+static inline NBX_UNUSED int64_t nbx_trunc_i32(int64_t v) { return (int64_t)(int32_t)v; }
+static inline NBX_UNUSED int64_t nbx_trunc_i64(int64_t v) { return v; }
+static inline NBX_UNUSED int64_t nbx_trunc_isize(int64_t v) { return (int64_t)(ptrdiff_t)v; }
+static inline NBX_UNUSED int64_t nbx_trunc_u8(int64_t v) { return (int64_t)(uint8_t)v; }
+static inline NBX_UNUSED int64_t nbx_trunc_u16(int64_t v) { return (int64_t)(uint16_t)v; }
+static inline NBX_UNUSED int64_t nbx_trunc_u32(int64_t v) { return (int64_t)(uint32_t)v; }
+static inline NBX_UNUSED uint64_t nbx_trunc_u64(int64_t v) { return (uint64_t)v; }
+static inline NBX_UNUSED uint64_t nbx_trunc_usize(int64_t v) { return (uint64_t)(size_t)v; }
+static inline NBX_UNUSED int64_t nbx_trunc_bool(int64_t v) { return v != 0 ? 1 : 0; }
+static inline NBX_UNUSED int64_t nbx_trunc_char(int64_t v) { return (int64_t)(uint32_t)v; }
+static inline NBX_UNUSED double nbx_trunc_f32(double v) { return (double)(float)v; }
+static inline NBX_UNUSED NbVal nb_uint64(uint64_t u) {
+    NbVal v;
+    v.tag = NB_TAG_INT;
+    v.u.u = u;
+    return v;
+}
+static inline NBX_UNUSED NbVal nb_i8(int64_t i) { return nb_int((int64_t)(int8_t)i); }
+static inline NBX_UNUSED NbVal nb_i16(int64_t i) { return nb_int((int64_t)(int16_t)i); }
+static inline NBX_UNUSED NbVal nb_i32(int64_t i) { return nb_int((int64_t)(int32_t)i); }
+static inline NBX_UNUSED NbVal nb_i64(int64_t i) { return nb_int(i); }
+static inline NBX_UNUSED NbVal nb_isize(int64_t i) { return nb_int((int64_t)(ptrdiff_t)i); }
+static inline NBX_UNUSED NbVal nb_u8(int64_t i) { return nb_int((int64_t)(uint8_t)i); }
+static inline NBX_UNUSED NbVal nb_u16(int64_t i) { return nb_int((int64_t)(uint16_t)i); }
+static inline NBX_UNUSED NbVal nb_u32(int64_t i) { return nb_int((int64_t)(uint32_t)i); }
+static inline NBX_UNUSED NbVal nb_u64(uint64_t u) { return nb_uint64(u); }
+static inline NBX_UNUSED NbVal nb_usize(size_t u) { return nb_uint64((uint64_t)u); }
+static inline NBX_UNUSED NbVal nb_bool(int64_t i) { return nb_int(i != 0 ? 1 : 0); }
+static inline NBX_UNUSED NbVal nb_char(int64_t i) { return nb_int((int64_t)(uint32_t)i); }
+static inline NBX_UNUSED NbVal nb_f32(double f) {
+    NbVal v;
+    v.tag = NB_TAG_FLOAT;
+    v.u.f = (double)(float)f;
+    return v;
+}
+static inline NBX_UNUSED NbVal nb_f64(double f) {
+    NbVal v;
+    v.tag = NB_TAG_FLOAT;
+    v.u.f = f;
+    return v;
+}
+static inline NBX_UNUSED NbVal nb_bin_new(NbVal n) {
+    int64_t len;
+    char *p;
+    if (NBX_UNLIKELY(n.tag != NB_TAG_INT || n.u.i < 0))
+        nb_panic_msg("bytes.new: invalid length");
+    len = n.u.i;
+    p = nb_bytes_alloc(len > 0 ? len : 1);
+    if (len > 0) memset(p, 0, (size_t)len);
+    return nb_str_take(p, len);
+}
+static inline NBX_UNUSED NbVal nb_bin_fill(NbVal n, NbVal val) {
+    int64_t len;
+    char *p;
+    if (NBX_UNLIKELY(n.tag != NB_TAG_INT || n.u.i < 0))
+        nb_panic_msg("bytes.fill: invalid length");
+    if (NBX_UNLIKELY(val.tag != NB_TAG_INT))
+        nb_panic_msg("bytes.fill: invalid byte");
+    len = n.u.i;
+    p = nb_bytes_alloc(len > 0 ? len : 1);
+    if (len > 0) memset(p, (int)(val.u.i & 0xff), (size_t)len);
+    return nb_str_take(p, len);
+}
+static inline NBX_UNUSED NbVal nb_bin_len(NbVal b) {
+    if (NBX_UNLIKELY(b.tag != NB_TAG_STR))
+        nb_panic_msg("bytes.len: want bytes");
+    return nb_int(((NbStr *)b.u.p)->len);
+}
+static inline NBX_UNUSED NbVal nb_bin_get(NbVal b, NbVal idx) {
+    NbStr *s;
+    if (NBX_UNLIKELY(b.tag != NB_TAG_STR || idx.tag != NB_TAG_INT))
+        nb_panic_msg("bytes.get: invalid args");
+    s = (NbStr *)b.u.p;
+    if (NBX_UNLIKELY(idx.u.i < 0 || idx.u.i >= s->len))
+        nb_panic_fmt("bytes.get: index out of range: %lld", (long long)idx.u.i);
+    return nb_int((int64_t)(unsigned char)s->bytes[idx.u.i]);
+}
+static inline NBX_UNUSED void nb_bin_set(NbVal b, NbVal idx, NbVal val) {
+    NbStr *s;
+    if (NBX_UNLIKELY(b.tag != NB_TAG_STR || idx.tag != NB_TAG_INT || val.tag != NB_TAG_INT))
+        nb_panic_msg("bytes.set: invalid args");
+    s = (NbStr *)b.u.p;
+    if (NBX_UNLIKELY(idx.u.i < 0 || idx.u.i >= s->len))
+        nb_panic_fmt("bytes.set: index out of range: %lld", (long long)idx.u.i);
+    s->bytes[idx.u.i] = (char)(unsigned char)(val.u.i & 0xff);
+}
+static inline NBX_UNUSED NbVal nb_bin_slice(NbVal b, NbVal start, NbVal end) {
+    NbStr *s;
+    int64_t a, e, n;
+    char *p;
+    if (NBX_UNLIKELY(b.tag != NB_TAG_STR || start.tag != NB_TAG_INT || end.tag != NB_TAG_INT))
+        nb_panic_msg("bytes.slice: invalid args");
+    s = (NbStr *)b.u.p;
+    a = start.u.i;
+    e = end.u.i;
+    if (a < 0) a = 0;
+    if (e > s->len) e = s->len;
+    if (e < a) e = a;
+    n = e - a;
+    p = nb_bytes_alloc(n > 0 ? n : 1);
+    if (n > 0) memcpy(p, s->bytes + a, (size_t)n);
+    return nb_str_take(p, n);
+}
+static inline NBX_UNUSED NbVal nb_bin_concat(NbVal a, NbVal b) {
+    NbStr *sa, *sb;
+    int64_t n;
+    char *p;
+    if (NBX_UNLIKELY(a.tag != NB_TAG_STR || b.tag != NB_TAG_STR))
+        nb_panic_msg("bytes.concat: invalid args");
+    sa = (NbStr *)a.u.p;
+    sb = (NbStr *)b.u.p;
+    n = sa->len + sb->len;
+    p = nb_bytes_alloc(n > 0 ? n : 1);
+    if (sa->len > 0) memcpy(p, sa->bytes, (size_t)sa->len);
+    if (sb->len > 0) memcpy(p + sa->len, sb->bytes, (size_t)sb->len);
+    return nb_str_take(p, n);
+}
+static inline NBX_UNUSED uint64_t nbx_bin_ru(NbVal b, NbVal off, int width, int be) {
+    NbStr *s;
+    int64_t o, i;
+    uint64_t acc = 0;
+    if (NBX_UNLIKELY(b.tag != NB_TAG_STR || off.tag != NB_TAG_INT))
+        nb_panic_msg("bytes.read: invalid args");
+    s = (NbStr *)b.u.p;
+    o = off.u.i;
+    if (NBX_UNLIKELY(o < 0 || o + width > s->len))
+        nb_panic_fmt("bytes.read: out of range at %lld", (long long)o);
+    if (be) {
+        for (i = 0; i < width; i++)
+            acc = (acc << 8) | (uint64_t)(unsigned char)s->bytes[o + i];
+    } else {
+        for (i = width - 1; i >= 0; i--)
+            acc = (acc << 8) | (uint64_t)(unsigned char)s->bytes[o + i];
+    }
+    return acc;
+}
+static inline NBX_UNUSED void nbx_bin_wu(NbVal b, NbVal off, uint64_t v, int width, int be) {
+    NbStr *s;
+    int64_t o, i;
+    if (NBX_UNLIKELY(b.tag != NB_TAG_STR || off.tag != NB_TAG_INT))
+        nb_panic_msg("bytes.write: invalid args");
+    s = (NbStr *)b.u.p;
+    o = off.u.i;
+    if (NBX_UNLIKELY(o < 0 || o + width > s->len))
+        nb_panic_fmt("bytes.write: out of range at %lld", (long long)o);
+    if (be) {
+        for (i = width - 1; i >= 0; i--) {
+            s->bytes[o + i] = (char)(unsigned char)(v & 0xffU);
+            v >>= 8;
+        }
+    } else {
+        for (i = 0; i < width; i++) {
+            s->bytes[o + i] = (char)(unsigned char)(v & 0xffU);
+            v >>= 8;
+        }
+    }
+}
+static inline NBX_UNUSED NbVal nb_bin_ru16_le(NbVal b, NbVal o) { return nb_int((int64_t)nbx_bin_ru(b, o, 2, 0)); }
+static inline NBX_UNUSED NbVal nb_bin_ru16_be(NbVal b, NbVal o) { return nb_int((int64_t)nbx_bin_ru(b, o, 2, 1)); }
+static inline NBX_UNUSED NbVal nb_bin_ru32_le(NbVal b, NbVal o) { return nb_int((int64_t)nbx_bin_ru(b, o, 4, 0)); }
+static inline NBX_UNUSED NbVal nb_bin_ru32_be(NbVal b, NbVal o) { return nb_int((int64_t)nbx_bin_ru(b, o, 4, 1)); }
+static inline NBX_UNUSED NbVal nb_bin_ru64_le(NbVal b, NbVal o) { return nb_uint64(nbx_bin_ru(b, o, 8, 0)); }
+static inline NBX_UNUSED NbVal nb_bin_ru64_be(NbVal b, NbVal o) { return nb_uint64(nbx_bin_ru(b, o, 8, 1)); }
+static inline NBX_UNUSED NbVal nb_bin_rf32_le(NbVal b, NbVal o) {
+    uint32_t bits = (uint32_t)nbx_bin_ru(b, o, 4, 0);
+    float fv;
+    memcpy(&fv, &bits, 4);
+    return nb_f64((double)fv);
+}
+static inline NBX_UNUSED NbVal nb_bin_rf64_le(NbVal b, NbVal o) {
+    uint64_t bits = nbx_bin_ru(b, o, 8, 0);
+    double dv;
+    memcpy(&dv, &bits, 8);
+    return nb_f64(dv);
+}
+static inline NBX_UNUSED void nb_bin_wu16_le(NbVal b, NbVal o, NbVal v) { nbx_bin_wu(b, o, (uint64_t)v.u.i, 2, 0); }
+static inline NBX_UNUSED void nb_bin_wu16_be(NbVal b, NbVal o, NbVal v) { nbx_bin_wu(b, o, (uint64_t)v.u.i, 2, 1); }
+static inline NBX_UNUSED void nb_bin_wu32_le(NbVal b, NbVal o, NbVal v) { nbx_bin_wu(b, o, (uint64_t)v.u.i, 4, 0); }
+static inline NBX_UNUSED void nb_bin_wu32_be(NbVal b, NbVal o, NbVal v) { nbx_bin_wu(b, o, (uint64_t)v.u.i, 4, 1); }
+static inline NBX_UNUSED void nb_bin_wu64_le(NbVal b, NbVal o, NbVal v) { nbx_bin_wu(b, o, v.u.u, 8, 0); }
+static inline NBX_UNUSED void nb_bin_wu64_be(NbVal b, NbVal o, NbVal v) { nbx_bin_wu(b, o, v.u.u, 8, 1); }
+static inline NBX_UNUSED void nb_bin_wf32_le(NbVal b, NbVal o, NbVal v) {
+    float fv = (float)v.u.f;
+    uint32_t bits;
+    memcpy(&bits, &fv, 4);
+    nbx_bin_wu(b, o, (uint64_t)bits, 4, 0);
+}
+static inline NBX_UNUSED void nb_bin_wf64_le(NbVal b, NbVal o, NbVal v) {
+    double dv = v.u.f;
+    uint64_t bits;
+    memcpy(&bits, &dv, 8);
+    nbx_bin_wu(b, o, bits, 8, 0);
+}
+static inline NBX_UNUSED NbVal nb_bin_to_hex(NbVal b) {
+    static const char hx[] = "0123456789abcdef";
+    NbStr *s;
+    int64_t i;
+    char *p;
+    if (NBX_UNLIKELY(b.tag != NB_TAG_STR))
+        nb_panic_msg("bytes.to_hex: want bytes");
+    s = (NbStr *)b.u.p;
+    p = nb_bytes_alloc(s->len * 2 > 0 ? s->len * 2 : 1);
+    for (i = 0; i < s->len; i++) {
+        unsigned char c = (unsigned char)s->bytes[i];
+        p[i * 2] = hx[c >> 4];
+        p[i * 2 + 1] = hx[c & 0x0f];
+    }
+    return nb_str_take(p, s->len * 2);
+}
+static inline NBX_UNUSED int nbx_hex_dig(unsigned char c) {
+    if (c >= '0' && c <= '9') return (int)(c - '0');
+    if (c >= 'a' && c <= 'f') return (int)(c - 'a' + 10);
+    if (c >= 'A' && c <= 'F') return (int)(c - 'A' + 10);
+    return -1;
+}
+static inline NBX_UNUSED NbVal nb_bin_from_hex(NbVal h) {
+    NbStr *s;
+    int64_t n, i;
+    char *p;
+    if (NBX_UNLIKELY(h.tag != NB_TAG_STR))
+        nb_panic_msg("bytes.from_hex: want str");
+    s = (NbStr *)h.u.p;
+    if (NBX_UNLIKELY((s->len & 1) != 0))
+        nb_panic_msg("bytes.from_hex: odd hex length");
+    n = s->len / 2;
+    p = nb_bytes_alloc(n > 0 ? n : 1);
+    for (i = 0; i < n; i++) {
+        int hi = nbx_hex_dig((unsigned char)s->bytes[i * 2]);
+        int lo = nbx_hex_dig((unsigned char)s->bytes[i * 2 + 1]);
+        if (NBX_UNLIKELY(hi < 0 || lo < 0))
+            nb_panic_msg("bytes.from_hex: invalid hex digit");
+        p[i] = (char)(unsigned char)((hi << 4) | lo);
+    }
+    return nb_str_take(p, n);
 }
 void nbx_gc_wb_slow(void *owner);
 static inline void nbx_gc_wb(void *owner, NbVal v) {

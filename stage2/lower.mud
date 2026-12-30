@@ -2204,7 +2204,7 @@ let __lower_typed_inner = lmb (let st<record[module_name:str, module_file_id:int
     let tpv = map.get(__lt_params, target);
     if tpv != null { let tps = tpv; target = tps };
     let x = __lower_typed(st, ctx, node.value);
-    if target == "int" {
+    if target == "int" or target == "i64" {
       if x.ty == 1 { return x };
       if x.ty == 2 {
         return __atom_t(string.format("nbx_cast_fi({})", [x.c]),
@@ -2213,7 +2213,31 @@ let __lower_typed_inner = lmb (let st<record[module_name:str, module_file_id:int
       return __atom_t(string.format("nbx_to_int_i({})", [x.c]),
                       string.format("cast int {}", [x.ir]), 1)
     };
-    if target == "float" {
+    if target == "i8" or target == "i16" or target == "i32" or target == "isize"
+       or target == "u8" or target == "u16" or target == "u32"
+       or target == "bool" or target == "char" {
+      let iv = if x.ty == 1 { x.c }
+               else if x.ty == 2 { string.format("nbx_cast_fi({})", [x.c]) }
+               else { string.format("nbx_to_int_i({})", [x.c]) };
+      return __atom_t(string.format("nbx_trunc_{}({})", [target, iv]),
+                      string.format("cast {} {}", [target, x.ir]), 1)
+    };
+    if target == "u64" or target == "uint" or target == "usize" {
+      let tn = if target == "uint" { "u64" } else { target };
+      let iv = if x.ty == 1 { x.c }
+               else if x.ty == 2 { string.format("nbx_cast_fi({})", [x.c]) }
+               else { string.format("nbx_to_int_i({})", [x.c]) };
+      return __atom(string.format("nb_uint64(nbx_trunc_{}({}))", [tn, iv]),
+                    string.format("cast {} {}", [tn, x.ir]))
+    };
+    if target == "f32" {
+      let fv = if x.ty == 2 { x.c }
+               else if x.ty == 1 { string.format("nbx_cast_if({})", [x.c]) }
+               else { string.format("nbx_to_float_d({})", [x.c]) };
+      return __atom_t(string.format("nbx_trunc_f32({})", [fv]),
+                      string.format("cast f32 {}", [x.ir]), 2)
+    };
+    if target == "float" or target == "f64" {
       if x.ty == 2 { return x };
       if x.ty == 1 {
         return __atom_t(string.format("nbx_cast_if({})", [x.c]),

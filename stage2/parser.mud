@@ -591,8 +591,12 @@ let __declare = lmb (let st<record[tokens:arr<record[kind:int, file_id:int, line
 ;; ═══════════════════════════════════════════════════════════════════════
 
 let __is_type_builtin = lmb (let name<str>)<int> {
-  if name == "int" or name == "float" or name == "str"
-     or name == "null" or name == "handle" { return 1 };
+  if name == "int" or name == "uint"
+     or name == "i8" or name == "i16" or name == "i32" or name == "i64" or name == "isize"
+     or name == "u8" or name == "u16" or name == "u32" or name == "u64" or name == "usize"
+     or name == "float" or name == "f32" or name == "f64"
+     or name == "bool" or name == "char"
+     or name == "str" or name == "null" or name == "handle" { return 1 };
   0
 };
 
@@ -1480,6 +1484,14 @@ let __parse_primary = lmb (let st<record[tokens:arr<record[kind:int, file_id:int
     if (kw >= 1 and kw <= 24) or kw == 31 {
       __error_at(st, string.format("expected expression, got keyword '{}'",
                                    [text]), tok)
+    };
+    if text == "true" and __is_bound(st, "true") == 0 {
+      __advance(st);
+      return __cast(tok, __int(tok, 1, 0), __type_node("bool", [], [], 0))
+    };
+    if text == "false" and __is_bound(st, "false") == 0 {
+      __advance(st);
+      return __cast(tok, __int(tok, 0, 0), __type_node("bool", [], [], 0))
     };
     if text == "step" and __looks_like_step_expr(st) == 1 {
       __next_is_step = 1;

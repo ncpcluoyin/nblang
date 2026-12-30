@@ -6365,6 +6365,102 @@ let main = lmb ()<int> {
 export main;
 """, 0, want_out="OK:1|FAST:[hello]|LOG:[hello]|4\n", run_it=True)
 
+        check("prim_widths_and_casts", """
+import [ io: "std/core/io", "std/core/string" ];
+let main = lmb ()<int> {
+  let a<i8> = 128<i8>;
+  let b<u8> = 256<u8>;
+  let c<i16> = 32768<i16>;
+  let d<u16> = 65536<u16>;
+  let e<i64> = 42;
+  let f<int> = e;
+  let g<u64> = 7;
+  let h<uint> = g;
+  let i3<i32> = 2147483648<i32>;
+  let big<i64> = 9223372036854775807;
+  let ub<u32> = 100<u32>;
+  let iz<isize> = -5<isize>;
+  let uz<usize> = 9<usize>;
+  let f3<f32> = 1.5;
+  let f6<f64> = 2.5;
+  let fl<float> = f6;
+  let t<bool> = true;
+  let fa<bool> = false;
+  let ch<char> = 65<char>;
+  let bi = if t { 1 } else { 0 };
+  let bf = if fa { 1 } else { 0 };
+  io.stdout <| string.format("OK:{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\\n", [
+    a<int>, b<int>, c<int>, d<int>, f, h<int>, i3<int>, big, ub<int>, iz<int>, uz<int>,
+    f3<float>, fl, bi * 10 + bf, ch<int>
+  ]);
+  0
+};
+export main;
+""", 0, want_out="OK:-128|0|-32768|0|42|7|-2147483648|9223372036854775807|100|-5|9|1.5|2.5|10|65\n", run_it=True)
+
+        check("bad_prim_i32_to_i64", """
+let main = lmb ()<int> {
+  let a<i32> = 1;
+  let b<i64> = a;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+        check("bad_prim_i32_to_u32", """
+let main = lmb ()<int> {
+  let a<i32> = 1;
+  let b<u32> = a;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+        check("bad_prim_f64_to_f32", """
+let main = lmb ()<int> {
+  let a<f64> = 1.0;
+  let b<f32> = a;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+        check("bad_prim_int_to_bool", """
+let main = lmb ()<int> {
+  let a<int> = 1;
+  let b<bool> = a;
+  0
+};
+export main;
+""", 1, want_err="type mismatch")
+
+        check("bytes_binary_ops", """
+import [ io: "std/core/io", "std/core/string", bytes: "std/core/bytes" ];
+let main = lmb ()<int> {
+  let b = bytes.new(24);
+  bytes.write_u16_le(b, 0, 0x1234);
+  bytes.write_u16_be(b, 2, 0x1234);
+  bytes.write_u32_le(b, 4, 0x11223344);
+  bytes.write_u32_be(b, 8, 0x11223344);
+  bytes.write_f32_le(b, 12, 1.5);
+  bytes.write_f64_le(b, 16, 3.25);
+  let h = bytes.to_hex(bytes.slice(b, 0, 4));
+  let rt = bytes.from_hex(h);
+  let r1 = bytes.read_u16_le(rt, 0);
+  let r2 = bytes.read_u16_be(rt, 2);
+  let r3 = bytes.read_u32_le(b, 4);
+  let r4 = bytes.read_u32_be(b, 8);
+  let f1 = bytes.read_f32_le(b, 12);
+  let f2 = bytes.read_f64_le(b, 16);
+  let c = bytes.concat(bytes.fill(2, 0xaa), bytes.fill(1, 0x0f));
+  io.stdout <| string.format("OK:{}|{}|{}|{}|{}|{}|{}|{}|{}\\n", [
+    h, r1, r2, r3, r4, f1, f2, bytes.to_hex(c), bytes.len(b)
+  ]);
+  0
+};
+export main;
+""", 0, want_out="OK:34121234|4660|4660|287454020|287454020|1.5|3.25|aaaa0f|24\n", run_it=True)
+
     if fails:
         for f in fails:
             print("FAIL " + f)

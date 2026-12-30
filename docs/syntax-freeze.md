@@ -104,6 +104,12 @@ let Show<T> = impl[
 - 短 lambda：可省略 `let`，写成 `lmb (x<int>)<int> { ... }` 或 `lmb (x) { f(x) }`（可变参数仍显式写 `var`）。
 - `()`、`{}`、`<>` 三段任意顺序、各最多一次。
 - 显式泛型参数：`lmb<T, U: <int, float>>(...)`；调用点支持推断与显式实参 `f<int, str>(...)`。
+- 基础数值/标量类型（严格区分宽度与符号，零堆装箱，C99 截断/符号扩展）：
+  - 有符号整数：`i8`、`i16`、`i32`、`i64`（`int` 默认等价 `i64`，与 `NbVal.u.i` 一致）、`isize`；
+  - 无符号整数：`u8`、`u16`、`u32`、`u64`（`uint` 默认等价 `u64`，与 `NbVal.u.u` 一致）、`usize`；
+  - 浮点：`f32`、`f64`（`float` 默认等价 `f64`）；
+  - 布尔与字符：`bool`（字面量 `true` / `false`）、`char`；
+  - 不同宽度或符号之间必须显式 `<T>` 转换（如 `x<i64>`、`x<u32>`、`x<f32>`、`x<bool>`、`x<char>`）；未标注后缀的整数/浮点字面量可按上下文自动适配目标宽度。
 - 类型集合：`<int, float>`；可空仅限引用类型：`T?`；错误类型糖：`T!E`（等价于 `Result<T, E>`，底层兼容 `std/core/result`）。
 - 自动 `Ok` 提升与 `err(e)`：在返回类型为 `T!E` 的函数或 `step` 内，正常 `return x` 与尾表达式 `x` 自动提升为 `Ok(x)`；失败写 `return err(e)`（局部未绑定 `err` 时脱糖为 `record[k: 1, error: e]`）。
 - `??` 恢复运算符（通用于 `Option<T>`、`T!E` 与 `T?`）：
@@ -167,5 +173,5 @@ let Show<T> = impl[
 - `Source<Item>`：`std/core/source.mud`
 - `Flow<Ctx, E>` / `PureFlow<Ctx>`：`std/core/flow.mud`
 - `wire<T>`（`Wire<T>`）：`std/core/wire.mud`
-- 日常工具：`std/core/path.mud`、`std/core/cli.mud`、`std/core/json.mud`
+- 日常工具：`std/core/path.mud`、`std/core/cli.mud`、`std/core/json.mud`、`std/core/bytes.mud`（紧凑 1B/元素二进制缓冲、LE/BE 大小端读写、`to_hex`/`from_hex`）
 - `gc`：`enable` / `limit` / `collect` / `on` / `live` / `count`

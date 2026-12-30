@@ -1561,9 +1561,55 @@ let __bind_type = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
 
 ;; ── v4 类型标注解析 ───────────────────────────────────────────────────
 
+let __int_sub_code = lmb (let name<str>)<int> {
+  if name == "int" or name == "i64" { return 0 };
+  if name == "i8" { return 1 };
+  if name == "i16" { return 2 };
+  if name == "i32" { return 3 };
+  if name == "isize" { return 4 };
+  if name == "u8" { return 5 };
+  if name == "u16" { return 6 };
+  if name == "u32" { return 7 };
+  if name == "u64" or name == "uint" { return 8 };
+  if name == "usize" { return 9 };
+  if name == "bool" { return 10 };
+  if name == "char" { return 11 };
+  -1
+};
+
+let __float_sub_code = lmb (let name<str>)<int> {
+  if name == "float" or name == "f64" { return 0 };
+  if name == "f32" { return 1 };
+  -1
+};
+
+let __prim_name_i = lmb (let sub<int>)<str> {
+  if sub == 1 { return "i8" };
+  if sub == 2 { return "i16" };
+  if sub == 3 { return "i32" };
+  if sub == 4 { return "isize" };
+  if sub == 5 { return "u8" };
+  if sub == 6 { return "u16" };
+  if sub == 7 { return "u32" };
+  if sub == 8 { return "u64" };
+  if sub == 9 { return "usize" };
+  if sub == 10 { return "bool" };
+  if sub == 11 { return "char" };
+  "int"
+};
+
+let __prim_name_f = lmb (let sub<int>)<str> {
+  if sub == 1 { return "f32" };
+  "float"
+};
+
 let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>,  let ty<NodeType>)<int> {
-  if ty.name == "int" { return T_INT };
-  if ty.name == "float" { return T_FLOAT };
+  let isub = __int_sub_code(ty.name);
+  if isub == 0 { return T_INT };
+  if isub > 0 { return __new_node(st, K_INT, isub, 0, [], []) };
+  let fsub = __float_sub_code(ty.name);
+  if fsub == 0 { return T_FLOAT };
+  if fsub > 0 { return __new_node(st, K_FLOAT, fsub, 0, [], []) };
   if ty.name == "str" { return T_STR };
   if ty.name == "null" { return T_NULL };
   if ty.name == "handle" { return T_HANDLE };
@@ -1787,7 +1833,8 @@ let __ann_type_base = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int
 let __check_known_type_arg = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let node<T>, let ty<NodeType>)<null> {
   let name = ty.name;
   var known = 0;
-  if name == "int" or name == "float" or name == "str" or name == "null"
+  if __int_sub_code(name) >= 0 or __float_sub_code(name) >= 0
+     or name == "str" or name == "null"
      or name == "handle" or name == "arr" or name == "vec" or name == "wire" or name == "map"
      or name == "Option" or name == "Result" or name == "fn" or name == "record" {
     known = 1
@@ -1839,6 +1886,12 @@ let __compat = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:ar
   let nb = vec.get(st.nodes, rb);
   let ka = na.kind;
   let kb = nb.kind;
+  if ka == K_INT and kb == K_INT {
+    return if na.a == nb.a { 1 } else { 0 }
+  };
+  if ka == K_FLOAT and kb == K_FLOAT {
+    return if na.a == nb.a { 1 } else { 0 }
+  };
   if ka == K_UNKNOWN or kb == K_UNKNOWN or ka == K_VAR or kb == K_VAR {
     return 1
   };
@@ -1985,7 +2038,19 @@ let __rec_call_fn = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, 
   -1
 };
 
+let __adapt_lit = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let expr_node<Node>, let exp_tid<int>, let act_tid<int>)<int> {
+  if expr_node.k == ast.K_INT and __kind(st, exp_tid) == K_INT {
+    return __resolve(st, exp_tid)
+  };
+  if expr_node.k == ast.K_FLOAT and __kind(st, exp_tid) == K_FLOAT {
+    return __resolve(st, exp_tid)
+  };
+  act_tid
+};
+
 let __coerce_to_fn = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<int>, ys:arr<str>, strict:int, allowed:arr<arr<int>>, poly:int]>, errors:vec<str>, hard:vec<str>, strict:int, strict_all:int, mod_mismatches:int, mod_has_ann:int, map_mod_tid:int, record_mod_tid:int, array_mod_tid:int, type_mod_tid:int, string_mod_tid:int, vec_mod_tid:int, io_mod_tid:int, fs_mod_tid:int, gc_mod_tid:int, option_mod_tid:int, fn_pos:map<str,record[key:str, n:int]>, calls:vec<record[key:str, n:int, args:arr<int>, mod:str, line:int, col:int, gids:arr<int>, caller:str]>, auto_types:map<str,arr<arr<str>>>, checks:vec<record[mod:str, line:int, col:int, tid:int, what:str, allowed:arr<int>]>, rules:vec<record[kind:str, op:str, a:int, b:int, out:int]>, mod_ranges:vec<record[mod:str, start:int, end:int, strict:int]>, mods:map<str,int>, mod_name:str, sigs:map<str,int>, fmap:map<str,int>, pending_fields:vec<record[recv:int, name:str, mod:str, line:int, col:int]>, stats:record[exprs:int, binds:int, calls:int, fields:int, lams:int, unknowns:int, mismatches:int]]>, let expr_node<Node>, let exp_tid<int>, let act_tid<int>)<int> {
+  let adapted = __adapt_lit(st, expr_node, exp_tid, act_tid);
+  if adapted != act_tid { return adapted };
   if __kind(st, exp_tid) != K_FN { return act_tid };
   if __kind(st, act_tid) != K_REC { return act_tid };
   let cfn = __rec_call_fn(st, act_tid);
@@ -1998,8 +2063,17 @@ let __unify_hard = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, x
   let ka = __kind(st, a);
   let kb = __kind(st, b);
   if __compat(st, a, b, 0) == 0 {
+    var na_s = __tk_name(ka);
+    var nb_s = __tk_name(kb);
+    if ka == K_INT and kb == K_INT {
+      na_s = __prim_name_i(vec.get(st.nodes, __resolve(st, a)).a);
+      nb_s = __prim_name_i(vec.get(st.nodes, __resolve(st, b)).a)
+    } else if ka == K_FLOAT and kb == K_FLOAT {
+      na_s = __prim_name_f(vec.get(st.nodes, __resolve(st, a)).a);
+      nb_s = __prim_name_f(vec.get(st.nodes, __resolve(st, b)).a)
+    };
     __hard(st, node, string.format("type mismatch: {} ({} vs {})",
-                                   [what, __tk_name(ka), __tk_name(kb)]))
+                                   [what, na_s, nb_s]))
   };
   __unify(st, node, a, b, what)
 };
@@ -2057,8 +2131,8 @@ let __bound_mask = lmb (let ty<NodeType>)<int> {
   if map.has(__concept_mask, ty.name) == 1 {
     return map.get(__concept_mask, ty.name)
   };
-  if ty.name == "int" { return B_INT };
-  if ty.name == "float" { return B_FLOAT };
+  if __int_sub_code(ty.name) >= 0 { return B_INT };
+  if __float_sub_code(ty.name) >= 0 { return B_FLOAT };
   if ty.name == "str" { return B_STR };
   if ty.name == "null" { return B_NULL };
   if ty.name == "handle" { return B_HANDLE };
@@ -2282,13 +2356,17 @@ let __expr = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs:arr<
       };
       return targ_t
     };
-    if target == "int" or target == "float" {
+    let cisub = __int_sub_code(target);
+    let cfsub = __float_sub_code(target);
+    if cisub >= 0 or cfsub >= 0 {
       if xk != K_UNKNOWN and xk != K_VAR and xk != K_INT and xk != K_FLOAT {
         __hard(st, node, string.format("invalid cast from {} to {}",
                                        [__tk_name(xk), target]))
       };
-      if target == "int" { return T_INT };
-      return T_FLOAT
+      if cisub == 0 { return T_INT };
+      if cisub > 0 { return __new_node(st, K_INT, cisub, 0, [], []) };
+      if cfsub == 0 { return T_FLOAT };
+      return __new_node(st, K_FLOAT, cfsub, 0, [], [])
     };
     if target == "str" {
       if xk != K_UNKNOWN and xk != K_VAR and xk != K_STR and xk != K_NULL {
@@ -6552,8 +6630,8 @@ let __type_name = lmb (let st<record[nodes:vec<record[kind:int, a:int, b:int, xs
   if depth > 14 { return string.format("#{}", [__resolve(st, tid)]) };
   let r = __resolve(st, tid);
   let n = vec.get(st.nodes, r);
-  if n.kind == K_INT { return "int" };
-  if n.kind == K_FLOAT { return "float" };
+  if n.kind == K_INT { return __prim_name_i(n.a) };
+  if n.kind == K_FLOAT { return __prim_name_f(n.a) };
   if n.kind == K_STR { return "str" };
   if n.kind == K_NULL { return "null" };
   if n.kind == K_HANDLE { return "handle" };
