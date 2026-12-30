@@ -105,7 +105,7 @@ def main(argv=None):
     ap.add_argument("--cc", default=os.environ.get("CC", "gcc"),
                     help="C 编译器（默认 $CC 或 gcc）")
     ap.add_argument("--cflags", default=None,
-                    help="传给 cc 的编译参数（默认 release: -std=c11 -O3 -flto；debug: -std=c11 -O2）")
+                    help="传给 cc 的编译参数（默认 release: -std=c99 -O3 -flto；debug: -std=c99 -O2）")
     ap.add_argument("-o", "--output", default=None, metavar="PATH",
                     help="除 stage2/bin/nblc1 外，额外复制一份最终二进制到 PATH")
     ap.add_argument("--build-dir", default=os.path.join("build", "bootstrap"),
@@ -128,9 +128,9 @@ def main(argv=None):
     if opts.cflags is not None:
         cflags = opts.cflags.split()
     elif release:
-        cflags = ["-std=c11", "-O3", "-flto"]
+        cflags = ["-std=c99", "-O3", "-flto"]
     else:
-        cflags = ["-std=c11", "-O2"]
+        cflags = ["-std=c99", "-O2"]
 
     source = resolve_path(opts.source)
     include_dir = resolve_path(opts.include)
@@ -154,7 +154,7 @@ def main(argv=None):
                 sys.stderr.write("bootstrap: missing seed C file: %s\n" % STAGE1B_SEED_C)
                 return 2
             print("bootstrap: seed -> stage1b/bin/%s" % exe_name("nblc"))
-            link_c(opts.cc, STAGE1B_SEED_C, seed_bin, ["-std=c11", "-O2", "-w"])
+            link_c(opts.cc, STAGE1B_SEED_C, seed_bin, ["-std=c99", "-O2", "-w"])
 
     if not os.path.isfile(seed_bin):
         sys.stderr.write("bootstrap: missing bootstrap compiler: %s\n" % seed_bin)
@@ -206,7 +206,7 @@ def main(argv=None):
         stage1b_bin = os.path.join(STAGE1B_BIN_DIR, exe_name("nblc"))
         print("bootstrap: update seed -> %s (%d bytes)"
               % (os.path.relpath(STAGE1B_SEED_C, ROOT), len(b)))
-        link_c(opts.cc, STAGE1B_SEED_C, stage1b_bin, ["-std=c11", "-O2", "-w"])
+        link_c(opts.cc, STAGE1B_SEED_C, stage1b_bin, ["-std=c99", "-O2", "-w"])
         print("bootstrap: rebuilt %s" % os.path.relpath(stage1b_bin, ROOT))
 
     # 6. 可选：简单性能对比

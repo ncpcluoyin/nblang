@@ -65,7 +65,7 @@ GOLDEN_CASES = os.path.join(ROOT, "tests", "golden")
 BUILD = os.path.join(ROOT, "build", "tests")
 
 CC = os.environ.get("CC", "gcc")
-CFLAGS = ["-std=c11", "-O2", "-Wall", "-Wextra"]
+CFLAGS = ["-std=c99", "-O2", "-Wall", "-Wextra"]
 JOBS = split_c.default_jobs()
 
 # runtime 的物理划分（02 §3 v3.33）：多个 .c -> build/libnbrt.a。

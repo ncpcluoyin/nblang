@@ -82,8 +82,8 @@ def build_arg_parser():
                          "Pass stage0/nblc.py for legacy stage0 compilation")
     ap.add_argument("--cc", default=os.environ.get("CC", "gcc"),
                     help="C compiler to use (default: $CC or gcc)")
-    ap.add_argument("--cflags", default="-std=c11 -O2",
-                    help="extra flags for cc (default: -std=c11 -O2)")
+    ap.add_argument("--cflags", default="-std=c99 -O2",
+                    help="extra flags for cc (default: -std=c99 -O2)")
     ap.add_argument("--keep-c", action="store_true",
                     help="keep the generated C file next to the executable")
     ap.add_argument("-V", "--verbose", action="store_true",

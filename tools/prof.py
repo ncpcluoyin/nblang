@@ -65,7 +65,7 @@ SHIM_OBJ = os.path.join(ROOT, "build", "prof_shim.o")
 SAMPLES = os.path.join(ROOT, "build", "prof.samples")
 
 CC = os.environ.get("CC", "gcc")
-CFLAGS = ["-std=c11", "-O2"]
+CFLAGS = ["-std=c99", "-O2"]
 
 
 def run(argv, **kwargs):
@@ -419,7 +419,7 @@ def main(argv=None):
     ap.add_argument("--runs", type=int, default=6, help="跑几轮（默认 6）")
     ap.add_argument("--top", type=int, default=20, help="打印前 N 个函数")
     ap.add_argument("--rss", action="store_true", help="顺带量峰值 RSS")
-    ap.add_argument("--cflags", default="-std=c11 -O2")
+    ap.add_argument("--cflags", default="-std=c99 -O2")
     ap.add_argument("--mode", choices=("auto", "posix", "winsample", "trace"),
                     default="auto",
                     help="profile 方式：posix = SIGPROF 采样；winsample = Windows "

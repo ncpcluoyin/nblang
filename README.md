@@ -1,9 +1,9 @@
 # nblang
 
-nblang 是一门小而统一、可自举的静态类型语言：编译到确定性的 C11 代码，再由 C 编译器链接轻量运行时 `runtime/nbrt_*.c` 生成原生可执行文件。
+nblang 是一门小而统一、可自举的静态类型语言：编译到确定性的 C99 代码，再由 C 编译器链接轻量运行时 `runtime/nbrt_*.c` 生成原生可执行文件。
 
 ```text
-.mud 源码  --nblc (stage2, 自举 nblang)-->  确定性 C11  --cc-->  原生可执行文件
+.mud 源码  --nblc (stage2, 自举 nblang)-->  确定性 C99  --cc-->  原生可执行文件
                                               + runtime/nbrt_*.c（C 运行时）
 ```
 
@@ -127,7 +127,7 @@ io.stdout <| (v |> string.to_string) <| "\n";
 ```text
 stage2/          当前主编译器源码（nblang 自举）与自带标准库 stage2/std/core/
 stage1b/         C 种子 stage1b/seed/nblc.c（用于重建自举链）
-runtime/         C11 运行时（nbrt.h + nbrt_*.c）
+runtime/         C99 运行时（nbrt.h + nbrt_*.c）
 tests/           回归测试（tests/v4/run.py 等）
 bootstrap.py     统一自举脚本（重建 seed、编译 stage2、校验 fixpoint、更新 seed）
 tools/           静态检查脚本（tools/check_static.py）
@@ -142,7 +142,7 @@ stage0/          冻结的 Python 历史实现（参考锚点）
 
 ### 依赖
 
-- **C 编译器**：C11（默认 `gcc`，如 MSYS2 UCRT64 `gcc`）
+- **C 编译器**：C99（默认 `gcc`，如 MSYS2 UCRT64 `gcc`）
 - **Python**：3.9+（用于自举/测试脚本）
 - **Node.js**（可选）：运行 VS Code 内置 LSP 或 stdio LSP 服务器
 
@@ -205,7 +205,7 @@ nblc [-tokens|-ast|-ir|-c] [-I DIR] [-deps] [-o PATH] [-v] [-V] file.mud
 
 | 选项 | 行为 |
 |---|---|
-| （默认） | 生成确定性 C11 源码（`-o` 写文件，否则写 stdout） |
+| （默认） | 生成确定性 C99 源码（`-o` 写文件，否则写 stdout） |
 | `-c` | 仅运行前端与类型检查，不生成 C |
 | `-tokens` / `-ast` / `-ir` / `-deps` | 输出 token 流、AST、降级 IR 或模块依赖图 |
 | `-I DIR` | 追加模块搜索路径（可重复） |

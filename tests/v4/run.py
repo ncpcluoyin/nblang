@@ -3279,7 +3279,7 @@ export main;
                     'if(nb_lib_libmod_typed_gc_count()<=0)return 6;'
                     'puts("ok");return 0;}\n')
         exe = os.path.join(BUILD, "libcaller.exe" if os.name == "nt" else "libcaller")
-        rc, out, err = run([CC, "-std=c11", "-O2", caller, lib_out, two_out,
+        rc, out, err = run([CC, "-std=c99", "-O2", caller, lib_out, two_out,
                             "-I", os.path.join(ROOT, "runtime"), "-I", BUILD, "-o", exe])
         if rc != 0:
             fails.append("static_lib: cc failed: " + err)

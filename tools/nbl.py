@@ -65,7 +65,7 @@ def compile_to_bin(src: Path, out_bin: Path, include_dirs: list[str], release: b
         if r.returncode != 0:
             return r.returncode
 
-        cflags = ["-std=c11", "-O2" if release else "-O0", f"-I{RUNTIME_DIR}"]
+        cflags = ["-std=c99", "-O2" if release else "-O0", f"-I{RUNTIME_DIR}"]
         cc_cmd = [cc, *cflags, str(c_path), *(str(s) for s in RUNTIME_SRCS), "-o", str(out_bin)]
         if os.name != "nt":
             cc_cmd.append("-lm")

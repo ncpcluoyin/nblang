@@ -39,7 +39,7 @@
  * -------------------------------------------------------------- */
 
 /* NbVal 必须是 16 字节（09 §1）。 */
-_Static_assert(sizeof(NbVal) == 16, "NbVal must be 16 bytes");
+typedef char nb_assert_nbval_size_16[(sizeof(NbVal) == 16) ? 1 : -1];
 
 /* 当前语句位置；由生成的 C 在每条语句前经 nb_set_here 写。零初始化由静态区
  * 保证，nb_startup 里再显式清零一次。 */

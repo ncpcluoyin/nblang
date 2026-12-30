@@ -41,7 +41,7 @@ BUILD = os.path.join(ROOT, "build", "genesis")
 RUNTIME = ("nbrt_core", "nbrt_data", "nbrt_ffi", "nbrt_io", "nbrt_value")
 
 CC = os.environ.get("CC", "gcc")
-CFLAGS = ["-std=c11", "-O2"]
+CFLAGS = ["-std=c99", "-O2"]
 
 
 def exe(stem):
