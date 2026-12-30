@@ -21,7 +21,7 @@ nblang 是一门小而统一、可自举的静态类型语言：编译到确定�
 - **一键驱动**：[`tools/nbl.py`](tools/nbl.py)（支持 `nbl run` / `nbl build` / `nbl check`，自动链接 `runtime/nbrt_*.c` 并透传 `main` 退出码）。
 - **C 种子**：[`stage1b/seed/nblc.c`](stage1b/seed/nblc.c)。
 - **编辑器支持**：零依赖纯 Node.js LSP + VS Code 扩展 [`editors/nblang-0.3.0.vsix`](editors/nblang-0.3.0.vsix)（详见 [`editors/vscode/README.md`](editors/vscode/README.md)）。
-- **语法规范与进度**：[`docs/syntax-freeze.md`](docs/syntax-freeze.md)、[`docs/progress.md`](docs/progress.md)、[`docs/bootstrap.md`](docs/bootstrap.md)。
+- **语法规范、标准库与进度**：[`docs/syntax-freeze.md`](docs/syntax-freeze.md)、[`docs/stdlib.md`](docs/stdlib.md)、[`docs/progress.md`](docs/progress.md)、[`docs/bootstrap.md`](docs/bootstrap.md)。
 
 > `stage0/`（Python）与 `stage1/`/`stage1a/` 仅作为历史冻结锚点保留，不再接受新功能。
 
