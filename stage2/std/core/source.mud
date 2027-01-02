@@ -13,10 +13,7 @@ import [
   "std/core/array",
   "std/core/string",
   "std/core/io",
-];
-
-let Source<Item> = trait[
-  next: fn(Self)<Option<Item>>,
+  "std/core/traits",
 ];
 
 let RangeSource<type> = record[
@@ -136,6 +133,6 @@ let collect_lines = lmb (let src<StreamLineSource>)<vec<str>> {
   out
 };
 
-export Source, RangeSource, VecSource, ArrSource, StrSource, StreamLineSource,
+export RangeSource, VecSource, ArrSource, StrSource, StreamLineSource,
        range, range_step, from_vec, from_arr, from_str, from_stream,
        next_vec, next_arr, collect_int, collect_lines;

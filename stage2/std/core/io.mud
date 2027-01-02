@@ -18,6 +18,7 @@ let string = import("std/core/string");
 let vec    = import("std/core/vec");
 let array  = import("std/core/array");
 let option = import("std/core/option");
+let traits = import("std/core/traits");
 
 ;; ── 薄绑定（02 §3 系统表）────────────────────────────────────────────────
 let read_fd     = c_bind_func("nb_read_fd",     [value, value], value);
@@ -36,16 +37,9 @@ let STDIN_FD  = 0;
 let STDOUT_FD = 1;
 let STDERR_FD = 2;
 
-;; Sink / Source trait（与 std/core/sink、std/core/source 约定一致）。
+;; Sink / Source trait 统一由 std/core/traits.mud 定义并导出。
 ;; 注：流在概念上同时实现了读（Source<str>）与写（Sink<str>）；实际单向流
 ;;（如只读 stdin、只写 stdout/stderr）允许将另一方向的方法保持悬空（do-nothing / 返回空或 none）。
-let Sink<Item> = trait[
-  push: fn(Self, Item)<Self>,
-];
-
-let Source<Item> = trait[
-  next: fn(Self)<Option<Item>>,
-];
 
 let __stream_read_line_fd = lmb (let fd<int>)<str?> {
   let buf<vec<str>> = vec.new();
@@ -196,7 +190,7 @@ export read_fd, write_fd, open, close, isatty, environment, arguments, exit,
        panic, read_byte, read_byte_opt, read_line, read_line_opt, read_all,
        write, say, print, executable_path,
        STDIN_FD, STDOUT_FD, STDERR_FD, stdin, stdout, stderr,
-       Stream, stream, stdout_stream, stderr_stream, Sink, Source;
+       Stream, stream, stdout_stream, stderr_stream;
 
 let read_line_opt = lmb (let s<Stream>)<Option<str>> {
   let line<str?> = read_line(s);

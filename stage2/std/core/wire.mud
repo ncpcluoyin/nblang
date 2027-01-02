@@ -12,6 +12,7 @@
 
 import [
   "std/core/option",
+  "std/core/traits",
 ];
 
 let __filled   = c_bind_func("nb_filled",    [value, value], value);
@@ -20,14 +21,6 @@ let __set_at   = c_bind_func("nb_set_at",    [value, value, value], none);
 let __len      = c_bind_func("nb_len",       [value], value);
 let __wire_push = c_bind_func("nb_wire_push", [value, value], none);
 let __wire_pop  = c_bind_func("nb_wire_pop",  [value], value);
-
-let Source<Item> = trait[
-  next: fn(Self)<Option<Item>>,
-];
-
-let Sink<Item> = trait[
-  push: fn(Self, Item)<Self>,
-];
 
 let Wire<T><type> = record[
   buf: arr<T>,
@@ -91,4 +84,4 @@ let Sink<Wire<T>, T> = impl[
   },
 ];
 
-export Source, Sink, Wire, new, push, next, len, is_empty, to_array;
+export Wire, new, push, next, len, is_empty, to_array;

@@ -1,5 +1,6 @@
 ;; std/core/sink.mud — `<|` 容器写入 / Sink 约定与统一辅助函数（v4）
 ;;
+;; `Sink<Item>` 与 `Source<Item>` trait 统一由 `std/core/traits.mud` 定义并导出。
 ;; `io.Stream` 已在 `std/core/io.mud` 中通过纯 `record + trait + impl` 实现
 ;; `Sink<str>`，直接走标准 trait 静态派发（编译器无 `io.Stream` 内置特判）。
 ;;
