@@ -30,6 +30,7 @@ let modules = import("modules");
 let parser  = import("parser");
 let lower   = import("lower");
 let emit_c  = import("emit_c");
+let emit_ir = import("emit_ir");
 let util    = import("util");
 let typecheck = import("typecheck");
 
@@ -442,7 +443,7 @@ let run_check = lmb (let source<str>, let includes<arr<str>>, let strict<int>)<n
 let run_ir = lmb (let source<str>, let includes<arr<str>>, let release<int>, let strict<int>)<null> {
   let front = run_frontend(source, includes, 1, strict);
   let lowered = lower.lower(front.order, release, front.types.field_types, front.types.auto_types);
-  let text = emit_c.generate_ir(front.order, lowered);
+  let text = emit_ir.generate_nbir(front.order, lowered);
   io.write(io.stdout, text);
   diag.debug(string.format("ir: {} chars", [array.len(text)]));
   diag.summary()
