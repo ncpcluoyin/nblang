@@ -22,7 +22,7 @@ let main = lmb(){
     let right = 4;
 
     ;;initialize the random number generator
-    stdlib.srand(time.time(null));
+    stdlib.srand(time.time(null<handle>));
 
     while i < 1000000 {
         let x = (stdlib.rand() % ((right - left) * 100000)) / 1.0e5 + left;

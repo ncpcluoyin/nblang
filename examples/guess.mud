@@ -47,7 +47,7 @@ let is_number = lmb (let text) {
 let main = lmb () {
   ;; 种子：从time读取时间戳
   let args = io.arguments();
-  let seed = time(null);
+  let seed = time(null<handle>);
   mem.srand(seed);
   let secret = (mem.rand() % 100) + 1;
 
